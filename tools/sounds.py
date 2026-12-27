@@ -72,7 +72,27 @@ S['flagwin']=room(seq((0,H(392,.22)),(.15,H(523,.22)),(.3,H(659,.24)),(.45,H(784
 S['lose']=seq((0,H(392,.35)*.8),(.26,H(349,.35)*.8),(.52,H(294,.9)*.8))
 S['beep']=tone(660,.18,(1,.3),d=12); S['go']=tone(1320,.5,(1,.35,.15),d=6)
 S['buy']=seq((0,tone(988,.12,(1,.4),d=14)*.6),(.07,tone(1319,.5,(1,.4,.2),d=7)*.6))
-LOUD={'step':.75,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85}
+# ---- the Wall Ripper, its titans, and the pots of the dungeon ----
+def grind(s,lo=40,hi=900,grit=.99):                            # stone on stone: a low rumble that stutters, with cracks in it
+    t=T(s); x=norm(band(noise(s),lo,hi))*(.55+.45*np.sign(np.sin(sweep(11+9*band(noise(s),1,6)*6))))+norm(band(noise(s)*(rng.random(int(R*s))>grit),500,5000))*.6
+    return x
+def pad(x,s): return np.pad(x,(0,max(0,int(R*s)-len(x))))[:int(R*s)]
+big=roar(3.8,34,((0,.7),(.3,1.35),(1.2,1.55),(2.4,1.2),(3.8,.5)),19,.55)*env(T(3.8),(0,0),(.2,.9),(.8,1),(2.6,.9),(3.8,0))
+high=roar(3.8,71,((0,.8),(.4,1.5),(1.5,1.7),(3.8,.6)),31,.4)*env(T(3.8),(0,0),(.4,.6),(1.4,.8),(3.8,0))
+S['riproar']=room(norm(big)*1+norm(high)*.45+pad(boom(1.4,70,22,.3),3.8)*.5+norm(grind(3.8,30,160))*.35*env(T(3.8),(0,0),(.5,1),(3,1),(3.8,0)),1.4,.4,.8)
+S['ripgrowl']=room(roar(1.9,29,((0,.9),(.6,1.2),(1.9,.7)),15,.3)*env(T(1.9),(0,0),(.3,1),(1.2,.8),(1.9,0)),.9,.3)
+S['ripstep']=room(boom(1.1,60,21,.8)+norm(grind(1.1,60,700,.985))*np.exp(-T(1.1)*3.5)*.5,.8,.3,.4)
+t=T(3.2); S['tear']=room(norm(grind(3.2,35,1100,.975))*env(t,(0,0),(.3,.8),(2.6,1),(3.2,0))+np.sin(sweep(38+30*t))*.25*env(t,(0,0),(1,.6),(3.2,0))+pad(norm(ice(3.2,90,700,5200,.9)),3.2)*.3,1,.3,.5)
+t=T(1.6); S['strain']=norm(np.sin(sweep(70+60*t+25*np.sin(2*np.pi*23*t)))*.5+norm(band(noise(1.6),300,2400))*(.5+.5*np.sign(np.sin(sweep(17+20*t))))*.6)*env(t,(0,0),(.1,.7),(1.4,1),(1.6,0))
+S['slabrip']=room(seq((0,norm(ice(.5,40,900,6000,.2))*.9),(.05,boom(1.5,110,24,1.1)),(.1,norm(grind(1.6,40,800,.97))*np.exp(-T(1.6)*2.2)*.8)),1.1,.35,.5)
+t=T(4); S['quake']=norm(band(noise(4),18,110))*env(t,(0,0),(.5,1),(3,1),(4,0))*1+norm(grind(4,60,600,.985))*.45*env(t,(0,0),(.8,1),(4,0))+np.sin(sweep(27+4*np.sin(2*np.pi*.7*t)))*.35*env(t,(0,0),(.6,1),(4,0))
+S['crash']=room(seq((0,boom(2,95,19,1.3)),(.02,norm(band(noise(2),40,1800))*np.exp(-T(2)*2.6)*.9),(.15,norm(ice(1.6,110,500,5000,.8))*.5),(.5,norm(grind(1.5,50,900,.97))*np.exp(-T(1.5)*2)*.5)),1.3,.4,.7)
+S['stonespike']=room(seq((0,boom(.7,170,40,.9)),(0,norm(band(noise(.7),200,3000))*env(T(.7),(0,0),(.04,1),(.7,0))*.7),(.03,norm(ice(.6,45,700,4800,.25))*.6)),.5,.25)
+S['hordegrowl']=room(roar(1.3,52,((0,.9),(.3,1.4),(1.3,.75)),24,.45)*env(T(1.3),(0,0),(.12,1),(.8,.8),(1.3,0)),.6,.25)
+S['hordedie']=room(seq((0,roar(1.5,60,((0,1.3),(.2,1.6),(1.5,.4)),30,.6)*env(T(1.5),(0,0),(.05,1),(.7,.8),(1.5,0))),(.6,boom(.9,80,26,.8)*.8),(.7,norm(grind(.9,60,800,.97))*np.exp(-T(.9)*3)*.5)),.8,.3)
+S['flame']=norm(band(noise(2.4),120,1500)*(.7+.3*np.sin(2*np.pi*9*T(2.4)))+band(noise(2.4),2000,7000)*.4+np.sin(sweep(46+6*band(noise(2.4),1,8)*8))*.5)*env(T(2.4),(0,0),(.25,1),(1.9,.95),(2.4,0))
+t=T(.7); S['potbreak']=norm(seq((0,norm(band(noise(.06),500,6000))*np.exp(-T(.06)*50)),(0,sum(tone(f,.5,(1,.5,.3),d=rng.uniform(9,16))*.4 for f in (910,1370,1840,2460,3120))),(.03,norm(ice(.6,40,1400,6500,.3))*.8)))
+LOUD={'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85}
 out=struct.pack('<i',len(S)); total=0
 for k,x in S.items():
     x=fade(norm(x-np.mean(x),LOUD.get(k,.92))); u=np.sign(x)*np.log1p(255*np.abs(x))/np.log(256); u=np.round((u+1)/2*255).astype('u1')

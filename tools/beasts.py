@@ -674,6 +674,77 @@ for g, z in (('7', 1), ('8', -1)):                                              
 model('wallslab', 'a slab of the wall')                         # about 1 wide: what flies off when a slab is torn away
 box('b', 0, 0, 0, .5, .12, .4, SLAB, (0, 10, 0)); box('b', .3, .02, .2, .2, .1, .18, SLAB2, (0, 35, 8)); box('b', -.32, -.02, -.22, .16, .09, .2, SLAB2, (6, -20, 0))
 
+# ---- the Wall Ripper's own titans. They come in through the hole. 3 high here; the code makes them 14 to 22 m. Cut the glowing nape. ----
+# Groups: b body, h head, l and u left arm (upper, fore), r and v right arm, 1 and 3 left leg (thigh, shin), 2 and 4 right leg.
+def wallborn(name, title, wide, slabs):
+    model(name, title)
+    pivot('h', 0, 2.34, .1)
+    ball('b', 0, 1.1, 0, .3 * wide, .2, .24 * wide, ROCK2); ball('b', 0, 1.4, .04, .24 * wide, .24, .2 * wide, ROCK); ball('b', 0, 1.86, 0, .46 * wide, .38, .32 * wide, ROCK); ball('b', 0, 2.1, -.16, .4 * wide, .28, .28, ROCK3)
+    ball('b', 0, 2.26, -.02, .2, .16, .2, ROCK2)
+    ball('b', 0, 2.3, -.25, .15, .13, .1, EMBER); ball('b', 0, 2.3, -.3, .1, .09, .07, HOT)                              # the nape: the only place a blade goes in
+    for s in (1, -1):
+        ball('b', s * .2 * wide, 2.0, .2, .22 * wide, .17, .14, ROCK3)
+        for k in range(3): y = 1.42 + k * .1; limb('b', (s * .03, y, .2), (s * (.2 + k * .03) * wide, y + .07, .14), .024, CLAW2)
+        for k in range(2): box('b', s * (.14 + k * .14) * wide, 2.1 - k * .12, .29 - k * .03, .01, .09, .01, EMBER, (0, 0, s * (28 + k * 14)))
+        cone('b', s * .16, 2.34, -.2, .035, .14, .035, ROCK3, (-50, 0, -s * 30))
+    ball('b', 0, 1.56, .12, .15 * wide, .17, .1, EMBER); ball('b', 0, 1.56, .17, .09, .12, .06, HOT)
+    for k in range(4): cone('b', 0, 2.04 - k * .22, -.42 + k * .05 - (.12 if wide > 1.1 else 0) * 0 , .05, .2 - k * .02, .05, CLAW if k % 2 == 0 else CLAW2, (-65 - k * 6, 0, 0))
+    box('b', 0, .98, .22 * wide, .09, .17, .014, RAG, (-6, 0, 0))
+    if slabs:                                                                                                          # the big ones carry a piece of the wall on their back
+        box('b', 0, 1.86, -.4, .36, .34, .07, SLAB, (-6, 0, 3)); box('b', -.2, 2.24, -.41, .08, .06, .06, SLAB2); box('b', .06, 2.24, -.41, .08, .06, .06, SLAB); box('b', .28, 1.6, -.4, .1, .1, .06, SLAB3, (0, 0, 20))
+        for k in range(3): box('b', 0, 1.66 + k * .16, -.474, .36, .01, .01, SLAB3, (-6, 0, 3))
+    # the head: a long skull, a jaw that hangs open, two horns
+    ball('h', 0, 2.56, .14, .18, .18, .22, ROCK); box('h', 0, 2.62, .31, .17, .03, .06, ROCK2, (18, 0, 0)); ball('h', 0, 2.48, .3, .12, .08, .13, ROCK3); box('h', 0, 2.34, .27, .12, .035, .14, ROCK2, (22, 0, 0))
+    ball('h', 0, 2.42, .3, .07, .05, .07, EMBER)
+    for k in range(5): cone('h', (k - 2) * .045, 2.435, .41 - abs(k - 2) * .02, .016, .045, .016, CLAW, (180, 0, 0)); cone('h', (k - 2) * .045, 2.37, .4 - abs(k - 2) * .025, .016, .04, .016, CLAW, (12, 0, 0))
+    for s in (1, -1):
+        ball('h', s * .08, 2.57, .33, .05, .032, .03, EMBER); ball('h', s * .08, 2.57, .345, .03, .02, .02, HOT)
+        limb('h', (s * .13, 2.66, .08), (s * .27, 2.78, -.04), .045, CLAW2); limb('h', (s * .27, 2.78, -.04), (s * .3, 2.96, .08), .034, CLAW, 'c', 1.2)
+        for k in range(2): cone('h', s * (.06 + k * .08), 2.56 - k * .06, -.08, .035, .13, .035, ROCK3, (-78 - k * 10, 0, -s * 16))
+    def side(s):
+        up, fore, thigh, shin = ('r', 'v', '2', '4') if s > 0 else ('l', 'u', '1', '3'); sh, el, wr = (s * .6 * wide, 2.06, 0), (s * .76 * wide, 1.42, .06), (s * .78 * wide, .78, .26)
+        pivot(up, *sh); pivot(fore, *el)
+        ball(up, *sh, .2, .19, .2, ROCK3); limb(up, sh, el, .13, ROCK); ball(up, s * .7 * wide, 1.7, .05, .13, .2, .15, ROCK3); cone(up, s * .8 * wide, 1.38, -.08, .045, .16, .045, CLAW2, (-120, 0, 0))
+        if slabs: box(up, s * .74 * wide, 2.1, 0, .1, .2, .22, SLAB2, (0, 0, s * 18)); box(up, s * .8 * wide, 2.32, 0, .05, .05, .2, SLAB, (0, 0, s * 18))
+        limb(fore, el, wr, .11, ROCK2); ball(fore, s * .77 * wide, 1.12, .14, .13, .2, .14, ROCK); disc(fore, lerp(el, wr, .8), el, wr, .13, .028, IRON)
+        box(fore, s * .87 * wide, 1.2, .16, .008, .1, .008, EMBER, (20, 0, 0)); ball(fore, wr[0], wr[1] - .06, wr[2] + .03, .15, .13, .16, ROCK3)
+        for k in range(3): x = wr[0] + s * (k - 1) * .09; limb(fore, (x, .68, .36), (x, .5, .48), .034, CLAW2); limb(fore, (x, .5, .48), (x, .26, .44), .03, CLAW, 'c', 1.25)
+        hp, kn, an = (s * .26 * wide, 1.02, 0), (s * .3 * wide, .54, .06), (s * .3 * wide, .08, 0); pivot(thigh, *hp); pivot(shin, *kn)
+        limb(thigh, hp, kn, .15, ROCK); ball(thigh, s * .29 * wide, .82, .07, .14, .2, .14, ROCK3); box(thigh, s * .39 * wide, .8, .1, .008, .11, .008, EMBER, (0, 0, s * 10))
+        cone(shin, kn[0], .57, .18, .055, .12, .055, CLAW2, (60, 0, 0)); limb(shin, kn, an, .11, ROCK2); ball(shin, kn[0], .36, -.05, .12, .16, .12, ROCK); disc(shin, (kn[0], .16, .02), kn, an, .125, .028, IRON)
+        ball(shin, kn[0], .06, .09, .15, .07, .22, ROCK3)
+        for k in range(3): cone(shin, kn[0] + (k - 1) * .09, .045, .33, .033, .11, .033, CLAW, (100, 0, 0))
+    both(side)
+wallborn('wallborn', 'Wallborn titan', 1, 0)
+wallborn('wallbrute', 'Wallborn brute', 1.35, 1)
+
+# ---- what the Wall Ripper throws and raises ----
+model('ripcastle', 'a keep torn out of the ground')              # about 2 wide and 2 high: the code makes it huge
+ball('b', 0, -.25, 0, .95, .5, .95, 0x4A3A2C); ball('b', .3, -.5, .2, .5, .4, .5, 0x3A2E24); ball('b', -.4, -.45, -.3, .45, .4, .5, 0x5A4634)
+for k in range(7): cone('b', math.sin(k * .9) * .6, -.75 - (k % 3) * .08, math.cos(k * .9) * .6, .16, .4, .16, 0x3A2E24, (180 + (k % 3 - 1) * 14, k * 50, 0))
+box('b', 0, .5, 0, .6, .5, .6, SLAB); box('b', 0, 1.1, 0, .42, .28, .42, SLAB2); box('b', 0, .3, .61, .16, .26, .012, ROCK2); ball('b', 0, .56, .61, .16, .13, .012, ROCK2)
+for k in range(4): box('b', 0, .22 + k * .22, 0, .612, .012, .612, SLAB3)
+for sx in (1, -1):
+    for sz in (1, -1):
+        box('b', sx * .62, .72, sz * .62, .17, .74, .17, SLAB2); cone('b', sx * .62, 1.72, sz * .62, .22, .32, .22, RAG); box('b', sx * .62, 1.44, sz * .62, .2, .04, .2, SLAB3)
+        for k in range(3): box('b', sx * .62, .3 + k * .36, sz * .62 + sz * .172, .05, .08, .01, ROCK2)
+    for k in range(4): box('b', sx * (.12 + .0) + (k - 1.5) * .28 * 0 + (k - 1.5) * .28, 1.05, sx * .6, .08, .06, .05, SLAB)
+for k in range(4): box('b', (k - 1.5) * .22, 1.43, .4, .06, .06, .04, SLAB); box('b', (k - 1.5) * .22, 1.43, -.4, .06, .06, .04, SLAB); box('b', .4, 1.43, (k - 1.5) * .22, .04, .06, .06, SLAB); box('b', -.4, 1.43, (k - 1.5) * .22, .04, .06, .06, SLAB)
+cone('b', 0, 1.72, 0, .34, .4, .34, RAG); box('b', 0, 2.2, 0, .012, .14, .012, IRON); box('b', .07, 2.26, 0, .07, .045, .008, 0xFFC83D)
+
+model('earthspike', 'a spike of rock out of the ground')         # 1 high and about .5 wide: the code sizes it
+cone('b', 0, .5, 0, .26, .5, .26, 0x4A4034, (0, 0, 4)); cone('b', .2, .3, .08, .16, .32, .16, 0x5A4E40, (10, 0, -22)); cone('b', -.18, .27, -.1, .15, .29, .15, 0x3A3028, (-12, 0, 24)); cone('b', .04, .22, -.2, .13, .24, .13, 0x5A4E40, (-26, 0, 0)); cone('b', -.06, .2, .2, .13, .22, .13, 0x4A4034, (24, 0, 6))
+for k in range(5): ball('b', math.sin(k * 1.3) * .3, .04, math.cos(k * 1.3) * .3, .12, .07, .12, 0x3A3028)
+box('b', .05, .5, .12, .012, .2, .012, EMBER, (0, 0, 8)); box('b', -.07, .42, -.1, .012, .16, .012, EMBER, (0, 0, -10)); cone('b', 0, .93, 0, .05, .08, .05, CLAW2)
+
+# ---- the pots of the dungeon: about .8 m high. They can be smashed ----
+model('pot', 'a clay pot')
+ball('b', 0, .3, 0, .3, .3, .3, 0xB5653A); ball('b', 0, .1, 0, .22, .1, .22, 0x9A5230); ball('b', 0, .58, 0, .16, .08, .16, 0xB5653A); ball('b', 0, .66, 0, .2, .04, .2, 0xC9774A); ball('b', 0, .67, 0, .13, .03, .13, 0x2A1A12)
+ball('b', 0, .36, 0, .305, .03, .305, 0xE8D8B0); ball('b', 0, .26, 0, .31, .02, .31, 0x6B3A22)
+for k in range(6): box('b', math.sin(k * 1.047) * .29, .31, math.cos(k * 1.047) * .29, .03, .03, .012, 0xE8D8B0, (0, k * 60, 45))
+model('potshard', 'a piece of a pot')
+box('b', 0, 0, 0, .5, .08, .34, 0xB5653A, (0, 20, 12)); box('b', .1, .05, .05, .3, .05, .2, 0xC9774A, (0, -30, -14)); box('b', -.2, 0, -.1, .2, .06, .2, 0x9A5230, (20, 50, 0))
+
 open(sys.argv[1], 'w').write('# The bosses and monsters built from simple shapes, made by tools/beasts.py of the Quest version. The same way of writing as pets.txt.\n' + '\n'.join(OUT) + '\n')
 print(sum(1 for l in OUT if l.startswith('pet')), 'models,', sum(1 for l in OUT if l[0] in 'sbc' and l[1] == ' '), 'parts')
 
@@ -699,6 +770,7 @@ if len(sys.argv) > 3:
                 txt.append(f'spot {m} {i} {g} ' + ' '.join('%g' % v for v in (*at, reach)))
                 inc.append("    { '%s', { %s }, %s }," % (g, ', '.join(cf(v) for v in at), cf(reach)))
             inc.append('};')
+    for m in ('wallborn', 'wallbrute'): txt.append(f'parent {m} ulvr3142')        # the fore arm hangs on the upper arm, the shin on the thigh
     open(sys.argv[3], 'w').write('\n'.join(txt) + '\n'); open(sys.argv[4], 'w').write('\n'.join(inc) + '\n')
     print(sum(len(v) for v in HITS.values()), 'hit shapes')
 # ---- a picture to look at ----

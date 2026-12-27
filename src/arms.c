@@ -185,6 +185,7 @@ static int fly(Shot *s, float dt)
     V3 to = vadd(s->at, vmul(s->way, dt)), hit = to;
     int wall = arena_wall(s->at, to, &hit, 0), steps = (int)(vdist(s->at, hit) / .3f) + 1;
     if (steps > 12) steps = 12;
+    if (s->mine) dungeon_pots_hit(s->at, hit, .2f);
     for (int k = 1; k <= steps; k++) {
         V3 q = vlerp(s->at, hit, k / (float)steps);
         for (int i = 0; i < MON; i++) {
@@ -252,6 +253,7 @@ static void storm(V3 at, V3 way)
 /// Everything between a and b that is not this far away. Each monster once in a while.
 static void swing(int h, V3 a, V3 b, float thick, int amount, int effect, float wait)
 {
+    dungeon_pots_hit(a, b, thick);
     for (int i = 0; i < MON; i++) {
         V3 p;
         float tall, wide;

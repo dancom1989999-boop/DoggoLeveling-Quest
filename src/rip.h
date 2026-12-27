@@ -6,4 +6,7 @@ int  rip_map(void);                                          // this is Shigansh
 void rip_drive(float wall, double thrown_at);                // every frame while it is here. wall: 0 shut to 1 torn open; thrown_at: when the houses flew, 0 = not yet
 void rip_tick(float dt);
 void rip_clear(void);                                        // another level
-int  rip_wall_open(void);                                    // the wall could really be opened
+int  rip_wall_open(void);
+int  rip_tower(V3 p);                                        // which tower of rubble this point is in or on, -1 = none. Only once they stand
+V3   rip_tower_top(int t);
+void rip_shake(double at);                                   // everything that was thrown hops for a few seconds                                    // the wall could really be opened

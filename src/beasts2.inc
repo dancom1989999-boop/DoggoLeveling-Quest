@@ -3,6 +3,8 @@
 
 #define OPEN (act == A_HURT && (kind == B_DRAGON || kind == B_SAMURAI))      // now it can be cut
 static const char *ripper_status(void);
+static void ripper_gone(void);
+static int ripper_message(int from, int host, void **d, int n);
 static void ripper_start(void);
 static int ripper_hit(V3 p, float reach, int amount);
 static void ripper_heard(int what, int amount, int by);
@@ -54,6 +56,7 @@ static void own_gone(void)
     for (int i = 0; i < 4; i++) drop(&pillar_go[i]);
     for (int i = 0; i < 3; i++) drop(&twin[i]);
     drop(&glow); drop(&shade);
+    ripper_gone();
 }
 
 // ---- the barrels of the Kraken ----

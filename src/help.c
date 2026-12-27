@@ -2,6 +2,7 @@
 #include "help.h"
 #include "arena.h"
 #include "hooks.h"
+#include "world.h"
 #include "il2.h"
 #include "progress.h"
 #include <math.h>
@@ -73,9 +74,17 @@ void help_tick(float dt)
 // ---- hooks ----
 
 static void (*old_move)(void *, void *);
+/// In the games where you fight, nobody jumps: or the walls of the zombies cost nothing.
+static void no_jump(void *self)
+{
+    int k = arena_kind();
+    unsigned char no = 0;
+    if (f_jumping && (A_FIGHTS(k) || k == A_PAINT || k == A_FLAGS || k == A_COLOS || k == A_FORT) && inside() && il2_bool(self, f_jumping)) il2_set(self, f_jumping, &no);
+}
 static void on_move(void *self, void *m)
 {
     float run = pr_run() * frost_slow() * ctf_run(), was = 1;
+    no_jump(self);
     if (run == 1 || !f_scale) { old_move(self, m); }
     else {                                       // only while the game works out your movement
         il2_get(self, f_scale, &was);
@@ -84,6 +93,7 @@ static void on_move(void *self, void *m)
         old_move(self, m);
         il2_set(self, f_scale, &was);
     }
+    no_jump(self);
     int jump = pr_perk("jump");
     if (!jump || !il2_bool(self, f_jumping) || il2_sbool(s_grabbed) || il2_sbool(s_killed)) return;
     void *body = il2_ref(self, f_controller);

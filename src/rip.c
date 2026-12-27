@@ -71,6 +71,14 @@ static int by_place(const void *a, const void *b)
     int ax = (int)floorf(x->p0.x + .5f), bx = (int)floorf(y->p0.x + .5f), az = (int)floorf(x->p0.z + .5f), bz = (int)floorf(y->p0.z + .5f);
     return ax != bx ? (ax > bx) - (ax < bx) : (az > bz) - (az < bz);
 }
+// Some houses do not fly to the walls: they pile up into ten towers in the town, as high as the Wall Ripper. You hook on to them.
+#define TOWERS 10
+#define TOWER_HOUSES 11
+static const float tower_at[TOWERS][2] = { { -110, -310 }, { 110, -310 }, { 0, -225 }, { -205, -190 }, { 205, -190 }, { -95, -105 }, { 95, -105 }, { 0, 10 }, { -190, 40 }, { 190, 40 } };
+static float tower_y[TOWERS];
+static signed char in_tower[HOUSES];
+static double shake_at;
+static int was_shaking;
 static uint32_t dice;
 static float roll(void) { dice = dice * 1103515245u + 12345u; return (dice >> 16 & 0x7fff) / 32768.f; }
 
@@ -80,10 +88,28 @@ static void plan(void)
     static short count[2][400];
     memset(count, 0, sizeof count);
     dice = 20261227;
+    memset(in_tower, -1, sizeof in_tower);
+    for (int t = 0; t < TOWERS && hn > TOWERS * TOWER_HOUSES; t++)
+        for (int k = 0; k < TOWER_HOUSES; k++) {             // the closest houses that are still free
+            int best = -1;
+            float near = 1e9f;
+            for (int i = 0; i < hn; i++) { float d = hypotf(hs[i].p0.x - tower_at[t][0], hs[i].p0.z - tower_at[t][1]); if (in_tower[i] < 0 && d < near) { near = d; best = i; } }
+            if (best < 0) break;
+            House *h = &hs[best];
+            int level = k < 8 ? k / 2 : k - 4, two = k < 8;
+            float turn = level * 1.5708f + roll() * .5f, out = two ? (k % 2 ? 6.f : -6.f) : 0;
+            in_tower[best] = (signed char)t;
+            if (!k) tower_y[t] = h->p0.y;
+            h->p1 = (V3){ tower_at[t][0] + cosf(turn) * out, tower_y[t] + level * 12.5f, tower_at[t][1] + sinf(turn) * out };
+            h->q1 = qturn((roll() - .5f) * 14, roll() * 360, (roll() - .5f) * 14);
+            h->delay = hypotf(h->p0.x, h->p0.z + 400) / 170 + level * .25f;
+            h->high = 70 + level * 8;
+        }
     for (int i = 0; i < hn; i++) {
         House *h = &hs[i];
         V3 p = h->p0;
         int side = p.x >= 0;
+        if (in_tower[i] >= 0) continue;
         float s, wx, wz, nx, nz, sg = side ? 1 : -1;
         if (p.z <= 55) { s = p.z + 440; wx = sg * 392; wz = p.z; nx = -sg; nz = 0; }                // the straight walls on both sides
         else { float a = clampf(atan2f(fabsf(p.x), p.z - 55), .12f, PI / 2); s = 495 + (PI / 2 - a) * 392; wx = sg * sinf(a) * 392; wz = 55 + cosf(a) * 392; nx = -sg * sinf(a); nz = -cosf(a); }     // the round wall at the front
@@ -135,10 +161,13 @@ static void houses(float dt)
     double now = now_s();
     int fresh = 0;
     if (!hn || !il2_alive(il2_held(hs[0].tr))) return;
+    float since = (float)(now - shake_at), shake = shake_at > 0 && since > 0 && since < 3.2f ? sinf(since / 3.2f * PI) : 0;
+    int still = was_shaking;
+    was_shaking = shake > 0;
     for (int i = 0; i < hn; i++) {
         House *h = &hs[i];
         float u = thrown > 0 ? clamp01((float)(now - thrown - h->delay) / FLIGHT) : clampf(h->u - dt / 1.6f, 0, 1);
-        if (u == h->u) continue;
+        if (u == h->u && !(u >= 1 && (shake > 0 || still))) continue;
         void *tr = il2_held(h->tr);
         if (!il2_alive(tr)) continue;
         if (!h->copy) {                                      // the game draws all houses as one piece that can't move: this one gets its own picture
@@ -162,7 +191,9 @@ static void houses(float dt)
             continue;
         }
         V3 p = vup(vlerp(h->p0, h->p1, e), h->high * air);
-        game_place(tr, p, qmul(between(h->q0, h->q1, e), qturn(air * 140, 0, air * 100)));
+        float hop = u >= 1 ? shake * fabsf(sinf(since * 13 + i * 1.7f)) : 0;        // the quake: everything that lies there hops
+        if (hop > 0) p.y += hop * (in_tower[i] >= 0 ? .7f : 2.2f);
+        game_place(tr, p, qmul(between(h->q0, h->q1, e), qturn(air * 140 + hop * 5 * sinf(i * 2.3f), 0, air * 100 + hop * 5 * cosf(i * 1.9f))));
         if (u >= 1 && was < 1) {                             // it lies there now: you can stand on it and hook it
             on_(m_on, h->col, 1);
             if (i % 12 == 0) beast_bit(M_BDUST, vup(h->p1, 2), (V3){ 0, 1.5f, 0 }, 1.4f, 7, 9, 0);
@@ -290,6 +321,15 @@ void rip_drive(float w, double thrown_at)
     if (!looked && rip_map()) look();
 }
 
+int rip_tower(V3 p)
+{
+    if (thrown <= 0 || now_s() - thrown < FLIGHT + 7 || hn <= TOWERS * TOWER_HOUSES) return -1;
+    for (int t = 0; t < TOWERS; t++) if (hypotf(p.x - tower_at[t][0], p.z - tower_at[t][1]) < 19 && p.y < tower_y[t] + 96 && p.y > tower_y[t] - 2) return t;
+    return -1;
+}
+V3 rip_tower_top(int t) { return t >= 0 && t < TOWERS ? (V3){ tower_at[t][0], tower_y[t] + 80, tower_at[t][1] } : (V3){ 0, 0, 0 }; }
+void rip_shake(double at) { shake_at = at; }
+
 void rip_tick(float dt)
 {
     if (!looked && !made) return;
@@ -308,4 +348,5 @@ void rip_clear(void)
     hn = looked = made = failed = told = 0;
     wall_u = want_wall = 0;
     thrown = driven = 0;
+    shake_at = 0; was_shaking = 0;
 }

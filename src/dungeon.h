@@ -21,6 +21,7 @@ int  dungeon_hard(void);                                     // 0 easy, 1 normal
 void dungeon_next_hard(void);                                // the host picks the next one
 void dungeon_ask(int what);                                  // from the shop: 1 a heart for the team, 2 the bell
 void dungeon_heal(int much);
+void dungeon_pots_hit(V3 a, V3 b, float reach);              // something of mine went from a to b: the pots in its way are smashed
 int  dungeon_monster(int i, V3 *feet, float *tall, float *wide);       // 0 = there is none with this number, 0 to MON - 1
 void dungeon_cut(int i, int amount, int effect);             // effect: 1 slower, 2 stunned, 4 burning, 8 poisoned
 void dungeon_thrown(V3 at, float reach, int amount, int effect);

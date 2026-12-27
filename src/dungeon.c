@@ -81,7 +81,8 @@ const char *dungeon_status(void)
 
 static void gone(View *v) { hazards_stop(v->id); for (int i = 0; i < 7; i++) { il2_drop(v->part[i]); v->part[i] = 0; } drop(&v->go); v->id = 0; }
 void dungeon_again(void) { for (int i = 0; i < MON; i++) if (view[i].id) { for (int k = 0; k < 7; k++) { il2_drop(view[i].part[k]); view[i].part[k] = 0; } drop(&view[i].go); } arms_clear(); }
-void dungeon_clear(void) { for (int i = 0; i < MON; i++) if (view[i].id) gone(&view[i]); memset(pending, 0, sizeof pending); seen_phase = 2; arms_clear(); }
+static void pots_gone(void);
+void dungeon_clear(void) { pots_gone(); for (int i = 0; i < MON; i++) if (view[i].id) gone(&view[i]); memset(pending, 0, sizeof pending); seen_phase = 2; arms_clear(); }
 
 // ---- the list of monsters, from the host ----
 
@@ -586,11 +587,69 @@ static void flush(void)
 }
 
 /// Something wide that I threw: everything it touches is hit once in a while.
+// ---- the pots: twelve in every room of the dungeon, in other places each time. Anything of yours smashes them; in one of four is a heart ----
+#define POTS 12
+static uint32_t pot_go[POTS];
+static int pots_room = -1, pots_left;                        // pots_left: one bit for each pot that still stands
+static V3 pot_at(int n, int i, float *size)
+{
+    static const float spots[22][2] = { { -21.5f, -21.5f }, { 21.5f, -21.5f }, { -21.5f, 21.5f }, { 21.5f, 21.5f }, { -20, -22.3f }, { 20, -22.3f }, { -22.3f, -19.6f }, { 22.3f, -19.6f }, { -22.3f, -15.5f }, { 22.3f, -15.5f },
+        { -22.3f, 0 }, { 22.3f, 0 }, { -22.3f, 13 }, { 22.3f, 13 }, { -6, -22.3f }, { 6, -22.3f }, { -15, -22.3f }, { 15, -22.3f }, { -18, 22.3f }, { 18, 22.3f }, { -6, 22.3f }, { 6, 22.3f } };
+    uint32_t r = (uint32_t)n * 2654435761u + 977;
+    int k = (int)((r >> 7) % 22 + (uint32_t)i * 7) % 22;
+    *size = 1 + (float)((r >> (i % 9 + 3)) % 5) * .14f;
+    return world_of(spots[k][0], 0, spots[k][1]);
+}
+static void pots_gone(void) { for (int i = 0; i < POTS; i++) drop(&pot_go[i]); pots_room = -1; pots_left = 0; }
+static void pot_break(int i, int mine)
+{
+    float size;
+    V3 p = pot_at(pots_room, i, &size);
+    if (!(pots_left >> i & 1)) return;
+    pots_left &= ~(1 << i);
+    drop(&pot_go[i]);
+    sfx("potbreak", p, 1, 5, rnd(.85f, 1.2f));
+    for (int k = 0; k < 7; k++) beast_bit(M_POTSHARD, vup(p, .4f * size), vup(vmul(rball(), 3.5f), 2.5f), 1.3f, .32f * size, .02f, 1);
+    beast_bit(M_BDUST, vup(p, .3f), (V3){ 0, .6f, 0 }, .7f, .5f, 1.2f, 0);
+    if (!mine) return;
+    net_msg(1, 0, "dunpot", "ii", pots_room, i);
+    if ((pots_room * 31 + i * 17) % 4 == 0) { int most, h = dungeon_health(&most); if (h < most) { dungeon_heal(1); tell("There was a heart in the pot!"); } else tell("There was a heart in the pot, but your health is full"); }
+}
+static void pots_tick(void)
+{
+    int want = !mode() && arena_kind() == A_DUNGEON && seen_phase != 2 && seen_phase != 3 && seen_room > 0 ? seen_room : -1;
+    if (want != pots_room) { pots_gone(); pots_room = want; pots_left = want > 0 ? (1 << POTS) - 1 : 0; }
+    if (pots_room <= 0 || !models_ready()) return;
+    for (int i = 0; i < POTS; i++) {
+        if (!(pots_left >> i & 1) || il2_alive(il2_held(pot_go[i]))) continue;
+        float size;
+        V3 p = pot_at(pots_room, i, &size);
+        void *go = simple_thing(M_POT), *tr = go_transform(go);
+        if (!tr) continue;
+        il2_drop(pot_go[i]);
+        pot_go[i] = il2_hold(go);
+        game_place(tr, p, qturn(0, (float)(i * 67 % 360), 0));
+        game_scale(tr, (V3){ 1.3f * size, 1.3f * size, 1.3f * size });
+    }
+}
+void dungeon_pots_hit(V3 a, V3 b, float reach)
+{
+    if (pots_room <= 0 || !pots_left) return;
+    for (int i = 0; i < POTS; i++) {
+        float size;
+        if (!(pots_left >> i & 1)) continue;
+        V3 c = vup(pot_at(pots_room, i, &size), .45f * size), ab = vsub(b, a);
+        float l2 = vdot(ab, ab), k = l2 > 1e-6f ? clamp01(vdot(vsub(c, a), ab) / l2) : 0;
+        if (vdist(c, vadd(a, vmul(ab, k))) < reach + .45f * size) pot_break(i, 1);
+    }
+}
+
 void dungeon_thrown(V3 at, float reach, int amount, int effect)
 {
     static double last[MON];
     static int whom[MON];
     if (!A_FIGHTS(arena_kind())) return;
+    dungeon_pots_hit(at, at, reach);
     for (int i = 0; i < MON; i++) {
         V3 p;
         float tall, wide;
@@ -623,6 +682,7 @@ void dungeon_tick(float dt)
     if (!am_host && on) { on = 0; memset(mon, 0, sizeof mon); }
     if (!A_FIGHTS(arena_kind()) || (!am_host && now - heard > 8)) { for (int i = 0; i < MON; i++) if (view[i].id) gone(&view[i]); if (!A_FIGHTS(arena_kind())) { seen_phase = 2; my_health = 0; arms_clear(); return; } }
     if (my_health <= 0) dungeon_health(&my_health);
+    pots_tick();
     flush();
     if (!mode()) rooms_tick(dt, seen_phase, dungeon_hard());
     int pace = arms_class() == C_HEALER ? 25 : skill(S_LIFE) >= 4 ? 40 : 0;
@@ -705,6 +765,10 @@ int dungeon_message(int from, int host, void **d, int n)
         take((const float *)il2_items(d[5]), c);
         if (seen_room == 1 && before == 2 && was != 1) { my_health = 0; cash = 0; arms_new_game(); }    // a new game: full health
         if (!mode() && ((seen_room != was && was) || (seen_phase == 3 && before != 3)) && dungeon_fight()) arena_send_to(arena_spot(0, my_actor % 10));    // a new room: back to the door
+        return 1;
+    }
+    if (il2_text_is(d[0], "dunpot")) {
+        if (n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Int32") && UNBOX(d[1], int32_t) == pots_room && UNBOX(d[2], int32_t) >= 0 && UNBOX(d[2], int32_t) < POTS && from != my_actor) pot_break(UNBOX(d[2], int32_t), 0);
         return 1;
     }
     if (il2_text_is(d[0], "dunatk")) {

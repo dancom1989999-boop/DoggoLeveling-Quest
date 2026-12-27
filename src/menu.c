@@ -428,7 +428,7 @@ static const char *const boss_texts[BOSSES] = {
     "It burns, so nothing can cut it. Stand behind one of the pillars of ice: it dives at you, crashes into the ice\nand its fire goes out. Then cut the stone on its back while it lies on the ground.",
     "A memory game: its five runes light up one after the other. When it goes down on its knees, cut them\nin the same order. Three times: first 3 runes, then 4, then 5. A wrong one and it starts over.",
     "A duel: blades go through him. Stay close when he lifts his sword, and swing hard when it says NOW!\nThen you can cut him. Later there are four of him: only the real one has a shadow. Cut that one.",
-    "Only in Shiganshina. It tears the back wall in two, roars so that every house flies to the walls, and titans pour in.\nBlades bounce off the four slabs of wall it wears. Put BOTH hooks into one slab for 3 seconds: it tears off.\nCut the wound under it before it is covered again. It gets all slabs back three times." };
+    "Only in Shiganshina. It tears the back wall in two and waits outside: first cut the glowing napes of its titans.\nThen it comes in. ONE hook into a slab on it, the OTHER into a tower of rubble, and hold on: the slab tears off.\nCut the wound under it before it is covered again." };
 static int boss_pick;
 static void boss_next(void) { boss_pick = (boss_pick + 1) % BOSSES; if (boss_pick == 0) sure = 0; }
 static void boss_call(void) { frost_summon(boss_pick); }

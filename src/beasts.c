@@ -30,7 +30,7 @@ enum { A_ARRIVE, A_HURT, A_ROAR, A_1, A_2, A_3, A_4, A_5, A_6, ACTS };
 static const float length[BEASTS][ACTS] = {
     { 6.2f, 2, 2.6f, 2.6f, 3.2f, 2.4f, 1.9f, 6.6f, 3.6f }, { 4, 6, 2, 3.4f, 2.6f, 3.6f, 2.6f, 0, 6 }, { 3.8f, 5, 2, 3.8f, 3, 4.2f, 3, 0, 4.2f }, { 4.5f, 2.2f, 2, 2.4f, 2.4f, 2.6f, 3, 0, 5.4f },
     { 4, 2.2f, 2, 2.8f, 3.2f, 2.8f, 2.4f, 4.4f, 3.6f }, { 4, 9, 2, 3.4f, 3.4f, 4.4f, 2.8f, 0, 6 }, { 4, 3, 2.6f, 2.8f, 3.6f, 3, 2.4f, 6, 17 }, { 3, 6, 2.4f, 2.6f, 2.4f, 2.8f, 3, 8, 0 },
-    { 19, 3, 5, 3.4f, 3.2f, 3.6f, 0, 0, 0 } };
+    { 17.5f, 3, 5, 3.6f, 4.2f, 3.9f, 6.5f, 4.4f, 6 } };
 // The four from here on are not beaten by cutting weak spots one after the other. Each has its own way:
 // Kraken: nothing cuts it. It spits barrels of powder; hit one and it flies back into its mouth. Arms that slam, arms from under you, a whirl, a dive.
 // Ember Dragon: it burns, so nothing cuts it. Stand behind a pillar of ice: it dives into that, lies on the ground, and its stone can be cut.
@@ -264,6 +264,7 @@ static void hazards_tick(V3 head, int have)
                 if (z->model) { go = simple_thing(z->model); z->go = il2_hold(go); tr = go_transform(go); if (tr) game_place(tr, z->a, qturn(0, rnd(0, 360), 0)); }
                 if (z->model == M_BOLT) { sfx("blast", z->a, 1, 30, 1.8f); burst(M_BSPARK, vup(z->a, 1), 5, 10, 1); }
                 else if (z->model == M_BSTAB) sfx("spikes", z->a, .9f, 12, 1.2f);
+                else if (z->model == M_EARTHSPIKE) { sfx("stonespike", z->a, 1, 70, rnd(.8f, 1.15f)); burst(M_BROCK, vup(z->a, 2), 5, 16, 2.2f); dust(z->a, z->r * 1.5f); }
                 else if (z->model == M_BPOOL) sfx("sizzle", z->a, .8f, 10, 1);
                 else if (z->fx >= 2 && z->r < 3) sfx("throw", z->a, .6f, 4, 1.6f);
                 else { sfx("slam", z->a, 1, 20, .8f); for (int k = 0; k < 5; k++) dust(vadd(z->a, vmul(rball(), z->r * .7f)), z->r * .6f); }
@@ -1056,6 +1057,7 @@ void beasts_tick(float dt)
 
 int beasts_message(int from, int host, void **d, int n)
 {
+    if (ripper_message(from, host, d, n)) return 1;
     if (il2_text_is(d[0], "beast")) {
         if (!host || am_host || now_s() < quiet || n < 12 || !il2_is(d[11], "Vector3") || !il2_is(d[1], "Int32") || !il2_is(d[2], "Vector3") || !il2_is(d[3], "Single") || !il2_is(d[4], "Int32[]") || !il2_is(d[5], "Single")
             || !il2_is(d[6], "Single") || !il2_is(d[7], "Int32") || !il2_is(d[8], "Single") || !il2_is(d[9], "Vector3") || !il2_is(d[10], "Int32")) return 1;
