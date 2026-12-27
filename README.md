@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.40.0 - test version
+# DoggoLeveling for Quest (standalone) 1.41.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,24 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.40 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.41 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.40.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.41.0, test version)
+
+## New in 1.41
+**No two buildings in the Better Titan Forest are the same now.** Before, every windmill was the same windmill. All 100 of them have their own plan:
+- **Towers:** a house on legs, two with a bridge between them, a mast with three nests, one with a big bow, one with a lamp of glass..
+- **Villages and farms:** one street with five houses, a farm with a barn and a field, an inn with a smith and a stable
+- **Tree villages** of two, three and four platforms, at different heights
+- **Ruins:** a keep, a chapel, a round tower you can climb inside, a yard of pillars, and more
+- **Refill huts:** 18 kinds, from a market stall to a boat upside down and a barrel as big as a room
+- And windmills, sawmills, camps, gates, beacons, giants' bones, balloons (one is a long airship at its mast), stone rings, old water bridges and hollow trees, all different
+
+The refill stand itself looks the same everywhere, so you always know it. Everyone in a server needs 1.41 to see the same forest.
 
 ## New in 1.40
 **Better levels** has its own tab in the menu now, with the Better Titan Forest in it.

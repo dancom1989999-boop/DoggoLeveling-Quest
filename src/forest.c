@@ -18,12 +18,11 @@ DATA(forest_pak, "forest.pak");
 DATA(foresttex_bin, "foresttex.bin");
 
 // ---- what is in the file: tools/forest.py wrote it ----
-#define MODELS 24
+#define MODELS 128
 #define TYPES 8
 #define HIGHS 6
 enum { E_HOUSE, E_REFILL, E_TREE, E_GROVE, KINDS };
-typedef struct { V3 p; signed char n[4]; unsigned short u[2]; } Corner;
-typedef struct { const char *name; const Corner *v; const unsigned short *t; const float *box; int vn, tn, bn; uint32_t mesh; } Shape;
+typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, raw, packed; uint32_t mesh; } Shape;      // each building is packed on its own, and there is only one of each
 typedef struct { unsigned char kind, what, state; short cell; V3 at; float yaw; uint32_t go; int boxes; } Ent;      // state: 0 not there, 1 being built, 2 there
 typedef struct { int x, z, trees; uint32_t go, mesh; char shown, failed; } Cell;
 #define CELL 160.f
@@ -35,17 +34,99 @@ static int ent_n, circle_n, walk_n, cell_n;
 static const float *circle, *walk, *trunk;                  // x, z, how wide; x, z; for 8 kinds at 6 heights: height, x, z, how thick
 static Cell cells[CELLS];
 
+// Unpacks what zlib packed (without its own head). 1 if everything came out.
+typedef struct { const unsigned char *p, *end; uint32_t bits; int n; } Bits;
+typedef struct { unsigned short count[16], symbol[288]; } Codes;
+static int take(Bits *b, int n)
+{
+    while (b->n < n) { b->bits |= (uint32_t)(b->p < b->end ? *b->p : 0) << b->n; b->p++; b->n += 8; }
+    int v = (int)(b->bits & ((1u << n) - 1));
+    b->bits >>= n; b->n -= n;
+    return v;
+}
+static void codes(Codes *c, const unsigned char *len, int n)
+{
+    unsigned short at[16];
+    memset(c->count, 0, sizeof c->count);
+    for (int i = 0; i < n; i++) c->count[len[i]]++;
+    c->count[0] = 0; at[1] = 0;
+    for (int i = 1; i < 15; i++) at[i + 1] = at[i] + c->count[i];
+    for (int i = 0; i < n; i++) if (len[i]) c->symbol[at[len[i]]++] = (unsigned short)i;
+}
+static int symbol(Bits *b, const Codes *c)
+{
+    int code = 0, first = 0, at = 0;
+    for (int l = 1; l < 16; l++) {
+        code |= take(b, 1);
+        int n = c->count[l];
+        if (code - n < first) return c->symbol[at + code - first];
+        at += n; first = (first + n) << 1; code <<= 1;
+    }
+    return -1;
+}
+static int unpack(const unsigned char *in, int size, unsigned char *out, int room)
+{
+    static const unsigned short lb[29] = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258 }, db[30] = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577 };
+    static const unsigned char le[29] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0 }, de[30] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 }, order[19] = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 };
+    static Codes ll, dd;
+    Bits b = { in, in + size, 0, 0 };
+    int o = 0, last;
+    do {
+        last = take(&b, 1);
+        int type = take(&b, 2);
+        unsigned char len[320] = { 0 };
+        if (type == 0) {
+            b.p -= b.n / 8; b.bits = 0; b.n = 0;             // whole bytes that were read too early go back
+            int n = b.p[0] | b.p[1] << 8;
+            b.p += 4;
+            if (o + n > room || b.p + n > b.end) return 0;
+            memcpy(out + o, b.p, n); o += n; b.p += n;
+            continue;
+        }
+        if (type == 1) { for (int i = 0; i < 288; i++) len[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8; codes(&ll, len, 288); memset(len, 5, 30); codes(&dd, len, 30); }
+        else if (type == 2) {
+            int nl = take(&b, 5) + 257, nd = take(&b, 5) + 1, nc = take(&b, 4) + 4, i = 0;
+            for (int k = 0; k < nc; k++) len[order[k]] = (unsigned char)take(&b, 3);
+            codes(&ll, len, 19);
+            memset(len, 0, sizeof len);
+            while (i < nl + nd) {
+                int v = symbol(&b, &ll), n = 1, was = 0;
+                if (v < 0) return 0;
+                if (v < 16) was = v;
+                else if (v == 16) { if (!i) return 0; was = len[i - 1]; n = 3 + take(&b, 2); }
+                else n = v == 17 ? 3 + take(&b, 3) : 11 + take(&b, 7);
+                if (i + n > nl + nd) return 0;
+                while (n--) len[i++] = (unsigned char)was;
+            }
+            codes(&dd, len + nl, nd); codes(&ll, len, nl);
+        }
+        else return 0;
+        for (;;) {
+            int v = symbol(&b, &ll);
+            if (v < 0 || b.p > b.end + 4) return 0;
+            if (v == 256) break;
+            if (v < 256) { if (o >= room) return 0; out[o++] = (unsigned char)v; continue; }
+            if ((v -= 257) >= 29) return 0;
+            int n = lb[v] + take(&b, le[v]), d = symbol(&b, &dd);
+            if (d < 0 || d >= 30) return 0;
+            d = db[d] + take(&b, de[d]);
+            if (d > o || o + n > room) return 0;
+            while (n--) { out[o] = out[o - d]; o++; }
+        }
+    } while (!last);
+    return o == room;
+}
+
 static void read_file(void)
 {
     const unsigned char *p = forest_pak + 4;
-    int32_t h[3], n;
+    int32_t h[3], z[2], n;
     memcpy(&n, p, 4); p += 4;
     for (int i = 0; i < n && i < MODELS; i++) {
-        memcpy(h, p + 12, 12);
-        shape[i] = (Shape){ (const char *)p, (const Corner *)(p + 24), (const unsigned short *)(p + 24 + h[0] * 20), 0, h[0], h[1], h[2], 0 };
-        p += 24 + h[0] * 20 + (h[1] * 2 + 3) / 4 * 4;
-        shape[i].box = (const float *)p;
-        p += h[2] * 40;
+        float step;
+        memcpy(h, p + 12, 12); memcpy(&step, p + 24, 4); memcpy(z, p + 28, 8);
+        shape[i] = (Shape){ (const char *)p, p + 36, 0, step, h[0], h[1], h[2], z[0], z[1], 0 };
+        p += 36 + (z[1] + 3) / 4 * 4;
         if (!strncmp(shape[i].name, "refill", 12)) refill_shape = i;
         if (!strncmp(shape[i].name, "giant", 12)) giant_shape = i;
     }
@@ -334,7 +415,11 @@ static int build(void)
     return 1;
 }
 
-static void lose(Ent *e) { gone(&e->go); e->state = 0; e->boxes = 0; }
+static void lose(Ent *e)
+{
+    gone(&e->go); e->state = 0; e->boxes = 0;
+    if (e->kind == E_HOUSE) { gone(&shape[e->what].mesh); free(shape[e->what].box); shape[e->what].box = 0; }      // nobody else uses it
+}
 
 static void count_back(void);
 static void clear(int same_level)
@@ -374,13 +459,24 @@ static void *shape_mesh(Shape *s)
     V3 *v = malloc(s->vn * sizeof *v), *n = malloc(s->vn * sizeof *n);
     float *uv = malloc(s->vn * 2 * sizeof *uv);
     int *t = malloc(s->tn * sizeof *t);
+    unsigned char *raw = malloc(s->raw);
     m = 0;
-    if (v && n && uv && t) {
-        for (int i = 0; i < s->vn; i++) { const Corner *c = &s->v[i]; v[i] = c->p; n[i] = (V3){ c->n[0] / 127.f, c->n[1] / 127.f, c->n[2] / 127.f }; uv[i * 2] = c->u[0] / 65535.f; uv[i * 2 + 1] = c->u[1] / 65535.f; }
-        for (int i = 0; i < s->tn; i++) t[i] = s->t[i];
+    if (v && n && uv && t && raw && s->raw == s->vn * 13 + s->tn * 2 + s->bn * 40 && unpack(s->data, s->packed, raw, s->raw)) {
+        const unsigned char *p = raw;
+        for (int c = 0; c < 6; c++) {                        // x of all corners, then y..: each is the step from the one before, first the low bytes, then the high ones
+            int many = c < 5 ? s->vn : s->tn;
+            unsigned short at = 0;
+            for (int i = 0; i < many; i++) {
+                at = (unsigned short)(at + (p[i] | p[many + i] << 8));
+                if (c < 3) (&v[i].x)[c] = (short)at * s->step; else if (c < 5) uv[i * 2 + c - 3] = at / 65535.f; else t[i] = at < s->vn ? at : 0;
+            }
+            p += many * 2;
+        }
+        for (int i = 0; i < s->vn; i++) n[i] = (V3){ (signed char)p[i] / 127.f, (signed char)p[s->vn + i] / 127.f, (signed char)p[s->vn * 2 + i] / 127.f };
+        if (s->bn && !s->box && (s->box = malloc(s->bn * 40))) memcpy(s->box, p + s->vn * 3, s->bn * 40);
         m = mesh_raw(v, n, uv, s->vn, t, s->tn);
     }
-    free(v); free(n); free(uv); free(t);
+    free(v); free(n); free(uv); free(t); free(raw);
     forget(&s->mesh); s->mesh = m ? il2_hold(m) : 0;
     return m;
 }
@@ -426,7 +522,7 @@ static void built(Ent *e)
         return;
     }
     void *tr = go_transform(il2_held(e->go));
-    for (int k = 0; k < 10 && e->boxes < s->bn && tr; k++, e->boxes++) {
+    for (int k = 0; k < 10 && e->boxes < s->bn && tr && s->box; k++, e->boxes++) {
         const float *b = s->box + e->boxes * 10;
         void *c = thing("wall", tr, (V3){ b[0], b[1], b[2] }, 0, 0);
         if (!c) continue;
@@ -434,7 +530,7 @@ static void built(Ent *e)
         game_scale(go_transform(c), (V3){ b[3] * 2, b[4] * 2, b[5] * 2 });
         game_add(c, t_box);
     }
-    if (e->boxes >= s->bn || !tr) e->state = 2;
+    if (e->boxes >= s->bn || !tr || !s->box) e->state = 2;
 }
 
 /// The trunks of one square of the forest, as plain as from far away, in one shape.
