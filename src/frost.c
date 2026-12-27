@@ -135,6 +135,9 @@ static void remove_it(void)
     fill = 0;
 }
 
+/// Other graphics: it is built again.
+void frost_again(void) { if (dying) return; drop(&root); drop(&bar); il2_drop(fill); fill = 0; }
+
 // ---- where it comes from: the game's own place for bosses, or one that the host picked for this map ----
 
 static int place_of(V3 *p, int *own)

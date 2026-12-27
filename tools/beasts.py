@@ -37,7 +37,7 @@ def tuft(g, at, out, size, c): t, _ = aim(at, tuple(p + q for p, q in zip(at, ou
 # ---- the Monkey King: about 2.5 high here, 7 times that in the game. He stands like a gorilla, on his knuckles ----
 FUR, DARK, FACE, GOLD, RED, BELLY, IVORY, GOLD2 = 0x7A5230, 0x4E331E, 0xE0B88A, 0xFFC83D, 0xD8322F, 0xC89B6A, 0xF4EBD0, 0xD99A1E
 model('monkey', 'Monkey King')
-PARENTS['monkey'] = 'ulvr4231'                                # each pair: this part, and the part it hangs on
+PARENTS['monkey'] = 'ulvr42315v6u7384'                                # each pair: this part, and the part it hangs on
 HIP, CHEST, NECK = (0, 1.0, -.15), (0, 1.62, .16), (0, 1.9, .3)
 pivot('h', *NECK); pivot('t', 0, 1.0, -.5)
 bone('b', HIP, CHEST, .5, FUR); ball('b', 0, 1.62, .1, .68, .5, .5, FUR, (25, 0, 0)); ball('b', 0, 1.82, -.02, .6, .34, .42, DARK, (20, 0, 0))
@@ -70,12 +70,18 @@ def monkey_side(s):
     for k in range(4): tuft(fore, lerp(el, wr, .15 + k * .17), (s * .7, -.2, -.7), .13, FUR if k % 2 else DARK); tuft(up, lerp(sh, el, .2 + k * .2), (s * .8, 0, -.6), .12, DARK if k % 2 else FUR)
     ball(fore, s * .78, .13, .5, .21, .15, .22, DARK); hit(fore, (s * .78, .15, .48), (s * .78, .16, .52), .22)
     for k in range(4): ball(fore, s * (.66 + k * .08), .07, .68, .045, .06, .07, 0x3A2616)
-    disc(fore, lerp(el, wr, .68), el, wr, .27, .09, GOLD); disc(fore, lerp(el, wr, .68), el, wr, .285, .03, GOLD2); spot(0 if s > 0 else 1, fore, lerp(el, wr, .68), 2.4)                  # the golden ring on his wrist
+    g = '5' if s > 0 else '6'; at = lerp(el, wr, .68); pivot(g, *at)                    # a part of its own, so it can break off
+    disc(g, at, el, wr, .27, .09, GOLD); disc(g, at, el, wr, .285, .03, GOLD2)
+    for k in range(8): ang = k * .785; ball(g, at[0] + math.sin(ang) * .265, at[1], at[2] + math.cos(ang) * .265, .035, .035, .035, RED if k % 2 else 0x35C4D8)
+    spot(0 if s > 0 else 1, fore, lerp(el, wr, .68), 2.4)                  # the golden ring on his wrist
     hp, kn, an = (s * .3, .95, -.15), (s * .44, .52, .1), (s * .42, .12, -.06)
     pivot(thigh, *hp); pivot(shin, *kn)
     bone(thigh, hp, kn, .22, FUR); bone(shin, kn, an, .16, FUR); ball(shin, s * .42, .07, .08, .17, .08, .27, DARK); hit(shin, (s * .42, .08, 0), (s * .42, .08, .2), .15)
     for k in range(4): ball(shin, s * (.3 + k * .08), .05, .34, .04, .045, .06, 0x3A2616)
-    disc(shin, lerp(kn, an, .7), kn, an, .22, .08, GOLD); disc(shin, lerp(kn, an, .7), kn, an, .235, .028, GOLD2); spot(2 if s > 0 else 3, shin, lerp(kn, an, .7), 2.2)                    # and on his ankle
+    g = '7' if s > 0 else '8'; at = lerp(kn, an, .7); pivot(g, *at)
+    disc(g, at, kn, an, .22, .08, GOLD); disc(g, at, kn, an, .235, .028, GOLD2)
+    for k in range(6): ang = k * 1.047; ball(g, at[0] + math.sin(ang) * .215, at[1], at[2] + math.cos(ang) * .215, .03, .03, .03, RED if k % 2 else 0x35C4D8)
+    spot(2 if s > 0 else 3, shin, lerp(kn, an, .7), 2.2)                    # and on his ankle
 both(monkey_side)
 tail = [(0, 1.0, -.5), (0, .8, -.9), (0, .92, -1.3), (0, 1.3, -1.5), (0, 1.68, -1.4), (0, 1.84, -1.14)]
 for a, b_ in zip(tail, tail[1:]): bone('t', a, b_, .08, FUR)
@@ -143,8 +149,8 @@ for i, c in (('fillgold', 0xFFC83D), ('fillsky', 0x6FD8FF), ('fillsand', 0xE0A84
 # ---- the Storm Roc: wings 7.6 wide here, 6.5 times that in the game. It looks along +z ----
 SKY, NIGHT, PALE, BOLT, STORM = 0x4A5F8A, 0x2B3656, 0xDCE6F5, 0xFFE27A, 0x73F7FF
 model('roc', 'Storm Roc')
-PARENTS['roc'] = 'ulvr'
-pivot('h', 0, .25, .8); pivot('t', 0, .05, -.95)
+PARENTS['roc'] = 'ulvr5r6l7t8h'; 
+pivot('h', 0, .25, .8); pivot('t', 0, .05, -.95); pivot('7', 0, .05, -.95); pivot('8', 0, .86, 1.3)
 ball('b', 0, 0, 0, .55, .5, 1.05, SKY); ball('b', 0, -.14, .28, .46, .38, .72, PALE); ball('b', 0, .22, -.3, .42, .32, .62, NIGHT); hit('b', (0, 0, -.5), (0, 0, .5), .5)
 for r_ in range(4):                                           # the feathers on its chest lie over each other
     for k in range(-2, 3): ball('b', k * .16, -.3 - r_ * .03 + abs(k) * .05, .78 - r_ * .26, .1, .03, .14, PALE if (k + r_) % 2 else 0xB9C7E0, (-15, 0, 0))
@@ -154,7 +160,7 @@ for a in range(4): x, z = math.sin(a * 1.571 + .785), math.cos(a * 1.571 + .785)
 spot(4, 'b', (0, .56, -.1), 2.2)
 bone('h', (0, .2, .78), (0, .5, 1.25), .27, SKY); ball('h', 0, .58, 1.36, .32, .29, .34, PALE); box('h', 0, .7, 1.52, .26, .03, .16, NIGHT, (-12, 0, 0))
 cone('h', 0, .5, 1.78, .14, .28, .12, 0xFFB52E, (90, 0, 0)); cone('h', 0, .38, 1.96, .07, .13, .06, 0xE08A1E, (150, 0, 0)); cone('h', 0, .4, 1.68, .1, .16, .09, 0xE08A1E, (98, 0, 0))    # a hooked beak
-for k in range(6): box('h', 0, .86 + k * .05, 1.3 - k * .17, .025, .2 + .02 * k, .1, BOLT if k % 2 else NIGHT, (-48 - k * 7, 0, 0))                                                       # its crest
+for k in range(6): box('8', 0, .86 + k * .05, 1.3 - k * .17, .025, .2 + .02 * k, .1, BOLT if k % 2 else NIGHT, (-48 - k * 7, 0, 0))                                                       # its crest
 spot(3, 'h', (0, 1.0, 1.0), 2.4)
 def roc_side(s):
     inner, outer, leg = ('r', 'v', '1') if s > 0 else ('l', 'u', '2')
@@ -167,14 +173,14 @@ def roc_side(s):
         for k in range(7): box(inner, s * (.55 + k * .21), .21 - row * .025, .12 - deep * .5, .115, .014, deep * .5, col if (k + row) % 2 else 0x3A4A6B, (0, s * (-3 - k), 0))
         for k in range(9): box(outer, s * (2.0 + k * .2), .21 - row * .025, .08 - deep * .5 - k * .02, .11, .012, deep * (.5 + k * .03), col if (k + row) % 2 else 0x3A4A6B, (0, s * (-8 - k * 5), 0))
     for k in range(5): box(outer, s * (3.55 + k * .1), .2, -.55 - k * .1, .07, .012, .62 - k * .04, BOLT if k in (1, 3) else NIGHT, (0, s * (-42 - k * 9), 0))        # the long feathers at the tip
-    for k in range(5): ball(inner, s * (.9 + k * .16), .31, -.1, .07, .04, .12, BOLT if k % 2 == 0 else 0xFFF3B8)                                                    # a patch of bright feathers: the weak spot
-    spot(0 if s > 0 else 1, inner, (s * 1.22, .3, -.1), 3.4)
+    for k in range(5): ball('5' if s > 0 else '6', s * (.9 + k * .16), .31, -.1, .07, .04, .12, BOLT if k % 2 == 0 else 0xFFF3B8)                                                    # a patch of bright feathers: the weak spot
+    pivot('5' if s > 0 else '6', s * 1.22, .3, -.1); spot(0 if s > 0 else 1, inner, (s * 1.22, .3, -.1), 3.4)
     hit(inner, (s * .7, .2, -.25), (s * 1.8, .2, -.25), .3); hit(outer, (s * 2.1, .2, -.3), (s * 3.5, .2, -.5), .28)
     bone(leg, (s * .22, -.3, -.15), (s * .26, -.7, .05), .09, PALE); limb(leg, (s * .26, -.68, .05), (s * .26, -.86, .16), .045, 0xFFB52E)
     for k in (-1, 0, 1): cone(leg, s * .26 + k * .09, -.93, .3 + abs(k) * -.05, .035, .13, .035, 0x1E1A24, (120, k * 25, 0))
     cone(leg, s * .26, -.92, .02, .03, .1, .03, 0x1E1A24, (-130, 0, 0))
 both(roc_side)
-for k in range(7): box('t', (k - 3) * .15, .05, -1.55 - (.15 if k == 3 else 0) + abs(k - 3) * .08, .095, .018, .62, (NIGHT, SKY, BOLT, PALE, BOLT, SKY, NIGHT)[k], (0, (k - 3) * 8, 0))
+for k in range(7): box('7' if k in (2, 4) else 't', (k - 3) * .15, .05, -1.55 - (.15 if k == 3 else 0) + abs(k - 3) * .08, .095, .018, .62, (NIGHT, SKY, BOLT, PALE, BOLT, SKY, NIGHT)[k], (0, (k - 3) * 8, 0))
 hit('t', (0, .05, -1.1), (0, .05, -2.0), .3); spot(2, 't', (0, .08, -1.6), 2.8)
 
 # ---- the Sand Wyrm: each part is 1 thick here, 3.2 times that in the game. It looks along +z ----
@@ -342,6 +348,105 @@ box('b', 0, .52, .33, .92, .06, .5, 0xA8452E, (38, 0, 0)); box('b', 0, .52, -.33
 model('trunk', 'a tree the boss tore out')                   # about 2 long, along +z
 limb('b', (0, 0, -.9), (0, 0, .6), .16, 0x6B4A2E); ball('b', 0, 0, .95, .5, .5, .45, 0x3E8A34); ball('b', .2, .2, 1.2, .35, .3, .35, 0x4FA043); ball('b', -.25, -.1, .8, .35, .35, .35, 0x357A2C)
 for a in range(6): ang = a * 1.047; limb('b', (0, 0, -.85), (math.sin(ang) * .4, math.cos(ang) * .4, -1.1), .05, 0x59391F)
+
+# ---- what flies around when a golden ring breaks ----
+model('ringbit', 'a piece of a golden ring')
+for k in (-1, 0, 1): box('b', k * .3, abs(k) * -.09, 0, .17, .16, .34, (0xFFC83D, 0xD99A1E, 0xFFC83D)[k + 1], (0, 0, -k * 24)); box('b', k * .3, .12 - abs(k) * .09, 0, .15, .05, .12, 0xFFE9A8, (0, 0, -k * 24))
+model('gembit', 'a jewel'); box('b', 0, 0, 0, .3, .3, .3, 0xD8322F, (45, 35, 0)); box('b', .1, .1, .1, .2, .2, .2, 0xFF8A7A, (20, 60, 30))
+
+# ---- the dungeon: treasure, traps, the shop, and what lies around in the jungle, the ice and the lava ----
+def chest(i, name, wood, metal, gem):                         # .7 high, its lid turns at the back. It opens towards -z
+    model(i, name); pivot('h', 0, .42, .3)
+    box('b', 0, .21, 0, .5, .21, .3, wood)
+    for x in (-.4, 0, .4): box('b', x, .21, 0, .05, .22, .315, metal)
+    for z in (-.29, .29): box('b', 0, .03, z, .51, .03, .03, metal); box('b', 0, .4, z, .51, .03, .03, metal)
+    ball('b', 0, .4, 0, .42, .06, .24, 0xFFC83D)
+    for k in range(9): ball('b', math.sin(k * 2.4) * .32, .44, math.cos(k * 2.4) * .16, .05, .025, .05, 0xFFE27A if k % 2 else 0xFFC83D)
+    ball('b', .15, .46, -.05, .05, .05, .05, gem); ball('b', -.2, .46, .04, .045, .045, .045, 0x35C4D8)
+    for k in range(5): a = (k - 2) * .55; box('h', 0, .44 + math.cos(a) * .22, math.sin(a) * .26, .5, .035, .09, wood, (math.degrees(a), 0, 0))
+    for x in (-.4, 0, .4):
+        for k in range(5): a = (k - 2) * .55; box('h', x, .455 + math.cos(a) * .23, math.sin(a) * .275, .055, .03, .09, metal, (math.degrees(a), 0, 0))
+    box('h', 0, .44, -.32, .08, .09, .03, 0xFFC83D); box('h', 0, .43, -.35, .018, .035, .01, 0x2A2024)
+chest('chest', 'Wooden chest', 0x7A5230, 0x5C6679, 0xE5383B); chest('chest2', 'Silver chest', 0x3A4A6B, 0xC6CDD8, 0xB45CFF); chest('chest3', 'Golden chest', 0x7A1E2E, 0xFFC83D, 0xFF5AD0)
+model('spikes', 'spikes')                                     # 1 to each side; the spikes move up from under the floor
+pivot('h', 0, 0, 0); box('b', 0, .02, 0, 1, .025, 1, 0x3A3D48); box('b', 0, .03, 0, .92, .025, .92, 0x23252E)
+for x in range(4):
+    for z in range(4): ball('b', (x - 1.5) * .46, .05, (z - 1.5) * .46, .1, .02, .1, 0x0E0F14); cone('h', (x - 1.5) * .46, .5, (z - 1.5) * .46, .075, .5, .075, 0xC6CDD8); cone('h', (x - 1.5) * .46, .86, (z - 1.5) * .46, .03, .15, .03, 0xB5302E)
+model('axe', 'swinging axe')                                  # hangs from 0, 0, 0 and is 10 long
+box('b', 0, -4.6, 0, .05, 4.6, .05, 0x4A4E5A); ball('b', 0, 0, 0, .25, .25, .25, 0x2B3142)
+for k in range(6): box('b', 0, -1 - k * 1.4, 0, .08, .06, .08, 0x7D7F86)
+for s in (1, -1):
+    box('b', s * .4, -9.5, 0, .36, .34, .035, 0x8A94A6); box('b', s * .78, -9.5, 0, .1, .56, .022, 0xC6CDD8); box('b', s * .7, -9.05, 0, .16, .1, .022, 0xC6CDD8, (0, 0, s * 38)); box('b', s * .7, -9.95, 0, .16, .1, .022, 0xC6CDD8, (0, 0, -s * 38)); box('b', s * .87, -9.5, 0, .02, .62, .012, 0xF4F8FF)
+ball('b', 0, -9.5, 0, .16, .16, .1, 0xB5302E)
+model('crack', 'cracked floor')                               # 1 to each side
+for k in range(9): box('b', (k % 3 - 1) * .64, .03 + .008 * (k % 2), (k // 3 - 1) * .64, .29, .03, .29, (0x6A6250, 0x5E5848, 0x746C5A)[k % 3], (k * 7 % 5 - 2, k * 11 % 9 - 4, k * 5 % 5 - 2))
+model('pit', 'hole'); ball('b', 0, .02, 0, 1, .03, 1, 0x050507); ball('b', 0, .012, 0, 1.12, .03, 1.12, 0x2A2620)
+for k in range(10): a = k * .628; box('b', math.sin(a) * 1.04, .04, math.cos(a) * 1.04, .14, .05, .1, 0x4A4438, (k * 9 % 20 - 10, math.degrees(a) + 15, 0))
+model('lavapool', 'lava')                                     # 1 wide
+ball('b', 0, 0, 0, 1.1, .03, 1.1, 0x3A1A12); ball('b', 0, .015, 0, 1, .03, 1, 0xFF5A1A); ball('b', .2, .03, .15, .55, .03, .5, 0xFF9A2E); ball('b', -.3, .035, -.25, .3, .03, .3, 0xFFD23D)
+for k in range(9): a = k * .698; ball('b', math.sin(a) * 1.05, .04, math.cos(a) * 1.05, .16, .09, .14, 0x2A1A16)
+model('icepool', 'thin ice'); ball('b', 0, 0, 0, 1.1, .03, 1.1, 0xE8F6FF); ball('b', 0, .015, 0, 1, .03, 1, 0x3A8AC8); ball('b', .15, .03, .1, .5, .03, .45, 0x6FC0EE)
+for k in range(7): a = k * .9; box('b', math.sin(a) * .6, .045, math.cos(a) * .6, .16, .015, .12, 0xF4FBFF, (0, math.degrees(a) * 1.7, 0))
+model('stand', 'shop stand'); ball('b', 0, .06, 0, .34, .06, .34, 0x4A3A6B); limb('b', (0, .05, 0), (0, .95, 0), .13, 0x6B4A2E, 'b', 1.0); box('b', 0, .98, 0, .3, .035, .3, 0x8A5A2E); box('b', 0, 1.02, 0, .26, .012, .26, 0xB5302E)
+model('potion', 'potion'); ball('b', 0, 0, 0, .06, .065, .06, 0xFF4A6A); ball('b', 0, .015, 0, .064, .02, .064, 0xFF9AB0); limb('b', (0, .05, 0), (0, .11, 0), .022, 0xDCE6F5, 's', 1.2); ball('b', 0, .13, 0, .022, .02, .022, 0x8A5A2E)
+model('bomb', 'bomb'); ball('b', 0, 0, 0, .08, .08, .08, 0x1E212B); ball('b', -.03, .035, .035, .02, .02, .02, 0x8A94A6); limb('b', (0, .07, 0), (0, .1, 0), .025, 0x5C6679, 'b'); limb('b', (0, .1, 0), (.03, .16, 0), .007, 0xC9A66B); ball('b', .035, .17, 0, .018, .018, .018, 0xFF9A2E)
+model('knife', 'throwing knife'); box('b', 0, 0, .08, .014, .004, .085, 0xC6CDD8); cone('b', 0, 0, .19, .015, .04, .005, 0xF4F8FF, (90, 0, 0)); box('b', 0, 0, -.045, .01, .007, .045, 0xB5302E); ball('b', 0, 0, -.095, .014, .014, .014, 0xFFC83D)
+model('heartgem', 'heart')
+for s in (1, -1): ball('b', s * .055, .04, 0, .075, .075, .05, 0xFF4A5A)
+cone('b', 0, -.06, 0, .115, .1, .05, 0xFF4A5A, (180, 0, 0)); ball('b', -.05, .07, .04, .02, .02, .015, 0xFFD0D8)
+model('power', 'strength'); cone('b', 0, .04, 0, .07, .13, .07, 0xFF8A2E); cone('b', .03, .02, .02, .04, .09, .04, 0xFFE27A); ball('b', 0, -.06, 0, .08, .05, .08, 0xFF5A1A)
+model('bell', 'bell'); cone('b', 0, .02, 0, .12, .16, .12, 0xFFC83D); ball('b', 0, -.09, 0, .125, .03, .125, 0xD99A1E); ball('b', 0, -.12, 0, .03, .04, .03, 0x5A4420); ball('b', 0, .1, 0, .05, .05, .05, 0xFFE27A)
+model('merchant', 'Merchant')                                 # 1.7 high, looks at -z
+cone('b', 0, .7, 0, .42, .7, .36, 0x4A3A6B); ball('b', 0, 1.15, 0, .27, .27, .2, 0x5A4A80); ball('b', 0, 1.5, -.03, .15, .16, .15, 0xE0B88A); ball('b', 0, 1.56, .03, .19, .19, .18, 0x4A3A6B); cone('b', 0, 1.78, .08, .13, .18, .13, 0x4A3A6B, (22, 0, 0))
+ball('b', 0, 1.36, -.12, .1, .15, .06, 0xE8E0D0); box('b', 0, .85, -.24, .3, .05, .03, 0xFFC83D, (14, 0, 0))
+for s in (1, -1): ball('b', s * .055, 1.53, -.165, .022, .025, .015, 0x1A1A22); limb('b', (s * .24, 1.25, 0), (s * .3, .95, -.25), .08, 0x5A4A80); ball('b', s * .3, .93, -.29, .055, .055, .055, 0xE0B88A)
+ball('b', 0, 1.0, .33, .3, .38, .24, 0x8A5A2E); box('b', 0, 1.2, .35, .18, .04, .26, 0x6B4A2E); ball('b', .22, 1.32, .33, .07, .07, .07, 0x35C4D8); limb('b', (-.2, 1.2, .35), (-.26, 1.65, .4), .025, 0xC9A66B)
+model('fern', 'fern')
+for a in range(9): ang = a * .698; limb('b', (0, .02, 0), (math.sin(ang) * .3, .38, math.cos(ang) * .3), .025, 0x3F8F3A, 'b'); limb('b', (math.sin(ang) * .3, .38, math.cos(ang) * .3), (math.sin(ang) * .62, .2, math.cos(ang) * .62), .04, 0x5DB34D if a % 2 else 0x357A31, 'c', 1.0)
+model('crystal', 'ice crystal')
+for x, z, h, t in ((0, 0, 1.1, 0), (.25, .1, .7, -18), (-.24, .06, .8, 16), (.05, -.25, .55, 5)): cone('b', x, h * .9, z, .15, h, .15, 0xBFF0FF if h > .75 else 0x6FD8FF, (t * .4, 0, t))
+model('lavarock', 'lava rock'); ball('b', 0, .2, 0, .5, .32, .45, 0x2A1E1C); ball('b', .3, .15, .2, .3, .24, .28, 0x3A2A26); box('b', 0, .42, .05, .28, .03, .04, 0xFF7A1A, (0, 30, 8)); box('b', -.1, .36, -.2, .22, .03, .035, 0xFFB52E, (-14, -40, -8)); box('b', .3, .33, .2, .16, .03, .03, 0xFF7A1A, (0, 70, 0))
+model('vine', 'vine')                                          # hangs from 0, 0, 0
+for k in range(8): x = math.sin(k * .9) * .1; limb('b', (math.sin((k - 1) * .9) * .1, -k * .4, 0), (x, -(k + 1) * .4, 0), .025, 0x357A31); box('b', x + (.1 if k % 2 else -.1), -(k + .6) * .4, .02, .1, .01, .05, 0x5DB34D, (0, 0, 25 if k % 2 else -25))
+model('icicles', 'icicles')
+for k in range(7): h = (.9, .5, 1.3, .7, 1.0, .4, .8)[k]; cone('b', (k - 3) * .2, -h * .5, math.sin(k * 2) * .1, .08, h * .5, .08, 0xBFF0FF if k % 2 else 0xE8F8FF, (180, 0, 0))
+model('fireblast', 'fire')                                    # 1 wide, 2.4 high
+cone('b', 0, 1.2, 0, .8, 1.2, .8, 0xFF5A1A); cone('b', .2, 1.0, .1, .5, 1.1, .5, 0xFF9A2E); cone('b', -.1, .8, -.1, .35, .9, .35, 0xFFE27A)
+model('burst', 'burst'); ball('b', 0, 0, 0, .5, .5, .5, 0xFF9A2E); ball('b', 0, 0, 0, .38, .56, .38, 0xFFE27A)
+
+# ---- the dragon of room 30: 2.3 high here, 2.6 times that in the game. It looks along +z ----
+DRED, DDARK, DBEL, DHORN, DWING = 0xA8262A, 0x6E1620, 0xE8B45A, 0xF0E4C4, 0xC8483A
+def sub(a, b): return tuple(p - q for p, q in zip(a, b))
+def unit(v): l = math.sqrt(sum(p * p for p in v)) or 1; return tuple(p / l for p in v)
+model('dragon', 'Dragon')
+pivot('h', 0, 1.45, .55); pivot('t', 0, .95, -.75); pivot('r', .35, 1.55, .05); pivot('l', -.35, 1.55, .05); pivot('1', .32, .8, -.15); pivot('2', -.32, .8, -.15)
+ball('b', 0, 1.1, -.1, .46, .48, .8, DRED); ball('b', 0, 1.25, .35, .42, .44, .45, DRED); ball('b', 0, .95, .12, .36, .36, .66, DBEL)
+for k in range(6): box('b', 0, .72 + k * .13, .5 + math.sin(k * .55) * .22, .24 - k * .012, .045, .06, 0xC98A3A, (-30 + k * 14, 0, 0))
+for k in range(7): cone('b', 0, 1.66 - abs(k - 2) * .035, .4 - k * .19, .05, .15, .09, DHORN if k % 2 else 0xD9C08A, (-22, 0, 0))
+nk = [(0, 1.45, .55), (0, 1.75, .8), (0, 2.0, 1.0), (0, 2.12, 1.25)]
+for k, (a, b_) in enumerate(zip(nk, nk[1:])): limb('h', a, b_, .23 - k * .03, DRED); limb('h', tuple(p + q for p, q in zip(a, (0, -.1, .06))), tuple(p + q for p, q in zip(b_, (0, -.09, .06))), .15 - k * .02, DBEL)
+for k in range(5): p = lerp(nk[0], nk[2], k / 4); cone('h', 0, p[1] + .23, p[2] - .12, .035, .11, .06, DHORN, (-40, 0, 0))
+ball('h', 0, 2.16, 1.38, .2, .17, .25, DRED); box('h', 0, 2.13, 1.68, .13, .075, .2, DRED, (6, 0, 0)); box('h', 0, 2.0, 1.62, .11, .035, .2, DDARK, (16, 0, 0)); box('h', 0, 2.06, 1.62, .1, .03, .18, 0xFF7A1A, (10, 0, 0))
+for s in (1, -1):
+    ball('h', s * .13, 2.24, 1.5, .045, .045, .05, 0xFFE27A); ball('h', s * .15, 2.24, 1.53, .015, .035, .03, 0x14101E); ball('h', s * .06, 2.21, 1.86, .025, .025, .025, DDARK); cone('h', s * .14, 2.4, 1.2, .045, .24, .045, DHORN, (-55, 0, -s * 14)); cone('h', s * .2, 2.2, 1.22, .035, .14, .035, DHORN, (-70, 0, -s * 50))
+    for k in range(4): cone('h', s * .1, 2.05, 1.82 - k * .08, .012, .035, .012, 0xFFFFFF, (180, 0, 0))
+    w = 'r' if s > 0 else 'l'; sh, el = (s * .35, 1.55, .05), (s * 1.15, 2.1, -.1); tips = [(s * 2.7, 1.9, .1), (s * 2.55, 1.45, -.6), (s * 2.05, 1.2, -1.05), (s * 1.3, 1.1, -1.15)]
+    limb(w, sh, el, .085, DDARK); ball(w, *el, .1, .1, .1, DDARK); cone(w, el[0], el[1] + .12, el[2] + .05, .03, .1, .03, DHORN)
+    for t in tips: limb(w, el, t, .032, DDARK)
+    pts = tips + [(s * .42, 1.3, -.6)]
+    for a, b_ in zip(pts, pts[1:]):                           # the skin between the fingers of its wings
+        for n_ in range(6):
+            k = .2 + n_ * .145; p, q = lerp(el, a, k), lerp(el, b_, k); mid = lerp(p, q, .5)
+            Z = unit(sub(q, p)); O = sub(mid, el); h = sum(u * v for u, v in zip(O, Z)); X = unit(tuple(u - h * v for u, v in zip(O, Z))); Y = (Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0])
+            turn = (math.degrees(math.asin(max(-1, min(1, -Z[1])))), math.degrees(math.atan2(Z[0], Z[2])), math.degrees(math.atan2(X[1], Y[1])))
+            box(w, *mid, math.dist(mid, el) / k * .145 * .56, .01, math.dist(p, q) * .51, DWING if n_ < 4 else 0xB03A30, turn)
+    g = '1' if s > 0 else '2'
+    ball(g, s * .34, .72, -.15, .2, .3, .27, DRED); limb(g, (s * .36, .55, -.05), (s * .37, .25, -.3), .11, DRED); limb(g, (s * .37, .27, -.3), (s * .38, .06, .0), .08, DDARK); ball(g, s * .38, .06, .1, .13, .07, .2, DDARK)
+    for k in (-1, 0, 1): cone(g, s * .38 + k * .08, .05, .3, .025, .07, .025, DHORN, (95, 0, 0))
+    limb('b', (s * .3, 1.2, .6), (s * .4, .95, .85), .06, DRED); limb('b', (s * .4, .95, .85), (s * .34, .8, 1.02), .045, DDARK); cone('b', s * .33, .76, 1.08, .02, .06, .02, DHORN, (120, 0, 0))
+tl = [(0, .95, -.75), (0, .75, -1.15), (0, .5, -1.55), (0, .32, -2.0), (0, .3, -2.45)]
+for k, (a, b_) in enumerate(zip(tl, tl[1:])): limb('t', a, b_, .26 - k * .055, DRED); cone('t', 0, (a[1] + b_[1]) / 2 + .24 - k * .04, (a[2] + b_[2]) / 2, .04, .11, .07, DHORN, (-30, 0, 0))
+cone('t', 0, .3, -2.68, .13, .22, .05, DDARK, (-90, 0, 0))
 
 open(sys.argv[1], 'w').write('# The bosses and monsters built from simple shapes, made by tools/beasts.py of the Quest version. The same way of writing as pets.txt.\n' + '\n'.join(OUT) + '\n')
 print(sum(1 for l in OUT if l.startswith('pet')), 'models,', sum(1 for l in OUT if l[0] in 'sbc' and l[1] == ' '), 'parts')

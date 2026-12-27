@@ -1,0 +1,64 @@
+// What a level changes is in models.c (rounder shapes, small parts, fur), beasts.c (dust) and arena.c (things that lie around). Here: which
+// level it is, and the game's own smooth edges and sharpness, which go along.
+#include "quality.h"
+#include "arena.h"
+#include "beasts.h"
+#include "dungeon.h"
+#include "frost.h"
+#include "il2.h"
+#include "models.h"
+#include "pets.h"
+#include "progress.h"
+#include "vec.h"
+
+const char *const quality_names[QUALITIES] = { "Worse", "Bad", "Fair", "Good", "Very good", "The best" };
+const char *const quality_texts[QUALITIES] = {
+    "The smoothest: rough shapes, no small parts, hardly any dust.", "Rough shapes, few small parts, little dust.", "A bit simpler than normal.",
+    "How it always looked.", "Rounder shapes, fur, leaves and spikes, more dust. For Quest 3.", "Everything on, twice as much of it, and sharper. Quest 3 only: it can get slow in a fight." };
+
+static void *m_aa[2], *m_edge[2], *m_gpu[2];
+static int kept, aa, edge, gpu;
+
+void quality_init(void)
+{
+    // the headset's game has no switches for shadows or distance any more: only for smooth edges, and for how sharp the edge of the picture is
+    void *q = il2_class("UnityEngine", "QualitySettings"), *o = il2_class("", "OVRManager");
+    m_aa[0] = il2_method(q, "get_antiAliasing", 0, 0); m_aa[1] = il2_method(q, "set_antiAliasing", 1, 0);
+    m_edge[0] = il2_method(o, "get_fixedFoveatedRenderingLevel", 0, 0); m_edge[1] = il2_method(o, "set_fixedFoveatedRenderingLevel", 1, 0);
+    m_gpu[0] = il2_method(o, "get_gpuLevel", 0, 0); m_gpu[1] = il2_method(o, "set_gpuLevel", 1, 0);
+}
+
+int quality(void) { int q = pr_get("set_quality") - 1; return q >= 0 && q < QUALITIES ? q : Q_GOOD; }
+int quality_much(int n) { static const float k[] = { .3f, .5f, .8f, 1, 1.4f, 2 }; int m = (int)(n * k[quality()] + .5f); return m < 1 ? 1 : m; }
+int quality_bits(void) { static const int n[] = { 12, 24, 40, 56, 80, 110 }; return n[quality()]; }
+
+static int get_i(void **m, int normal) { void *r = m[0] ? il2_call(m[0], 0, 0) : 0; return r ? UNBOX(r, int) : normal; }
+static void set_i(void **m, int v) { void *a[] = { &v }; if (m[0] && m[1]) il2_call(m[1], 0, a); }
+
+void quality_level(void)
+{
+    int q = quality();
+    if (!kept) {
+        if (q == Q_GOOD) return;                             // nothing was ever changed
+        kept = 1;
+        aa = get_i(m_aa, 0); edge = get_i(m_edge, 0); gpu = get_i(m_gpu, 2);
+    }
+    set_i(m_aa, q < 2 ? 0 : q > Q_GOOD && aa < 4 ? 4 : aa);
+    set_i(m_edge, q == 0 ? 4 : q == 1 ? 3 : q == 5 ? 0 : edge);
+    set_i(m_gpu, q > Q_GOOD || q < 2 ? 4 : gpu);
+    if (q == Q_GOOD) kept = 0;
+}
+
+void quality_set(int q)
+{
+    if (q < 0 || q >= QUALITIES || q == quality()) return;
+    pr_put("set_quality", q + 1);
+    models_again();                                          // first the shapes, then everything that is made of them
+    beasts_again();
+    frost_again();
+    dungeon_again();
+    pets_again();
+    arena_again();
+    quality_level();
+    note("Graphics: %s", quality_names[q]);
+}

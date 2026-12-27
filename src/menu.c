@@ -3,6 +3,7 @@
 #include "arena.h"
 #include "arms.h"
 #include "config.h"
+#include "dungeon.h"
 #include "fair.h"
 #include "frost.h"
 #include "game.h"
@@ -12,6 +13,7 @@
 #include "pets.h"
 #include "players.h"
 #include "progress.h"
+#include "quality.h"
 #include "races.h"
 #include "skins.h"
 #include "weapons.h"
@@ -41,8 +43,8 @@
 #define GREY "#9AA4B2"
 #define BLUE "#6BC5FF"
 
-enum { HOME, GAMES_PAGE, ARENAS, PAINTGUNS, GEAR, BOSS, RACES, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Paint guns", "Dungeon shop", "Bosses", "Races", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
+enum { HOME, GAMES_PAGE, ARENAS, PAINTGUNS, DUNGEON, GEAR, BOSS, RACES, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
+static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Paint guns", "Dungeon", "Dungeon shop", "Bosses", "Races", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
 
 static void *k_go, *m_go, *m_add, *t_tmp, *m_tr_go, *m_tr, *m_parent, *m_set_parent, *m_pos, *m_set_pos, *m_forward, *m_set_rot;
 static void *m_set_lpos, *m_set_scale, *m_cam, *m_text, *m_size, *m_align, *m_wrap, *m_colour, *m_rect, *m_bounds, *m_order, *m_destroy;
@@ -422,7 +424,7 @@ static void boss_page(void)
         action(summon_frost, "Summon the <b>Frost Titan</b>");
         if (rows - 1 == row) put("<size=85%%><color=" GREY ">Break its 7 ice plates, then cut the glowing core in its nape.</color></size>\n");
         action(summon_monkey, "Summon the <b>Monkey King</b>");
-        about("He runs in from the edge of the map and slams the ground: nine giant jungle trees shoot up and stay.\nHe swings through them, throws their bananas and shakes them out. Cut the 4 golden rings on his\nwrists and ankles, then the red jewel in his crown. Be in the air when he lands or beats his chest.\nEveryone needs 1.30 for these four bosses.");
+        about("He runs in from the edge of the map and slams the ground: nine giant jungle trees shoot up and stay.\nHe swings through them, throws their bananas and shakes them out. Cut the 4 golden rings on his\nwrists and ankles, then the red jewel in his crown. Be in the air when he lands or beats his chest.\nEveryone needs 1.31 for these four bosses.");
         action(summon_roc, "Summon the <b>Storm Roc</b>");
         about("A giant bird that circles above you. It dives, shoots feathers, calls lightning\nand blows you away. Cut both wings, its tail and its crest, then the storm stone on its back.\nCut one off and it falls to the ground for a moment.");
         action(summon_wyrm, "Summon the <b>Sand Wyrm</b>");
@@ -483,15 +485,37 @@ static void gun_page(void)
     }
     put("\n<size=85%%><color=" GREY ">Right trigger shoots, right grip reloads. The host of a game can decide\nthat everyone uses the Marker.</color></size>\n");
 }
+static void start_dungeon(void) { games_start(11); }
+static void dungeon_page(void)
+{
+    static const char *const hard[3] = { "Easy", "Normal", "Nightmare" }, *const record[3] = { "dg_best_easy", "dg_best_normal", "dg_best_nightmare" };
+    int next = pr_option("set_dg_hard", 2) - 1;
+    put("<size=90%%>%s</size>\n\n", dungeon_status());
+    if (!dungeon_on()) action(start_dungeon, "<b>Start the dungeon</b> (the host, also alone)");
+    char s[90];
+    snprintf(s, sizeof s, "Difficulty<pos=50%%><color=" GOLD ">%s</color>", hard[next < 0 || next > 2 ? 1 : next]);
+    action(dungeon_next_hard, s);
+    snprintf(s, sizeof s, "My class<pos=50%%><color=" GOLD ">%s</color>", class_names[arms_class()]);
+    action(arms_next_class, s);
+    if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", class_texts[arms_class()]);
+    put("\n<b>Best room</b>  easy %d, normal %d, nightmare %d\n", pr_get(record[0]), pr_get(record[1]), pr_get(record[2]));
+    put("\n<size=85%%><color=" GREY ">30 rooms, with a dragon at the end. Every third room has a boss, and then the\nmerchant comes. Every 5 rooms it looks different: jungle, ice, lava.\nTouch a <b>chest</b> to open it: everyone finds their own things.\nWatch out for spikes, swinging axes, cracked floors and pools.\n<b>Left trigger</b>: potion, bomb or knife. <b>Hold the left grip</b> to take it, let go to throw.\nHold a potion to your mouth. Everyone needs 1.31.</color></size>\n");
+}
+
 static void gear_page(void)
 {
-    put("What you fight with in the dungeon. Start it on the Games page.\n\n");
+    put("What you fight with in the dungeon.\n\n");
     for (int i = 0; i < ARMS; i++) {
         choice();
         put("<b>%s</b><pos=50%%>", arms[i].name);
         if (arms_mine() == i) put("<color=" GREEN ">In your hand</color>\n"); else if (arms_owned(i)) put("Yours\n"); else put("<color=" GOLD ">%s coins</color>\n", num(arms[i].price));
         if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", arms[i].about);
     }
+    int m = arms_mine();                                     // the upgrade of what is in your hand
+    choice();
+    put("<b>%s</b>, for the %s<pos=70%%>", arms_ups[m].name, m ? arms[m].name : "blades");
+    if (arms_up(m)) put("<color=" GREEN ">Yours</color>\n"); else put("<color=" GOLD ">%s coins</color>\n", num(arms_ups[m].price));
+    if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s Take another weapon to see its upgrade.</color></size>\n", arms_ups[m].about);
     choice();
     put("<b>Shield</b><pos=50%%>");
     if (arms_shield() == 2) put("<color=" GREEN ">On your arm</color>\n"); else if (arms_shield()) put("Yours\n"); else put("<color=" GOLD ">%s coins</color>\n", num(SHIELD_PRICE));
@@ -500,6 +524,11 @@ static void gear_page(void)
     put("<b>Armour</b>  %d of 3<pos=50%%>", arms_armour());
     if (arms_armour() < 3) put("<color=" GOLD ">%s coins</color>\n", num(arms_armour_price())); else put("<color=" GREEN ">All of it</color>\n");
     if (rows - 1 == row) put("<size=85%%><color=" GREY ">1 more health in the dungeon for each. You start with 3.</color></size>\n");
+    for (int i = 0; i < ITEMS; i++) {
+        choice();
+        put("<b>%s</b>  %d of %d<pos=50%%><color=" GOLD ">%d for %s coins</color>\n", items[i].name, arms_items(i), items[i].most, items[i].n, num(items[i].price));
+        if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", items[i].about);
+    }
     put("\n<size=85%%><color=" GREY ">The boomerang and the thunder spears work in the dungeon too.</color></size>\n");
 }
 static void arena_page(void)
@@ -571,6 +600,9 @@ static void settings(void)
     static const char *const what[] = { "Boomerang: press", "Boomerang: hold", "Spears: press", "Spears: hold" };
     for (int i = 0; i < 4; i++) { choice(); put("%s<pos=55%%>%s\n", what[i], weapon_button(i / 2, i % 2)); }
     choice();
+    put("Graphics<pos=55%%><color=" GOLD ">%s</color>\n", quality_names[quality()]);
+    if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", quality_texts[quality()]);
+    choice();
     put(sure ? "<color=#FF7A6B>Choose this again to reset everything</color>\n" : "Reset everything\n");
     put("\nLeaderboard: %s\n", fair_ready() ? fair_status() : "your kills count");
     put("\n<color=" GREY ">Your save is in DCIM/AoQMods/DoggoLeveling.\nIt has the same format as the one of the PC mod.</color>\n");
@@ -588,6 +620,7 @@ static void draw(void)
     else if (page == GAMES_PAGE) games_page();
     else if (page == ARENAS) arena_page();
     else if (page == PAINTGUNS) gun_page();
+    else if (page == DUNGEON) dungeon_page();
     else if (page == GEAR) gear_page();
     else if (page == RACES) race_page();
     else if (page == BLADES || page == CAPES) wear_page(page == CAPES);
@@ -620,7 +653,7 @@ static void choose(void)
     }
     else if (page == PET_PAGE) pet_use(row);
     else if (page == PAINTGUNS) paint_gun_use(row);
-    else if (page == GEAR) { if (row < ARMS) arms_use(row); else if (row == ARMS) arms_use_shield(); else arms_buy_armour(); }
+    else if (page == GEAR) { if (row < ARMS) arms_use(row); else if (row == ARMS) arms_buy_up(arms_mine()); else if (row == ARMS + 1) arms_use_shield(); else if (row == ARMS + 2) arms_buy_armour(); else arms_buy_item(row - ARMS - 3); }
     else if (page == HANDLES || page == GRIPS) skin_use(skin_at(page == GRIPS, row));
     else if (page == BLADES || page == CAPES) { int k = row; for (int i = 0; i < wear_count; i++) if (wears[i].cape == (page == CAPES) && !k--) { wear_use(i); break; } }
     else if (page == FIGHT_PERKS) { if (row < FIGHT) pr_buy(row); else pr_remove_perks(); }
@@ -631,6 +664,7 @@ static void choose(void)
         else pr_set_fight(!pr_fight_on());
     }
     else if (page == SETTINGS && row < 6) weapon_next_button((row - 2) / 2, (row - 2) % 2);
+    else if (page == SETTINGS && row == 6) quality_set((quality() + 1) % QUALITIES);
     else if (page == SETTINGS) { if (was) pr_reset(); else sure = 1; }
 }
 

@@ -13,9 +13,12 @@ void dungeon_attack(int id, int kind, V3 from, V3 to);
 #define MON 16
 int  dungeon_fight(void);                                    // I am in the dungeon
 int  dungeon_health(int *most);
+int  dungeon_hard(void);                                     // 0 easy, 1 normal, 2 nightmare
+void dungeon_next_hard(void);                                // the host picks the next one
+void dungeon_ask(int what);                                  // from the shop: 1 a heart for the team, 2 the bell
 void dungeon_heal(int much);
 int  dungeon_monster(int i, V3 *feet, float *tall, float *wide);       // 0 = there is none with this number, 0 to MON - 1
-void dungeon_cut(int i, int amount, int effect);             // effect: 1 slower, 2 stunned
+void dungeon_cut(int i, int amount, int effect);             // effect: 1 slower, 2 stunned, 4 burning, 8 poisoned
 void dungeon_thrown(V3 at, float reach, int amount, int effect);
 int  dungeon_touches(V3 p);
 void dungeon_cleared(int room, int boss);
@@ -23,4 +26,5 @@ int  dungeon_message(int from, int host, void **d, int n);
 // from arena.c: the round things in this room that monsters walk around. x, z and how wide, three numbers each
 int  arena_obstacles(const float **xzr);
 // from progress.c
-void pr_dungeon(int room, int boss);
+void pr_dungeon(int room, int boss, int hard);
+void dungeon_again(void);                                    // other graphics: it is built again

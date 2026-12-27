@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.30.0 - test version
+# DoggoLeveling for Quest (standalone) 1.31.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -14,13 +14,31 @@ For Attack on Quest 0.5.0 on the headset itself:
 - Races with your own checkpoints
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.30.0 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.31.0 can play together
 if they are in the same room.
 
-Not the same as on PC: no flames and sparks around the blades, no titan rain, no graphics levels, and the game's own spawner goes on during waves.
+Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.30.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.31.0, test version)
+
+## New in 1.31
+**The dungeon has an end now:** 30 rooms, and in the last one waits a **Dragon** that breathes fire, lets fire fall down and flies at you. Beating it pays 5,000 coins extra.
+- **Difficulty:** Easy, Normal or Nightmare, picked by the host. Nightmare pays almost twice as much. Your best room is kept for each one.
+- **Looks:** every 5 rooms it changes: the old dungeon, the jungle, the ice caves, the lava halls.
+- **Treasure chests:** touch one to open it. Everyone finds their own things: coins, potions, bombs, knives, or strength (25% more damage until the dungeon is over).
+- **Traps:** spikes, swinging axes, floors that crack and fall, and pools of poison, ice water or lava.
+- **The merchant** comes after every boss. Hold your hand at something and pull the trigger. Ring the bell to go on.
+- **Classes:** Knight, Archer, Mage or Healer. Free, and you can change any time.
+- **An upgrade for each weapon,** 2,500 to 6,000 coins: poisoned blades, a burning sword, an earthquake hammer, triple arrows, big fire, deep freeze, a thunderstorm, holy light.
+- **Potions, bombs and throwing knives:** with your other hand, trigger = the next one, hold the grip to take it, let go to throw. Hold a potion to your mouth.
+
+**Weak spots break off.** The Monkey King's golden rings shatter when you cut them, and the Storm Roc loses its bright feathers. If they grow back, you see that too.
+
+**Graphics levels** (menu: *Settings*, *Graphics*): Worse, Bad, Fair, Good, Very good and The best. Good is how it always looked. Lower is smoother.
+Very good and The best add fur, scales, leaves and more dust, and are meant for Quest 3. On Quest the game has no switches for shadows and distance, so those stay the same.
+
+The dungeon has its own page in the menu now. Every player needs 1.31 for the dungeon and the bosses.
 
 ## New in 1.30
 **The dungeon was rebuilt.**
@@ -47,8 +65,6 @@ Not the same as on PC: no flames and sparks around the blades, no titan rain, no
 **Bosses use the map.** The Monkey King tears out houses and trees and throws them, walks right through houses, and swings through the map's own trees.
 The Storm Roc lands on the highest roof, the Sand Wyrm bursts up through a house, the Widow Queen shoots webs from a roof, and the slams of the Frost and Mountain Titan
 break houses. Everything comes back after a while. The boomerang now bends towards the weak spots of these bosses.
-
-Every player needs 1.30 for the dungeon and the bosses. The graphics levels of the PC version are not in the Quest version.
 
 ## New in 1.29: the coins redone
 What you earn now fits what things cost.

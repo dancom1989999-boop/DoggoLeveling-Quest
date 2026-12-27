@@ -13,54 +13,62 @@
 #include "net.h"
 #include "players.h"
 #include "progress.h"
+#include "rooms.h"
 #include "sfx.h"
 #include "vec.h"
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
 
-enum { GOBLIN, SKELETON, CHIEF, KNIGHT, SLIME, MAGE, KING, SLIMELET, TYPES };
-enum { SLOWED = 1, STUNNED = 2 };
+enum { GOBLIN, SKELETON, CHIEF, KNIGHT, SLIME, MAGE, KING, SLIMELET, DRAGON, TYPES };
+enum { SLOWED = 1, STUNNED = 2, BURNING = 4, POISONED = 8, QUIETLY = 16 };
 #define EACH 8                                               // numbers for each monster in the message: id, type, x, z, yaw, health, most health, slowed or stunned
-static const int model_of[TYPES] = { M_GOBLIN, M_SKELETON, M_CHIEF, M_KNIGHT, M_SLIME, M_MAGE, M_SLIME, M_SLIME };
-static const float size_of[TYPES] = { 1, 1, 2.8f, 2.4f, 1.3f, 1, 4.2f, .7f }, tall_of[TYPES] = { 1.15f, 1.8f, 3.2f, 4.3f, 1, 2, 3.2f, .6f }, wide_of[TYPES] = { .45f, .5f, 1.2f, 1.2f, .6f, .5f, 2, .35f };
-static const int health_of[TYPES] = { 260, 380, 4500, 5500, 340, 420, 5000, 120 };
-static const char *const name_of[TYPES] = { "goblin", "skeleton", "Goblin Chief", "Bone Knight", "slime", "mage", "Slime King", "small slime" };
+static const int model_of[TYPES] = { M_GOBLIN, M_SKELETON, M_CHIEF, M_KNIGHT, M_SLIME, M_MAGE, M_SLIME, M_SLIME, M_DRAGON };
+static const float size_of[TYPES] = { 1, 1, 2.8f, 2.4f, 1.3f, 1, 4.2f, .7f, 2.5f }, tall_of[TYPES] = { 1.15f, 1.8f, 3.2f, 4.3f, 1, 2, 3.2f, .6f, 5 }, wide_of[TYPES] = { .45f, .5f, 1.2f, 1.2f, .6f, .5f, 2, .35f, 2 };
+static const int health_of[TYPES] = { 260, 380, 4500, 5500, 340, 420, 5000, 120, 9000 };
+static const char *const name_of[TYPES] = { "goblin", "skeleton", "Goblin Chief", "Bone Knight", "slime", "mage", "Slime King", "small slime", "Dragon" };
 static const float gates[5][2] = { { -12, 22 }, { 0, 22 }, { 12, 22 }, { -22, 6 }, { 22, 6 } };
 
 // What the host knows.
-typedef struct { int id, type, hp, max, state, quarters; float x, z, yaw, gx, gz, run; double next, until, slow, stun, struck, blink; } Mon;       // state: 0 walks, 1 stands and strikes, 2 charges or jumps
+typedef struct { int id, type, hp, max, state, quarters; float x, z, yaw, gx, gz, run; double next, until, slow, stun, struck, blink, burn, poison, dot; } Mon;       // state: 0 walks, 1 stands and strikes, 2 charges or jumps
 static Mon mon[MON];
 static int on, room, hearts, most_hearts, to_spawn, phase, next_id = 1, crowd = 1;
+static int hard = 1, shop_after, bells[24], bell_n;
+static const char *const hard_names[3] = { "Easy", "Normal", "Nightmare" };
 static double next_spawn, next_send, next_full, next_room, heard, next_shot_at;
 // What everyone sees.
-typedef struct { int id, type, kind, flags, left, max; float x, z, yaw, sx, sz, syaw, hp; double seen, strike, dead, flash, told; uint32_t go, part[6]; } View;
+typedef struct { int id, type, kind, flags, left, max; float x, z, yaw, sx, sz, syaw, hp; double seen, strike, dead, flash, told; uint32_t go, part[7]; } View;
 static View view[MON];
-static int seen_room, seen_hearts, seen_left, seen_phase = 2, my_health;
+static int seen_room, seen_hearts, seen_left, seen_phase = 2, seen_hard = 1, my_health;
+static double next_regen;
 static double my_safe, next_flush;
 static struct { int id, amount, effect; } pending[MON];
-static const char limbs[] = "bhlr12";
+static const char limbs[] = "bhlr12t";
 
 int dungeon_on(void) { return on; }
 int dungeon_room(void) { return on ? room : seen_room; }
 int dungeon_fight(void) { return arena_kind() == A_DUNGEON && inside(); }
-int dungeon_health(int *most) { if (most) *most = 3 + arms_armour(); return my_health; }
+int dungeon_health(int *most) { if (most) *most = 3 + arms_armour() + (arms_class() == C_KNIGHT); return my_health; }
+int dungeon_hard(void) { return on ? hard : seen_phase == 2 ? pr_option("set_dg_hard", 2) - 1 : seen_hard; }
+void dungeon_next_hard(void) { int h = pr_option("set_dg_hard", 2) % 3; pr_put("set_dg_hard", h + 1); note("The next dungeon you host: %s", hard_names[h]); }
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
 static V3 world_of(float x, float y, float z) { return vadd(arena_place(), (V3){ x, y, z }); }
 static int is_boss_room(int n) { return n % 3 == 0; }
-static int is_boss(int type) { return type == CHIEF || type == KNIGHT || type == KING; }
-static int boss_of(int n) { static const int who[3] = { CHIEF, KNIGHT, KING }; return who[(n / 3 - 1) % 3]; }
+static int is_boss(int type) { return type == CHIEF || type == KNIGHT || type == KING || type == DRAGON; }
+static int boss_of(int n) { static const int who[3] = { CHIEF, KNIGHT, KING }; return n == LAST_ROOM ? DRAGON : who[(n / 3 - 1) % 3]; }
 
 const char *dungeon_status(void)
 {
-    static char s[170];
+    static char s[200];
     if (seen_phase == 2 && !on) return "The dungeon is closed. Start it on the Games page: pick Dungeon.";
     int most, h = dungeon_health(&most);
-    snprintf(s, sizeof s, "Room %d%s. %d monster%s left. The team has %d heart%s. Your health: %d of %d", dungeon_room(), is_boss_room(dungeon_room()) ? " (mini boss)" : "", seen_left, seen_left == 1 ? "" : "s", seen_hearts, seen_hearts == 1 ? "" : "s", h, most);
+    if (seen_phase == 3) { snprintf(s, sizeof s, "The shop. Room %d comes next. The team has %d heart%s", dungeon_room() + 1, seen_hearts, seen_hearts == 1 ? "" : "s"); return s; }
+    snprintf(s, sizeof s, "%s. Room %d%s. %d monster%s left. The team has %d heart%s. Your health: %d of %d", hard_names[dungeon_hard()], dungeon_room(), is_boss_room(dungeon_room()) ? " (mini boss)" : "", seen_left, seen_left == 1 ? "" : "s", seen_hearts, seen_hearts == 1 ? "" : "s", h, most);
     return s;
 }
 
-static void gone(View *v) { hazards_stop(v->id); for (int i = 0; i < 6; i++) { il2_drop(v->part[i]); v->part[i] = 0; } drop(&v->go); v->id = 0; }
+static void gone(View *v) { hazards_stop(v->id); for (int i = 0; i < 7; i++) { il2_drop(v->part[i]); v->part[i] = 0; } drop(&v->go); v->id = 0; }
+void dungeon_again(void) { for (int i = 0; i < MON; i++) if (view[i].id) { for (int k = 0; k < 7; k++) { il2_drop(view[i].part[k]); view[i].part[k] = 0; } drop(&view[i].go); } arms_clear(); }
 void dungeon_clear(void) { for (int i = 0; i < MON; i++) if (view[i].id) gone(&view[i]); memset(pending, 0, sizeof pending); seen_phase = 2; arms_clear(); }
 
 // ---- the list of monsters, from the host ----
@@ -94,13 +102,13 @@ static void send(int sure)
         Mon *m = &mon[i];
         if (!m->id) continue;
         left++;
-        f[n++] = m->id; f[n++] = m->type; f[n++] = m->x; f[n++] = m->z; f[n++] = m->yaw; f[n++] = m->hp; f[n++] = m->max; f[n++] = (now < m->slow ? SLOWED : 0) | (now < m->stun ? STUNNED : 0);
+        f[n++] = m->id; f[n++] = m->type; f[n++] = m->x; f[n++] = m->z; f[n++] = m->yaw; f[n++] = m->hp; f[n++] = m->max; f[n++] = (now < m->slow ? SLOWED : 0) | (now < m->stun ? STUNNED : 0) | (now < m->burn ? BURNING : 0) | (now < m->poison ? POISONED : 0);
     }
     next_send = now + .15;
     if (now > next_full) { next_full = now + 2; sure = 1; }
-    seen_room = room; seen_hearts = hearts; seen_left = left; seen_phase = phase;
+    seen_room = room; seen_hearts = hearts; seen_left = left; seen_phase = phase; seen_hard = hard;
     heard = now;
-    net_msg(sure, 0, "dun", "iiiiF", room, hearts, left, phase, f, n);
+    net_msg(sure, 0, "dun", "iiiiF", room, hearts, left, phase + 10 * hard, f, n);
     take(f, n);
 }
 
@@ -110,10 +118,11 @@ static Mon *spawn(int type, float x, float z)
         Mon *m = &mon[i];
         if (m->id) continue;
         float tier = is_boss(type) ? (1 + .6f * (crowd - 1)) * (1 + .08f * (room - 3)) : 1 + .08f * (room - 1);
+        static const float more[3] = { .7f, 1, 1.6f };
         memset(m, 0, sizeof *m);
         m->id = next_id++;
         m->type = type;
-        m->max = m->hp = (int)(health_of[type] * fminf(tier, is_boss(type) ? 8 : 2.6f));
+        m->max = m->hp = (int)(health_of[type] * fminf(tier, is_boss(type) ? 8 : 2.6f) * more[hard]);
         m->x = x; m->z = z; m->yaw = 180;
         m->next = now_s() + 1.5 + rnd(0, .6f);
         return m;
@@ -127,25 +136,58 @@ static void start_room(int n)
     phase = 0;
     memset(mon, 0, sizeof mon);
     room_put("dgRoom", net_int(room), 0, 0);
+    if (inside()) arena_send_to(arena_spot(0, my_actor % 10));       // a new room: back to the door
     int boss = is_boss_room(n);
     to_spawn = boss ? 1 + crowd + n / 6 : 4 + n + 2 * (crowd - 1);
     if (to_spawn > 22) to_spawn = 22;
     next_spawn = now_s() + 4;
     if (boss) spawn(boss_of(n), 0, 14);
     char s[120];
-    if (boss) snprintf(s, sizeof s, "Room %d: the %s is waiting for you!", n, name_of[boss_of(n)]); else snprintf(s, sizeof s, "Room %d. They are coming!", n);
+    if (boss) snprintf(s, sizeof s, "Room %d: the %s is waiting for you!", n, name_of[boss_of(n)]); else if (n % 5 == 1 && n > 1) snprintf(s, sizeof s, "Room %d. Welcome to %s!", n, rooms_name(n)); else snprintf(s, sizeof s, "Room %d. They are coming!", n);
     frost_announce(s);
     send(1);
 }
 
+/// The merchant comes: everyone can buy something, and rings the bell when ready.
+static void start_shop(void)
+{
+    phase = 3;
+    bell_n = 0;
+    next_room = now_s() + 45;
+    room_put("dgRoom", net_int(SHOP_ROOM + room), 0, 0);
+    if (inside()) arena_send_to(arena_spot(0, my_actor % 10));
+    frost_announce("The merchant is here! Hold your hand at something and pull the trigger. Ring the bell when you are ready");
+    send(1);
+}
+
+static void hears(int who, int what)
+{
+    if (!on || phase != 3) return;
+    char s[120];
+    if (what == 1) { hearts++; snprintf(s, sizeof s, "%s bought a heart for the team! %d hearts", person_name(who), hearts); frost_announce(s); send(1); }
+    if (what != 2) return;
+    int in = 0;
+    for (int i = 0; i < bell_n; i++) if (bells[i] == who) return;
+    if (bell_n < 24) bells[bell_n++] = who;
+    for (int i = 0; i < people_n; i++) in += people[i].seen && in_arena(people[i].head) && (people[i].mine || people[i].has_mod);
+    if (bell_n >= in) { next_room = now_s() + 1; return; }
+    snprintf(s, sizeof s, "%s is ready (%d of %d)", person_name(who), bell_n, in);
+    frost_announce(s);
+}
+void dungeon_ask(int what) { if (am_host) hears(my_actor, what); else net_msg(1, 0, "dunbuy", "i", what); }
+
 void dungeon_begin(int players)
 {
     on = 1;
+    hard = pr_option("set_dg_hard", 2) - 1;
+    if (hard < 0 || hard > 2) hard = 1;
     crowd = players < 1 ? 1 : players;
     hearts = 2 + crowd > 8 ? 8 : 2 + crowd;
+    hearts += hard == 0 ? 2 : hard == 2 && hearts > 1 ? -1 : 0;
     most_hearts = hearts + 2;
     next_id = 1;
     my_health = 0;
+    arms_new_game();
     start_room(1);
 }
 
@@ -182,6 +224,7 @@ static void damage(int id, int amount, int effect)
         m->hp = amount >= m->hp ? 0 : m->hp - (amount > 1 ? amount : 1);
         if (m->hp <= 0) {
             stop(m);                                         // what it was about to do does not happen any more
+            if (is_boss(m->type)) for (int k = 0; k < MON; k++) if (m->type == DRAGON && &mon[k] != m) mon[k].id = 0;
             Mon was = *m;
             m->id = 0;
             if (boss) { char s[80]; snprintf(s, sizeof s, "The %s is beaten!", name_of[was.type]); frost_announce(s); }
@@ -189,6 +232,8 @@ static void damage(int id, int amount, int effect)
             send(1);
             return;
         }
+        if (effect & BURNING) m->burn = now + 3;
+        if (effect & POISONED) m->poison = now + 5;
         if (effect & SLOWED) m->slow = now + (boss ? 1.5 : 3);
         if (boss) {                                          // every quarter of its health it needs a moment
             int q = 3 - (int)((long long)m->hp * 4 / m->max);
@@ -201,9 +246,10 @@ static void damage(int id, int amount, int effect)
                 char s[80];
                 snprintf(s, sizeof s, "The %s is dizzy! Now!", name_of[m->type]);
                 frost_announce(s);
+                if (m->type == DRAGON) for (int k = -1; k <= 1; k += 2) spawn(GOBLIN, k * 12, 20);
                 if (m->type == KING) for (int k = -1; k <= 1; k += 2) spawn(SLIMELET, m->x + k * 2.6f, m->z);
             }
-        } else {                                             // a hit breaks off what a small one is doing
+        } else if (!(effect & QUIETLY)) {                    // a hit breaks off what a small one is doing
             if (m->state || now - m->struck < 1.2) stop(m);
             m->state = 1;
             m->until = now + .4;
@@ -229,7 +275,14 @@ int dungeon_tick_host(float dt)
     if (!n) return 1;                                        // nobody is in yet
     int alive = 0, busy = 0;
     for (int i = 0; i < MON; i++) if (mon[i].id) { alive++; busy += !is_boss(mon[i].type) && mon[i].state && now - mon[i].struck < 1; }
-    if (phase == 1) { if (now > next_room) start_room(room + 1); return 1; }
+    if (phase == 1 && room >= LAST_ROOM) return now < next_room;                             // the dragon is beaten: that was it
+    if (phase) { if (now > next_room) { if (phase == 1 && shop_after) start_shop(); else start_room(room + 1); } else if (now > next_send) send(0); return 1; }
+    for (int i = 0; i < MON; i++) {                          // fire and poison go on by themselves
+        Mon *m = &mon[i];
+        if (!m->id || now < m->dot || (now >= m->burn && now >= m->poison)) continue;
+        m->dot = now + .5;
+        damage(m->id, (now < m->burn ? 45 : 0) + (now < m->poison ? 30 : 0), QUIETLY);
+    }
     int most = 4 + crowd;
     if (is_boss_room(room)) most = 3 + crowd;
     if (most > 10) most = 10;
@@ -243,10 +296,14 @@ int dungeon_tick_host(float dt)
     if (!to_spawn && !alive) {
         int boss = is_boss_room(room);
         phase = 1;
-        next_room = now + 7;
+        shop_after = boss && room < LAST_ROOM;
+        int tier = boss ? 2 : room == 2 || rand() % 100 < 45 ? room >= 7 && rand() % 2 : -1;
+        next_room = now + (tier >= 0 ? 13 : 7);
         if (boss && hearts < most_hearts) hearts++;
         char s[120];
-        snprintf(s, sizeof s, boss ? "Room %d cleared! A heart back. The next door opens..." : "Room %d cleared! The next door opens...", room);
+        if (tier >= 0) { V3 c = rooms_spot(); net_msg(1, 0, "dunchest", "iv", tier, c); rooms_chest(tier, c); }
+        snprintf(s, sizeof s, boss ? "Room %d cleared! A heart back, and a treasure" : tier >= 0 ? "Room %d cleared! There is a treasure chest. Touch it" : "Room %d cleared! The next door opens...", room);
+        if (room >= LAST_ROOM) snprintf(s, sizeof s, "The dragon is dead! You beat the whole dungeon on %s!", hard_names[hard]);
         frost_announce(s);
         net_msg(1, 0, "dunclear", "ib", room, boss);
         dungeon_cleared(room, boss);
@@ -306,12 +363,23 @@ int dungeon_tick_host(float dt)
                 if (d < 5) { m->next = now + 3; m->state = 1; m->until = now + 1.5; attack(m, 4, me, you); }
                 else { m->next = now + 3.8; m->state = 1; m->until = now + .7; attack(m, 5, vup(me, 3), face); }
                 break;
+            case DRAGON:
+                speed = 2.8f;
+                if (!ready) break;
+                if (d < 5.5f) { m->next = now + 2.8; m->state = 1; m->until = now + 1.5; attack(m, 12, me, you); break; }        // its tail
+                switch (m->blink = (int)m->blink % 3 + 1, (int)m->blink) {
+                case 1: m->next = now + 4; m->state = 1; m->until = now + 2.2; attack(m, 10, me, (V3){ m->x + wx * 17, 0, m->z + wz * 17 }); break;       // fire breath
+                case 2: m->next = now + 3.8; m->state = 1; m->until = now + 1.8; attack(m, 11, me, you); break;                                         // fire falls down
+                default: { float far = fminf(d, 14); m->next = now + 4; m->state = 2; m->run = far / 1.4f; m->until = now + 1.4; m->gx = wx; m->gz = wz; attack(m, 13, me, (V3){ m->x + wx * far, 0, m->z + wz * far }); }
+                }
+                break;
             default:                                         // the Slime King
                 speed = 2.2f;
                 if (!ready) break;
                 { float far = fminf(d, 12); m->next = now + 3.4; m->state = 2; m->run = far / 1.1f; m->until = now + 1.1; m->gx = wx; m->gz = wz; attack(m, 8, me, (V3){ m->x + wx * far, 0, m->z + wz * far }); }
             }
         }
+        speed *= hard == 0 ? .88f : hard == 2 ? 1.12f : 1;
         if (now < m->slow) speed *= .5f;
         m->x += wx * speed * dt;
         m->z += wz * speed * dt;
@@ -371,7 +439,7 @@ void dungeon_cleared(int n, int boss)
     if (!inside()) return;
     sfx_me("flagwin", .7f);
     dungeon_health(&my_health);
-    pr_dungeon(n, boss);
+    pr_dungeon(n, boss, dungeon_hard());
 }
 
 /// What a monster does now: everyone sees it and can still get out of the way.
@@ -394,6 +462,14 @@ void dungeon_attack(int id, int kind, V3 from, V3 to)
     else if (kind == 7) { hazard(H_ZONE, M_SPELLBLAST, b, b, now, now + 1.25, now + 1.6, 2, 3.4f, (V3){ 1.6f, 1, 1.6f }, M_SPELLMARK, 2); sfx("charge", a, .7f, 8, 1.6f); }
     else if (kind == 8) { hazard(H_ZONE, 0, b, b, now, now + 1.1, now + 1.3, 4.4f, 3, one, M_GMARK, 3); sfx("launch", a, 1, 14, .7f); }
     else if (kind == 9) for (int i = 0; i < 6; i++) { beast_bit(M_SPELLMARK, vup(i % 2 ? a : b, .3f + i * .25f), (V3){ 0, .6f, 0 }, .7f, .9f, .2f, 0); if (!i) sfx("throw", b, .8f, 8, .6f); }
+    else if (kind == 10) {                                   // the dragon breathes fire: a line of flames, one after the other
+        for (int i = 1; i <= 7; i++) { V3 p = vlerp(a, b, i / 7.f); hazard(H_ZONE, M_FIREBLAST, p, p, now, now + .8 + i * .07, now + 1.9, 1.7f, 3, (V3){ 1.7f, 1.5f, 1.7f }, M_BMARK, 2); }
+        sfx("roar", a, 1, 18, 1.3f);
+    } else if (kind == 11) {                                 // fire falls on you and around you
+        for (int i = 0; i < 6; i++) { float w = i * 1.257f, f = i ? 4.6f : 0; V3 p = vadd(b, (V3){ sinf(w) * f, 0, cosf(w) * f }); hazard(H_SHOT, M_FIREBALL, vup(p, 10), p, now + .7 + i * .12, now + 1.3 + i * .12, 0, 1.9f, 0, (V3){ 3, 3, 3 }, M_BMARK, 2); }
+        sfx("roar", a, 1, 18, 1.7f);
+    } else if (kind == 12) { hazard(H_ZONE, 0, a, a, now, now + .9, now + 1.15, 6.4f, 2.6f, one, M_BMARK, 3); sfx("growl", a, 1, 18, .8f); }
+    else if (kind == 13) { hazard(H_ZONE, M_FIREBLAST, b, b, now, now + 1.4, now + 1.7, 5, 4, (V3){ 3, 1, 3 }, M_BMARK, 3); sfx("launch", a, 1, 18, .6f); }
     hazard_owner = 0;
 }
 
@@ -417,6 +493,7 @@ void dungeon_cut(int i, int amount, int effect)
     float tall, wide;
     if (!dungeon_monster(i, &p, &tall, &wide) || amount < 1) return;
     View *v = &view[i];
+    amount = arms_boost(amount);
     v->flash = v->told = now_s();
     v->left = amount >= v->left ? 0 : v->left - amount;
     if (!is_boss(v->type)) hazards_stop(v->id);
@@ -481,6 +558,8 @@ void dungeon_tick(float dt)
     if (arena_kind() != A_DUNGEON || (!am_host && now - heard > 8)) { for (int i = 0; i < MON; i++) if (view[i].id) gone(&view[i]); if (arena_kind() != A_DUNGEON) { seen_phase = 2; my_health = 0; arms_clear(); return; } }
     if (my_health <= 0) dungeon_health(&my_health);
     flush();
+    rooms_tick(dt, seen_phase, dungeon_hard());
+    if (arms_class() == C_HEALER && dungeon_fight()) { int most; if (dungeon_health(&most) >= most || now < next_regen - 26) next_regen = now + 25; else if (now > next_regen) { next_regen = now + 25; dungeon_heal(1); } }
     for (int i = 0; i < MON; i++) {
         View *v = &view[i];
         if (!v->id) continue;
@@ -504,7 +583,7 @@ void dungeon_tick(float dt)
             if (!go) continue;
             il2_drop(v->go);
             v->go = il2_hold(go);
-            for (int k = 0; k < 6; k++) { void *o = thing("part", go_transform(go), pivot_of(model, limbs[k]), mesh_of(model, limbs[k]), mat); il2_drop(v->part[k]); v->part[k] = o ? il2_hold(o) : 0; }
+            for (int k = 0; k < 7; k++) { if (k == 6 && v->type != DRAGON) break; void *o = thing("part", go_transform(go), pivot_of(model, limbs[k]), mesh_of(model, limbs[k]), mat); il2_drop(v->part[k]); v->part[k] = o ? il2_hold(o) : 0; }
         }
         int stunned = v->flags & STUNNED, slimy = v->type == SLIME || v->type == SLIMELET || v->type == KING;
         float before_x = v->sx, before_z = v->sz, k = 1 - expf(-12 * dt), clock = (float)fmod(now, 1000);
@@ -519,6 +598,7 @@ void dungeon_tick(float dt)
             up = hop * (v->type == KING ? 4 : 1.3f) + fabsf(sinf(clock * 5 + v->id)) * .12f * clamp01(speed);
             scale = (V3){ size * (1 + wob - hop * .12f), size * (1 - wob + hop * .2f), size * (1 + wob - hop * .12f) };
         }
+        if (v->type == DRAGON && v->kind == 13 && since < 1.4f) up = sinf(since / 1.4f * PI) * 3.5f;        // it flies
         if (now - v->flash < .12) scale = vmul(scale, 1.12f);       // it was hit
         p = world_of(v->sx, up, v->sz);
         game_scale(go_transform(go), scale);
@@ -526,9 +606,20 @@ void dungeon_tick(float dt)
         void *tr;
         if ((tr = part_of(v, '1'))) tr_turn(tr, qturn(swing, 0, 0));
         if ((tr = part_of(v, '2'))) tr_turn(tr, qturn(-swing, 0, 0));
-        if ((tr = part_of(v, 'l'))) tr_turn(tr, qturn(swing * .8f, 0, 0));
-        if ((tr = part_of(v, 'r'))) tr_turn(tr, qturn(since < .8f ? arm : -swing * .8f, 0, 0));
+        if (v->type == DRAGON) {                             // its wings beat, its tail sweeps, and its neck goes back before the fire
+            int flies = v->kind == 13 && since < 1.4f, breath = (v->kind == 10 || v->kind == 11) && since < 2;
+            float beat = flies ? 42 * sinf(clock * 16) : 9 * sinf(clock * 2.2f) + 6, neck = breath ? since < .7f ? -28 * smooth(since / .7f) : -28 + 46 * smooth((since - .7f) / .2f) : 4 * sinf(clock * 1.7f);
+            if ((tr = part_of(v, 'l'))) tr_turn(tr, qturn(0, 0, -beat));
+            if ((tr = part_of(v, 'r'))) tr_turn(tr, qturn(0, 0, beat));
+            if ((tr = part_of(v, 'h'))) tr_turn(tr, qturn(neck, breath ? 0 : 10 * sinf(clock * .9f), 0));
+            if ((tr = part_of(v, 't'))) tr_turn(tr, qturn(0, v->kind == 12 && since < 1.2f ? 360 * smooth((since - .7f) / .45f) : 16 * sinf(clock * 1.4f), 0));
+            if (breath && since > .7f && rand() % 3 == 0) beast_bit(M_FIREBALL, vadd(vup(p, 4.6f), vmul(qrot(qturn(0, v->syaw, 0), (V3){ 0, 0, 1 }), 4)), vadd(vmul(qrot(qturn(0, v->syaw, 0), (V3){ 0, -.35f, 1 }), 13), rball()), .7f, 1, 2, 0);
+            if (v->hp < v->max / 2 && rand() % 14 == 0) beast_bit(M_BSPARK, vadd(vup(p, 3), vmul(rball(), 2)), (V3){ 0, 2, 0 }, .9f, .3f, .02f, 0);
+        } else if ((tr = part_of(v, 'l'))) tr_turn(tr, qturn(swing * .8f, 0, 0));
+        if (v->type != DRAGON && (tr = part_of(v, 'r'))) tr_turn(tr, qturn(since < .8f ? arm : -swing * .8f, 0, 0));
         if (stunned && rand() % 12 == 0) beast_bit(M_BSPARK, vup(p, tall_of[v->type] + .2f), rball(), .5f, .2f, .02f, 0);
+        if (v->flags & BURNING && rand() % 5 == 0) beast_bit(M_BURST, vup(p, rnd(.1f, tall_of[v->type])), (V3){ 0, 1.6f, 0 }, .45f, .3f * wide_of[v->type] + .1f, -.1f, 0);
+        if (v->flags & POISONED && rand() % 9 == 0) beast_bit(M_BGOO, vup(p, rnd(.1f, tall_of[v->type])), (V3){ 0, .8f, 0 }, .6f, .14f, .02f, 0);
         if (v->flags & SLOWED && rand() % 10 == 0) beast_bit(M_BFLUFF, vup(p, rnd(0, tall_of[v->type])), (V3){ 0, -.5f, 0 }, .6f, .2f, .02f, 0);
     }
     arms_tick(dt);
@@ -539,13 +630,14 @@ int dungeon_message(int from, int host, void **d, int n)
     if (arms_message(from, d, n)) return 1;
     if (il2_text_is(d[0], "dun")) {
         if (!host || am_host || n < 6 || !il2_is(d[1], "Int32") || !il2_is(d[2], "Int32") || !il2_is(d[3], "Int32") || !il2_is(d[4], "Int32") || !il2_is(d[5], "Single[]")) return 1;
-        int c = il2_count(d[5]), was = seen_room, before = seen_phase;
+        int c = il2_count(d[5]), was = seen_room, before = seen_phase, p = UNBOX(d[4], int32_t);
         if (c % EACH || c > MON * EACH) return 1;
-        seen_room = UNBOX(d[1], int32_t); seen_hearts = UNBOX(d[2], int32_t); seen_left = UNBOX(d[3], int32_t); seen_phase = UNBOX(d[4], int32_t);
+        seen_room = UNBOX(d[1], int32_t); seen_hearts = UNBOX(d[2], int32_t); seen_left = UNBOX(d[3], int32_t); if (p < 0 || p > 29) return 1;
+        seen_phase = p % 10; seen_hard = p / 10;
         heard = now_s();
         take((const float *)il2_items(d[5]), c);
-        if (seen_room == 1 && before == 2) my_health = 0;    // a new game: full health
-        if (seen_room != was && was && dungeon_fight()) arena_send_to(arena_spot(0, my_actor % 10));    // a new room: back to the door
+        if (seen_room == 1 && before == 2 && was != 1) { my_health = 0; arms_new_game(); }    // a new game: full health
+        if (((seen_room != was && was) || (seen_phase == 3 && before != 3)) && dungeon_fight()) arena_send_to(arena_spot(0, my_actor % 10));    // a new room: back to the door
         return 1;
     }
     if (il2_text_is(d[0], "dunatk")) {
@@ -563,6 +655,8 @@ int dungeon_message(int from, int host, void **d, int n)
     }
     if (il2_text_is(d[0], "dunhurt")) { if (am_host && net_allowed(from, NET_KO, 2)) lose_heart(from); return 1; }
     if (il2_text_is(d[0], "dunclear")) { if (host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Boolean") && net_allowed(from, NET_WIN, 5)) dungeon_cleared(UNBOX(d[1], int32_t), UNBOX(d[2], unsigned char) != 0); return 1; }
-    if (il2_text_is(d[0], "dunover")) { if (host) seen_phase = 2; return 1; }
+    if (il2_text_is(d[0], "dunchest")) { if (host && !am_host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Vector3") && vlen(UNBOX(d[2], V3)) < 40 && net_allowed(from, NET_GO, 4)) rooms_chest(UNBOX(d[1], int32_t), UNBOX(d[2], V3)); return 1; }
+    if (il2_text_is(d[0], "dunbuy")) { if (am_host && n > 1 && il2_is(d[1], "Int32") && net_allowed(from, NET_GO, .5)) hears(from, UNBOX(d[1], int32_t)); return 1; }
+    if (il2_text_is(d[0], "dunover")) { if (host) seen_phase = 2, seen_room = 0; return 1; }
     return 0;
 }

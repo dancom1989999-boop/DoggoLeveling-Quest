@@ -14,6 +14,7 @@
 #include "il2.h"
 #include "menu.h"
 #include "models.h"
+#include "quality.h"
 #include "mountain.h"
 #include "net.h"
 #include "pets.h"
@@ -273,6 +274,7 @@ static void on_frame(void *self, void *m)
     double now = now_s();
     float dt = last > 0 && now - last < .1 ? (float)(now - last) : .0139f;
     last = now;
+    if (frames == 200) quality_level();
     config_tick();
     menu_tick();
     popup_tick();
@@ -359,6 +361,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     weapons_init();
     net_init();
     models_init();
+    quality_init();
     players_init();
     skins_init();
     world_init();

@@ -5,6 +5,7 @@
 #include "ruins.h"
 #include "frost.h"
 #include "game.h"
+#include "quality.h"
 #include "games.h"
 #include "models.h"
 #include "net.h"
@@ -40,10 +41,10 @@ typedef struct {
 static const Beast kinds[BEASTS] = {
     { "Monkey King", "monkey", "The Monkey King is coming! Cut the golden rings on his wrists and ankles", "golden rings left: wrists and ankles", "Ring hit!",
       "His crown is open! Cut the red jewel on top of his head", "The Monkey King is furious! Two rings grew back", "The Monkey King got you",
-      M_MONKEY, M_FILLGOLD, 7, 21, .8f, 7, 9, "bhtlr12uv34", parents_monkey, hits_monkey, spots_monkey },
+      M_MONKEY, M_FILLGOLD, 7, 21, .8f, 7, 9, "bhtlr12uv345678", parents_monkey, hits_monkey, spots_monkey },
     { "Storm Roc", "roc", "The Storm Roc is here! Cut the bright feathers on its wings, its tail and its crest", "bunches of feathers left: both wings, the tail and the crest", "Feathers hit!",
       "The storm stone on its back is open! Cut it", "The Storm Roc is furious! Its wings healed", "The Storm Roc got you",
-      M_ROC, M_FILLSKY, 6.5f, 11, 1.9f, 8, 0, "bhtlr12uv", parents_roc, hits_roc, spots_roc },
+      M_ROC, M_FILLSKY, 6.5f, 11, 1.9f, 8, 0, "bhtlr12uv5678", parents_roc, hits_roc, spots_roc },
     { "Sand Wyrm", "wyrm", "The Sand Wyrm is coming! Cut its four glowing rings when it comes out of the ground", "glowing rings left on its body", "Ring hit!",
       "Its tail is open! Cut the purple stone at the end of it", "The Sand Wyrm is furious! Two rings grew back", "The Sand Wyrm got you",
       M_WYRMHEAD, M_FILLSAND, 3.2f, 10, .6f, 4.6f, 0, "blr12", parents_wyrmhead, hits_wyrmhead, spots_wyrm },
@@ -102,10 +103,10 @@ const char *beasts_status(void)
 // ---- dust, leaves and sparks ----
 
 typedef struct { uint32_t go; V3 at, way; double born, ends; float size, grow; int falls; } Bit;
-static Bit bits[56];
+static Bit bits[110];
 void beast_bit(int model, V3 where, V3 way, float time, float size, float grow, int falls)
 {
-    for (int i = 0; i < 56; i++) {
+    for (int i = 0; i < quality_bits(); i++) {
         if (bits[i].go) continue;
         void *go = simple_thing(model);
         if (!go) return;
@@ -115,12 +116,12 @@ void beast_bit(int model, V3 where, V3 way, float time, float size, float grow, 
         return;
     }
 }
-static void burst(int model, V3 p, int n, float speed, float size) { for (int i = 0; i < n; i++) beast_bit(model, vadd(p, rball()), vup(vmul(rball(), speed), speed * .5f), 1.4f, rnd(.5f, 1) * size, .02f, 1); }
+static void burst(int model, V3 p, int n, float speed, float size) { n = quality_much(n); for (int i = 0; i < n; i++) beast_bit(model, vadd(p, rball()), vup(vmul(rball(), speed), speed * .5f), 1.4f, rnd(.5f, 1) * size, .02f, 1); }
 static void dust(V3 p, float size) { beast_bit(M_BDUST, p, (V3){ 0, .8f, 0 }, .9f, size * .5f, size, 0); }
 static void bits_tick(float dt)
 {
     double now = now_s();
-    for (int i = 0; i < 56; i++) {
+    for (int i = 0; i < 110; i++) {
         Bit *b = &bits[i];
         if (!b->go) continue;
         void *tr = go_transform(il2_held(b->go));
@@ -253,6 +254,17 @@ static void fell_trees(void)
     for (int i = 0; i < HAZARDS; i++) if (hz[i].type == H_TREE && hz[i].t2 > now_s()) hz[i].t2 = now_s();
     grove_made = 0;
     drop(&load_);
+}
+
+/// Other graphics: it is built again.
+void beasts_again(void)
+{
+    for (int i = 0; i < 110; i++) drop(&bits[i].go);
+    if (dying) return;
+    drop(&root); drop(&bar);
+    il2_drop(fill);
+    fill = 0;
+    for (int i = 0; i < SEGS; i++) drop(&seg[i]);
 }
 
 static void remove_it(void)
@@ -389,6 +401,21 @@ void beasts_weaken(int percent)
 void beasts_dismiss(void) { if (am_host && on) { net_msg(1, 0, "beastgone", ""); remove_it(); } }
 
 static void die(void) { on = 0; act = -1; dying = now_s(); quiet = now_s() + 7; sfx("death", shown, 1, 60, K->pitch); }
+
+/// A golden ring, or a patch of feathers, bursts into pieces that fly off and fall down.
+static void shatter(int i)
+{
+    V3 c = spot_at_(i);
+    int monkey = kind == B_MONKEY, n = monkey ? 14 : 10;
+    float wide = (monkey ? .28f : .4f) * K->scale;
+    for (int k = 0; k < n; k++) {
+        float a = k * 2 * PI / n;
+        V3 out = { sinf(a), rnd(-.25f, .35f), cosf(a) };
+        beast_bit(monkey ? k % 5 == 4 ? M_GEMBIT : M_RINGBIT : k % 2 ? M_FEATHER : M_BFLUFF, vadd(c, vmul(out, wide)), vup(vmul(out, rnd(7, 13)), rnd(3, 9)), 2.2f, monkey ? rnd(.9f, 1.5f) : rnd(1, 2), .02f, 1);
+    }
+    for (int k = 0; k < 5; k++) beast_bit(M_BSPARK, c, vmul(rball(), 12), .7f, 1.1f, .02f, 1);
+    sfx("tink", c, 1, 26, .5f);
+}
 
 static void damage(int spot, int amount, int by)
 {
@@ -915,9 +942,9 @@ void beasts_tick(float dt)
     if (kind == B_WYRM && (!trail_n || vdist(trail[0], shown) > .6f)) { memmove(trail + 1, trail, sizeof(V3) * 199); trail[0] = shown; if (trail_n < 200) trail_n++; }
     for (int i = 0; i < CORE; i++) {                         // something was cut off
         int is = health[i] > 0;
-        if (had[i] && !is) { sfx("break", spot_at_(i), 1, 20, K->pitch); burst(kind == B_ROC ? M_BFLUFF : kind == B_WYRM ? M_BROCK : M_BSPARK, spot_at_(i), 8, 9, 1); }
+        if (had[i] && !is) { if (kind == B_MONKEY || kind == B_ROC) shatter(i); sfx("break", spot_at_(i), 1, 20, K->pitch); burst(kind == B_ROC ? M_BFLUFF : kind == B_WYRM ? M_BROCK : M_BSPARK, spot_at_(i), 8, 9, 1); }
         had[i] = is;
-        if (kind == B_WIDOW && is != shown_legs[i]) { shown_legs[i] = is; go_show(il2_held(part[strchr(K->groups, "1234"[i]) - K->groups]), is); }
+        if (kind != B_WYRM && is != shown_legs[i]) { shown_legs[i] = is; const char *g = strchr(K->groups, (kind == B_WIDOW ? "1234" : "5678")[i]); if (g) go_show(il2_held(part[g - K->groups]), is); }
     }
     if (kind == B_MONKEY && !grove_made && now_s() - born > 6.6) grove(now_s(), 0);       // I came later: his trees stand already
     pose(dt);

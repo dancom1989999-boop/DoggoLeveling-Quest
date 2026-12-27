@@ -242,7 +242,7 @@ void games_start(int g)
     int l[24], n = 0;
     if (!am_host) { note("Only the host of a server can start games"); return; }
     if (g >= G_TAG) {
-        int need = g == G_DUNGEON ? 130 : g > G_DUNGEON || (g == G_PAINT && pr_get("set_paint_fort")) ? 127 : g == G_FLAGS ? 126 : g == G_PAINT ? 121 : g == G_BALL ? 119 : 0;
+        int need = g == G_DUNGEON ? 131 : g > G_DUNGEON || (g == G_PAINT && pr_get("set_paint_fort")) ? 127 : g == G_FLAGS ? 126 : g == G_PAINT ? 121 : g == G_BALL ? 119 : 0;
         n = players(l, need);
         if (n < (g == G_DUNGEON ? 1 : 2)) { if (need) note("Needs at least 2 players with DoggoLeveling 1.%d or newer", need - 100); else note("Needs at least 2 players who have the mod"); return; }
         if (arena_game(g) && arena_kind() != arena_of(g)) { waiting = g; wait_ends = now_s() + 12; arena_open(arena_of(g)); return; }

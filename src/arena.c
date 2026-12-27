@@ -6,6 +6,8 @@
 #include "net.h"
 #include "players.h"
 #include "progress.h"
+#include "quality.h"
+#include "rooms.h"
 #include "sfx.h"
 #include "vec.h"
 #include "world.h"
@@ -27,7 +29,7 @@ int arena_obstacles(const float **xzr) { *xzr = obstacles; return obstacle_n; }
 int arena_paints(void) { int k = arena_kind(); return k == A_PAINT || k == A_FORT; }
 
 typedef struct { V3 at, half; Q4 turn; int solid, paint; } Box;
-static Box boxes[320];
+static Box boxes[620];
 static int box_n, kind, off_kind, red, blue, shown_red = -1, shown_blue = -1;
 static uint32_t root, signs[2];
 static V3 place, off_place, back, spot;
@@ -67,6 +69,7 @@ V3 arena_spot(int side, int k)
 
 // ---- opening, going in and out ----
 
+static void build(V3 at, int k);
 static int wanted_room(void) { void *v = room_prop("dgRoom"); return il2_is(v, "Int32") ? UNBOX(v, int32_t) : 1; }
 
 static int wanted(V3 *at)
@@ -119,7 +122,7 @@ void arena_enter(void)
     if (in) return;
     back = was;
     has_back = known;
-    tell("%s", arena_paints() ? "Trigger = shoot, grip = reload. A hit knocks them out" : kind == A_FLAGS ? "Bring the other flag to your base" : kind == A_COLOS ? "The colosseum. Stand on the hill in the middle" : kind == A_DUNGEON ? "The dungeon. Cut the monsters with your blades" : "Hold a grip button near a ball, let go to throw");
+    tell("%s", arena_paints() ? "Trigger = shoot, grip = reload. A hit knocks them out" : kind == A_FLAGS ? "Bring the other flag to your base" : kind == A_COLOS ? "The colosseum. Stand on the hill in the middle" : kind == A_DUNGEON ? "The dungeon. Left grip = take a potion, bomb or knife" : "Hold a grip button near a ball, let go to throw");
 }
 
 void arena_leave(void)
@@ -154,6 +157,34 @@ static void gone(void)
     paint_clear();
     ctf_clear();
     dungeon_clear();
+    rooms_clear();
+}
+
+/// Other graphics: the same place is built again, right away.
+void arena_again(void)
+{
+    if (!arena_kind()) return;
+    V3 at = place;
+    int k = kind;
+    gone();
+    build(at, k);
+}
+
+/// Very good and The best: small stones and tiles that lie around, in the colours that are there already.
+static void scatter(int k)
+{
+    uint32_t dice = (uint32_t)(k * 101 + built_room);
+    int n = quality() == 5 ? 280 : 110;
+    float x[4];
+    if (k == A_GYM) return;
+    for (int i = 0; i < n && box_n < 620; i++) {
+        for (int j = 0; j < 4; j++) { dice = dice * 1103515245u + 12345u; x[j] = (dice >> 16 & 0x7fff) / 32768.f; }
+        V3 p = { (x[0] * 2 - 1) * (halfx[k] - .5f), .025f, (x[1] * 2 - 1) * (halfz[k] - .5f) };
+        if (i % 3) { if (i % 2) p.x = (p.x < 0 ? -1 : 1) * (halfx[k] - .3f - x[2] * 2); else p.z = (p.z < 0 ? -1 : 1) * (halfz[k] - .3f - x[2] * 2); }     // most of it lies along the walls
+        if (k == A_COLOS && hypotf(p.x, p.z) > halfx[k] - 2) continue;
+        float s = .03f + x[3] * .07f;
+        boxes[box_n++] = (Box){ p, { s, s * .5f, s * .8f }, qturn(x[2] * 20 - 10, x[3] * 360, x[0] * 20 - 10), 0, i % 2 ? 1 : 2 };
+    }
 }
 
 static void build(V3 at, int k)
@@ -165,7 +196,7 @@ static void build(V3 at, int k)
     static uint32_t colours[64];
     int cn = 0;
     box_n = obstacle_n = 0;
-    int section = 0, mine = k == A_DUNGEON ? (wanted_room() + 5) % 6 + 1 : 0;       // the dungeon: only what stands in this room
+    int section = 0, mine = k != A_DUNGEON ? 0 : wanted_room() >= SHOP_ROOM ? 99 : (wanted_room() + 5) % 6 + 1;       // the dungeon: only what stands in this room
     built_room = wanted_room();
     for (const char *p = files[k]; *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : "") {
         float v[9];
@@ -181,6 +212,7 @@ static void build(V3 at, int k)
         if (paint[0] == '@') { for (int i = 0; i < 6; i++) if (!strcmp(paint, pics[i].name)) b->paint = 100 + i; }
         else if (paint[0] != 'n') {
             uint32_t c = (uint32_t)strtoul(paint, 0, 16);
+            if (k == A_DUNGEON) c = rooms_tint(c, built_room);
             int i = 0;
             while (i < cn && colours[i] != c) i++;
             if (i == cn && cn < 64) colours[cn++] = c;
@@ -193,6 +225,7 @@ static void build(V3 at, int k)
         game_scale(go_transform(c), vmul(b->half, 2));       // the collider itself is always one metre
         game_add(c, t_box);
     }
+    if (quality() > Q_GOOD) scatter(k);
     // One shape for all plain colours, and one for each picture, so the headset has little to do.
     for (int g = -1; g < 6; g++) {
         int n = 0;
@@ -209,6 +242,7 @@ static void build(V3 at, int k)
     root = il2_hold(go);
     place = at;
     kind = k;
+    if (k == A_DUNGEON) rooms_build(built_room);
     if (k == A_GYM || k == A_FLAGS || k == A_COLOS) for (int i = 0; i < 2; i++) signs[i] = sign("DoggoLeveling_Score", vadd(at, (V3){ 0, 9.5f, (k == A_GYM ? 20.5f : k == A_COLOS ? 27.5f : 23.7f) * (i ? -1 : 1) }), i ? 180 : 0, 14);
     if (k == A_GYM) balls_build();
     say("arena %s: %d boxes, %d colours", names[k], box_n, cn);

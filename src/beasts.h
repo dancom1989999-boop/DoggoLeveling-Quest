@@ -4,6 +4,7 @@
 #include "il2.h"
 enum { B_MONKEY, B_ROC, B_WYRM, B_WIDOW, BEASTS };
 void  beasts_init(void);
+void  beasts_again(void);
 void  beasts_tick(float dt);
 void  beasts_summon(int which, V3 where, V3 from);           // host only. from = where the one who called it stands
 void  beasts_dismiss(void);

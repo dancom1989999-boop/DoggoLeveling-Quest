@@ -61,3 +61,4 @@ void dodge_round(void);
 void dodge_end(void);
 int  dodge_winner(void);                                     // host: the team that won the round, or -1
 int  dodge_on(void);
+void arena_again(void);                                    // other graphics: it is built again

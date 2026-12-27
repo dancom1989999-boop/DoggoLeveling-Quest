@@ -31,3 +31,4 @@ void  frost_boulder(V3 p, double after);
 void  frost_ring(V3 p);
 void  frost_hurt_me(void);
 uint32_t frost_bar(uint32_t *fill);
+void frost_again(void);                                    // other graphics: it is built again

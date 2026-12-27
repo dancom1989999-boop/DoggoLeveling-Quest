@@ -1,7 +1,7 @@
 // Made by tools/beasts.py: which part hangs on which, where hooks and blades can touch, and the weak spots. In the model's own size, seen from the part's turning point.
 typedef struct { char g; float a[3], b[3], r; } Hit;
 typedef struct { char g; float at[3], reach; } Weak;
-static const char parents_monkey[] = "ulvr4231";
+static const char parents_monkey[] = "ulvr42315v6u7384";
 static const Hit hits_monkey[] = {
     { 'b', { 0.0f, 1.0f, -0.15f }, { 0.0f, 1.62f, 0.16f }, 0.45f },
     { 'b', { 0.0f, 1.55f, 0.12f }, { 0.0f, 1.7f, 0.14f }, 0.62f },
@@ -44,7 +44,7 @@ static const Hit hits_jtree[] = {
     { 'b', { 0.0f, 0.02f, 0.0f }, { 0.0f, 0.76f, 0.0f }, 0.05f },
     { 'b', { 0.0f, 0.88f, 0.0f }, { 0.0f, 0.9f, 0.0f }, 0.2f },
     { 0, { 0, 0, 0 }, { 0, 0, 0 }, 0 } };
-static const char parents_roc[] = "ulvr";
+static const char parents_roc[] = "ulvr5r6l7t8h";
 static const Hit hits_roc[] = {
     { 'b', { 0.0f, 0.0f, -0.5f }, { 0.0f, 0.0f, 0.5f }, 0.5f },
     { 'h', { 0.0f, -0.05f, -0.02f }, { 0.0f, 0.25f, 0.45f }, 0.243f },

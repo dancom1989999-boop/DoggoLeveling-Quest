@@ -1,4 +1,5 @@
 #include "progress.h"
+#include "rooms.h"
 #include "admin.h"
 #include "fair.h"
 #include "games.h"
@@ -418,16 +419,22 @@ void pr_won_boss(const char *stat, const char *name)
 /// Coins for a room of the dungeon: 80 for the first, 20 more for each next one, up to 460. Three times that with a mini boss.
 int pr_room_coins(int room) { return 60 + 20 * (room > 20 ? 20 : room < 1 ? 1 : room); }
 
-void pr_dungeon(int room, int boss)
+/// Coins from a treasure chest.
+void pr_found(int coins) { earn(0, coins); check_awards(1); }
+
+void pr_dungeon(int room, int boss, int hard)
 {
     static double next;
     if (now_s() < next || room < 1) return;
     next = now_s() + 8;
     int k = boss ? 3 : 1, coins = pr_get("coins"), xp = pr_get("xp");
     add("dungeon_rooms", 1);
+    static const char *const records[3] = { "dg_best_easy", "dg_best_normal", "dg_best_nightmare" };
     best("dungeon_best", room);
+    if (room > pr_get(records[hard])) best(records[hard], room);
+    if (room >= LAST_ROOM) add("dragons", 1);
     if (boss) add("minibosses", 1);
-    earn((60 + 20 * (room > 20 ? 20 : room)) * k, pr_room_coins(room) * k);
+    earn(rooms_coins((60 + 20 * (room > 20 ? 20 : room)) * k, hard), rooms_coins(pr_room_coins(room) * k + (room >= LAST_ROOM ? 5000 : 0), hard));
     tell("Room %d cleared! +%s coins, +%s XP", room, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
     check_awards(1);
 }

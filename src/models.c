@@ -1,5 +1,6 @@
 #include "models.h"
 #include "game.h"
+#include "quality.h"
 #include "vec.h"
 #include <stdio.h>
 #include <string.h>
@@ -15,8 +16,8 @@ DATA(frost_bin, "frost.bin");
 DATA(pictures_bin, "pictures.bin");
 
 #define MODELS ((int)(sizeof models / sizeof *models))
-static const char all_groups[] = "blrt12huvfg34ABCDEFGNKe";
-#define GROUPS 23
+static const char all_groups[] = "blrt12huvfg34ABCDEFGNKe5678";
+#define GROUPS 27
 
 static void *k_mesh, *k_tex, *k_mat, *k_v3, *k_v2, *k_int, *m_mesh, *m_verts, *m_norms, *m_uv, *m_tris, *m_bounds, *m_keep;
 static void *m_tex, *m_raw, *m_apply, *m_wrap, *m_mat, *m_settex, *m_setscale, *m_setoff, *m_setcol, *m_has, *t_cos, *f_mats, *m_find;
@@ -175,7 +176,7 @@ void *paint_of(int id)
     if (p->skin >= 0) material_picture(m, picture(p->skin), picture(p->skin + 1), 1);
     else {                                                   // a stripe for each colour, a bit darker at the bottom
         int w = p->colour_count * 8;
-        unsigned char px[16 * 64 * 8 * 4];
+        static unsigned char px[16 * 64 * 8 * 4];
         if (w > 512) return 0;
         for (int y = 0; y < 16; y++)
             for (int x = 0; x < w; x++) {
@@ -220,6 +221,7 @@ static void *build_mesh(void)
 
 static int room(int v, int t)
 {
+    if (mk.vn + v > 65000) return 0;                         // more does not fit in one shape
     if (mk.vn + v > mk.vmax) { mk.vmax = (mk.vn + v) * 2; mk.v = realloc(mk.v, mk.vmax * sizeof(V3)); mk.n = realloc(mk.n, mk.vmax * sizeof(V3)); mk.uv = realloc(mk.uv, mk.vmax * sizeof(V2)); }
     if (mk.tn + t > mk.tmax) { mk.tmax = (mk.tn + t) * 2; mk.t = realloc(mk.t, mk.tmax * sizeof(int)); }
     return mk.v && mk.n && mk.uv && mk.t;
@@ -248,7 +250,7 @@ static void triangle(int a, int b, int c)                   // every side has to
     mk.t[mk.tn++] = a; mk.t[mk.tn++] = in ? c : b; mk.t[mk.tn++] = in ? b : c;
 }
 
-static void part(char shape, int light)
+static void part(char shape, int light, int coarse)
 {
     int first = mk.vn;
     if (shape == 'b') {
@@ -269,6 +271,10 @@ static void part(char shape, int light)
         return;
     }
     int cone = shape == 'c', around = cone ? light ? 6 : 10 : light ? 8 : 12, rings = cone ? 4 : light ? 6 : 8;
+    static const int balls[] = { 5, 6, 8, 0, 16, 22 }, cones[] = { 4, 5, 7, 0, 14, 18 }, high[] = { 4, 5, 6, 0, 11, 15 };
+    int q = quality();
+    if (coarse) { around = 4; rings = 4; }
+    else if (q != Q_GOOD) { around = cone ? cones[q] : balls[q]; if (!cone) rings = high[q]; if (q < Q_GOOD && light && around > 7) around = 7; }
     for (int i = 0; i < rings; i++) {
         float r, y, nr, ny;
         if (cone) { r = i == 1 || i == 2; y = i == 3 ? 1 : -1; nr = i < 2 ? 0 : .9f; ny = i < 2 ? -1 : .45f; }
@@ -293,23 +299,106 @@ V3 pivot_of(int id, char group)
     return (V3){ 0, 0, 0 };
 }
 
+// ---- more or less of a model, for the graphics levels ----
+
+static float widest(const float *v) { return fmaxf(v[3], fmaxf(v[4], v[5])); }
+static int bright(uint32_t c) { int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, x = r > g ? r : g, y = r < g ? r : g; if (b > x) x = b; if (b < y) y = b; return x - y > 110; }
+static float size_of(const Model *p)
+{
+    float s = .01f;
+    for (int i = 0; i < p->count; i++) for (int k = 0; k < 3; k++) s = fmaxf(s, fabsf(p->parts[i].v[k]) + p->parts[i].v[3 + k]);
+    return s;
+}
+static uint32_t dice;
+static float roll(void) { dice = dice * 1103515245u + 12345u; return (dice >> 16 & 0x7fff) / 32768.f; }
+
+static const struct { int model; char skin; } skins_[] = { { M_MONKEY, 'f' }, { M_SPIDER, 'h' }, { M_JTREE, 'l' }, { M_TRUNK, 'l' }, { M_ROC, 'e' }, { M_GOBLIN, 'w' }, { M_CHIEF, 'w' }, { M_WYRMSEG, 's' }, { M_WYRMARM, 's' }, { M_WYRMTAIL, 's' }, { M_WYRMHEAD, 's' }, { M_SLIME, 'd' }, { M_DRAGON, 'c' }, { M_FERN, 'l' } };
+
+static float area(const float *v) { return v[3] * v[4] + v[4] * v[5] + v[5] * v[3]; }
+/// Too small, or not a part that has any.
+static int bare(const Model *p, const Part *q, char skin, float size)
+{
+    uint32_t c = p->colours[q->colour];
+    int green = (int)(c >> 8 & 255) > (int)(c >> 16 & 255) + 20;
+    return q->shape != 's' || widest(q->v) < size * .07f || ((skin == 'l' || skin == 'w') && !green) || (skin == 'l' && q->v[4] > q->v[3]) || (skin == 'f' && (c >> 16 & 255) > 150) || (skin == 'c' && (c >> 8 & 255) > 90);
+}
+
+/// Fur, hairs, leaves, spikes... all over the big round parts of this group. The same ones each time.
+static void grow(const Model *p, int id, char group, float size)
+{
+    char skin = 0;
+    for (unsigned i = 0; i < sizeof skins_ / sizeof *skins_; i++) if (skins_[i].model == id) skin = skins_[i].skin;
+    if (!skin) return;
+    int best = quality() == 5, all = best ? skin == 'f' ? 1800 : p->count > 90 ? 900 : 200 : p->count > 90 ? 420 : 90;
+    float total = 0;                                         // spread over everything, so it is as thick everywhere
+    for (int i = 0; i < p->count; i++) if (!bare(p, &p->parts[i], skin, size)) total += area(p->parts[i].v);
+    dice = (uint32_t)id * 7919u + (uint32_t)group;
+    for (int i = 0; i < p->count; i++) {
+        const Part *q = &p->parts[i];
+        const float *v = q->v;
+        if (q->group != group || bare(p, q, skin, size)) continue;
+        Q4 turn = qturn(v[6], v[7], v[8]);
+        int n = (int)ceilf(all * area(v) / total);
+        for (int k = 0; k < n; k++) {
+            float a = roll() * PI * 2, up = roll() * 1.7f - .7f, flat = sqrtf(fmaxf(0, 1 - up * up)), s = size * (.75f + roll() * .5f);
+            V3 u = { cosf(a) * flat, up, sinf(a) * flat }, way = vunit(qrot(turn, (V3){ u.x / v[3], u.y / v[4], u.z / v[5] })), at = vadd((V3){ v[0], v[1], v[2] }, vmul(qrot(turn, (V3){ u.x * v[3], u.y * v[4], u.z * v[5] }), .98f));
+            V3 z = { .014f, .002f, .03f };
+            char shape = 'b';
+            if (skin == 'f') { way = vunit(vadd(way, (V3){ 0, -1.1f, -.3f })); z = (V3){ .013f, .036f, .008f }; shape = 'c'; }
+            else if (skin == 'h') { way = vunit(vadd(way, (V3){ 0, 0, -.3f })); z = (V3){ .004f, .028f, .004f }; shape = 'c'; }
+            else if (skin == 's') { z = (V3){ .018f, .045f, .018f }; shape = 'c'; }
+            else if (skin == 'c') { way = vunit(vadd(way, (V3){ 0, .1f, .25f })); z = (V3){ .024f, .006f, .032f }; shape = 's'; }
+            else if (skin == 'w') { z = (V3){ .014f, .014f, .014f }; shape = 's'; }
+            else if (skin == 'd') { z = (V3){ .05f, .05f, .05f }; shape = 's'; }
+            else if (skin == 'l') { way = vunit(vadd(way, (V3){ 0, .6f, 0 })); z = (V3){ .022f, .002f, .034f }; }
+            if (!room(140, 700)) return;
+            Part one = { shape, group, { at.x, at.y, at.z, z.x * s, z.y * s, z.z * s, 0, 0, 0 }, q->colour };
+            now = &one;
+            // the turn that points up along way
+            float w = 1 + way.y;
+            now_turn = w < .001f ? (Q4){ 1, 0, 0, 0 } : (Q4){ way.z, 0, -way.x, w };
+            float l = sqrtf(now_turn.x * now_turn.x + now_turn.z * now_turn.z + now_turn.w * now_turn.w);
+            now_turn = (Q4){ now_turn.x / l, 0, now_turn.z / l, now_turn.w / l };
+            now_u = (q->colour + .5f) * now_one;
+            part(shape, 1, 1);
+        }
+    }
+}
+
 /// Fills mk with this part of a model. Also used by the test that draws it.
 int shape_of(int id, char group)
 {
+    static const float least[] = { .035f, .022f, .012f };
     const Model *p = &models[id];
+    int q = quality();
     mk.vn = mk.tn = 0;
     now_pivot = pivot_of(id, group);
     now_strips = p->skin >= 0;
     now_one = 1.f / p->colour_count;
-    for (int i = 0; i < p->count; i++) {
-        if (p->parts[i].group != group || !room(140, 700)) continue;
-        now = &p->parts[i];
-        now_turn = qturn(now->v[6], now->v[7], now->v[8]);
-        now_down = qrot(now_turn, (V3){ 0, 1, 0 }).y < 0;
-        now_u = (now->colour + .5f) * now_one;
-        part(now->shape, p->count > 200 || id >= M_SPIKE);
-    }
+    float size = q == Q_GOOD ? 1 : size_of(p);
+    for (int pass = 0; pass < 2 && !mk.vn; pass++)           // the second time only if everything was too small
+        for (int i = 0; i < p->count; i++) {
+            if (p->parts[i].group != group || !room(400, 2400)) continue;
+            now = &p->parts[i];
+            if (q < Q_GOOD && !pass && widest(now->v) < size * least[q] * (bright(p->colours[now->colour]) ? .35f : 1)) continue;       // weak spots and eyes have bright colours and stay
+            now_turn = qturn(now->v[6], now->v[7], now->v[8]);
+            now_down = qrot(now_turn, (V3){ 0, 1, 0 }).y < 0;
+            now_u = (now->colour + .5f) * now_one;
+            part(now->shape, p->count > 200 || id >= M_SPIKE, 0);
+        }
+    if (q > Q_GOOD && mk.vn && p->skin < 0) grow(p, id, group, size);
     return mk.vn;
+}
+
+/// Other graphics: all shapes are made again.
+void models_again(void)
+{
+    for (int i = 0; i < MODELS; i++)
+        for (int g = 0; g < GROUPS; g++) {
+            if (!meshes[i][g]) continue;                     // the old ones stay for what still uses them
+            il2_drop(meshes[i][g]);
+            meshes[i][g] = 0;
+        }
 }
 
 void *mesh_of(int id, char group)

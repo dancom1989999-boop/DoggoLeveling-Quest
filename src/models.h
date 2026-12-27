@@ -9,6 +9,7 @@ typedef struct { const char *id, *name; char moves; int price, need; const Part 
 extern const Model models[];
 
 void  models_init(void);
+void  models_again(void);                                    // other graphics: all shapes are made again
 void *cosmetics(void);                                       // the game's Cosmetics, 0 if there is none
 void *mesh_of(int model, char group);
 void *paint_of(int model);                                   // 0 = not ready yet

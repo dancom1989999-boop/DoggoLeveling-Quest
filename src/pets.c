@@ -41,6 +41,8 @@ static void gone(Follower *f)
     memset(f, 0, sizeof *f);
 }
 
+void pets_again(void) { for (int i = 0; i < 12; i++) if (all[i].used) gone(&all[i]); next_check = 0; }
+
 static void make(Follower *f, int actor, int pet)
 {
     void *mat = paint_of(pet), *go = mat ? thing("DoggoLeveling_Pet", 0, (V3){ 0, 0, 0 }, mesh_of(pet, 'b'), mat) : 0;
