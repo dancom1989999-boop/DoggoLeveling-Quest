@@ -1,0 +1,311 @@
+#include "rip.h"
+#include "beasts.h"
+#include "game.h"
+#include "models.h"
+#include "progress.h"
+#include "sfx.h"
+#include "vec.h"
+#include "wallfile.h"
+#include "world.h"
+#include <stdlib.h>
+#include <string.h>
+
+#define HOUSES 1400
+#define FLIGHT 2.2f
+typedef struct { uint32_t tr, col, rend, copy; V3 p0, p1; Q4 q0, q1; float u, delay, high; } House;
+static House hs[HOUSES];
+static int hn, looked, made, failed, told;
+static uint32_t wall_go[6], wall_mesh[6], old[4];           // mine: the rest, the left half, the right half, each as wall and as bricks. old: the game's wall and bricks, what shows them and what you bump into
+static float wall_u, want_wall;
+static double thrown, driven;
+static char where[60];
+
+static void *m_find, *m_name, *m_go, *m_parent, *m_rot, *m_on, *m_rend_on, *m_get, *m_col_mesh, *m_set_col_mesh, *m_mat, *m_go_find, *m_path, *m_clone, *m_set_filter_mesh;
+static void *t_meshcol, *t_rend, *t_filter;
+
+static void init(void)
+{
+    if (m_find) return;
+    void *ob = il2_class("UnityEngine", "Object"), *co = il2_class("UnityEngine", "Component"), *cl = il2_class("UnityEngine", "Collider"), *tr = il2_class("UnityEngine", "Transform");
+    void *go = il2_class("UnityEngine", "GameObject"), *re = il2_class("UnityEngine", "Renderer"), *mc = il2_class("UnityEngine", "MeshCollider");
+    t_meshcol = il2_held(il2_hold(il2_type(mc)));
+    t_rend = il2_held(il2_hold(il2_type(il2_class("UnityEngine", "MeshRenderer"))));
+    m_find = il2_method(ob, "FindObjectsOfType", 1, "Type");
+    m_name = il2_method(ob, "get_name", 0, 0);
+    m_go = il2_method(co, "get_gameObject", 0, 0);
+    m_parent = il2_method(tr, "get_parent", 0, 0);
+    m_rot = il2_method(tr, "get_rotation", 0, 0);
+    m_on = il2_method(cl, "set_enabled", 1, 0);
+    m_rend_on = il2_method(re, "set_enabled", 1, 0);
+    m_get = il2_method(go, "GetComponent", 1, "Type");
+    m_col_mesh = il2_method(mc, "get_sharedMesh", 0, 0);
+    m_set_col_mesh = il2_method(mc, "set_sharedMesh", 1, 0);
+    m_mat = il2_method(re, "get_sharedMaterial", 0, 0);
+    m_go_find = il2_method(go, "Find", 1, "String");
+    m_path = il2_method(il2_class("UnityEngine", "Application"), "get_streamingAssetsPath", 0, 0);
+    m_clone = il2_method(ob, "Instantiate", 1, "Object");
+    void *mf = il2_class("UnityEngine", "MeshFilter");
+    t_filter = il2_held(il2_hold(il2_type(mf)));
+    m_set_filter_mesh = il2_method(mf, "set_sharedMesh", 1, 0);
+}
+
+static int text(void *t, char *s, int room)                  // a text of the game as plain letters
+{
+    int n = 0;
+    if (il2_is(t, "String")) { const uint16_t *u = (const uint16_t *)((char *)t + 2 * sizeof(void *) + 4); for (; n < UNBOX(t, int32_t) && n < room - 1; n++) s[n] = (char)u[n]; }
+    s[n] = 0;
+    return n;
+}
+static void on_(void *m, uint32_t h, int yes) { unsigned char b = yes != 0; void *a[] = { &b }, *o = il2_held(h); if (m && il2_alive(o)) il2_call(m, o, a); }
+static void *comp(void *go, void *type) { void *a[] = { type }, *c = m_get && il2_alive(go) && type ? il2_call(m_get, go, a) : 0; return il2_alive(c) ? c : 0; }
+static void gone(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
+
+int rip_map(void) { return strstr(map_name(), "Shiganshina") != 0; }
+int rip_wall_open(void) { return made; }
+
+// ---- the houses ----
+
+static int by_place(const void *a, const void *b)
+{
+    const House *x = a, *y = b;
+    int ax = (int)floorf(x->p0.x + .5f), bx = (int)floorf(y->p0.x + .5f), az = (int)floorf(x->p0.z + .5f), bz = (int)floorf(y->p0.z + .5f);
+    return ax != bx ? (ax > bx) - (ax < bx) : (az > bz) - (az < bz);
+}
+static uint32_t dice;
+static float roll(void) { dice = dice * 1103515245u + 12345u; return (dice >> 16 & 0x7fff) / 32768.f; }
+
+/// Where each one ends up: heaped against the wall on its own side of the town, three deep, one on top of the other.
+static void plan(void)
+{
+    static short count[2][400];
+    memset(count, 0, sizeof count);
+    dice = 20261227;
+    for (int i = 0; i < hn; i++) {
+        House *h = &hs[i];
+        V3 p = h->p0;
+        int side = p.x >= 0;
+        float s, wx, wz, nx, nz, sg = side ? 1 : -1;
+        if (p.z <= 55) { s = p.z + 440; wx = sg * 392; wz = p.z; nx = -sg; nz = 0; }                // the straight walls on both sides
+        else { float a = clampf(atan2f(fabsf(p.x), p.z - 55), .12f, PI / 2); s = 495 + (PI / 2 - a) * 392; wx = sg * sinf(a) * 392; wz = 55 + cosf(a) * 392; nx = -sg * sinf(a); nz = -cosf(a); }     // the round wall at the front
+        int b = (int)clampf(s / 16, 0, 399), k = count[side][b]++, row = k % 3, level = k / 3;
+        float in = 10 + row * 13 + roll() * 4, along = (roll() - .5f) * 8;
+        h->p1 = (V3){ wx + nx * in - nz * along, p.y + level * 12.5f, wz + nz * in + nx * along };
+        h->q1 = qturn((roll() - .5f) * 50 + (level ? (roll() - .5f) * 50 : 0), roll() * 360, (roll() - .5f) * 50);
+        h->delay = hypotf(p.x, p.z + 400) / 170;             // the roar runs through the town from the back wall
+        h->high = 30 + roll() * 45;
+    }
+}
+
+static void look(void)
+{
+    char s[24];
+    looked = 1;
+    init();
+    void *a[] = { t_meshcol }, *all = t_meshcol && m_find ? il2_call(m_find, 0, a) : 0;
+    uint32_t keep = all ? il2_hold(all) : 0;
+    for (int i = 0; i < il2_count(all) && hn < HOUSES; i++) {
+        void *c = il2_items(all)[i], *go = il2_alive(c) ? il2_call(m_go, c, 0) : 0, *tr = go_transform(go), *up = tr ? il2_call(m_parent, tr, 0) : 0;
+        if (!il2_alive(up) || !text(il2_call(m_name, go, 0), s, sizeof s) || strncmp(s, "House", 5)) continue;
+        void *upgo = il2_call(m_go, up, 0);
+        if (!il2_alive(upgo) || !text(il2_call(m_name, upgo, 0), s, sizeof s) || strncmp(s, "Houses_", 7)) continue;
+        void *r = comp(go, t_rend), *q = m_rot ? il2_call(m_rot, tr, 0) : 0;
+        if (!r || !q) continue;
+        House *h = &hs[hn++];
+        memset(h, 0, sizeof *h);
+        h->tr = il2_hold(tr); h->col = il2_hold(c); h->rend = il2_hold(r);
+        h->p0 = game_pos(tr);
+        h->q0 = UNBOX(q, Q4);
+    }
+    il2_drop(keep);
+    qsort(hs, hn, sizeof *hs, by_place);
+    plan();
+    say("%d houses for the Wall Ripper to throw", hn);
+}
+
+static Q4 between(Q4 a, Q4 b, float k)
+{
+    if (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0) b = (Q4){ -b.x, -b.y, -b.z, -b.w };
+    Q4 q = { a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k, a.w + (b.w - a.w) * k };
+    float l = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return l > 1e-6f ? (Q4){ q.x / l, q.y / l, q.z / l, q.w / l } : a;
+}
+
+static void houses(float dt)
+{
+    double now = now_s();
+    int fresh = 0;
+    if (!hn || !il2_alive(il2_held(hs[0].tr))) return;
+    for (int i = 0; i < hn; i++) {
+        House *h = &hs[i];
+        float u = thrown > 0 ? clamp01((float)(now - thrown - h->delay) / FLIGHT) : clampf(h->u - dt / 1.6f, 0, 1);
+        if (u == h->u) continue;
+        void *tr = il2_held(h->tr);
+        if (!il2_alive(tr)) continue;
+        if (!h->copy) {                                      // the game draws all houses as one piece that can't move: this one gets its own picture
+            if (fresh++ >= 50) continue;                     // not all in the same moment
+            void *c = il2_held(h->col), *r = il2_held(h->rend), *mesh = m_col_mesh && il2_alive(c) ? il2_call(m_col_mesh, c, 0) : 0, *mat = m_mat && il2_alive(r) ? il2_call(m_mat, r, 0) : 0;
+            void *go = il2_alive(mesh) && il2_alive(mat) ? thing("DoggoLeveling_House", tr, (V3){ 0, 0, 0 }, mesh, mat) : 0;
+            if (!go) { h->u = u; continue; }
+            h->copy = il2_hold(go);
+            on_(m_rend_on, h->rend, 0);
+            on_(m_on, h->col, 0);
+            if (i % 9 == 0) beast_bit(M_BDUST, vup(h->p0, 3), (V3){ 0, 2, 0 }, 1.6f, 6, 9, 0);
+            if (i % 40 == 0) sfx("break", h->p0, .8f, 60, rnd(.5f, .8f));
+        }
+        float was = h->u, e = smooth(u), air = 4 * u * (1 - u);
+        h->u = u;
+        if (u <= 0) {                                        // home again
+            game_place(tr, h->p0, h->q0);
+            gone(&h->copy);
+            on_(m_rend_on, h->rend, 1);
+            on_(m_on, h->col, 1);
+            continue;
+        }
+        V3 p = vup(vlerp(h->p0, h->p1, e), h->high * air);
+        game_place(tr, p, qmul(between(h->q0, h->q1, e), qturn(air * 140, 0, air * 100)));
+        if (u >= 1 && was < 1) {                             // it lies there now: you can stand on it and hook it
+            on_(m_on, h->col, 1);
+            if (i % 12 == 0) beast_bit(M_BDUST, vup(h->p1, 2), (V3){ 0, 1.5f, 0 }, 1.4f, 7, 9, 0);
+            if (i % 30 == 0) sfx("break", h->p1, .9f, 70, rnd(.4f, .7f));
+        } else if (u < 1 && was >= 1) on_(m_on, h->col, 0);
+    }
+}
+
+// ---- the wall ----
+
+#define HINGE_X 400.f
+#define HINGE_Z -454.f
+static const V3 none_ = { 0, 0, 0 };
+
+/// Which piece a triangle belongs to: 0 = what stays, 1 = the left half of the back wall (x below 0), 2 = the right half, -1 = it breaks off.
+static int piece(const WallMesh *m, int t, int bricks)
+{
+    const float *a = m->pos + m->tri[t * 3] * 3, *b = m->pos + m->tri[t * 3 + 1] * 3, *c = m->pos + m->tri[t * 3 + 2] * 3;
+    float back = bricks ? 0 : -440.5f, lo = fminf(a[0], fminf(b[0], c[0])), hi = fmaxf(a[0], fmaxf(b[0], c[0]));
+    if (a[2] >= back || b[2] >= back || c[2] >= back) return 0;
+    if (lo < -.01f && hi > .01f) return -1;                  // right where it tears
+    return a[0] + b[0] + c[0] < 0 ? 1 : 2;
+}
+
+static void *part_mesh(const WallMesh *m, int which, int bricks, V3 origin)
+{
+    int *map = malloc(sizeof(int) * m->verts), *t = malloc(sizeof(int) * m->tris * 3), vn = 0, tn = 0;
+    V3 *v = malloc(sizeof(V3) * m->verts), *n = calloc(m->verts, sizeof(V3));
+    float *uv = malloc(sizeof(float) * 2 * m->verts);
+    void *mesh = 0;
+    if (map && t && v && n && uv) {
+        for (int i = 0; i < m->verts; i++) map[i] = -1;
+        for (int i = 0; i < m->tris; i++) {
+            if (piece(m, i, bricks) != which) continue;
+            for (int k = 0; k < 3; k++) {
+                int o = m->tri[i * 3 + k];
+                if (map[o] < 0) { map[o] = vn; v[vn] = (V3){ m->pos[o * 3] - origin.x, m->pos[o * 3 + 1] - origin.y, m->pos[o * 3 + 2] - origin.z }; uv[vn * 2] = m->uv[o * 2]; uv[vn * 2 + 1] = m->uv[o * 2 + 1]; vn++; }
+                t[tn++] = map[o];
+            }
+            V3 a = v[t[tn - 3]], b = v[t[tn - 2]], c = v[t[tn - 1]], face = vcross(vsub(b, a), vsub(c, a));
+            for (int k = 1; k <= 3; k++) n[t[tn - k]] = vadd(n[t[tn - k]], face);
+        }
+        for (int i = 0; i < vn; i++) n[i] = vlen(n[i]) > 1e-9f ? vunit(n[i]) : (V3){ 0, 1, 0 };
+        mesh = mesh_raw(v, n, uv, vn, t, tn);
+    }
+    free(map); free(t); free(v); free(n); free(uv);
+    return mesh;
+}
+
+/// One piece of mine: a copy of the game's own wall with another shape in it, so it has the same stone, the same light and shade,
+/// and you bump into it and can hook it the same way.
+static void *piece_go(void *mesh, void *like_go, V3 at)
+{
+    void *a[] = { like_go }, *go = m_clone && il2_alive(mesh) && il2_alive(like_go) ? il2_call(m_clone, 0, a) : 0;
+    if (!il2_alive(go)) return 0;
+    void *f = comp(go, t_filter), *c = comp(go, t_meshcol), *m[] = { mesh };
+    if (!f || !c || !m_set_filter_mesh || !m_set_col_mesh) { game_destroy(go); return 0; }
+    il2_call(m_set_filter_mesh, f, m);
+    il2_call(m_set_col_mesh, c, m);
+    game_place(go_transform(go), at, qturn(0, 0, 0));
+    return go;
+}
+
+static void wall_gone(void)
+{
+    for (int i = 0; i < 6; i++) gone(&wall_go[i]);
+    for (int i = 0; i < 6; i++) gone(&wall_mesh[i]);
+    on_(m_rend_on, old[0], 1); on_(m_on, old[1], 1); on_(m_rend_on, old[2], 1); on_(m_on, old[3], 1);
+    for (int i = 0; i < 4; i++) { il2_drop(old[i]); old[i] = 0; }
+    made = 0;
+}
+
+static void wall_make(void)
+{
+    char apk[400];
+    WallMesh w, b;
+    init();
+    void *n1[] = { il2_str("Walls") }, *n2[] = { il2_str("Brick") }, *walls = m_go_find ? il2_call(m_go_find, 0, n1) : 0, *brick = m_go_find ? il2_call(m_go_find, 0, n2) : 0;
+    void *wr = comp(walls, t_rend), *wc = comp(walls, t_meshcol), *br = comp(brick, t_rend), *bc = comp(brick, t_meshcol);
+    failed = 1;                                              // once for each level
+    char *file = 0, *end = 0;               // "jar:file:///data/app/.../base.apk!/assets"
+    if (!wr || !wc || !br || !bc || !m_path || !text(il2_call(m_path, 0, 0), apk, sizeof apk) || !(file = strstr(apk, "file://")) || !(end = strchr(file, '!'))) { say("the wall of this map was not found: the Wall Ripper comes through it without tearing it"); return; }
+    *end = 0;
+    file += 7;
+    if (!wallfile_read(file, &w, &b)) { say("the wall's shape could not be read from %s: this is not version 0.5.0 of the game", file); return; }
+    int ok = 1;
+    for (int i = 0; i < 3; i++) {
+        V3 at = i ? (V3){ i == 1 ? -HINGE_X : HINGE_X, 0, HINGE_Z } : none_;
+        void *m1 = part_mesh(&w, i, 0, at), *m2 = part_mesh(&b, i, 1, at), *go = piece_go(m1, walls, at), *go2 = piece_go(m2, brick, at);
+        if (m1) wall_mesh[i * 2] = il2_hold(m1);
+        if (m2) wall_mesh[i * 2 + 1] = il2_hold(m2);
+        if (go) wall_go[i * 2] = il2_hold(go);
+        if (go2) wall_go[i * 2 + 1] = il2_hold(go2);
+        ok &= go && go2;
+    }
+    wallfile_free(&w); wallfile_free(&b);
+    old[0] = il2_hold(wr); old[1] = il2_hold(wc); old[2] = il2_hold(br); old[3] = il2_hold(bc);
+    if (!ok) { wall_gone(); say("the pieces of the wall could not be made"); return; }
+    on_(m_rend_on, old[0], 0); on_(m_on, old[1], 0); on_(m_rend_on, old[2], 0); on_(m_on, old[3], 0);
+    made = 1;
+    failed = 0;
+    say("the back wall is in three pieces now");
+}
+
+static void wall(float dt)
+{
+    if (want_wall > 0 && !made && !failed && rip_map()) wall_make();
+    if (!made) { wall_u = 0; return; }
+    if (!il2_alive(il2_held(wall_go[2]))) { made = 0; return; }
+    float before = wall_u;
+    wall_u = driven > 0 ? want_wall : clampf(wall_u - dt / 3, 0, 1);         // when the boss is gone it shuts by itself
+    if (wall_u == before && wall_u > 0) return;
+    float e = smooth(wall_u);
+    for (int i = 1; i < 3; i++) {
+        float s = i == 1 ? -1 : 1;
+        for (int k = 0; k < 2; k++) game_place(go_transform(il2_held(wall_go[i * 2 + k])), (V3){ s * (HINGE_X + 38 * e), 0, HINGE_Z }, qturn(0, -s * 5 * e, 0));
+    }
+    if (wall_u <= 0 && driven <= 0) wall_gone();
+}
+
+void rip_drive(float w, double thrown_at)
+{
+    if (strcmp(where, map_name())) { rip_clear(); strncpy(where, map_name(), sizeof where - 1); }      // another level: what I knew is gone
+    want_wall = clamp01(w); thrown = thrown_at; driven = now_s();
+    if (!looked && rip_map()) look();
+}
+
+void rip_tick(float dt)
+{
+    if (!looked && !made) return;
+    if ((hn && !il2_alive(il2_held(hs[0].tr))) || strcmp(where, map_name())) { rip_clear(); return; }
+    if (driven > 0 && now_s() - driven > .6) { driven = 0; want_wall = 0; thrown = 0; }       // it is gone
+    wall(dt);
+    houses(dt);
+    if (failed && !told && want_wall > 0) { told = 1; }
+}
+
+void rip_clear(void)
+{
+    for (int i = 0; i < hn; i++) { il2_drop(hs[i].tr); il2_drop(hs[i].col); il2_drop(hs[i].rend); il2_drop(hs[i].copy); }
+    for (int i = 0; i < 6; i++) { il2_drop(wall_go[i]); wall_go[i] = 0; il2_drop(wall_mesh[i]); wall_mesh[i] = 0; }
+    for (int i = 0; i < 4; i++) { il2_drop(old[i]); old[i] = 0; }
+    hn = looked = made = failed = told = 0;
+    wall_u = want_wall = 0;
+    thrown = driven = 0;
+}

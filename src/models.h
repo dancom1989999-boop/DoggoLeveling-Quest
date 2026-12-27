@@ -20,6 +20,7 @@ void  material_picture(void *material, void *texture, void *glow, float repeat);
 V3    pivot_of(int model, char group);
 /// A new object with this look. parent 0 = in the world.
 void *thing(const char *name, void *parent, V3 at, void *mesh, void *material);
+void *mesh_raw(const V3 *v, const V3 *n, const float *uv, int vn, const int *t, int tn);    // a shape from plain numbers; nothing keeps it
 void *simple_thing(int model);
 int   flesh_of(char group, void **mesh, void **material);    // the Frost Titan's smooth body
 void *go_transform(void *go);

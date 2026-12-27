@@ -199,3 +199,17 @@ void sign_text(uint32_t h, const char *text)
     void *t = il2_held(h), *a[] = { il2_str(text) };
     if (il2_alive(t)) il2_call(m_text, t, a);
 }
+
+/// Both of my hooks hold on to something: where. 0 = not both.
+int hooks_at(V3 *left, V3 *right)
+{
+    static void *f_hook[2];
+    if (!f_hook[0]) { void *hk = il2_class("", "GrapplingHook"); f_hook[0] = il2_field(hk, "leftHook"); f_hook[1] = il2_field(hk, "rightHook"); }
+    void *g = comp(me(), t_hooks);
+    if (!g || !f_hook[0] || !f_hook[1] || !il2_sbool(s_hooked[0]) || !il2_sbool(s_hooked[1])) return 0;
+    void *ta = go_transform(il2_ref(g, f_hook[0])), *tb = go_transform(il2_ref(g, f_hook[1]));
+    if (!ta || !tb) return 0;
+    *left = game_pos(ta);
+    *right = game_pos(tb);
+    return 1;
+}

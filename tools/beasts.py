@@ -593,6 +593,39 @@ model('propbarrel', 'barrel'); ball('b', 0, .55, 0, .4, .68, .4, 0x8A5A2E); box(
 model('propbush', 'bush'); ball('b', 0, .4, 0, .5, .45, .5, 0x4E8B3A); ball('b', .3, .3, .2, .35, .32, .35, 0x6FB04E); ball('b', -.3, .32, -.15, .36, .34, .36, 0x3E7A30); ball('b', -.05, .72, .1, .3, .24, .3, 0x6FB04E)
 model('propstone', 'stone'); box('b', 0, .38, 0, .5, .4, .42, 0x7D7F86, (8, 20, 5)); box('b', .2, .3, .15, .4, .32, .4, 0x6A6C74, (-6, 50, -8)); box('b', -.2, .62, -.05, .3, .2, .3, 0x90929A, (10, 10, 12))
 model('zonewall', 'edge of the circle'); box('b', 0, 20, 0, .5, 20, .06, 0xFF4C6A)
+# ---- the Wall Ripper: 3 high here, 26 times that in the game, so it is nearly as tall as the wall of Shiganshina. The same joints as the Monkey King ----
+# It wears four slabs of the wall as armour: on both shoulders, on its chest and on its back. Under each one is a wound.
+SLATE, SLATE2, SLATE3, CRACK, SLAB, SLAB2, WOUND, CLAW = 0x3B3F4A, 0x2A2D36, 0x4C515E, 0xFF7A2E, 0xB9B4A6, 0x9C978A, 0xFF3B30, 0xE8E2D0
+model('ripper', 'Wall Ripper'); PARENTS['ripper'] = 'ulvr42315r6l7b8b'
+pivot('h', 0, 2.42, .08); pivot('t', 0, 1.0, -.3)
+box('b', 0, 1.88, 0, .6, .36, .34, SLATE, (5, 0, 0)); box('b', 0, 1.42, 0, .44, .24, .28, SLATE2, (-3, 0, 0)); box('b', 0, 1.1, 0, .46, .16, .3, SLATE3); hit('b', (0, 1.1, 0), (0, 2.1, 0), .42)
+for k in range(7): box('b', (k - 3) * .13, 1.5 + (k % 3) * .08, .3, .012, .16 + .05 * (k % 2), .012, CRACK, (0, 0, (k - 3) * 9))        # glowing cracks
+for k in range(5): cone('b', 0, 2.24 - k * .26, -.36, .07, .16, .07, SLATE3, (-70, 0, 0))                                                 # spikes down its back
+box('h', 0, 2.6, .1, .22, .2, .22, SLATE3); box('h', 0, 2.47, .26, .18, .09, .1, SLATE2, (12, 0, 0)); hit('h', (0, 2.45, .1), (0, 2.75, .1), .24)
+for s in (1, -1): ball('h', s * .09, 2.64, .31, .04, .025, .02, CRACK); cone('h', s * .2, 2.86, .02, .06, .2, .06, CLAW, (0, 0, -s * 24)); cone('h', s * .07, 2.44, .34, .02, .05, .02, CLAW, (180, 0, 0))
+spot(4, 'h', (0, 2.6, .1), 6)
+def ripper_side(s):
+    up, fore, thigh, shin = ('r', 'v', '1', '3') if s > 0 else ('l', 'u', '2', '4'); sh, el, wr = (s * .78, 2.12, 0), (s * .98, 1.4, .08), (s * 1.0, .64, .3)
+    pivot(up, *sh); pivot(fore, *el)
+    limb(up, sh, el, .17, SLATE); limb(fore, el, wr, .15, SLATE2); hit(up, sh, el, .17); hit(fore, el, wr, .15); ball(fore, wr[0], wr[1] - .06, wr[2] + .04, .19, .17, .2, SLATE3)
+    for k in range(3): cone(fore, s * (.86 + k * .14), .34, .44, .04, .22, .04, CLAW, (150, 0, 0))                                        # the claws it rips with
+    ball(up, s * .9, 1.96, 0, .13, .2, .2, WOUND); ball(up, s * .92, 1.96, 0, .1, .15, .15, 0xFFB0A0)                                    # the wound under the slab
+    g = '5' if s > 0 else '6'; at = (s * .96, 1.98, 0); pivot(g, *at)
+    box(g, s * .98, 2.0, 0, .16, .34, .32, SLAB, (0, 0, s * 8)); box(g, s * 1.02, 2.2, .1, .12, .12, .16, SLAB2, (10, 0, s * 20)); box(g, s * .98, 1.72, -.08, .13, .1, .2, SLAB2, (0, 12, 0))
+    for k in range(3): box(g, s * 1.14, 1.82 + k * .16, 0, .012, .012, .3, SLAB2)                                                          # the joints of the stones
+    spot(0 if s > 0 else 1, up, at, 9)
+    hp, kn, an = (s * .32, 1.0, 0), (s * .36, .52, .06), (s * .36, .08, 0); pivot(thigh, *hp); pivot(shin, *kn)
+    limb(thigh, hp, kn, .19, SLATE); limb(shin, kn, an, .16, SLATE2); box(shin, s * .37, .06, .1, .2, .07, .3, SLATE3); hit(thigh, hp, kn, .19); hit(shin, kn, an, .16)
+both(ripper_side)
+for g, z in (('7', 1), ('8', -1)):                                                # chest and back
+    at = (0, 1.86, z * .4); pivot(g, *at)
+    ball('b', 0, 1.86, z * .33, .26, .24, .06, WOUND); ball('b', 0, 1.86, z * .35, .18, .17, .05, 0xFFB0A0)
+    box(g, 0, 1.88, z * .42, .5, .36, .07, SLAB, (z * 4, 0, 0)); box(g, -.3, 2.12, z * .45, .16, .12, .06, SLAB2, (0, 0, 14)); box(g, .28, 1.62, z * .45, .2, .1, .06, SLAB2, (0, 0, -10))
+    for k in range(4): box(g, 0, 1.6 + k * .18, z * .495, .5, .012, .012, SLAB2)
+    spot(2 if z > 0 else 3, 'b', at, 10)
+model('wallslab', 'a slab of the wall')                         # about 1 wide: what flies off when a slab is torn away
+box('b', 0, 0, 0, .5, .12, .4, SLAB, (0, 10, 0)); box('b', .3, .02, .2, .2, .1, .18, SLAB2, (0, 35, 8)); box('b', -.32, -.02, -.22, .16, .09, .2, SLAB2, (6, -20, 0))
+
 open(sys.argv[1], 'w').write('# The bosses and monsters built from simple shapes, made by tools/beasts.py of the Quest version. The same way of writing as pets.txt.\n' + '\n'.join(OUT) + '\n')
 print(sum(1 for l in OUT if l.startswith('pet')), 'models,', sum(1 for l in OUT if l[0] in 'sbc' and l[1] == ' '), 'parts')
 
@@ -602,7 +635,7 @@ if len(sys.argv) > 3:
     txt = ['# Made by tools/beasts.py. parent <model> <pairs: part, the part it hangs on>; hit <model> <part> <from> <to> <how thick>; spot <model> <which> <part> <where> <how far a blade reaches it>']
     inc = ['// Made by tools/beasts.py: which part hangs on which, where hooks and blades can touch, and the weak spots. In the model\'s own size, seen from the part\'s turning point.',
            'typedef struct { char g; float a[3], b[3], r; } Hit;', 'typedef struct { char g; float at[3], reach; } Weak;']
-    for m in ('monkey', 'jtree', 'roc', 'wyrmseg', 'wyrmtail', 'wyrmhead', 'spider', 'wyvern', 'golem', 'samurai', 'kraken'):
+    for m in ('monkey', 'jtree', 'roc', 'wyrmseg', 'wyrmtail', 'wyrmhead', 'spider', 'wyvern', 'golem', 'samurai', 'kraken', 'ripper'):
         if m in PARENTS: txt.append(f'parent {m} {PARENTS[m]}')
         inc.append(f'static const char parents_{m}[] = "{PARENTS.get(m, "")}";')
         inc.append(f'static const Hit hits_{m}[] = {{')

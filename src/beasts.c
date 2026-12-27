@@ -3,6 +3,7 @@
 // Each has four weak spots that have to be cut first, and then one more that ends the fight.
 #include "beasts.h"
 #include "ruins.h"
+#include "rip.h"
 #include "frost.h"
 #include "game.h"
 #include "quality.h"
@@ -28,7 +29,8 @@ enum { A_ARRIVE, A_HURT, A_ROAR, A_1, A_2, A_3, A_4, A_5, A_6, ACTS };
 // it comes up through a house, she jumps on a roof and shoots from there.
 static const float length[BEASTS][ACTS] = {
     { 6.2f, 2, 2.6f, 2.6f, 3.2f, 2.4f, 1.9f, 6.6f, 3.6f }, { 4, 6, 2, 3.4f, 2.6f, 3.6f, 2.6f, 0, 6 }, { 3.8f, 5, 2, 3.8f, 3, 4.2f, 3, 0, 4.2f }, { 4.5f, 2.2f, 2, 2.4f, 2.4f, 2.6f, 3, 0, 5.4f },
-    { 4, 2.2f, 2, 2.8f, 3.2f, 2.8f, 2.4f, 4.4f, 3.6f }, { 4, 9, 2, 3.4f, 3.4f, 4.4f, 2.8f, 0, 6 }, { 4, 3, 2.6f, 2.8f, 3.6f, 3, 2.4f, 6, 17 }, { 3, 6, 2.4f, 2.6f, 2.4f, 2.8f, 3, 8, 0 } };
+    { 4, 2.2f, 2, 2.8f, 3.2f, 2.8f, 2.4f, 4.4f, 3.6f }, { 4, 9, 2, 3.4f, 3.4f, 4.4f, 2.8f, 0, 6 }, { 4, 3, 2.6f, 2.8f, 3.6f, 3, 2.4f, 6, 17 }, { 3, 6, 2.4f, 2.6f, 2.4f, 2.8f, 3, 8, 0 },
+    { 19, 3, 5, 3.4f, 3.2f, 3.6f, 0, 0, 0 } };
 // The four from here on are not beaten by cutting weak spots one after the other. Each has its own way:
 // Kraken: nothing cuts it. It spits barrels of powder; hit one and it flies back into its mouth. Arms that slam, arms from under you, a whirl, a dive.
 // Ember Dragon: it burns, so nothing cuts it. Stand behind a pillar of ice: it dives into that, lies on the ground, and its stone can be cut.
@@ -70,6 +72,9 @@ static const Beast kinds[BEASTS] = {
     { "Ghost Samurai", "samurai", "The Ghost Samurai is here! Blades go through him. Swing hard just when he strikes at you", "", "Cut!",
       "", "The Ghost Samurai is furious! Now there are four of him. Only the real one has a shadow", "The Ghost Samurai got you",
       M_SAMURAI, M_FILLSKY, 6, 19, 1.3f, 5, 8, "bhtlr12uv345678", parents_samurai, hits_samurai, spots_samurai, B_MONKEY },
+    { "Wall Ripper", "ripper", "Something huge is behind the back wall of Shiganshina! Get away from the wall", "", "Wound hit!",
+      "", "The Wall Ripper is furious! It tears new slabs out of the wall, and more titans come", "The Wall Ripper got you",
+      M_RIPPER, M_FILLRED, 26, 86, .35f, 22, 40, "bhtlr12uv345678", parents_ripper, hits_ripper, spots_ripper, B_MONKEY },
 };
 #define LIKE (K->like)
 #define LEGS (kind == B_WIDOW)                               // its weak spots are whole legs
@@ -413,6 +418,7 @@ void beasts_summon(int which, V3 where, V3 caller)
     if (LIKE == B_ROC || which == B_WIDOW) pos = shown = vup(home, which != B_WIDOW ? 150 : 70);
     if (which == B_WYRM || which == B_KRAKEN || which == B_GOLEM) pos = shown = vup(home, which != B_WYRM ? -22 : -10);
     yaw = facing = yaw_of(vmul(out, -1));
+    if (which == B_RIPPER) { pos = shown = (V3){ 0, home.y, -560 }; yaw = facing = 0; }           // outside, behind the back wall
     drop(&root);
     fell_trees();
     begin(A_ARRIVE, home);
@@ -988,6 +994,7 @@ int beasts_touches(V3 p)
 }
 
 #include "beasts2.inc"
+#include "beasts3.inc"
 
 void beasts_tick(float dt)
 {

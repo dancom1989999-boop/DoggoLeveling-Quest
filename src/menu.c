@@ -427,14 +427,15 @@ static const char *const boss_texts[BOSSES] = {
     "Your blades do nothing to it. It spits barrels of powder with a burning fuse: hit a barrel, and it flies back\ninto its mouth. The harder you hit, the more it hurts. Be quick, or the barrel blows up where it lies.",
     "It burns, so nothing can cut it. Stand behind one of the pillars of ice: it dives at you, crashes into the ice\nand its fire goes out. Then cut the stone on its back while it lies on the ground.",
     "A memory game: its five runes light up one after the other. When it goes down on its knees, cut them\nin the same order. Three times: first 3 runes, then 4, then 5. A wrong one and it starts over.",
-    "A duel: blades go through him. Stay close when he lifts his sword, and swing hard when it says NOW!\nThen you can cut him. Later there are four of him: only the real one has a shadow. Cut that one." };
+    "A duel: blades go through him. Stay close when he lifts his sword, and swing hard when it says NOW!\nThen you can cut him. Later there are four of him: only the real one has a shadow. Cut that one.",
+    "Only in Shiganshina. It tears the back wall in two, roars so that every house flies to the walls, and titans pour in.\nBlades bounce off the four slabs of wall it wears. Put BOTH hooks into one slab and hold on: it tears off.\nThen cut the wound under it." };
 static int boss_pick;
 static void boss_next(void) { boss_pick = (boss_pick + 1) % BOSSES; if (boss_pick == 0) sure = 0; }
 static void boss_call(void) { frost_summon(boss_pick); }
 static void boss_two(void) { if (boss_pick < 2) note("Pick another one: the second is the Frost Titan"); else bosses_pair(boss_pick); }
 static void boss_page(void)
 {
-    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai" };
+    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper" };
     char s[160], k[24];
     put("%s\n\n", frost_status());
     if (frost_here() || bosses_rushing()) action(frost_dismiss, "Send it away");

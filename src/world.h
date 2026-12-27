@@ -17,6 +17,7 @@ int   dead_or_grabbed(void);
 int   on_ground(void);                                      // my feet are on something
 float blade_force(int right);
 int   blade_at(int right, V3 *at);
+int   hooks_at(V3 *left, V3 *right);                       // both of my hooks hold on to something: where
 /// A line of text in the level, on a new object.
 uint32_t sign(const char *name, V3 at, float yaw, float size);
 void  sign_text(uint32_t sign, const char *text);

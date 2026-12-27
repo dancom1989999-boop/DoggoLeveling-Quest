@@ -1,9 +1,9 @@
-# DoggoLeveling for Quest (standalone) 1.33.1 - test version
+# DoggoLeveling for Quest (standalone) 1.34.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
 - Shop: boomerang, thunder spears, 14 custom blades, 14 custom capes, 25 pets, 109 handles and grips
-- Ten bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
+- Eleven bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
   the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai
 - Quests, a skill tree, prestige, hats, trails, kill effects, titles, clans and giving coins
 - A dungeon, alone or together: a new room each round, goblins, skeletons, slimes and mages, and a boss every third room
@@ -17,13 +17,23 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.33 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.34 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.33.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.34.0, test version)
+
+## New in 1.34
+**A new boss: the Wall Ripper.** It only comes to Shiganshina, and only the host of a server can summon it (menu: *Bosses*).
+- It walks up to the back wall from outside, puts its claws in and **tears the wall in two**. The two halves are pulled apart.
+- It steps through and roars: **every house in the town flies to the walls** and piles up there.
+- Then **big titans pour in** through the hole, and more keep coming while it lives.
+- **How to beat it:** it wears four slabs of the wall, on both shoulders, its chest and its back. Blades bounce off them. Put **both hooks** into one slab and hold on, and it tears off. Under it is a wound: only wounds can be cut. At half health it tears two new slabs out of the wall.
+- When it is beaten or sent away, the wall closes and the houses fly home.
+
+The wall's shape is read from your own game files (version 0.5.0), so the mod does not bring any part of the game with it. With another version of the game the boss still comes, but it walks through the wall without tearing it. Every player needs 1.34 to see it.
 
 ## New in 1.33.1
 **The menu is tidier.** Nothing was taken out, it is only sorted. Players with 1.33.0 and 1.33.1 can play together.

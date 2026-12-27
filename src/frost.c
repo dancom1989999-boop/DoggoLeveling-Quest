@@ -1,4 +1,6 @@
 #include "frost.h"
+#include "rip.h"
+extern int test_ripper_anywhere;
 #include "beasts.h"
 #include "game.h"
 #include "mountain.h"
@@ -134,6 +136,7 @@ static void stop_rush(const char *why) { if (rush < 0) return; rush = -1; if (wh
 void bosses_pair(int which)
 {
     if (!may_change() || frost_here()) return;
+    if (which - 2 == B_RIPPER) { note("The Wall Ripper comes alone"); return; }
     pair = 1;
     frost_summon(which);
     if (!beasts_here()) { pair = 0; return; }
@@ -294,6 +297,12 @@ void frost_summon(int which)
     if (which >= 2) {
         V3 p;
         if (inside() || !my_head(&head, 0) || !paint_of(M_MONKEY) || !place_of(&p, 0)) { note("Not now. Go to the normal map and try again"); return; }
+        if (which - 2 == B_RIPPER) {                         // it comes through the back wall of Shiganshina, and nowhere else
+            if (!rip_map() && !test_ripper_anywhere) { note("The Wall Ripper only comes to Shiganshina"); return; }
+            if (pair || second || rush >= 0) { note("The Wall Ripper comes alone"); return; }
+            p = (V3){ 0, 0, -395 };
+            p.y = floor_at(p, 0);
+        }
         beasts_summon(which - 2, p, head);
         return;
     }
@@ -923,6 +932,7 @@ void frost_tick(float dt)
     rush_tick();
     beasts_tick(dt);
     ruins_tick();
+    rip_tick(dt);
     mountain_tick(dt);
     if (!in_room) { if (on || root) remove_it(); return; }
     if (dying) { fall(dt); return; }

@@ -2,6 +2,14 @@
 // health[CORE] is what the bar shows. The others: dragon: pillar 0 to 3 stands; golem: 0 = the number its order is made from, 3 = how many are right so far.
 
 #define OPEN (act == A_HURT && (kind == B_DRAGON || kind == B_SAMURAI))      // now it can be cut
+static const char *ripper_status(void);
+static void ripper_start(void);
+static int ripper_hit(V3 p, float reach, int amount);
+static void ripper_heard(int what, int amount, int by);
+static int ripper_lead(float dt, V3 T, int has, float d, float speed, V3 *to);
+static void ripper_acting(V3 head, int have);
+static void ripper_tick(void);
+static void ripper_limbs(float t, float w, float *sl, float *sr, float *el, float *er, float *zl, float *zr, float *hl, float *hr, float *kl, float *kr, float *pitch, float *roll, float *lift, float *head);
 #define BARRELS 8
 typedef struct { int id, state, amount; V3 a, b; double t0, t1; uint32_t go; } Barrel;     // state: 1 flies here, 2 lies and burns, 3 flies back
 static Barrel barrels[BARRELS];
@@ -23,6 +31,7 @@ static void word(const char *s) { if (now_s() < next_word) return; next_word = n
 
 static const char *own_status(void)
 {
+    if (kind == B_RIPPER) return ripper_status();
     static char s[200];
     int p = health[CORE] * 100 / (most(CORE) > 0 ? most(CORE) : 1);
     if (kind == B_GOLEM) snprintf(s, sizeof s, act == A_6 ? "Stone Golem: now you! %d of %d right" : act == A_5 ? "Stone Golem: watch its runes!" : "Stone Golem: %d more times its runes in the right order", act == A_6 ? health[3] : health[CORE], order_n());
@@ -32,6 +41,7 @@ static const char *own_status(void)
 
 static void own_start(void)
 {
+    ripper_start();
     for (int i = 0; i < CORE; i++) health[i] = 1;
     if (kind == B_GOLEM) health[3] = 0;
     crash = -1;
@@ -127,6 +137,7 @@ static int own_hit(V3 p, float reach, int amount)
 {
     float t = act >= 0 ? (float)(now_s() - act_at) : 0;
     if (!alive()) return 0;
+    if (kind == B_RIPPER) return ripper_hit(p, reach, amount);
     if (kind == B_KRAKEN) {
         int i = barrel_near(p, reach);
         if (i >= 0) { tell("Barrel hit! %d", amount); say_hit(1000 + barrels[i].id, amount); return 1; }
@@ -177,6 +188,7 @@ static int own_hit(V3 p, float reach, int amount)
 static void own_heard(int what, int amount, int by)
 {
     char s[140];
+    if (kind == B_RIPPER) { if (on && amount > 0) ripper_heard(what, amount, by); return; }
     if (!on || amount < 1) return;
     if (kind == B_KRAKEN) { if (what >= 1000) barrel_back(what - 1000, amount); return; }
     if (kind == B_DRAGON) { if (OPEN && what == CORE) damage(CORE, amount, by); return; }
@@ -215,6 +227,7 @@ static int own_aim(V3 from_, V3 dir, float far, V3 *out)
     if (kind == B_KRAKEN) for (int i = 0; i < BARRELS; i++) if (barrels[i].state == 2) list[n++] = vup(barrels[i].b, 1);
     if (kind == B_DRAGON && OPEN) list[n++] = spot_at_(CORE);
     if (kind == B_GOLEM && act == A_6) for (int i = 0; i < 5; i++) list[n++] = spot_at_(i);
+    if (kind == B_RIPPER) for (int i = 0; i < 4; i++) if (health[i] <= 0) list[n++] = spot_at_(i);
     if (kind == B_SAMURAI && OPEN) list[n++] = vup(shown, 8);
     if (kind == B_SAMURAI && act == A_5) for (int i = 0; i < 4; i++) list[n++] = vup(ghost_at(i), 8);
     for (int i = 0; i < n; i++) {
@@ -237,6 +250,7 @@ static int own_lead(float dt, V3 T, int has, float d, float speed, V3 O, V3 *to)
     V3 floor_ = T;
     floor_.y = floor_at(T, T.y - 1.5f);
     *to = floor_;
+    if (kind == B_RIPPER) return ripper_lead(dt, T, has, d, speed, to);
     if (kind == B_KRAKEN) {
         if (a == A_ARRIVE) pos = vup(home, -22 * (1 - smooth((t - .8f) / 2.4f)));
         else if (a == A_5) {                                 // down, and up again right under you
@@ -328,6 +342,7 @@ static void own_acting(V3 head, int have, float dt)
     V3 none = { 1, 1, 1 }, body = vup(shown, K->middle);
     int n;
     (void)dt;
+    if (kind == B_RIPPER) { ripper_acting(head, have); return; }
     if (kind == B_KRAKEN) {
         if (act == A_ARRIVE) {
             if (cue(0, 0)) { sfx("rumble", home, 1, 120, .8f); hazard(H_ZONE, 0, home, home, now, act_at + 1, act_at + 2, 13, 14, none, M_BMARK, 0); }
@@ -428,6 +443,7 @@ static void own_acting(V3 head, int have, float dt)
 static void own_tick(void)
 {
     double now = now_s();
+    if (kind == B_RIPPER) { ripper_tick(); return; }
     if (kind == B_KRAKEN) { barrels_tick(); return; }
     if (kind == B_DRAGON) for (int i = 0; i < 4; i++) {
         void *go = il2_held(pillar_go[i]);
@@ -467,6 +483,7 @@ static void own_tick(void)
 static void own_limbs(float t, float w, float *sl, float *sr, float *el, float *er, float *zl, float *zr, float *hl, float *hr, float *kl, float *kr, float *pitch, float *roll, float *lift, float *head, float dt)
 {
     (void)dt;
+    if (kind == B_RIPPER) { ripper_limbs(t, w, sl, sr, el, er, zl, zr, hl, hr, kl, kr, pitch, roll, lift, head); return; }
     if (kind == B_GOLEM) {
         if (act == A_1 || act == A_4) { float up = smooth(t / .8f) * (t < 1.1f), down = clamp01((t - 1.1f) / .12f) * (t < 1.9f); *sl = *sr = -165 * up + 20 * down; *el = *er = -20 * up; *pitch = -14 * up + 16 * down; }
         else if (act == A_2) { float k = smooth((t - .3f) / .5f) * (1 - smooth((t - 3.1f) / .4f)); *sl = *sr = -95 * k; *el = *er = -110 * k; *hl = *hr = -110 * k; *kl = *kr = 125 * k; *pitch = t > .9f && t < 3.1f ? fmodf((t - .9f) * 520, 360) : 0; *lift = .35f * k * (t > .9f); *head = 40 * k; }

@@ -219,6 +219,27 @@ static void *build_mesh(void)
     return m;
 }
 
+/// A shape from plain numbers, for the wall of Shiganshina. Nothing keeps it: whoever asks for it holds it.
+void *mesh_raw(const V3 *v, const V3 *n, const float *uv, int vn, const int *t, int tn)
+{
+    if (vn < 3 || tn < 3 || vn > 65000 || !models_ok) return 0;
+    void *m = il2_new(k_mesh), *av = il2_array(k_v3, vn), *an = il2_array(k_v3, vn), *auv = il2_array(k_v2, vn), *at = il2_array(k_int, tn);
+    if (!m || !av || !an || !auv || !at) return 0;
+    memcpy(il2_items(av), v, vn * sizeof(V3));
+    memcpy(il2_items(an), n, vn * sizeof(V3));
+    memcpy(il2_items(auv), uv, vn * 2 * sizeof(float));
+    memcpy(il2_items(at), t, tn * sizeof(int));
+    il2_call(m_mesh, m, 0);
+    if (!il2_alive(m)) return 0;
+    void *a1[] = { av }, *a2[] = { an }, *a3[] = { auv }, *a4[] = { at };
+    il2_call(m_verts, m, a1);
+    il2_call(m_norms, m, a2);
+    il2_call(m_uv, m, a3);
+    il2_call(m_tris, m, a4);
+    if (m_bounds) il2_call(m_bounds, m, 0);
+    return m;
+}
+
 static int room(int v, int t)
 {
     if (mk.vn + v > 65000) return 0;                         // more does not fit in one shape
