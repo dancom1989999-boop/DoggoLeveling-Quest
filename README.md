@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.27.0 - test version
+# DoggoLeveling for Quest (standalone) 1.28.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -13,20 +13,28 @@ For Attack on Quest 0.5.0 on the headset itself:
 - Races with your own checkpoints
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.27.0 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.28.0 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.27.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.28.0, test version)
+
+## New in 1.28
+The four bosses of 1.27 were redone. Every player needs 1.28 for them.
+- **New shapes that move:** elbows and knees for the Monkey King, wings that bend for the Storm Roc, four jaws that open for the Sand Wyrm, knees on all eight legs of the Widow Queen.
+- **Better hit boxes:** blades, hooks and thunder spears touch every part of them (arms, legs, wings, jaws, each part of the wyrm) instead of one tube in the middle.
+- **Monkey King:** his trees come only once, at his first slam: nine of them, 32 to 42 metres tall, and they stay for the whole fight. You can hook on to trunks, branches and crowns.
+  New attack: he swings from tree to tree by one arm, throws bananas from above and dives at you. His slam now shakes the bananas out of all the trees.
+- **Bigger:** the Storm Roc, the Sand Wyrm (about 60 metres long) and the Widow Queen are larger, with more feathers, lightning and dust.
 
 ## New in 1.27
 **Bosses** (menu: *Bosses*). Each has four weak spots to cut first, then one that ends the fight. Circles on the ground show where something is about to hit.
 - **Monkey King:** he runs in from the edge of the map and slams the ground, and giant jungle trees shoot up. He picks their bananas and throws them.
   Cut the 4 golden rings on his wrists and ankles, then the red jewel on his crown.
 - **Storm Roc:** a giant bird. It dives, shoots feathers, calls lightning and blows you away. Cut both wings, its tail and its crest, then the stone on its back.
-- **Sand Wyrm:** it swims under the ground and bursts out under you. Cut its 4 glowing plates, then the purple stone on its tail.
+- **Sand Wyrm:** it swims under the ground and bursts out under you. Cut its 4 glowing rings, then the purple stone on its tail.
 - **Widow Queen:** a giant spider. Her webs make you slow, then she jumps on you. Cut her 4 legs with the red bands, then the red mark on her back.
 
 **Dungeon** (menu: *Games*, *Dungeon*). On foot, with blades. Cut every monster in the room and the next door opens. A hit sends you back to the door

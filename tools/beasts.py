@@ -1,8 +1,12 @@
 # The shapes of the bosses and monsters that are built from balls, cones and boxes: the Monkey King and his jungle trees, the Storm Roc,
 # the Sand Wyrm, the Widow Queen, and the goblins and skeletons of the dungeon. Writes beasts.txt, the same way of writing as pets.txt.
-#   python3 beasts.py <out file> [picture to look at]
+#   python3 beasts.py <out file> <picture to look at, or -> [<hits file for the PC mod> <hits file for Quest>]
 import sys, math
 OUT = []
+def cf(v):
+    t = '%g' % v
+    return (t if '.' in t or 'e' in t else t + '.0') + 'f'
+
 def model(i, name): OUT.append(f'pet {i}|{name}|walk|0|0')
 def pivot(g, x, y, z): OUT.append(f'p {g} {x:g} {y:g} {z:g}')
 def part(shape, g, at, size, turn, colour): OUT.append(f'{shape} {g} ' + ' '.join('%g' % round(v, 3) for v in (*at, *size, *turn)) + ' %06X' % colour)
@@ -17,45 +21,88 @@ def limb(g, a, b, r, c, shape='s', fat=1.15):                 # a long round par
 def both(f):
     for s in (1, -1): f(s)
 
-# ---- the Monkey King: about 2.4 high here, 6.5 times that in the game ----
-FUR, DARK, FACE, GOLD, RED, BELLY = 0x7A5230, 0x4E331E, 0xE0B88A, 0xFFC83D, 0xE5383B, 0xC89B6A
-model('monkey', 'Monkey King')
-pivot('h', 0, 1.9, .22); pivot('t', 0, 1.0, -.42)
-ball('b', 0, 1.5, .05, .64, .52, .46, FUR, (18, 0, 0)); ball('b', 0, 1.42, .3, .46, .4, .26, BELLY, (18, 0, 0))
-ball('b', 0, 1.02, -.12, .5, .4, .4, FUR); ball('b', 0, 1.82, -.08, .52, .3, .36, DARK, (10, 0, 0))
-box('b', 0, 1.02, -.08, .53, .09, .43, RED); box('b', .2, .82, .3, .1, .22, .02, RED, (-12, 0, 6)); box('b', 0, 1.02, .34, .12, .11, .03, GOLD)
-ball('h', 0, 2.14, .3, .37, .35, .35, FUR); ball('h', 0, 2.06, .52, .24, .2, .17, FACE); ball('h', 0, 1.98, .62, .17, .1, .1, FACE)
-ball('h', 0, 2.22, .5, .27, .12, .14, FACE); box('h', 0, 2.3, .56, .3, .035, .1, DARK, (-14, 0, 0))
-box('h', 0, 1.95, .7, .1, .012, .02, DARK); ball('h', 0, 2.04, .7, .04, .03, .03, DARK)
-box('h', 0, 2.52, .28, .3, .06, .3, GOLD)
-for a in range(6): cone('h', math.sin(a * 1.047) * .27, 2.68, .28 + math.cos(a * 1.047) * .27, .07, .12, .07, GOLD)
-ball('h', 0, 2.6, .28, .13, .13, .13, RED)                                           # the jewel in his crown
-def monkey_side(s):
-    g, k = ('r', '1') if s > 0 else ('l', '2')
-    ball('h', s * .13, 2.2, .62, .055, .06, .04, 0xFFFFFF); ball('h', s * .13, 2.2, .655, .03, .035, .02, 0x1A1A22)
-    ball('h', s * .4, 2.16, .26, .1, .14, .06, FACE); ball('h', s * .36, 2.02, .3, .14, .2, .16, DARK)
-    ball('b', s * .58, 1.78, .02, .26, .24, .26, DARK)
-    limb(g, (s * .62, 1.75, .05), (s * .82, 1.2, .3), .2, FUR); limb(g, (s * .82, 1.22, .3), (s * .78, .62, .52), .17, FUR)
-    ball(g, s * .78, .5, .56, .2, .17, .2, DARK); box(g, s * .79, .78, .46, .21, .07, .21, GOLD)       # his fist and the ring on his wrist
-    limb(k, (s * .3, .98, -.1), (s * .42, .55, .12), .2, FUR); limb(k, (s * .42, .57, .12), (s * .36, .16, -.02), .15, FUR)
-    ball(k, s * .36, .08, .08, .16, .08, .24, DARK); box(k, s * .36, .27, -.01, .17, .06, .17, GOLD)   # and on his ankle
-both(monkey_side)
-pivot('r', .62, 1.75, .05); pivot('l', -.62, 1.75, .05); pivot('1', .3, .98, -.1); pivot('2', -.3, .98, -.1)
-tail = [(0, 1.0, -.42), (0, .82, -.78), (0, .95, -1.12), (0, 1.3, -1.3), (0, 1.62, -1.2), (0, 1.74, -.98)]
-for a, b in zip(tail, tail[1:]): limb('t', a, b, .075, FUR)
-ball('t', 0, 1.74, -.94, .1, .1, .1, DARK)
+# ---- what the bosses need besides their shape: which part hangs on which, where hooks can hold on, and their weak spots ----
+PIV = {}; HITS = {}; SPOTS = {}; PARENTS = {}; CUR = [None]
+_model = model
+def model(i, name): CUR[0] = i; PIV[i] = {}; HITS[i] = []; _model(i, name)
+_pivot = pivot
+def pivot(g, x, y, z): PIV[CUR[0]][g] = (x, y, z); _pivot(g, x, y, z)
+def hit(g, a, b, r): HITS[CUR[0]].append((g, a, b, r))        # a round bar from a to b that hooks, spears and blades can touch
+def spot(i, g, at, reach): SPOTS.setdefault(CUR[0], {})[i] = (g, at, reach)
+def bone(g, a, b, r, c, shape='s', fat=1.15): limb(g, a, b, r, c, shape, fat); hit(g, a, b, r * .9)
+def disc(g, at, a, b, r, thick, c): t, _ = aim(a, b); part('s', g, at, (r, thick, r), t, c)        # a ring around a limb that runs from a to b
+def lerp(a, b, k): return tuple(p + (q - p) * k for p, q in zip(a, b))
+def tuft(g, at, out, size, c): t, _ = aim(at, tuple(p + q for p, q in zip(at, out))); part('c', g, tuple(p + q * size for p, q in zip(at, out)), (size * .45, size, size * .45), t, c)
 
-# ---- a giant jungle tree, 1 high here: bananas hang under its leaves ----
+# ---- the Monkey King: about 2.5 high here, 7 times that in the game. He stands like a gorilla, on his knuckles ----
+FUR, DARK, FACE, GOLD, RED, BELLY, IVORY, GOLD2 = 0x7A5230, 0x4E331E, 0xE0B88A, 0xFFC83D, 0xD8322F, 0xC89B6A, 0xF4EBD0, 0xD99A1E
+model('monkey', 'Monkey King')
+PARENTS['monkey'] = 'ulvr4231'                                # each pair: this part, and the part it hangs on
+HIP, CHEST, NECK = (0, 1.0, -.15), (0, 1.62, .16), (0, 1.9, .3)
+pivot('h', *NECK); pivot('t', 0, 1.0, -.5)
+bone('b', HIP, CHEST, .5, FUR); ball('b', 0, 1.62, .1, .68, .5, .5, FUR, (25, 0, 0)); ball('b', 0, 1.82, -.02, .6, .34, .42, DARK, (20, 0, 0))
+ball('b', 0, 1.05, -.16, .52, .42, .42, FUR); ball('b', 0, 1.3, .22, .42, .44, .3, BELLY, (22, 0, 0))
+for s in (1, -1): ball('b', s * .24, 1.62, .46, .26, .22, .16, BELLY, (25, 0, s * 8)); ball('b', s * .15, 1.32, .47, .13, .1, .08, FACE); ball('b', s * .15, 1.12, .42, .13, .1, .08, FACE)
+hit('b', (0, 1.55, .12), (0, 1.7, .14), .62)
+for i in range(7):                                            # the fur along his back stands up
+    k = i / 6; tuft('b', lerp((0, 1.0, -.5), (0, 1.95, -.2), k), (0, .3, -1), .16 + .05 * math.sin(i), DARK)
+    for s in (1, -1): tuft('b', lerp((s * .3, 1.05, -.42), (s * .42, 1.9, -.12), k), (s * .5, .2, -.8), .13, FUR if i % 2 else DARK)
+box('b', 0, 1.0, -.12, .56, .1, .47, RED); box('b', 0, 1.0, .33, .16, .14, .04, GOLD); ball('b', 0, 1.0, .38, .07, .07, .04, RED)       # his sash, with a golden buckle
+box('b', 0, .7, .36, .2, .3, .025, RED, (-10, 0, 0)); box('b', 0, .42, .41, .2, .02, .03, GOLD, (-10, 0, 0)); box('b', 0, .72, -.56, .22, .32, .025, RED, (12, 0, 0))
+for a in range(9): ang = (a - 4) * .32; ball('b', math.sin(ang) * .5, 1.86 - abs(a - 4) * .012, .28 + math.cos(ang) * .22, .075, .075, .075, GOLD if a % 2 else RED)        # beads around his neck
+ball('h', 0, 2.14, .42, .38, .36, .36, FUR); ball('h', 0, 2.05, .66, .25, .2, .17, FACE); ball('h', 0, 1.97, .76, .19, .12, .12, FACE); ball('h', 0, 2.22, .64, .28, .12, .14, FACE)
+box('h', 0, 2.31, .7, .31, .04, .1, DARK, (-16, 0, 0)); box('h', 0, 1.93, .84, .12, .014, .03, 0x3A1E1E); ball('h', 0, 2.05, .84, .05, .035, .03, DARK)
+for s in (1, -1):
+    ball('h', s * .13, 2.21, .76, .06, .065, .04, 0xFFFFFF); ball('h', s * .13, 2.21, .795, .035, .04, .02, 0xD9A21E); ball('h', s * .13, 2.21, .812, .016, .02, .01, 0x1A1A22)
+    ball('h', s * .41, 2.17, .38, .1, .15, .06, FACE); ball('h', s * .37, 2.0, .44, .15, .22, .17, DARK); cone('h', s * .07, 1.9, .85, .022, .05, .022, IVORY, (180, 0, 0))
+    for k in range(3): tuft('h', (s * (.3 + .04 * k), 2.0 - .1 * k, .4), (s, -.4, .2), .12, FUR)
+for k in range(5): tuft('h', (0, 2.44, .2 - k * .1), (0, 1, -.5), .14, DARK)
+hit('h', (0, 2.1, .44), (0, 2.2, .46), .4)
+box('h', 0, 2.5, .4, .33, .06, .33, GOLD); box('h', 0, 2.44, .4, .34, .02, .34, GOLD2)                                                   # his crown
+for a in range(8): x, z = math.sin(a * .785), math.cos(a * .785); cone('h', x * .29, 2.66 + (.05 if a % 2 == 0 else 0), .4 + z * .29, .07, .13, .07, GOLD); ball('h', x * .33, 2.5, .4 + z * .33, .04, .04, .04, RED if a % 2 else 0x35C4D8)
+ball('h', 0, 2.62, .4, .15, .15, .15, 0xFF4A45); cone('h', 0, 2.5, .4, .2, .07, .2, GOLD2); spot(4, 'h', (0, 2.62, .4), 2.2)                # the jewel in it
+def monkey_side(s):
+    up, fore, thigh, shin = ('r', 'v', '1', '3') if s > 0 else ('l', 'u', '2', '4')
+    sh, el, wr = (s * .64, 1.72, .16), (s * .78, 1.1, .3), (s * .78, .26, .44)
+    pivot(up, *sh); pivot(fore, *el)
+    ball('b', s * .6, 1.76, .1, .3, .27, .3, DARK); ball(up, s * .68, 1.8, .14, .26, .16, .26, GOLD, (0, 0, -s * 20)); cone(up, s * .8, 1.98, .14, .07, .14, .07, GOLD2, (0, 0, -s * 30))      # a golden plate on his shoulder
+    bone(up, sh, el, .22, FUR); ball(up, s * .74, 1.42, .24, .25, .3, .25, FUR); bone(fore, el, wr, .19, FUR); ball(fore, s * .79, .82, .36, .23, .3, .23, DARK)
+    for k in range(4): tuft(fore, lerp(el, wr, .15 + k * .17), (s * .7, -.2, -.7), .13, FUR if k % 2 else DARK); tuft(up, lerp(sh, el, .2 + k * .2), (s * .8, 0, -.6), .12, DARK if k % 2 else FUR)
+    ball(fore, s * .78, .13, .5, .21, .15, .22, DARK); hit(fore, (s * .78, .15, .48), (s * .78, .16, .52), .22)
+    for k in range(4): ball(fore, s * (.66 + k * .08), .07, .68, .045, .06, .07, 0x3A2616)
+    disc(fore, lerp(el, wr, .68), el, wr, .27, .09, GOLD); disc(fore, lerp(el, wr, .68), el, wr, .285, .03, GOLD2); spot(0 if s > 0 else 1, fore, lerp(el, wr, .68), 2.4)                  # the golden ring on his wrist
+    hp, kn, an = (s * .3, .95, -.15), (s * .44, .52, .1), (s * .42, .12, -.06)
+    pivot(thigh, *hp); pivot(shin, *kn)
+    bone(thigh, hp, kn, .22, FUR); bone(shin, kn, an, .16, FUR); ball(shin, s * .42, .07, .08, .17, .08, .27, DARK); hit(shin, (s * .42, .08, 0), (s * .42, .08, .2), .15)
+    for k in range(4): ball(shin, s * (.3 + k * .08), .05, .34, .04, .045, .06, 0x3A2616)
+    disc(shin, lerp(kn, an, .7), kn, an, .22, .08, GOLD); disc(shin, lerp(kn, an, .7), kn, an, .235, .028, GOLD2); spot(2 if s > 0 else 3, shin, lerp(kn, an, .7), 2.2)                    # and on his ankle
+both(monkey_side)
+tail = [(0, 1.0, -.5), (0, .8, -.9), (0, .92, -1.3), (0, 1.3, -1.5), (0, 1.68, -1.4), (0, 1.84, -1.14)]
+for a, b_ in zip(tail, tail[1:]): bone('t', a, b_, .08, FUR)
+disc('t', tail[4], tail[3], tail[4], .12, .05, GOLD); ball('t', 0, 1.86, -1.08, .12, .12, .12, DARK); tuft('t', (0, 1.86, -1.02), (0, .4, 1), .14, DARK)
+
+# ---- a giant jungle tree, 1 high here and about 38 m in the game: bananas hang under its leaves ----
+BARK, BARK2, LEAF = 0x6B4A2E, 0x59391F, (0x2F7A2E, 0x3F8F3A, 0x4FA043, 0x5DB34D, 0x357A31)
 model('jtree', 'jungle tree')
-ball('b', 0, .42, 0, .06, .46, .06, 0x6B4A2E); cone('b', 0, .1, 0, .13, .12, .13, 0x59391F)
-for a in range(5):
-    x, z = math.sin(a * 1.257), math.cos(a * 1.257)
-    limb('b', (x * .04, .03, z * .04), (x * .2, 0, z * .2), .03, 0x59391F); limb('b', (0, .7, 0), (x * .22, .8, z * .22), .022, 0x6B4A2E)
-    ball('b', x * .25, .84, z * .25, .2, .1, .2, (0x3F8F3A, 0x4FA043, 0x357A31)[a % 3]); ball('b', x * .13, .93, z * .13, .15, .08, .15, 0x5DB34D)
-    for k in range(3): ball('b', x * .2 + (k - 1) * .022 * z, .7 - .012 * abs(k - 1), z * .2 - (k - 1) * .022 * x, .014, .045, .014, 0xFFD23D, (x * 20, 0, z * 20))
-    limb('b', (x * .2, .78, z * .2), (x * .2, .73, z * .2), .006, 0x59391F)
-ball('b', 0, .98, 0, .17, .08, .17, 0x4FA043)
-limb('b', (.05, .6, .03), (.12, .32, .08), .008, 0x3F8F3A); limb('b', (-.04, .66, -.05), (-.1, .4, -.12), .008, 0x357A31)
+trunk = [(0, 0, 0), (.02, .2, .01), (-.015, .42, .025), (.01, .62, -.01), (0, .76, 0)]
+for i, (a, b_) in enumerate(zip(trunk, trunk[1:])): bone('b', a, b_, .05 - i * .006, BARK if i % 2 else BARK2, 's', 1.25)
+for i in range(7): disc('b', lerp((0, .08, 0), (0, .7, 0), i / 6), (0, 0, 0), (0, 1, 0), .05 - i * .003, .006, BARK2)
+for a in range(7):                                            # roots like walls, as jungle giants have
+    x, z = math.sin(a * .9), math.cos(a * .9)
+    limb('b', (x * .03, .13, z * .03), (x * .19, 0, z * .19), .028, BARK2); limb('b', (x * .03, .07, z * .03), (x * .11, .0, z * .11), .04, BARK)
+    box('b', x * .09, .06, z * .09, .012, .07, .08, BARK2, (0, math.degrees(a * .9), 0))
+for a in range(8):                                            # branches, each with leaves in three layers
+    ang = a * .785 + (.2 if a % 2 else 0); x, z = math.sin(ang), math.cos(ang); far = .21 if a % 2 else .3; high = .86 if a % 2 else .8
+    start = (x * .02, .6 + .02 * a, z * .02); end = (x * far, high, z * far)
+    limb('b', start, end, .014, BARK); hit('b', start, end, .014) if a % 2 == 0 else None
+    ball('b', end[0], high + .03, end[2], .15, .055, .15, LEAF[a % 5]); ball('b', end[0] * .7, high + .07, end[2] * .7, .12, .05, .12, LEAF[(a + 2) % 5]); ball('b', end[0] * 1.2, high - .01, end[2] * 1.2, .09, .035, .09, LEAF[(a + 3) % 5])
+    for k in (-1, 1): box('b', end[0] * 1.25 + z * k * .05, high - .05, end[2] * 1.25 - x * k * .05, .012, .002, .09, LEAF[(a + k) % 5], (38, math.degrees(ang) + k * 25, 0))      # leaves that hang down
+    if a % 2 == 0:                                            # a bunch of bananas, and a vine
+        bx, bz = x * far * .62, z * far * .62; limb('b', (bx, high - .08, bz), (bx, high - .15, bz), .004, BARK2)
+        for k in range(6): q = k * 1.05; ball('b', bx + math.sin(q) * .014, high - .17 - .012 * (k % 2), bz + math.cos(q) * .014, .009, .03, .009, 0xFFD23D if k % 2 else 0xF2B92A, (math.cos(q) * 18, 0, -math.sin(q) * 18))
+        limb('b', (x * far * .9, high - .03, z * far * .9), (x * far * .95, .42 + .04 * a, z * far * .95), .0035, 0x357A31)
+ball('b', 0, .93, 0, .17, .07, .17, LEAF[3]); ball('b', .03, .98, -.02, .1, .045, .1, LEAF[2])
+hit('b', (0, .02, 0), (0, .76, 0), .05); hit('b', (0, .88, 0), (0, .9, 0), .2)
 
 model('banana', 'banana')                                    # 1 long
 for k in range(5):
@@ -68,10 +115,12 @@ for i, c in (('bmark', 0xFF7A2E), ('zmark', 0x6FD8FF), ('gmark', 0x7CE04A)):
     for a in range(12): box('b', math.sin(a * .5236) * .96, 0, math.cos(a * .5236) * .96, .26, .014, .05, c, (0, math.degrees(a * .5236), 0))
 for i, c in (('bdust', 0xB8A985), ('bleaf', 0x4FA043), ('bspark', 0xFFE27A), ('bgoo', 0x7CE04A), ('bfluff', 0xE8EEF5)):
     model(i, i); (box if i == 'bleaf' else ball)('b', 0, 0, 0, .5, .5 if i != 'bleaf' else .08, .5, c)
-model('bolt', 'lightning')                                   # 1 wide, 40 high
+model('bolt', 'lightning')                                   # 1 wide, 40 high, with forks
 y = 0; x = 0
 for k in range(8):
-    nx = (.5, -.4, .3, -.5, .2, -.3, .4, 0)[k]; limb('b', (x, y, 0), (nx, y + 5, 0), .28, 0xCFF4FF, 'b'); limb('b', (x * .6, y, .2), (nx * .6, y + 5, .2), .12, 0xFFFFFF, 'b'); x = nx; y += 5
+    nx = (.5, -.4, .3, -.5, .2, -.3, .4, 0)[k]; limb('b', (x, y, 0), (nx, y + 5, 0), .3, 0xCFF4FF, 'b'); limb('b', (x * .6, y, .2), (nx * .6, y + 5, .2), .13, 0xFFFFFF, 'b')
+    if k % 2: limb('b', (x, y, 0), (x + (1.6 if k % 4 == 1 else -1.6), y - 3.2, .8), .1, 0xCFF4FF, 'b')
+    x = nx; y += 5
 model('brock', 'rock')
 box('b', 0, 0, 0, .8, .8, .8, 0x9A8A6A); box('b', .1, .1, 0, .7, .7, .7, 0x86775A, (30, 40, 20)); box('b', -.1, 0, .1, .72, .72, .72, 0xAE9E7C, (-25, 15, 50))
 model('feather', 'feather')                                  # 1 long, pointing forward
@@ -91,65 +140,103 @@ for z in (.3, -.3):
 for i, c in (('fillgold', 0xFFC83D), ('fillsky', 0x6FD8FF), ('fillsand', 0xE0A84A), ('fillred', 0xE5383B), ('fillgreen', 0x7CE04A)):
     model(i, i); box('b', 5, 0, 0, 5, .26, .05, c)
 
-# ---- the Storm Roc: wings 6.6 wide here, 5 times that in the game. It looks along +z ----
-SKY, NIGHT, PALE, BOLT = 0x4A5F8A, 0x2E3B5C, 0xDCE6F5, 0xFFE27A
+# ---- the Storm Roc: wings 7.6 wide here, 6.5 times that in the game. It looks along +z ----
+SKY, NIGHT, PALE, BOLT, STORM = 0x4A5F8A, 0x2B3656, 0xDCE6F5, 0xFFE27A, 0x73F7FF
 model('roc', 'Storm Roc')
-pivot('h', 0, .28, .85); pivot('t', 0, .05, -.95); pivot('r', .42, .22, .1); pivot('l', -.42, .22, .1)
-ball('b', 0, 0, 0, .52, .46, 1.02, SKY); ball('b', 0, -.12, .25, .44, .36, .7, PALE); ball('b', 0, .2, -.3, .4, .3, .6, NIGHT)
-ball('b', 0, .52, -.1, .16, .16, .16, 0x73F7FF); cone('b', 0, .5, -.1, .26, .1, .26, NIGHT)   # the storm stone on its back
-limb('h', (0, .2, .8), (0, .45, 1.2), .26, SKY); ball('h', 0, .52, 1.3, .3, .27, .32, PALE)
-cone('h', 0, .46, 1.68, .13, .24, .11, 0xFFB52E, (90, 0, 0)); cone('h', 0, .38, 1.6, .09, .14, .08, 0xE08A1E, (100, 0, 0))
-for k in range(4): box('h', 0, .78 + k * .04, 1.22 - k * .14, .02, .16, .1, BOLT if k % 2 else NIGHT, (-50 - k * 8, 0, 0))
+PARENTS['roc'] = 'ulvr'
+pivot('h', 0, .25, .8); pivot('t', 0, .05, -.95)
+ball('b', 0, 0, 0, .55, .5, 1.05, SKY); ball('b', 0, -.14, .28, .46, .38, .72, PALE); ball('b', 0, .22, -.3, .42, .32, .62, NIGHT); hit('b', (0, 0, -.5), (0, 0, .5), .5)
+for r_ in range(4):                                           # the feathers on its chest lie over each other
+    for k in range(-2, 3): ball('b', k * .16, -.3 - r_ * .03 + abs(k) * .05, .78 - r_ * .26, .1, .03, .14, PALE if (k + r_) % 2 else 0xB9C7E0, (-15, 0, 0))
+for k in range(-3, 4): tuft('b', (k * .11, .28 - abs(k) * .03, .82), (k * .3, .5, .8), .13, PALE)                                    # a ruff around its neck
+ball('b', 0, .56, -.1, .2, .2, .2, STORM); ball('b', 0, .58, -.1, .1, .27, .1, 0xFFFFFF)                                               # the storm stone on its back, held by golden claws
+for a in range(4): x, z = math.sin(a * 1.571 + .785), math.cos(a * 1.571 + .785); limb('b', (x * .3, .34, -.1 + z * .3), (x * .13, .66, -.1 + z * .13), .035, 0xFFC83D, 'c', 1.0)
+spot(4, 'b', (0, .56, -.1), 2.2)
+bone('h', (0, .2, .78), (0, .5, 1.25), .27, SKY); ball('h', 0, .58, 1.36, .32, .29, .34, PALE); box('h', 0, .7, 1.52, .26, .03, .16, NIGHT, (-12, 0, 0))
+cone('h', 0, .5, 1.78, .14, .28, .12, 0xFFB52E, (90, 0, 0)); cone('h', 0, .38, 1.96, .07, .13, .06, 0xE08A1E, (150, 0, 0)); cone('h', 0, .4, 1.68, .1, .16, .09, 0xE08A1E, (98, 0, 0))    # a hooked beak
+for k in range(6): box('h', 0, .86 + k * .05, 1.3 - k * .17, .025, .2 + .02 * k, .1, BOLT if k % 2 else NIGHT, (-48 - k * 7, 0, 0))                                                       # its crest
+spot(3, 'h', (0, 1.0, 1.0), 2.4)
 def roc_side(s):
-    g = 'r' if s > 0 else 'l'
-    ball('h', s * .19, .58, 1.46, .06, .06, .05, BOLT); ball('h', s * .21, .58, 1.49, .025, .03, .02, 0x1A1A22)
-    box(g, s * 1.15, .22, .1, .78, .06, .5, SKY); box(g, s * 2.45, .22, 0, .62, .05, .42, NIGHT, (0, s * -8, 0)); limb(g, (s * .4, .26, .5), (s * 2.9, .26, .34), .07, PALE)
-    for k in range(7): box(g, s * (.6 + k * .42), .2, -.5 - (.12 if k % 2 else 0) + (.05 * k if k > 4 else 0), .2, .025, .36, (SKY, PALE)[k % 2], (0, s * (-4 - k * 3), 0))
-    for k in range(4): box(g, s * (2.85 + k * .12), .2, -.1 - k * .12, .09, .02, .5 - k * .05, BOLT if k == 1 else NIGHT, (0, s * (-30 - k * 12), 0))
-    limb('b', (s * .2, -.3, -.1), (s * .24, -.62, .1), .07, 0xFFB52E)
-    for k in (-1, 0, 1): cone('b', s * .24 + k * .07, -.72, .2 + abs(k) * -.04, .03, .1, .03, 0x2A2433, (150, 0, k * 20))
+    inner, outer, leg = ('r', 'v', '1') if s > 0 else ('l', 'u', '2')
+    sh, el, tip = (s * .45, .22, .15), (s * 1.9, .22, .1), (s * 3.8, .22, -.25)
+    pivot(inner, *sh); pivot(outer, *el); pivot(leg, s * .22, -.3, -.15)
+    ball('h', s * .2, .64, 1.52, .065, .065, .05, BOLT); ball('h', s * .22, .64, 1.555, .028, .035, .02, 0x1A1A22)
+    bone(inner, sh, el, .09, PALE, 's', 1.05); bone(outer, el, tip, .065, PALE, 's', 1.05)
+    box(inner, s * 1.15, .25, .28, .78, .05, .22, NIGHT); box(outer, s * 2.75, .25, .2, .9, .04, .18, NIGHT, (0, s * 8, 0))
+    for row, (deep, col) in enumerate(((.42, SKY), (.66, 0x5B72A3), (.95, NIGHT))):                    # three rows of feathers, longer towards the back
+        for k in range(7): box(inner, s * (.55 + k * .21), .21 - row * .025, .12 - deep * .5, .115, .014, deep * .5, col if (k + row) % 2 else 0x3A4A6B, (0, s * (-3 - k), 0))
+        for k in range(9): box(outer, s * (2.0 + k * .2), .21 - row * .025, .08 - deep * .5 - k * .02, .11, .012, deep * (.5 + k * .03), col if (k + row) % 2 else 0x3A4A6B, (0, s * (-8 - k * 5), 0))
+    for k in range(5): box(outer, s * (3.55 + k * .1), .2, -.55 - k * .1, .07, .012, .62 - k * .04, BOLT if k in (1, 3) else NIGHT, (0, s * (-42 - k * 9), 0))        # the long feathers at the tip
+    for k in range(5): ball(inner, s * (.9 + k * .16), .31, -.1, .07, .04, .12, BOLT if k % 2 == 0 else 0xFFF3B8)                                                    # a patch of bright feathers: the weak spot
+    spot(0 if s > 0 else 1, inner, (s * 1.22, .3, -.1), 3.4)
+    hit(inner, (s * .7, .2, -.25), (s * 1.8, .2, -.25), .3); hit(outer, (s * 2.1, .2, -.3), (s * 3.5, .2, -.5), .28)
+    bone(leg, (s * .22, -.3, -.15), (s * .26, -.7, .05), .09, PALE); limb(leg, (s * .26, -.68, .05), (s * .26, -.86, .16), .045, 0xFFB52E)
+    for k in (-1, 0, 1): cone(leg, s * .26 + k * .09, -.93, .3 + abs(k) * -.05, .035, .13, .035, 0x1E1A24, (120, k * 25, 0))
+    cone(leg, s * .26, -.92, .02, .03, .1, .03, 0x1E1A24, (-130, 0, 0))
 both(roc_side)
-for k in range(5): box('t', (k - 2) * .16, .05, -1.45 - (.1 if k == 2 else 0), .1, .02, .55, (NIGHT, SKY, BOLT, SKY, NIGHT)[k], (0, (k - 2) * 9, 0))
+for k in range(7): box('t', (k - 3) * .15, .05, -1.55 - (.15 if k == 3 else 0) + abs(k - 3) * .08, .095, .018, .62, (NIGHT, SKY, BOLT, PALE, BOLT, SKY, NIGHT)[k], (0, (k - 3) * 8, 0))
+hit('t', (0, .05, -1.1), (0, .05, -2.0), .3); spot(2, 't', (0, .08, -1.6), 2.8)
 
-# ---- the Sand Wyrm: each part is 1 thick here, 2.3 times that in the game. It looks along +z ----
-SAND, SHELL, GLOW, STONE = 0xC9A66B, 0x8A6E45, 0xFF8A2E, 0xB45CFF
+# ---- the Sand Wyrm: each part is 1 thick here, 3.2 times that in the game. It looks along +z ----
+SAND, SHELL, GLOW, STONE, SHELL2 = 0xC9A66B, 0x8A6E45, 0xFF8A2E, 0xB45CFF, 0x6B5434
 def wyrm_body(i, name, band=None, tip=False):
     model(i, name)
-    ball('b', 0, 0, 0, 1, 1, 1.15, SAND); ball('b', 0, -.3, 0, .9, .75, 1.05, 0xE3CFA0)
-    for z in (-.55, 0, .55): box('b', 0, .82, z, .5, .16, .22, SHELL, (-12, 0, 0)); cone('b', 0, 1.08, z - .05, .12, .22, .12, 0x6B5434, (-25, 0, 0))
-    for s in (1, -1): cone('b', s * .95, .1, 0, .14, .3, .14, 0x6B5434, (0, 0, -s * 80))
-    if band:
-        for a in range(10): box('b', math.sin(a * .628) * 1.02, math.cos(a * .628) * 1.02, 0, .34, .09, .3, band, (0, 0, -math.degrees(a * .628)))
+    ball('b', 0, 0, 0, 1, 1, 1.2, SAND); ball('b', 0, -.32, 0, .92, .76, 1.1, 0xE3CFA0); hit('b', (0, 0, -.3), (0, 0, .3), 1)
+    for z in (-.7, -.23, .23, .7):                            # plates over its back, each with a row of spikes
+        box('b', 0, .86, z, .56, .15, .2, SHELL, (-12, 0, 0)); box('b', .62, .62, z, .2, .13, .19, SHELL2, (-12, 0, -42)); box('b', -.62, .62, z, .2, .13, .19, SHELL2, (-12, 0, 42))
+        cone('b', 0, 1.14, z - .05, .11, .26, .11, SHELL2, (-25, 0, 0))
+        for s in (1, -1): cone('b', s * .5, 1.0, z - .04, .07, .16, .07, SHELL2, (-20, 0, -s * 30)); cone('b', s * 1.0, .12, z, .1, .24, .1, SHELL2, (0, 0, -s * 82))
+    for z in (-.5, 0, .5): box('b', 0, -.98, z, .5, .06, .16, 0xD9C290)
+    if band:                                                  # a ring of glowing crystal: the weak spot
+        for a in range(12):
+            ang = a * .5236; box('b', math.sin(ang) * 1.04, math.cos(ang) * 1.04, 0, .3, .1, .28, band, (0, 0, -math.degrees(ang)))
+            if a % 2 == 0: cone('b', math.sin(ang) * 1.24, math.cos(ang) * 1.24, 0, .12, .22, .12, 0xFFC27A, (0, 0, -math.degrees(ang)))
     if tip:
-        cone('b', 0, 0, -1.5, .7, .8, .7, SHELL, (-90, 0, 0)); ball('b', 0, 0, -2.3, .5, .5, .6, STONE); cone('b', 0, 0, -3.1, .3, .5, .3, 0xD9A6FF, (-90, 0, 0))
+        cone('b', 0, 0, -1.6, .75, .9, .75, SHELL, (-90, 0, 0)); ball('b', 0, 0, -2.5, .55, .55, .7, STONE); cone('b', 0, 0, -3.4, .32, .55, .32, 0xD9A6FF, (-90, 0, 0))
+        for a in range(5): ang = a * 1.257; cone('b', math.sin(ang) * .55, math.cos(ang) * .55, -2.3, .12, .5, .12, SHELL2, (-90 + math.cos(ang) * 30, 0, -math.sin(ang) * 30))
+        hit('b', (0, 0, -1.2), (0, 0, -2.8), .5)
 wyrm_body('wyrmseg', 'Sand Wyrm'); wyrm_body('wyrmarm', 'Sand Wyrm plate', GLOW); wyrm_body('wyrmtail', 'Sand Wyrm tail', None, True)
-model('wyrmhead', 'Sand Wyrm head')
-ball('b', 0, 0, 0, 1.1, 1.1, 1.3, SAND); ball('b', 0, 0, .7, .95, .95, .8, SHELL); ball('b', 0, 0, 1.25, .6, .6, .4, 0x3A1E1E)
-for a in range(4):
-    x, y = math.sin(a * 1.571 + .785), math.cos(a * 1.571 + .785)
-    limb('b', (x * .85, y * .85, .9), (x * .55, y * .55, 2.4), .24, 0x6B5434, 'c', 1.0); ball('b', x * .8, y * .8, .95, .3, .3, .3, SHELL)
-for a in range(8): cone('b', math.sin(a * .785) * .5, math.cos(a * .785) * .5, 1.5, .08, .22, .08, 0xF4EBD0, (90, 0, 0))
-for s in (1, -1): ball('b', s * .7, .55, .75, .14, .14, .14, GLOW)
-box('b', 0, 1.0, -.2, .55, .18, .6, SHELL, (-10, 0, 0)); cone('b', 0, 1.3, -.3, .16, .3, .16, 0x6B5434, (-25, 0, 0))
+model('wyrmhead', 'Sand Wyrm head')                          # four jaws that open, around a throat full of teeth
+ball('b', 0, 0, -.1, 1.1, 1.1, 1.3, SAND); ball('b', 0, 0, .6, 1.0, 1.0, .8, SHELL); ball('b', 0, 0, 1.15, .7, .7, .4, 0x3A1E1E); ball('b', 0, 0, 1.0, .45, .45, .5, 0x1E0E0E); hit('b', (0, 0, -.3), (0, 0, .6), 1.05)
+for ring_, (rad, z, n, size) in enumerate(((.62, 1.3, 12, .2), (.46, 1.12, 9, .16), (.3, .95, 6, .13))):
+    for a in range(n): ang = a * 2 * math.pi / n + ring_ * .3; cone('b', math.sin(ang) * rad, math.cos(ang) * rad, z, size * .35, size, size * .35, 0xF4EBD0, (90 + math.cos(ang) * -25, 0, math.sin(ang) * 25))
+for z in (-.6, 0):
+    box('b', 0, 1.04, z, .58, .16, .24, SHELL, (-10, 0, 0)); cone('b', 0, 1.34, z - .06, .15, .32, .15, SHELL2, (-25, 0, 0))
+    for s in (1, -1): cone('b', s * 1.08, .2, z, .13, .3, .13, SHELL2, (0, 0, -s * 80)); ball('b', s * .72, .6, .55 + z * .2, .13, .13, .13, GLOW)
+for g, (x, y) in zip('r1l2', ((1, 0), (0, 1), (-1, 0), (0, -1))):
+    base = (x * .82, y * .82, .75); pivot(g, *base)
+    limb(g, base, (x * .95, y * .95, 1.7), .3, SHELL2, 'c', 1.0); limb(g, (x * .9, y * .9, 1.5), (x * .5, y * .5, 2.7), .2, 0x4A3A24, 'c', 1.0); ball(g, x * .84, y * .84, .9, .34, .34, .34, SHELL)
+    for k in range(3): cone(g, x * (.72 - k * .08), y * (.72 - k * .08), 1.4 + k * .35, .05, .16, .05, 0xF4EBD0, (0 if y else 0, 0, x * 90) if x else (90 + 90 * y, 0, 0))
+    hit(g, base, (x * .7, y * .7, 2.4), .22)
 
-# ---- the Widow Queen: a spider, 4.5 times this size in the game. She looks along +z ----
-INK, BAND, EYE = 0x221C2B, 0xE5383B, 0xFF5A55
+# ---- the Widow Queen: a spider, 5.5 times this size in the game. She looks along +z. Each leg has a knee ----
+INK, INK2, BAND, EYE, HAIR = 0x221C2B, 0x2E2638, 0xE5383B, 0xFF5A55, 0x4A4058
 model('spider', 'Widow Queen')
-ball('b', 0, .95, -.85, .78, .68, 1.0, INK); ball('b', 0, 1.0, -.85, .7, .6, .9, 0x2E2638)
-cone('b', 0, 1.6, -.7, .2, .12, .22, BAND, (180, 0, 0)); cone('b', 0, 1.6, -1.06, .2, .12, .22, BAND)              # the red hourglass on her back
-ball('b', 0, .85, .3, .48, .36, .55, INK); ball('b', 0, .82, .78, .3, .26, .28, 0x2E2638)
-cone('b', 0, .28, -1.75, .14, .22, .14, 0x4A4058, (200, 0, 0))
-def spider_side(s):
-    for k in range(4): ball('b', s * (.07 + .06 * (k % 2)), .96 - .06 * (k // 2), 1.0 - .03 * k, .04, .04, .03, EYE)
-    limb('b', (s * .12, .72, .98), (s * .16, .42, 1.12), .07, 0x4A4058, 'c', 1.0)
-    for k, (g, z) in enumerate(zip('1324' if s > 0 else '2413', (.6, .32, 0, -.3))):
-        pass
-both(spider_side)
-LEGS = (('1', 1, .62, 1.5), ('2', -1, .62, 1.5), ('3', 1, .3, .7), ('4', -1, .3, .7), ('u', 1, -.02, -.2), ('v', -1, -.02, -.2), ('f', 1, -.3, -1.1), ('g', -1, -.3, -1.1))
-for g, s, z, reach in LEGS:
-    hip, knee, foot = (s * .4, .85, z), (s * 1.35, 1.7, z + reach * .45), (s * 2.25, 0, z + reach)
-    pivot(g, *hip); limb(g, hip, knee, .1, INK); limb(g, knee, foot, .075, 0x2E2638); ball(g, *knee, .14, .14, .14, 0x4A4058); cone(g, foot[0], .12, foot[2], .06, .14, .06, 0x4A4058, (180, 0, 0))
-    if g in '1234': t, _ = aim(hip, knee); part('b', g, [(p + q) / 2 for p, q in zip(hip, knee)], (.13, .16, .13), t, BAND)        # the legs you can cut have a red band
+PARENTS['spider'] = 'A1B2C3D4EuFvGfNg'
+pivot('t', 0, .95, -.1); pivot('h', 0, .78, .78)
+ball('b', 0, .88, .32, .5, .38, .58, INK); ball('b', 0, 1.0, .25, .4, .3, .45, INK2); ball('b', 0, .84, .8, .32, .28, .3, INK2); hit('b', (0, .88, .1), (0, .88, .6), .42)
+for k in range(5): tuft('b', (0, 1.24, .55 - k * .18), (0, 1, -.3), .1, HAIR)
+ball('t', 0, 1.02, -.95, .82, .72, 1.08, INK); ball('t', 0, 1.1, -.95, .72, .62, .96, INK2); hit('t', (0, 1.02, -1.4), (0, 1.02, -.5), .75)
+cone('t', 0, 1.72, -.72, .22, .15, .25, BAND, (180, 0, 0)); cone('t', 0, 1.72, -1.2, .22, .15, .25, BAND); ball('t', 0, 1.7, -.96, .1, .08, .1, 0xFF7A6B); spot(4, 't', (0, 1.72, -.96), 2.4)      # the red hourglass on her back
+for a in range(14):                                           # hairs, and red spots along her sides
+    ang = a * .449; tuft('t', (math.sin(ang) * .62, 1.3 + math.cos(ang * 2) * .12, -.95 + math.cos(ang) * .8), (math.sin(ang), .9, math.cos(ang)), .11, HAIR)
+    if a % 2: ball('t', math.sin(ang) * .8, .95, -.95 + math.cos(ang) * 1.02, .08, .08, .05, BAND, (0, math.degrees(ang), 0))
+cone('t', 0, .42, -1.95, .13, .2, .13, HAIR, (200, 0, 0)); cone('t', .14, .5, -1.85, .07, .14, .07, HAIR, (200, 0, 0)); cone('t', -.14, .5, -1.85, .07, .14, .07, HAIR, (200, 0, 0))
+for s in (1, -1):
+    for k in range(4): ball('b', s * (.07 + .07 * (k % 2)), 1.0 - .07 * (k // 2), 1.04 - .04 * k, .045 - .008 * (k // 2), .045, .035, EYE)
+    limb('h', (s * .13, .74, .98), (s * .15, .5, 1.12), .09, HAIR); limb('h', (s * .15, .52, 1.12), (s * .1, .22, 1.06), .05, 0x1A1420, 'c', 1.0); ball('h', s * .1, .2, 1.05, .03, .05, .03, 0x7CE04A)   # fangs that drip
+    pg = 'r' if s > 0 else 'l'; pivot(pg, s * .25, .72, .85)
+    limb(pg, (s * .25, .72, .85), (s * .42, .82, 1.2), .06, INK2); limb(pg, (s * .42, .82, 1.2), (s * .36, .45, 1.45), .045, HAIR); ball(pg, s * .36, .42, 1.46, .06, .06, .06, BAND)
+LEGS = (('1', 'A', 1, .62, 1.9), ('2', 'B', -1, .62, 1.9), ('3', 'C', 1, .34, .9), ('4', 'D', -1, .34, .9), ('u', 'E', 1, .04, -.3), ('v', 'F', -1, .04, -.3), ('f', 'G', 1, -.24, -1.5), ('g', 'N', -1, -.24, -1.5))
+for n_, (g, low, s, z, reach) in enumerate(LEGS):
+    hip, knee, shin, foot = (s * .42, .88, z), (s * 1.5, 2.05, z + reach * .4), (s * 2.35, 1.0, z + reach * .8), (s * 2.7, 0, z + reach)
+    pivot(g, *hip); pivot(low, *knee)
+    bone(g, hip, knee, .11, INK); ball(g, *hip, .16, .14, .16, INK2); bone(low, knee, shin, .085, INK2); bone(low, shin, foot, .06, INK); ball(low, *knee, .16, .16, .16, HAIR); ball(low, *shin, .1, .1, .1, HAIR)
+    cone(low, foot[0], .14, foot[2], .05, .16, .05, 0x1A1420, (180, 0, 0))
+    for k in range(3): tuft(g, lerp(hip, knee, .3 + k * .25), (0, .8, -.6 if z > 0 else .6), .09, HAIR); tuft(low, lerp(knee, shin, .2 + k * .3), (s * .5, .8, 0), .08, HAIR)
+    if n_ < 4:                                                # the legs you can cut have red bands
+        for k in (.35, .5, .65): disc(g, lerp(hip, knee, k), hip, knee, .15, .05, BAND)
+        spot(n_, g, lerp(hip, knee, .5), 2.6)
 
 # ---- the dungeon: a goblin is 1.15 m, a skeleton 1.8 m ----
 def goblin(i, name, skin, dark, cloth, big):
@@ -194,8 +281,32 @@ skeleton('skeleton', 'Skeleton', 0xEDE8DA, False); skeleton('knight', 'Bone Knig
 open(sys.argv[1], 'w').write('# The bosses and monsters built from simple shapes, made by tools/beasts.py of the Quest version. The same way of writing as pets.txt.\n' + '\n'.join(OUT) + '\n')
 print(sum(1 for l in OUT if l.startswith('pet')), 'models,', sum(1 for l in OUT if l[0] in 'sbc' and l[1] == ' '), 'parts')
 
+# ---- the tables for the code: Quest reads beasthits.inc, the PC mod reads art/beasthits.txt ----
+def local(m, g, p): q = PIV[m].get(g, (0, 0, 0)); return tuple(round(a - b, 3) for a, b in zip(p, q))
+if len(sys.argv) > 3:
+    txt = ['# Made by tools/beasts.py. parent <model> <pairs: part, the part it hangs on>; hit <model> <part> <from> <to> <how thick>; spot <model> <which> <part> <where> <how far a blade reaches it>']
+    inc = ['// Made by tools/beasts.py: which part hangs on which, where hooks and blades can touch, and the weak spots. In the model\'s own size, seen from the part\'s turning point.',
+           'typedef struct { char g; float a[3], b[3], r; } Hit;', 'typedef struct { char g; float at[3], reach; } Weak;']
+    for m in ('monkey', 'jtree', 'roc', 'wyrmseg', 'wyrmtail', 'wyrmhead', 'spider'):
+        if m in PARENTS: txt.append(f'parent {m} {PARENTS[m]}')
+        inc.append(f'static const char parents_{m}[] = "{PARENTS.get(m, "")}";')
+        inc.append(f'static const Hit hits_{m}[] = {{')
+        for g, a, b, r in HITS[m]:
+            a, b = local(m, g, a), local(m, g, b)
+            txt.append(f'hit {m} {g} ' + ' '.join('%g' % v for v in (*a, *b, round(r, 3))))
+            inc.append("    { '%s', { %s }, { %s }, %s }," % (g, ', '.join(cf(v) for v in a), ', '.join(cf(v) for v in b), cf(round(r, 3))))
+        inc.append("    { 0, { 0, 0, 0 }, { 0, 0, 0 }, 0 } };")
+        if m in SPOTS:
+            inc.append(f'static const Weak spots_{m}[5] = {{')
+            for i in range(5):
+                g, at, reach = SPOTS[m][i]; at = local(m, g, at)
+                txt.append(f'spot {m} {i} {g} ' + ' '.join('%g' % v for v in (*at, reach)))
+                inc.append("    { '%s', { %s }, %s }," % (g, ', '.join(cf(v) for v in at), cf(reach)))
+            inc.append('};')
+    open(sys.argv[3], 'w').write('\n'.join(txt) + '\n'); open(sys.argv[4], 'w').write('\n'.join(inc) + '\n')
+    print(sum(len(v) for v in HITS.values()), 'hit shapes')
 # ---- a picture to look at ----
-if len(sys.argv) > 2:
+if len(sys.argv) > 2 and sys.argv[2] != '-':
     import numpy as np
     from PIL import Image, ImageDraw
     def euler(x, y, z):

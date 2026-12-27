@@ -272,6 +272,18 @@ void boss_capsule(void *parent, V3 at, float wide, float high, int layer)
     game_scale(go_transform(go), (V3){ wide * 2, high / 2, wide * 2 });
 }
 
+/// The same between two points of a part, however it lies.
+void boss_bar(void *parent, V3 a, V3 b, float r, int layer)
+{
+    V3 way = vsub(b, a);
+    float len = vlen(way);
+    void *go = parent ? thing("body", parent, vmul(vadd(a, b), .5f), 0, 0) : 0, *c = go ? game_add(go, t_capsule) : 0, *l[] = { &layer };
+    if (!il2_alive(c)) return;
+    il2_call(m_layer, go, l);
+    if (len > .001f) tr_turn(go_transform(go), qmul(qlook(way), qturn(90, 0, 0)));
+    game_scale(go_transform(go), (V3){ r * 2, len / 2 + r, r * 2 });
+}
+
 /// A health bar that hangs in the air.
 uint32_t frost_bar(uint32_t *part)
 {

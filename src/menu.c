@@ -417,11 +417,11 @@ static void boss_page(void)
         action(summon_frost, "Summon the <b>Frost Titan</b>");
         if (rows - 1 == row) put("<size=85%%><color=" GREY ">Break its 7 ice plates, then cut the glowing core in its nape.</color></size>\n");
         action(summon_monkey, "Summon the <b>Monkey King</b>");
-        about("He runs in from the edge of the map and slams the ground: giant jungle trees shoot up.\nHe picks their bananas and throws them. Cut the 4 golden rings on his wrists and ankles,\nthen the red jewel in his crown. Be in the air when he lands or beats his chest.");
+        about("He runs in from the edge of the map and slams the ground: nine giant jungle trees shoot up and stay.\nHe swings through them, throws their bananas and shakes them out. Cut the 4 golden rings on his\nwrists and ankles, then the red jewel in his crown. Be in the air when he lands or beats his chest.\nEveryone needs 1.28 for these four bosses.");
         action(summon_roc, "Summon the <b>Storm Roc</b>");
         about("A giant bird that circles above you. It dives, shoots feathers, calls lightning\nand blows you away. Cut both wings, its tail and its crest, then the storm stone on its back.\nCut one off and it falls to the ground for a moment.");
         action(summon_wyrm, "Summon the <b>Sand Wyrm</b>");
-        about("It swims under the ground: watch the dust. It bursts out under you, spits rocks\nand makes sinkholes. Cut its 4 glowing plates when it is out, then the purple stone on its tail.");
+        about("It swims under the ground: watch the dust. It bursts out under you, spits rocks\nand makes sinkholes. Cut its 4 glowing rings when it is out, then the purple stone on its tail.");
         action(summon_widow, "Summon the <b>Widow Queen</b>");
         about("A giant spider. Her webs make you slow, then she jumps on you. She stabs with her legs\nand leaves poison on the ground. Cut her 4 legs with the red bands, then the red mark on her back.");
     }
