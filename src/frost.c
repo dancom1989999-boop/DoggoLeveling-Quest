@@ -1,5 +1,6 @@
 #include "frost.h"
 #include "rip.h"
+#include "forest.h"
 extern int test_ripper_anywhere;
 #include "beasts.h"
 #include "game.h"
@@ -933,6 +934,7 @@ void frost_tick(float dt)
     beasts_tick(dt);
     ruins_tick();
     rip_tick(dt);
+    forest_tick(dt);
     mountain_tick(dt);
     if (!in_room) { if (on || root) remove_it(); return; }
     if (dying) { fall(dt); return; }

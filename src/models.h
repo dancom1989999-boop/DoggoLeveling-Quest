@@ -16,7 +16,10 @@ void *paint_of(int model);                                   // 0 = not ready ye
 void *picture(int id);
 void *texture_raw(const unsigned char *rgba, int w, int h, int repeat);
 void *texture_packed(const unsigned char *data, int bytes, int w, int h, int format);    // bytes that are already packed for the headset
+void *texture_small(const unsigned char *data, int bytes, int w, int h, int format);     // the same, with all smaller copies in the bytes
 void *material_like(void *material);
+void  material_picture_only(void *material, void *texture);
+void  tr_under(void *tr, void *parent);
 void  material_picture(void *material, void *texture, void *glow, float repeat);
 V3    pivot_of(int model, char group);
 /// A new object with this look. parent 0 = in the world.

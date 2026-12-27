@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.38.0 - test version
+# DoggoLeveling for Quest (standalone) 1.39.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,25 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.38 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.39 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.38.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.39.0, test version)
+
+## New in 1.39
+**Better Titan Forest: a switch.** Off = the map as it always was. In a server the host switches it, and everyone with the mod sees it, also players who join later. Menu: *Maps*. It also works alone, without a server.
+- **The old edge is gone.** The forest goes on in every direction, more than twice as far from the middle as before, with about 650 new trees. They are the game's own trees, so you hook on to them the same way.
+- **Better pictures** on all trees: new bark with moss, and new leaves.
+- **Titans begin out there too** and walk around between the new trees. Near the cabin there are as many places as before.
+- **A lodge instead of the cabin:** a hall with a fireplace, a bunk room, an armoury, a kitchen, a map room, an upper floor and a balcony to jump off. You still begin in the same place.
+- **67 more buildings:** watchtowers, villages in the trees with rope bridges, ruins, camps, stone gates, hollow logs and small refill huts. A few are inside the old part, most are outside.
+- **74 more refill stations**, in the buildings and in the huts.
+
+Good to know: only players with 1.39 can go out there. Players without the mod still have the old edge: they see you and the titans walk off into the dark. When the host switches it off, everyone outside is put back at the start.
+- If the headset gets slow out there: *Settings*, graphics. The lower levels show trees and houses less far away.
 
 ## New in 1.38
 **Wall Ripper**

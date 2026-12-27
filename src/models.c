@@ -20,7 +20,7 @@ static const char all_groups[] = "blrt12huvfg34ABCDEFGNKe5678";
 #define GROUPS 27
 
 static void *k_mesh, *k_tex, *k_mat, *k_v3, *k_v2, *k_int, *m_mesh, *m_verts, *m_norms, *m_uv, *m_tris, *m_bounds, *m_keep;
-static void *m_tex, *m_raw, *m_apply, *m_wrap, *m_mat, *m_settex, *m_setscale, *m_setoff, *m_setcol, *m_has, *t_cos, *f_mats, *m_find;
+static void *m_tex, *m_raw, *m_apply, *m_apply2, *m_wrap, *m_mat, *m_settex, *m_setscale, *m_setoff, *m_setcol, *m_has, *t_cos, *f_mats, *m_find;
 static void *t_filter, *t_renderer, *m_setmesh, *m_setmat, *m_goactive, *m_gotr, *m_parent, *m_lpos, *m_lrot, *m_point, *m_ray;
 static uint32_t meshes[MODELS][GROUPS], paints[MODELS], pics[PICTURES], h_cos, h_flesh[GROUPS], h_fleshmat;
 int models_ok;
@@ -41,6 +41,7 @@ void models_init(void)
     m_tex = il2_method(k_tex, ".ctor", 4, "Int32,Int32,TextureFormat,Boolean");
     m_raw = il2_method(k_tex, "LoadRawTextureData", 2, "IntPtr");
     m_apply = il2_method(k_tex, "Apply", 0, 0);
+    m_apply2 = il2_method(k_tex, "Apply", 2, 0);
     m_wrap = il2_method(k_tex, "set_wrapMode", 1, 0);
     m_mat = il2_method(k_mat, ".ctor", 1, "Material");
     m_settex = il2_method(k_mat, "SetTexture", 2, "String,Texture");
@@ -114,6 +115,21 @@ void *texture_packed(const unsigned char *data, int bytes, int w, int h, int for
     return t;
 }
 
+/// The same with all the smaller copies behind it, so it does not flicker from far away.
+void *texture_small(const unsigned char *data, int bytes, int w, int h, int format)
+{
+    void *t = models_ok ? il2_new(k_tex) : 0;
+    unsigned char yes = 1;
+    void *a[] = { &w, &h, &format, &yes }, *b[] = { &data, &bytes };
+    if (!t) return 0;
+    il2_call(m_tex, t, a);
+    if (!il2_alive(t)) return 0;
+    il2_call(m_raw, t, b);
+    if (m_apply2) { unsigned char no = 0; void *c[] = { &no, &yes }; il2_call(m_apply2, t, c); } else il2_call(m_apply, t, 0);       // not made again from the first one, and only the headset's own memory keeps it
+    keep(t);
+    return t;
+}
+
 void *picture(int id)
 {
     if (id < 0 || id >= PICTURES) return 0;
@@ -172,6 +188,9 @@ void material_picture(void *mat, void *tex, void *glow, float repeat)
     if (m_setcol && has(mat, "_Color")) il2_call(m_setcol, mat, a);
     if (glow && has(mat, "_Illum")) one_picture(mat, "_Illum", glow, 1);
 }
+
+/// Only the picture: how it repeats and its colour stay.
+void material_picture_only(void *mat, void *tex) { void *a[] = { il2_str("_MainTex"), tex }; if (il2_alive(mat) && il2_alive(tex)) il2_call(m_settex, mat, a); }
 
 static void *plain(void)
 {
@@ -514,6 +533,8 @@ int flesh_of(char group, void **mesh, void **material)
 void *go_transform(void *go) { return il2_alive(go) ? il2_call(m_gotr, go, 0) : 0; }
 void go_show(void *go, int on) { unsigned char b = on != 0; void *a[] = { &b }; if (il2_alive(go)) il2_call(m_goactive, go, a); }
 void tr_local(void *tr, V3 at) { void *a[] = { &at }; if (il2_alive(tr)) il2_call(m_lpos, tr, a); }
+/// Below another one, without moving.
+void tr_under(void *tr, void *parent) { unsigned char yes = 1; void *a[] = { parent, &yes }; if (il2_alive(tr) && il2_alive(parent)) il2_call(m_parent, tr, a); }
 void tr_turn(void *tr, Q4 q) { void *a[] = { &q }; if (il2_alive(tr)) il2_call(m_lrot, tr, a); }
 V3 tr_point(void *tr, V3 p) { void *a[] = { &p }, *r = il2_alive(tr) ? il2_call(m_point, tr, a) : 0; return r ? UNBOX(r, V3) : p; }
 

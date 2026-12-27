@@ -1,6 +1,7 @@
 #include "menu.h"
 #include "admin.h"
 #include "arena.h"
+#include "forest.h"
 #include "arms.h"
 #include "config.h"
 #include "dungeon.h"
@@ -633,6 +634,8 @@ static void gear_page(void)
 }
 static void arena_page(void)
 {
+    setting(forest_switch, "<b>Better Titan Forest</b>", forest_status());
+    put("<size=85%%><color=" GREY ">The Titan Forest goes on behind its old edge: new trees, houses, refill stations and titans\nout there. In a server the host switches it, and everyone with the mod sees it.</color></size>\n\n");
     put("%s\n\n", arena_status());
     if (arena_kind() && !inside()) action(arena_enter, "Go in");
     if (inside()) action(arena_leave, "Go back to the map");
