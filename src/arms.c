@@ -3,6 +3,7 @@
 #include "arena.h"
 #include "beasts.h"
 #include "dungeon.h"
+#include "extra.h"
 #include "game.h"
 #include "models.h"
 #include "net.h"
@@ -74,9 +75,15 @@ void arms_buy_item(int i)
 static int strong;                                           // how often I found strength in this dungeon
 void arms_stronger(void) { if (strong < 6) strong++; }
 void arms_new_game(void) { strong = 0; }
-int arms_boost(int amount) { return strong && amount < 100000000 ? amount + amount / 4 * strong : amount; }
+int arms_boost(int amount)
+{
+    if (amount > 10000000) return amount;
+    int more = amount * 25 * strong / 100 + amount * 10 * skill(S_FIGHT) / 100;
+    if (skill(S_FIGHT) >= 3 && rand() % (skill(S_FIGHT) >= NODES ? 5 : 10) == 0) return (amount + more) * 3;
+    return amount + more;
+}
 /// How much better my class is with this weapon.
-static float skill(int w)
+static float knack(int w)
 {
     int c = arms_class();
     return c == C_KNIGHT && w <= HAMMER ? 1.2f : c == C_ARCHER && w == BOW ? 1.3f : c == C_ARCHER && w == KNIFE ? 1.5f : c == C_MAGE && w >= FIRE && w <= STORM ? 1.25f : c == C_HEALER && w == HEAL ? 1.3f : 1;
@@ -163,7 +170,7 @@ static void burst(Shot *s)
             if (!dungeon_monster(i, &p, &tall, &wide)) continue;
             p.y += clampf(s->at.y - p.y, 0, tall);
             float d = vdist(p, s->at) - wide;
-            if (d < wide) dungeon_cut(i, (int)((bomb ? 650 : 380 * skill(FIRE)) * (1 - .5f * clamp01(d / wide))), bomb ? 2 : arms_up(FIRE) ? 4 : 0);
+            if (d < wide) dungeon_cut(i, (int)((bomb ? 650 : 380 * knack(FIRE)) * (1 - .5f * clamp01(d / wide))), bomb ? 2 : arms_up(FIRE) ? 4 : 0);
         }
     } else for (int i = 0; i < 3; i++) beast_bit(s->kind == ICE ? M_ICESHARD : M_BSPARK, s->at, vmul(rball(), 4), .4f, s->kind == ICE ? .4f : .2f, .02f, 1);
 }
@@ -188,10 +195,10 @@ static int fly(Shot *s, float dt)
             p.y += clampf(high, 0, tall);
             if (vdist(p, q) > wide + .2f) continue;
             s->at = q;
-            if (s->mine && s->kind == BOW) dungeon_cut(i, (int)((130 + 420 * s->power) * skill(BOW) * (high > tall * .72f ? 2 : 1)), 0);
-            else if (s->mine && s->kind == ICE) dungeon_cut(i, (int)(190 * skill(ICE)), arms_up(ICE) ? 3 : 1);
-            else if (s->mine && s->kind == KNIFE) dungeon_cut(i, (int)(240 * skill(KNIFE) * (high > tall * .72f ? 2 : 1)), 0);
-            else if (s->mine && s->kind == HEAL) dungeon_cut(i, (int)(170 * skill(HEAL)), 0);
+            if (s->mine && s->kind == BOW) dungeon_cut(i, (int)((130 + 420 * s->power) * knack(BOW) * (high > tall * .72f ? 2 : 1)), 0);
+            else if (s->mine && s->kind == ICE) dungeon_cut(i, (int)(190 * knack(ICE)), arms_up(ICE) ? 3 : 1);
+            else if (s->mine && s->kind == KNIFE) dungeon_cut(i, (int)(240 * knack(KNIFE) * (high > tall * .72f ? 2 : 1)), 0);
+            else if (s->mine && s->kind == HEAL) dungeon_cut(i, (int)(170 * knack(HEAL)), 0);
             burst(s);
             return 0;
         }
@@ -215,7 +222,7 @@ static void sparks(V3 a, V3 b)
 static void storm(V3 at, V3 way)
 {
     int done[MON] = { 0 }, best = -1;
-    float least = .85f, damage = 330 * skill(STORM);
+    float least = .85f, damage = 330 * knack(STORM);
     V3 p, from = at;
     float tall, wide;
     for (int i = 0; i < MON; i++) {
@@ -320,7 +327,7 @@ static void carry(int w, V3 at, Q4 turn, V3 head, float dt)
         int most;
         if (dungeon_health(&most) >= most) { static double told; if (now_s() > told) { told = now_s() + 3; tell("You are healthy already"); } return; }
         arms_find(ITEM_POTION, -1);
-        dungeon_heal(2);
+        dungeon_heal(skill(S_LIFE) >= 2 ? 3 : 2);
         sfx_me("splat", .6f);
     } else if (held_item != ITEM_POTION && vlen(left_speed) > 1.6f) {
         int knife = held_item == ITEM_KNIFE;
@@ -360,11 +367,11 @@ static void fight(float dt)
         V3 tip = vadd(mid, vsub(mid, at[k]));
         if (vdist(tip, at[k]) > 2.5f) tip = mid;
         float force = blade_force(k), v = tip_speed(k, tip, head, dt), hit = fmaxf(force >= 150 ? force : 0, v > 3.5f ? fminf(v * 45, 900) : 0);
-        if (hit > 0) swing(k, vlerp(at[k], tip, .2f), tip, .3f, (int)(fminf(hit, 1000000) * skill(BLADES)), arms_up(BLADES) ? 8 : 0, .32f);
+        if (hit > 0) swing(k, vlerp(at[k], tip, .2f), tip, .3f, (int)(fminf(hit, 1000000) * knack(BLADES)), arms_up(BLADES) ? 8 : 0, .32f);
     } else if (w == SWORD || w == HAMMER) {
         float len = w == SWORD ? 1.5f : 1.05f, v = tip_speed(1, vadd(at[1], vmul(ahead, len)), head, dt), force = blade_force(1);
         float hit = fmaxf(force >= 5000 ? force : 0, v > 3.5f ? fminf(v * (w == SWORD ? 48 : 80), w == SWORD ? 1100 : 1700) : 0);
-        if (hit > 0) swing(1, vadd(at[1], vmul(ahead, w == SWORD ? .25f : .8f)), vadd(at[1], vmul(ahead, len)), w == SWORD ? .22f : .32f, (int)(fminf(hit, 1000000) * skill(w)), w == HAMMER ? 2 : arms_up(SWORD) ? 4 : 0, w == SWORD ? .4f : .8f);
+        if (hit > 0) swing(1, vadd(at[1], vmul(ahead, w == SWORD ? .25f : .8f)), vadd(at[1], vmul(ahead, len)), w == SWORD ? .22f : .32f, (int)(fminf(hit, 1000000) * knack(w)), w == HAMMER ? 2 : arms_up(SWORD) ? 4 : 0, w == SWORD ? .4f : .8f);
     } else if (w == BOW) {
         float draw = clamp01((vdist(at[0], at[1]) - .15f) / .5f);
         V3 way = vsub(at[0], at[1]);

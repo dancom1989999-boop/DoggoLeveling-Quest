@@ -7,6 +7,7 @@
 #include "arena.h"
 #include "arms.h"
 #include "beasts.h"
+#include "extra.h"
 #include "frost.h"
 #include "game.h"
 #include "models.h"
@@ -48,7 +49,7 @@ static const char limbs[] = "bhlr12t";
 int dungeon_on(void) { return on; }
 int dungeon_room(void) { return on ? room : seen_room; }
 int dungeon_fight(void) { return arena_kind() == A_DUNGEON && inside(); }
-int dungeon_health(int *most) { if (most) *most = 3 + arms_armour() + (arms_class() == C_KNIGHT); return my_health; }
+int dungeon_health(int *most) { if (most) *most = 3 + arms_armour() + (arms_class() == C_KNIGHT) + (skill(S_LIFE) >= 5 ? 3 : skill(S_LIFE) >= 3 ? 2 : skill(S_LIFE) >= 1); return my_health; }
 int dungeon_hard(void) { return on ? hard : seen_phase == 2 ? pr_option("set_dg_hard", 2) - 1 : seen_hard; }
 void dungeon_next_hard(void) { int h = pr_option("set_dg_hard", 2) % 3; pr_put("set_dg_hard", h + 1); note("The next dungeon you host: %s", hard_names[h]); }
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
@@ -559,7 +560,8 @@ void dungeon_tick(float dt)
     if (my_health <= 0) dungeon_health(&my_health);
     flush();
     rooms_tick(dt, seen_phase, dungeon_hard());
-    if (arms_class() == C_HEALER && dungeon_fight()) { int most; if (dungeon_health(&most) >= most || now < next_regen - 26) next_regen = now + 25; else if (now > next_regen) { next_regen = now + 25; dungeon_heal(1); } }
+    int pace = arms_class() == C_HEALER ? 25 : skill(S_LIFE) >= 4 ? 40 : 0;
+    if (pace && dungeon_fight()) { int most; if (dungeon_health(&most) >= most || now < next_regen - 41) next_regen = now + pace; else if (now > next_regen) { next_regen = now + pace; dungeon_heal(1); } }
     for (int i = 0; i < MON; i++) {
         View *v = &view[i];
         if (!v->id) continue;

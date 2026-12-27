@@ -6,6 +6,7 @@
 #include "config.h"
 #include "fair.h"
 #include "game.h"
+#include "extra.h"
 #include "frost.h"
 #include "beasts.h"
 #include "games.h"
@@ -239,6 +240,9 @@ static void killed(const Kind *k, void *t)
     static int first;
     if (!first++) say("first kill counted (force %d)", i.force);
     pr_kill(&i);
+    V3 where = game_pos(game_transform(t));
+    where.y += 6;
+    extra_kill(where);
 }
 
 // ---- hooks ----
@@ -285,6 +289,7 @@ static void on_frame(void *self, void *m)
             help_tick(dt);
             weapons_tick(dt);
         }
+        extra_tick(dt);
         pets_tick(dt);
         skins_tick();
         wear_tick();

@@ -77,6 +77,9 @@ void frost_init(void)
     m_find = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
 }
 
+static const char order_[] = { 0, 2, 8, 3, 5, 6, 4, 9, 7 };  // the boss rush. The Mountain Titan needs one of the game's titans, so it is not in it
+static int rush = -1, rush_seen, pair, second;
+static double rush_from, next_boss;
 static float t_now(void) { return fmodf((float)now_s(), 10000); }
 static int most(int i) { return (int)((i == NAPE ? 10000 : 1500) * strength + .5f); }
 static int rage(void) { return health[NAPE] < most(NAPE) / 2; }
@@ -97,6 +100,9 @@ const char *frost_status(void)
 {
     static char s[140];
     if (!in_room) return "Host a server first. It can be a private one.";
+    static char t[330];
+    if (rush >= 0) { int s_ = (int)(now_s() - rush_from); snprintf(t, sizeof t, "Boss rush: %d of %d beaten, %d:%02d. %s", rush, (int)sizeof order_, s_ / 60, s_ % 60, beasts_here() ? beasts_status() : ""); return t; }
+    if (beasts_here() && here_()) { snprintf(t, sizeof t, "%s. And the Frost Titan: %d plates left", beasts_status(), plates_left()); return t; }
     if (beasts_here()) return beasts_status();
     if (mountain_here()) return mountain_status();
     if (!on) return "It is not here.";
@@ -109,7 +115,77 @@ const char *frost_status(void)
 void frost_announce(const char *s) { tell("%s", s); if (am_host) net_say(s); }
 
 /// +75% health for every other player here who can fight it.
-float frost_crowd(void) { int n = 0; for (int i = 0; i < people_n; i++) n += people[i].has_mod; return 1 + .75f * (n > 1 ? n - 1 : 0); }
+float frost_crowd(void) { int n = 0; for (int i = 0; i < people_n; i++) n += people[i].has_mod; return (1 + .75f * (n > 1 ? n - 1 : 0)) * (bosses_hard() ? 2 : 1) * (rush >= 0 ? .4f : pair ? .7f : 1); }
+
+// ---- hard versions, two at once, and all of them against the clock ----
+
+int bosses_rushing(void) { return rush >= 0; }
+int bosses_hard(void) { void *v = room_prop("dgHardB"); return in_room && il2_is(v, "Int32") && UNBOX(v, int32_t) == 1; }
+static int may_change(void) { if (!am_host) { note("Only the host of a server can do that"); return 0; } return 1; }
+void bosses_next_hard(void)
+{
+    if (!may_change()) return;
+    if (frost_here()) { note("Not while there is a boss"); return; }
+    int h = !bosses_hard();
+    room_put("dgHardB", net_int(h), 0, 0);
+    note(h ? "Hard bosses: twice the health, faster, and more than twice the reward" : "Normal bosses");
+}
+static void stop_rush(const char *why) { if (rush < 0) return; rush = -1; if (why) frost_announce(why); }
+void bosses_pair(int which)
+{
+    if (!may_change() || frost_here()) return;
+    pair = 1;
+    frost_summon(which);
+    if (!beasts_here()) { pair = 0; return; }
+    second = 1;
+    frost_summon(0);
+    second = 0;
+    if (!on) pair = 0;
+}
+void bosses_rush(void)
+{
+    if (!may_change()) return;
+    if (rush >= 0) { frost_dismiss(); stop_rush("The boss rush is stopped"); return; }
+    if (frost_here()) { note("There is a boss here already"); return; }
+    rush = 0;
+    rush_from = now_s();
+    next_boss = now_s() + 5;
+    rush_seen = 0;
+    frost_announce("Boss rush! All nine of them, one after the other. The clock is running");
+}
+/// The host heard that one of them is beaten.
+void bosses_won(void) { if (rush >= 0) { rush++; rush_seen = 0; next_boss = now_s() + 9; } if (!(here_() && beasts_here())) pair = 0; }
+void bosses_over(int seconds)
+{
+    int best = pr_get("rush_best");
+    if (seconds < 30 || seconds > 36000) return;
+    if (!best || seconds < best) pr_put("rush_best", seconds);
+    pr_found(bosses_hard() ? 12000 : 5000);
+    tell("Boss rush in %d:%02d! %s", seconds / 60, seconds % 60, !best || seconds < best ? "Your best time" : "");
+}
+static void rush_tick(void)
+{
+    if (rush < 0) return;
+    if (!am_host || !in_room) { rush = -1; return; }
+    if (frost_here()) { rush_seen = 1; return; }
+    if (rush_seen && now_s() > next_boss + 20) { stop_rush("The boss is gone. The boss rush is over"); return; }
+    if (now_s() < next_boss || rush_seen) return;
+    if (rush >= (int)sizeof order_) {
+        int s = (int)(now_s() - 9 - rush_from);
+        char t[90];
+        snprintf(t, sizeof t, "All bosses are beaten in %d:%02d!", s / 60, s % 60);
+        rush = -1;
+        frost_announce(t);
+        net_msg(1, 0, "rushwin", "i", s);
+        bosses_over(s);
+        return;
+    }
+    char t[90];
+    snprintf(t, sizeof t, "Boss %d of %d", rush + 1, (int)sizeof order_);
+    tell("%s", t);
+    frost_summon(order_[rush]);
+    if (!frost_here()) next_boss = now_s() + 3;
+}
 
 static void send_state(int sure)
 {
@@ -214,7 +290,7 @@ void frost_summon(int which)
 {
     V3 head;
     if (!am_host) { note("Only the host of a server can summon it"); return; }
-    if (on || mountain_here() || beasts_here()) { note("There is a boss here already"); return; }
+    if (on || mountain_here() || (beasts_here() && !second)) { note("There is a boss here already"); return; }
     if (which >= 2) {
         V3 p;
         if (inside() || !my_head(&head, 0) || !paint_of(M_MONKEY) || !place_of(&p, 0)) { note("Not now. Go to the normal map and try again"); return; }
@@ -223,6 +299,7 @@ void frost_summon(int which)
     }
     if (now_s() < quiet || inside() || !my_head(&head, 0) || !paint_of(which ? M_MOUNTAIN : M_FROST) || !place_of(&pos, 0)) { note("Not now. Go to the normal map and try again"); return; }
     kind = which;
+    if (second) { pos.x += 38; pos.z += 24; float y; if (ground(vup(pos, 40), 120, pos.y, &y)) pos.y = y; }
     yaw = yaw_of(vsub(head, pos));
     if (which == 1) { mountain_summon(pos, yaw); return; }
     strength = frost_crowd();
@@ -240,14 +317,14 @@ void frost_summon(int which)
 
 void frost_weaken(int percent)
 {
-    if (beasts_here()) { beasts_weaken(percent); return; }
+    if (beasts_here()) { beasts_weaken(percent); if (!on) return; }
     if (mountain_here()) { mountain_weaken(percent); return; }
     if (!am_host || !on) return;
     for (int i = 0; i < 8; i++) if (health[i] > 0) { health[i] = (int)(health[i] * (100ll - percent) / 100); if (health[i] < 1) health[i] = 1; }
     send_state(1);
 }
 
-void frost_dismiss(void) { if (beasts_here()) { beasts_dismiss(); return; } if (mountain_here()) { mountain_dismiss(); return; } if (am_host && on) { send_word("frostgone", 0); remove_it(); } }
+void frost_dismiss(void) { if (rush >= 0) stop_rush("The boss rush is stopped"); pair = 0; if (beasts_here()) { beasts_dismiss(); if (!on) return; } if (mountain_here()) { mountain_dismiss(); return; } if (am_host && on) { send_word("frostgone", 0); remove_it(); } }
 
 // ---- building it ----
 
@@ -695,7 +772,7 @@ static void cut(void)
 
 void frost_thrown(V3 p, float reach, int amount)
 {
-    if (beasts_here()) { beasts_thrown(p, reach, amount); return; }
+    if (beasts_here()) { beasts_thrown(p, reach, amount); if (!here_()) return; }
     if (mountain_here()) { mountain_thrown(p, reach, amount); return; }
     if (!here_() || now_s() < next_thrown) return;
     int spot = spot_at(p, reach);
@@ -707,7 +784,7 @@ void frost_thrown(V3 p, float reach, int amount)
 /// Where a boomerang should bend to: the open weak spot closest to where I point. 0 = there is none there.
 int frost_aim(V3 from, V3 dir, float far, V3 *out)
 {
-    if (beasts_here()) return beasts_aim(from, dir, far, out);
+    if (beasts_here() && (beasts_aim(from, dir, far, out) || !here_())) return beasts_aim(from, dir, far, out);
     if (mountain_here()) return mountain_aim(from, dir, far, out);
     int open = plates_left() == 0, found = 0;
     float least = .8f;
@@ -725,7 +802,7 @@ int frost_aim(V3 from, V3 dir, float far, V3 *out)
 
 int frost_touches(V3 p)
 {
-    if (beasts_here()) return beasts_touches(p);
+    if (beasts_here() && (beasts_touches(p) || !here_())) return beasts_touches(p);
     if (mountain_here()) return mountain_touches(p);
     if (!here_()) return 0;
     float y = clampf(p.y, at.y, at.y + 23);
@@ -843,6 +920,7 @@ static void attacking(V3 head, float dt)
 void frost_tick(float dt)
 {
     effects(dt);
+    rush_tick();
     beasts_tick(dt);
     ruins_tick();
     mountain_tick(dt);
@@ -908,6 +986,7 @@ void frost_tick(float dt)
 
 int frost_message(int from, int host, void **d, int n)
 {
+    if (il2_text_is(d[0], "rushwin")) { if (host && !am_host && n > 1 && il2_is(d[1], "Int32") && net_allowed(from, NET_GAME, 30)) bosses_over(UNBOX(d[1], int32_t)); return 1; }
     if (ruins_message(from, host, d, n) || beasts_message(from, host, d, n)) return 1;
     if (mountain_message(from, host, d, n)) return 1;
     if (il2_text_is(d[0], "frost")) {
@@ -941,6 +1020,6 @@ int frost_message(int from, int host, void **d, int n)
     }
     if (il2_text_is(d[0], "frostdead")) { if (host && on) die(); return 1; }
     if (il2_text_is(d[0], "frostgone")) { if (host) remove_it(); return 1; }
-    if (il2_text_is(d[0], "frostwin")) { if (host && net_allowed(from, NET_WIN, 60)) pr_won_boss("frost", "Frost Titan"); return 1; }
+    if (il2_text_is(d[0], "frostwin")) { if (host && net_allowed(from, NET_WIN, 4)) pr_won_boss("frost", "Frost Titan"); return 1; }
     return 0;
 }

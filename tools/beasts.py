@@ -418,35 +418,154 @@ model('burst', 'burst'); ball('b', 0, 0, 0, .5, .5, .5, 0xFF9A2E); ball('b', 0, 
 DRED, DDARK, DBEL, DHORN, DWING = 0xA8262A, 0x6E1620, 0xE8B45A, 0xF0E4C4, 0xC8483A
 def sub(a, b): return tuple(p - q for p, q in zip(a, b))
 def unit(v): l = math.sqrt(sum(p * p for p in v)) or 1; return tuple(p / l for p in v)
-model('dragon', 'Dragon')
-pivot('h', 0, 1.45, .55); pivot('t', 0, .95, -.75); pivot('r', .35, 1.55, .05); pivot('l', -.35, 1.55, .05); pivot('1', .32, .8, -.15); pivot('2', -.32, .8, -.15)
-ball('b', 0, 1.1, -.1, .46, .48, .8, DRED); ball('b', 0, 1.25, .35, .42, .44, .45, DRED); ball('b', 0, .95, .12, .36, .36, .66, DBEL)
-for k in range(6): box('b', 0, .72 + k * .13, .5 + math.sin(k * .55) * .22, .24 - k * .012, .045, .06, 0xC98A3A, (-30 + k * 14, 0, 0))
-for k in range(7): cone('b', 0, 1.66 - abs(k - 2) * .035, .4 - k * .19, .05, .15, .09, DHORN if k % 2 else 0xD9C08A, (-22, 0, 0))
-nk = [(0, 1.45, .55), (0, 1.75, .8), (0, 2.0, 1.0), (0, 2.12, 1.25)]
-for k, (a, b_) in enumerate(zip(nk, nk[1:])): limb('h', a, b_, .23 - k * .03, DRED); limb('h', tuple(p + q for p, q in zip(a, (0, -.1, .06))), tuple(p + q for p, q in zip(b_, (0, -.09, .06))), .15 - k * .02, DBEL)
-for k in range(5): p = lerp(nk[0], nk[2], k / 4); cone('h', 0, p[1] + .23, p[2] - .12, .035, .11, .06, DHORN, (-40, 0, 0))
-ball('h', 0, 2.16, 1.38, .2, .17, .25, DRED); box('h', 0, 2.13, 1.68, .13, .075, .2, DRED, (6, 0, 0)); box('h', 0, 2.0, 1.62, .11, .035, .2, DDARK, (16, 0, 0)); box('h', 0, 2.06, 1.62, .1, .03, .18, 0xFF7A1A, (10, 0, 0))
-for s in (1, -1):
-    ball('h', s * .13, 2.24, 1.5, .045, .045, .05, 0xFFE27A); ball('h', s * .15, 2.24, 1.53, .015, .035, .03, 0x14101E); ball('h', s * .06, 2.21, 1.86, .025, .025, .025, DDARK); cone('h', s * .14, 2.4, 1.2, .045, .24, .045, DHORN, (-55, 0, -s * 14)); cone('h', s * .2, 2.2, 1.22, .035, .14, .035, DHORN, (-70, 0, -s * 50))
-    for k in range(4): cone('h', s * .1, 2.05, 1.82 - k * .08, .012, .035, .012, 0xFFFFFF, (180, 0, 0))
-    w = 'r' if s > 0 else 'l'; sh, el = (s * .35, 1.55, .05), (s * 1.15, 2.1, -.1); tips = [(s * 2.7, 1.9, .1), (s * 2.55, 1.45, -.6), (s * 2.05, 1.2, -1.05), (s * 1.3, 1.1, -1.15)]
-    limb(w, sh, el, .085, DDARK); ball(w, *el, .1, .1, .1, DDARK); cone(w, el[0], el[1] + .12, el[2] + .05, .03, .1, .03, DHORN)
-    for t in tips: limb(w, el, t, .032, DDARK)
-    pts = tips + [(s * .42, 1.3, -.6)]
-    for a, b_ in zip(pts, pts[1:]):                           # the skin between the fingers of its wings
-        for n_ in range(6):
-            k = .2 + n_ * .145; p, q = lerp(el, a, k), lerp(el, b_, k); mid = lerp(p, q, .5)
-            Z = unit(sub(q, p)); O = sub(mid, el); h = sum(u * v for u, v in zip(O, Z)); X = unit(tuple(u - h * v for u, v in zip(O, Z))); Y = (Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0])
-            turn = (math.degrees(math.asin(max(-1, min(1, -Z[1])))), math.degrees(math.atan2(Z[0], Z[2])), math.degrees(math.atan2(X[1], Y[1])))
-            box(w, *mid, math.dist(mid, el) / k * .145 * .56, .01, math.dist(p, q) * .51, DWING if n_ < 4 else 0xB03A30, turn)
-    g = '1' if s > 0 else '2'
-    ball(g, s * .34, .72, -.15, .2, .3, .27, DRED); limb(g, (s * .36, .55, -.05), (s * .37, .25, -.3), .11, DRED); limb(g, (s * .37, .27, -.3), (s * .38, .06, .0), .08, DDARK); ball(g, s * .38, .06, .1, .13, .07, .2, DDARK)
-    for k in (-1, 0, 1): cone(g, s * .38 + k * .08, .05, .3, .025, .07, .025, DHORN, (95, 0, 0))
-    limb('b', (s * .3, 1.2, .6), (s * .4, .95, .85), .06, DRED); limb('b', (s * .4, .95, .85), (s * .34, .8, 1.02), .045, DDARK); cone('b', s * .33, .76, 1.08, .02, .06, .02, DHORN, (120, 0, 0))
-tl = [(0, .95, -.75), (0, .75, -1.15), (0, .5, -1.55), (0, .32, -2.0), (0, .3, -2.45)]
-for k, (a, b_) in enumerate(zip(tl, tl[1:])): limb('t', a, b_, .26 - k * .055, DRED); cone('t', 0, (a[1] + b_[1]) / 2 + .24 - k * .04, (a[2] + b_[2]) / 2, .04, .11, .07, DHORN, (-30, 0, 0))
-cone('t', 0, .3, -2.68, .13, .22, .05, DDARK, (-90, 0, 0))
+def dragon(i, name, big):
+    model(i, name)
+    pivot('h', 0, 1.45, .55); pivot('t', 0, .95, -.75); pivot('r', .35, 1.55, .05); pivot('l', -.35, 1.55, .05); pivot('1', .32, .8, -.15); pivot('2', -.32, .8, -.15)
+    ball('b', 0, 1.1, -.1, .46, .48, .8, DRED); ball('b', 0, 1.25, .35, .42, .44, .45, DRED); ball('b', 0, .95, .12, .36, .36, .66, DBEL)
+    for k in range(6): box('b', 0, .72 + k * .13, .5 + math.sin(k * .55) * .22, .24 - k * .012, .045, .06, 0xC98A3A, (-30 + k * 14, 0, 0))
+    for k in range(7): cone('b', 0, 1.66 - abs(k - 2) * .035, .4 - k * .19, .05, .15, .09, DHORN if k % 2 else 0xD9C08A, (-22, 0, 0))
+    nk = [(0, 1.45, .55), (0, 1.75, .8), (0, 2.0, 1.0), (0, 2.12, 1.25)]
+    for k, (a, b_) in enumerate(zip(nk, nk[1:])): limb('h', a, b_, .23 - k * .03, DRED); limb('h', tuple(p + q for p, q in zip(a, (0, -.1, .06))), tuple(p + q for p, q in zip(b_, (0, -.09, .06))), .15 - k * .02, DBEL)
+    for k in range(5): p = lerp(nk[0], nk[2], k / 4); cone('h', 0, p[1] + .23, p[2] - .12, .035, .11, .06, DHORN, (-40, 0, 0))
+    ball('h', 0, 2.16, 1.38, .2, .17, .25, DRED); box('h', 0, 2.13, 1.68, .13, .075, .2, DRED, (6, 0, 0)); box('h', 0, 2.0, 1.62, .11, .035, .2, DDARK, (16, 0, 0)); box('h', 0, 2.06, 1.62, .1, .03, .18, 0xFF7A1A, (10, 0, 0))
+    for s in (1, -1):
+        ball('h', s * .13, 2.24, 1.5, .045, .045, .05, 0xFFE27A); ball('h', s * .15, 2.24, 1.53, .015, .035, .03, 0x14101E); ball('h', s * .06, 2.21, 1.86, .025, .025, .025, DDARK); cone('h', s * .14, 2.4, 1.2, .045, .24, .045, DHORN, (-55, 0, -s * 14)); cone('h', s * .2, 2.2, 1.22, .035, .14, .035, DHORN, (-70, 0, -s * 50))
+        for k in range(4): cone('h', s * .1, 2.05, 1.82 - k * .08, .012, .035, .012, 0xFFFFFF, (180, 0, 0))
+        w = 'r' if s > 0 else 'l'; sh, el = (s * .35, 1.55, .05), (s * 1.15, 2.1, -.1); tips = [(s * 2.7, 1.9, .1), (s * 2.55, 1.45, -.6), (s * 2.05, 1.2, -1.05), (s * 1.3, 1.1, -1.15)]
+        limb(w, sh, el, .085, DDARK); ball(w, *el, .1, .1, .1, DDARK); cone(w, el[0], el[1] + .12, el[2] + .05, .03, .1, .03, DHORN)
+        for t in tips: limb(w, el, t, .032, DDARK)
+        pts = tips + [(s * .42, 1.3, -.6)]
+        for a, b_ in zip(pts, pts[1:]):                           # the skin between the fingers of its wings
+            for n_ in range(6):
+                k = .2 + n_ * .145; p, q = lerp(el, a, k), lerp(el, b_, k); mid = lerp(p, q, .5)
+                Z = unit(sub(q, p)); O = sub(mid, el); h = sum(u * v for u, v in zip(O, Z)); X = unit(tuple(u - h * v for u, v in zip(O, Z))); Y = (Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0])
+                turn = (math.degrees(math.asin(max(-1, min(1, -Z[1])))), math.degrees(math.atan2(Z[0], Z[2])), math.degrees(math.atan2(X[1], Y[1])))
+                box(w, *mid, math.dist(mid, el) / k * .145 * .56, .01, math.dist(p, q) * .51, DWING if n_ < 4 else 0xB03A30, turn)
+        g = '1' if s > 0 else '2'
+        ball(g, s * .34, .72, -.15, .2, .3, .27, DRED); limb(g, (s * .36, .55, -.05), (s * .37, .25, -.3), .11, DRED); limb(g, (s * .37, .27, -.3), (s * .38, .06, .0), .08, DDARK); ball(g, s * .38, .06, .1, .13, .07, .2, DDARK)
+        for k in (-1, 0, 1): cone(g, s * .38 + k * .08, .05, .3, .025, .07, .025, DHORN, (95, 0, 0))
+        limb('b', (s * .3, 1.2, .6), (s * .4, .95, .85), .06, DRED); limb('b', (s * .4, .95, .85), (s * .34, .8, 1.02), .045, DDARK); cone('b', s * .33, .76, 1.08, .02, .06, .02, DHORN, (120, 0, 0))
+    tl = [(0, .95, -.75), (0, .75, -1.15), (0, .5, -1.55), (0, .32, -2.0), (0, .3, -2.45)]
+    for k, (a, b_) in enumerate(zip(tl, tl[1:])): limb('t', a, b_, .26 - k * .055, DRED); cone('t', 0, (a[1] + b_[1]) / 2 + .24 - k * .04, (a[2] + b_[2]) / 2, .04, .11, .07, DHORN, (-30, 0, 0))
+    cone('t', 0, .3, -2.68, .13, .22, .05, DDARK, (-90, 0, 0))
+    if not big: return
+    PARENTS[i] = '7t8h5r6l'
+    hit('b', (0, 1.1, -.5), (0, 1.2, .35), .45); hit('h', (0, 1.6, .7), (0, 2.1, 1.2), .2); hit('h', (0, 2.12, 1.3), (0, 2.12, 1.75), .16); hit('t', (0, .8, -1.0), (0, .4, -1.9), .2)
+    for s in (1, -1):
+        w, g = ('r', '5') if s > 0 else ('l', '6'); hit(w, (s * .4, 1.6, .05), (s * 1.15, 2.05, -.1), .1); hit(w, (s * 1.2, 1.7, -.3), (s * 2.2, 1.7, -.4), .2); hit('1' if s > 0 else '2', (s * .34, .8, -.15), (s * .38, .1, 0), .15)
+        at = (s * 1.15, 2.1, -.1); pivot(g, *at); ball(g, at[0], at[1] + .06, at[2] + .04, .16, .16, .16, 0xFFE27A); ball(g, at[0], at[1] + .06, at[2] + .04, .11, .2, .11, 0xFFFFFF); spot(0 if s > 0 else 1, w, at, 3.4)
+        for k in range(4): a = k * 1.571; cone(g, at[0] + math.sin(a) * .13, at[1] + .06, at[2] + .04 + math.cos(a) * .13, .04, .1, .04, 0xFF9A2E, (math.cos(a) * 80, 0, -math.sin(a) * 80))
+    pivot('7', 0, .5, -1.55); disc('7', (0, .42, -1.75), (0, .5, -1.55), (0, .32, -2.0), .24, .09, 0xFFE27A); disc('7', (0, .42, -1.75), (0, .5, -1.55), (0, .32, -2.0), .19, .15, 0xFF9A2E); spot(2, 't', (0, .42, -1.75), 3.2)
+    pivot('8', 0, 1.75, .8); disc('8', (0, 1.72, .77), (0, 1.45, .55), (0, 2.0, 1.0), .29, .08, 0xFFE27A); disc('8', (0, 1.72, .77), (0, 1.45, .55), (0, 2.0, 1.0), .24, .14, 0xFF9A2E); spot(3, 'h', (0, 1.72, .77), 3.2)
+    ball('b', 0, 1.6, -.15, .17, .17, .17, 0xFF4A45); ball('b', 0, 1.62, -.15, .09, .24, .09, 0xFFE27A)
+    for k in range(5): a = k * 1.257; cone('b', math.sin(a) * .2, 1.6, -.15 + math.cos(a) * .2, .045, .14, .045, DHORN, (math.cos(a) * 25, 0, -math.sin(a) * 25))
+    spot(4, 'b', (0, 1.62, -.15), 3)
+dragon('dragon', 'Dragon', False); dragon('wyvern', 'Ember Dragon', True)
+
+# ---- the Stone Golem: 2.6 high here, 7 times that in the game. The same joints as the Monkey King ----
+ROCK, ROCK2, ROCK3, RUNE, MOSS = 0x7D7F86, 0x5E6068, 0x94969E, 0x35F2FF, 0x4F7A3A
+model('golem', 'Stone Golem'); PARENTS['golem'] = 'ulvr42315v6u7384'
+pivot('h', 0, 2.05, .1); pivot('t', 0, 1.0, -.4)
+box('b', 0, 1.65, 0, .62, .38, .42, ROCK, (6, 0, 0)); box('b', 0, 1.2, 0, .42, .26, .34, ROCK2, (-4, 8, 0)); box('b', 0, .95, 0, .46, .16, .36, ROCK, (0, -6, 0)); hit('b', (0, 1.0, 0), (0, 1.8, 0), .45)
+for k, (x, y, z, r_) in enumerate(((-.42, 1.95, .05, .2), (.4, 1.98, -.05, .22), (.1, 1.98, -.3, .2), (-.3, 1.45, .3, .16), (.34, 1.4, .3, .15), (0, 1.3, -.36, .2))): box('b', x, y, z, r_, r_ * .8, r_, (ROCK3, ROCK2, ROCK)[k % 3], (k * 17, k * 40, k * 23))
+for k in range(5): ball('b', (k - 2) * .24, 2.03 - abs(k - 2) * .03, -.08, .14, .05, .16, MOSS, (0, k * 30, 0))
+for x, y, l, t in ((0, 1.68, .16, 0), (-.13, 1.58, .1, 50), (.13, 1.58, .1, -50), (0, 1.45, .09, 0)): box('b', x, y, .43, .02, l, .02, RUNE, (6, 0, t))
+box('h', 0, 2.25, .12, .24, .2, .22, ROCK3, (0, 5, 0)); box('h', 0, 2.42, .16, .28, .07, .24, ROCK2, (10, 0, 0)); box('h', 0, 2.12, .3, .17, .06, .08, ROCK2); hit('h', (0, 2.1, .1), (0, 2.4, .1), .26)
+for s in (1, -1): box('h', s * .1, 2.29, .35, .045, .025, .02, RUNE); box('h', s * .25, 2.3, .05, .05, .12, .1, ROCK, (0, 0, s * 12))
+ball('h', 0, 2.5, .08, .13, .12, .13, 0xB45CFF); cone('h', 0, 2.62, .08, .07, .12, .07, 0xF0D9FF); spot(4, 'h', (0, 2.54, .08), 2.4)
+def golem_side(s):
+    up, fore, thigh, shin = ('r', 'v', '1', '3') if s > 0 else ('l', 'u', '2', '4'); sh, el, wr = (s * .72, 1.78, 0), (s * .86, 1.15, .06), (s * .88, .4, .2)
+    pivot(up, *sh); pivot(fore, *el)
+    box('b', s * .62, 1.86, 0, .2, .2, .26, ROCK2, (0, 0, s * 15)); box(up, s * .8, 1.62, 0, .2, .22, .22, ROCK3, (8, 12 * s, s * 8)); box(up, s * .84, 1.32, .03, .15, .2, .16, ROCK, (0, -10 * s, 0)); hit(up, sh, el, .18)
+    box(fore, s * .87, .95, .1, .2, .24, .2, ROCK2, (10, 8 * s, 0)); box(fore, s * .88, .6, .16, .17, .16, .17, ROCK, (6, -12 * s, 0)); box(fore, s * .88, .28, .22, .24, .2, .25, ROCK3, (0, 14 * s, 6)); hit(fore, el, wr, .19); hit(fore, (s * .88, .28, .2), (s * .88, .3, .24), .24)
+    for k in range(3): box(fore, s * (.76 + k * .12), .14, .4, .05, .1, .07, ROCK2, (20, 0, 0))
+    g = '5' if s > 0 else '6'; at = (s * .88, .72, .14); pivot(g, *at)
+    for k in range(8): a = k * .785; box(g, at[0] + math.sin(a) * .25, at[1], at[2] + math.cos(a) * .25, .1, .07, .04, RUNE if k % 2 else 0x8AF6FF, (0, math.degrees(a), 0))
+    spot(0 if s > 0 else 1, fore, at, 2.4)
+    hp, kn = (s * .28, .9, 0), (s * .32, .5, .06); pivot(thigh, *hp); pivot(shin, *kn)
+    box(thigh, s * .3, .7, .02, .19, .22, .2, ROCK, (0, 9 * s, 0)); box(shin, s * .32, .32, .02, .17, .2, .18, ROCK2, (0, -7 * s, 0)); box(shin, s * .33, .08, .08, .23, .08, .3, ROCK3); hit(thigh, hp, kn, .18); hit(shin, kn, (s * .33, .08, .05), .17)
+    g = '7' if s > 0 else '8'; at = (s * .32, .3, .02); pivot(g, *at)
+    for k in range(6): a = k * 1.047; box(g, at[0] + math.sin(a) * .23, at[1], at[2] + math.cos(a) * .23, .11, .06, .035, RUNE if k % 2 else 0x8AF6FF, (0, math.degrees(a), 0))
+    spot(2 if s > 0 else 3, shin, at, 2.3)
+both(golem_side)
+
+# ---- the Ghost Samurai: 2.5 high, 6 times that in the game. Armour with a pale light in it ----
+ARMOR, ARMOR2, CORD, GHOST, STEEL2 = 0x2B3142, 0x1C2130, 0xB5302E, 0x9AE8FF, 0xDCE6F5
+model('samurai', 'Ghost Samurai'); PARENTS['samurai'] = 'ulvr42315v6u7384'
+pivot('h', 0, 2.0, 0); pivot('t', 0, 1.1, -.2)
+ball('b', 0, 1.6, 0, .36, .4, .25, GHOST); box('b', 0, 1.66, .02, .36, .3, .24, ARMOR); box('b', 0, 1.3, .01, .3, .12, .22, ARMOR2); hit('b', (0, 1.2, 0), (0, 1.8, 0), .3)
+for k in range(5): box('b', 0, 1.42 + k * .11, .262, .33, .012, .01, CORD)
+for s in (1, -1): box('b', s * .13, 1.66, .27, .015, .28, .01, 0xFFC83D)
+box('b', 0, 1.14, .02, .33, .055, .25, CORD); ball('b', 0, 1.14, .28, .06, .06, .03, 0xFFC83D)
+for a in range(8):                                            # plates of his skirt
+    ang = a * .785; box('b', math.sin(ang) * .3, .95, math.cos(ang) * .24, .12, .17, .02, ARMOR if a % 2 else ARMOR2, (math.cos(ang) * -14, math.degrees(ang), math.sin(ang) * 14)); box('b', math.sin(ang) * .335, .8, math.cos(ang) * .275, .12, .015, .022, CORD, (0, math.degrees(ang), 0))
+for k in range(4): cone('t', (k - 1.5) * .12, .9, -.32 - .02 * (k % 2), .07, .42, .03, 0x7FD0F0, (168, 0, (k - 1.5) * 5))       # a cloak of mist
+ball('h', 0, 2.2, .02, .17, .2, .17, 0xDFF7FF); ball('h', 0, 2.31, 0, .24, .15, .24, ARMOR); box('h', 0, 2.25, .19, .2, .02, .07, 0xFFC83D, (18, 0, 0)); box('h', 0, 2.09, .16, .12, .07, .03, CORD); hit('h', (0, 2.1, 0), (0, 2.35, 0), .2)
+for s in (1, -1): ball('h', s * .07, 2.2, .175, .035, .018, .02, 0x35F2FF); box('h', s * .24, 2.2, -.03, .02, .11, .15, ARMOR2, (0, 0, s * 24)); limb('h', (s * .06, 2.4, .16), (s * .22, 2.72, .18), .028, 0xFFC83D, 'c', 1.0)
+ball('h', 0, 2.44, .05, .07, .07, .07, 0xFF4A6A); spot(4, 'h', (0, 2.44, .05), 2.6)
+def samurai_side(s):
+    up, fore, thigh, shin = ('r', 'v', '1', '3') if s > 0 else ('l', 'u', '2', '4'); sh, el, wr = (s * .42, 1.85, 0), (s * .5, 1.42, .04), (s * .52, 1.02, .22)
+    pivot(up, *sh); pivot(fore, *el); limb(up, sh, el, .1, GHOST); limb(fore, el, wr, .085, GHOST); ball(fore, wr[0], wr[1] - .03, wr[2] + .03, .08, .08, .08, 0xDFF7FF); hit(up, sh, el, .12); hit(fore, el, wr, .1)
+    for k in range(3): box(up, s * (.5 + k * .02), 1.82 - k * .11, 0, .13, .06, .17, ARMOR if k % 2 else ARMOR2, (0, 0, s * 12)); box(up, s * (.52 + k * .02), 1.77 - k * .11, .172, .12, .01, .01, CORD)
+    g = '5' if s > 0 else '6'; at = lerp(el, wr, .55); pivot(g, *at); disc(g, at, el, wr, .14, .14, 0x35F2FF); disc(g, at, el, wr, .16, .035, 0xFFFFFF); spot(0 if s > 0 else 1, fore, at, 2.4)
+    hp, kn, an = (s * .16, 1.02, 0), (s * .2, .58, .05), (s * .2, .1, 0); pivot(thigh, *hp); pivot(shin, *kn); limb(thigh, hp, kn, .13, GHOST); limb(shin, kn, an, .095, GHOST); box(thigh, s * .19, .78, .1, .11, .15, .03, ARMOR); ball(shin, s * .2, .06, .06, .1, .06, .17, ARMOR2); hit(thigh, hp, kn, .13); hit(shin, kn, an, .1)
+    g = '7' if s > 0 else '8'; at = lerp(kn, an, .5); pivot(g, *at); disc(g, at, kn, an, .15, .15, 0x35F2FF); disc(g, at, kn, an, .17, .035, 0xFFFFFF); spot(2 if s > 0 else 3, shin, at, 2.3)
+    if s > 0:                                                 # his long sword, in the right hand
+        box(fore, wr[0], wr[1] + .02, wr[2] - .02, .025, .025, .17, CORD, (-8, 0, 0)); box(fore, wr[0], wr[1] + .05, wr[2] + .17, .075, .075, .015, 0xFFC83D, (-8, 0, 0))
+        for k in range(5): box(fore, wr[0], wr[1] + .09 + k * .045 + k * k * .008, wr[2] + .35 + k * .27, .012, .045, .145, STEEL2, (-10 - k * 3, 0, 0)); box(fore, wr[0], wr[1] + .05 + k * .045 + k * k * .008, wr[2] + .35 + k * .27, .016, .012, .145, 0x35F2FF, (-10 - k * 3, 0, 0))
+both(samurai_side)
+
+# ---- the Kraken: it comes up out of the ground. 2.4 high here, 7 times that in the game ----
+KSKIN, KDARK, KPALE, SUCK = 0x8A3A6B, 0x5E2550, 0xE0A0B8, 0xF4D0DC
+model('kraken', 'Kraken'); PARENTS['kraken'] = 'A1B2C3D4EuFvGfNg'
+ball('b', 0, 1.55, -.1, .62, .85, .6, KSKIN, (-12, 0, 0)); ball('b', 0, .75, 0, .66, .5, .62, KDARK); ball('b', 0, 2.2, -.3, .36, .45, .34, KSKIN, (-22, 0, 0)); hit('b', (0, .6, 0), (0, 2.2, -.2), .55)
+for k in range(16): a = k * 2.4; ball('b', math.sin(a) * .52, 1.2 + (k % 6) * .19, -.1 + math.cos(a) * .5, .06, .09, .06, KDARK if k % 2 else 0xB05A8A)
+for s in (1, -1): ball('b', s * .4, 1.15, .42, .17, .2, .1, 0xFFE27A); ball('b', s * .42, 1.15, .505, .05, .16, .03, 0x14101E); box('b', s * .4, 1.36, .44, .2, .04, .1, KDARK, (20, 0, -s * 18)); cone('b', s * .5, 2.0, -.25, .12, .4, .05, KDARK, (0, 0, -s * 60))
+cone('b', 0, .72, .62, .13, .24, .11, 0xE8D9A0, (120, 0, 0)); cone('b', 0, .6, .62, .1, .18, .09, 0xB59C5A, (60, 0, 0))
+ball('b', 0, 1.72, .46, .15, .15, .1, 0xFF4A6A); ball('b', 0, 1.72, .5, .08, .08, .08, 0xFFD0D8); spot(4, 'b', (0, 1.72, .48), 2.8)
+ARMS_K = (('1', 'A', 40, True), ('2', 'B', -40, True), ('3', 'C', 85, True), ('4', 'D', -85, True), ('u', 'E', 125, False), ('v', 'F', -125, False), ('f', 'G', 165, False), ('g', 'N', -165, False))
+for n_, (g, low, deg, cut) in enumerate(ARMS_K):
+    a = math.radians(deg); x, z = math.sin(a), math.cos(a); P_ = [(x * .5, .45, z * .5), (x * 1.0, .75, z * 1.0), (x * 1.5, 1.35, z * 1.5), (x * 1.75, 2.0, z * 1.75), (x * 1.6, 2.5, z * 1.6), (x * 1.3, 2.75, z * 1.3)]
+    pivot(g, *P_[0]); pivot(low, *P_[2])
+    for k, (p, q) in enumerate(zip(P_, P_[1:])):
+        h_ = g if k < 2 else low; bone(h_, p, q, .2 - k * .033, KSKIN if k % 2 else 0x7A3060)
+        for m_ in (.3, .7): c_ = lerp(p, q, m_); r_ = .2 - k * .033; ball(h_, c_[0] + x * r_ * (-.75 if k > 1 else .5), c_[1] + (-.2 if k < 2 else 0) * r_, c_[2] + z * r_ * (-.75 if k > 1 else .5), r_ * .45, r_ * .45, r_ * .45, SUCK)
+    if cut:
+        for k in (.3, .55, .8): disc(g, lerp(P_[1], P_[2], k), P_[1], P_[2], .21, .05, 0xFFC83D)
+        spot(n_, g, lerp(P_[1], P_[2], .55), 2.9)
+
+model('tentacle', 'tentacle')                                  # 1 wide, about 3 high
+for k in range(6): x = math.sin(k * .8) * .22; ball('b', x, .3 + k * .5, math.cos(k * .8) * .1, .42 - k * .055, .36, .42 - k * .055, KSKIN if k % 2 else 0x7A3060); ball('b', x + (.4 - k * .055), .3 + k * .5, .1, .1 - k * .01, .1, .1 - k * .01, SUCK)
+model('slash', 'ghost cut')                                    # 1 wide, 2.4 high
+for k in range(5): a = (k - 2) * .5; box('b', math.sin(a) * .8, 1.2 + math.cos(a) * .9, 0, .3, .1 + .05 * (2 - abs(k - 2)), .03, 0x9AE8FF if k % 2 else 0xFFFFFF, (0, 0, -math.degrees(a)))
+cone('b', 0, .9, 0, .5, .9, .06, 0x35F2FF)
+model('stone', 'stone pillar'); box('b', 0, .9, 0, .55, 1.0, .5, ROCK, (0, 20, 4)); box('b', .4, .6, .2, .35, .7, .35, ROCK2, (6, 50, -10)); box('b', -.4, .5, -.2, .35, .6, .35, ROCK3, (-5, 10, 12)); box('b', .05, 1.1, .5, .04, .4, .02, RUNE, (0, 20, 20))
+
+# ---- trophies, hats ----
+for i, c, c2 in (('trophy', 0xFFC83D, 0xD99A1E), ('trophyhard', 0xB45CFF, 0x6A2FA0)):
+    model(i, 'trophy'); box('b', 0, .06, 0, .2, .06, .2, 0x2B2430); box('b', 0, .15, 0, .14, .04, .14, 0x4A3A2A); limb('b', (0, .18, 0), (0, .42, 0), .035, c2); ball('b', 0, .4, 0, .06, .04, .06, c); cone('b', 0, .62, 0, .2, .22, .2, c, (180, 0, 0)); ball('b', 0, .82, 0, .2, .035, .2, c2)
+    for s in (1, -1):
+        for k in range(5): a = k * .7 - 1.4; ball('b', s * (.17 + math.cos(a) * .11), .68 + math.sin(a) * .11, 0, .025, .045, .025, c, (0, 0, s * math.degrees(a)))
+model('h_crown', 'Crown')                                     # hats sit on 0, 0, 0 = the top of the head
+for a in range(10): ang = a * .628; box('b', math.sin(ang) * .115, .03, math.cos(ang) * .115, .04, .035, .01, 0xFFC83D, (0, math.degrees(ang), 0)); cone('b', math.sin(ang) * .115, .09, math.cos(ang) * .115, .022, .045, .012, 0xFFC83D, (0, math.degrees(ang), 0)); ball('b', math.sin(ang) * .125, .03, math.cos(ang) * .125, .012, .012, .012, 0xE5383B if a % 2 else 0x35C4D8)
+model('h_top', 'Top hat'); ball('b', 0, 0, 0, .19, .012, .19, 0x1C1E26); box('b', 0, .1, 0, .085, .1, .085, 0x1C1E26); box('b', 0, .1, 0, .085, .1, .085, 0x1C1E26, (0, 45, 0)); box('b', 0, .03, 0, .09, .018, .09, 0xB5302E); box('b', 0, .03, 0, .09, .018, .09, 0xB5302E, (0, 45, 0))
+model('h_wizard', 'Wizard hat'); ball('b', 0, 0, 0, .2, .014, .2, 0x3A2F7A); cone('b', 0, .17, -.01, .12, .19, .12, 0x4A3FA0, (-8, 0, 0)); cone('b', 0, .36, -.07, .045, .08, .045, 0x4A3FA0, (-50, 0, 0))
+for k in range(6): a = k * 2.4; ball('b', math.sin(a) * (.1 - k * .012), .06 + k * .035, math.cos(a) * (.1 - k * .012), .014, .014, .014, 0xFFE27A)
+model('h_viking', 'Viking helmet'); ball('b', 0, 0, 0, .125, .1, .14, 0x8A94A6); box('b', 0, .04, 0, .012, .07, .145, 0xFFC83D)
+for s in (1, -1): limb('b', (s * .11, .03, 0), (s * .2, .08, 0), .035, 0xF4EBD0); limb('b', (s * .2, .07, 0), (s * .23, .22, 0), .026, 0xF4EBD0, 'c', 1.1)
+model('h_horns', 'Demon horns')
+for s in (1, -1): limb('b', (s * .06, -.02, .04), (s * .1, .07, .06), .025, 0x8E2430); limb('b', (s * .1, .06, .06), (s * .09, .16, .02), .018, 0xD8322F, 'c', 1.1)
+model('h_halo', 'Halo')
+for a in range(14): ang = a * .4488; ball('b', math.sin(ang) * .12, .13, math.cos(ang) * .12, .032, .012, .016, 0xFFF3B8, (0, math.degrees(ang), 0))
+model('h_party', 'Party hat'); cone('b', 0, .1, 0, .08, .13, .08, 0x35C4D8); ball('b', 0, .24, 0, .028, .028, .028, 0xFFD23D)
+for k in range(7): a = k * 2.4; ball('b', math.sin(a) * (.07 - k * .008), .0 + k * .028, math.cos(a) * (.07 - k * .008), .013, .013, .013, (0xE5383B, 0xFFD23D, 0xFF5AD0)[k % 3])
+model('h_cowboy', 'Cowboy hat'); ball('b', 0, 0, 0, .21, .014, .17, 0x8A5A2E, (0, 0, 0)); ball('b', 0, .06, 0, .1, .09, .12, 0x9A6A3A); box('b', 0, .035, 0, .1, .012, .115, 0x3A2616)
+for s in (1, -1): ball('b', s * .18, .025, 0, .045, .03, .15, 0x8A5A2E, (0, 0, s * 25))
+model('h_banana', 'Banana crown')
+for a in range(8): ang = a * .785; ball('b', math.sin(ang) * .1, .06, math.cos(ang) * .1, .025, .08, .025, 0xFFD23D, (math.cos(ang) * 22, 0, -math.sin(ang) * 22)); ball('b', math.sin(ang) * .125, .13, math.cos(ang) * .125, .01, .014, .01, 0x5A4420)
+model('h_dragon', 'Dragon crest'); 
+for k in range(5): cone('b', 0, .08 - abs(k - 1) * .015, .08 - k * .05, .018, .08 - k * .006, .035, 0xD8322F if k % 2 else 0xFF9A2E, (-20, 0, 0))
+for s in (1, -1): cone('b', s * .09, .05, -.03, .02, .12, .02, 0xF0E4C4, (-50, 0, -s * 20))
 
 open(sys.argv[1], 'w').write('# The bosses and monsters built from simple shapes, made by tools/beasts.py of the Quest version. The same way of writing as pets.txt.\n' + '\n'.join(OUT) + '\n')
 print(sum(1 for l in OUT if l.startswith('pet')), 'models,', sum(1 for l in OUT if l[0] in 'sbc' and l[1] == ' '), 'parts')
@@ -457,7 +576,7 @@ if len(sys.argv) > 3:
     txt = ['# Made by tools/beasts.py. parent <model> <pairs: part, the part it hangs on>; hit <model> <part> <from> <to> <how thick>; spot <model> <which> <part> <where> <how far a blade reaches it>']
     inc = ['// Made by tools/beasts.py: which part hangs on which, where hooks and blades can touch, and the weak spots. In the model\'s own size, seen from the part\'s turning point.',
            'typedef struct { char g; float a[3], b[3], r; } Hit;', 'typedef struct { char g; float at[3], reach; } Weak;']
-    for m in ('monkey', 'jtree', 'roc', 'wyrmseg', 'wyrmtail', 'wyrmhead', 'spider'):
+    for m in ('monkey', 'jtree', 'roc', 'wyrmseg', 'wyrmtail', 'wyrmhead', 'spider', 'wyvern', 'golem', 'samurai', 'kraken'):
         if m in PARENTS: txt.append(f'parent {m} {PARENTS[m]}')
         inc.append(f'static const char parents_{m}[] = "{PARENTS.get(m, "")}";')
         inc.append(f'static const Hit hits_{m}[] = {{')

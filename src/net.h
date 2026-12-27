@@ -7,7 +7,7 @@ void net_throw(V3 from, V3 dir);
 void net_spear(V3 at, V3 speed);
 void net_spear_stuck(V3 at);
 void net_spear_hit(V3 at, float size);
-enum { NET_THROW, NET_SPEAR, NET_BLAST, NET_HIT, NET_WIN, NET_SAY, NET_SHOT, NET_KO, NET_RACE, NET_DONE, NET_ADMIN, NET_BRING, NET_IN, NET_GO, NET_GAME, NET_KINDS };
+enum { NET_THROW, NET_SPEAR, NET_BLAST, NET_HIT, NET_WIN, NET_SAY, NET_SHOT, NET_KO, NET_RACE, NET_DONE, NET_ADMIN, NET_BRING, NET_IN, NET_GO, NET_GAME, NET_LOOK, NET_GIFT, NET_KINDS };
 int   net_allowed(int actor, int what, double wait);        // not more often than this from one player
 void *net_v3(V3 v);
 void *net_float(float v);

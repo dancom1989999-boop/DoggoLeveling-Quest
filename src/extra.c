@@ -1,0 +1,311 @@
+#include "extra.h"
+#include "beasts.h"
+#include "frost.h"
+#include "game.h"
+#include "models.h"
+#include "net.h"
+#include "players.h"
+#include "progress.h"
+#include "sfx.h"
+#include "vec.h"
+#include "world.h"
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+static const char *key(const char *a, int i) { static char k[4][40]; static int at; char *o = k[at = (at + 1) % 4]; snprintf(o, 40, "%s%d", a, i); return o; }
+static const char *key2(const char *a, const char *b) { static char k[4][48]; static int at; char *o = k[at = (at + 1) % 4]; snprintf(o, 48, "%s%s", a, b); return o; }
+
+// ---- prestige ----
+
+int prestige(void) { int p = pr_get("prestige"); return p < 0 ? 0 : p > PRESTIGE_MOST ? PRESTIGE_MOST : p; }
+void prestige_up(void)
+{
+    if (prestige() >= PRESTIGE_MOST) { note("You have all %d stars", PRESTIGE_MOST); return; }
+    if (pr_level() < PRESTIGE_LEVEL) { note("You need level %d", PRESTIGE_LEVEL); return; }
+    pr_put("prestige", prestige() + 1);
+    pr_put("xp", 0);
+    pr_found(10000);
+    sfx_me("flagwin", 1);
+    tell("Prestige %d! 10%% more coins and XP for ever", prestige());
+    note("Prestige %d. You start at level 1 again and keep everything else", prestige());
+    pr_save(1);
+}
+
+// ---- quests ----
+
+typedef struct { const char *stat, *text; int goal; } Quest;
+static const Quest daily[] = { { "kills", "Kill %d titans", 40 }, { "crawlers", "Kill %d crawlers", 10 }, { "abnormals", "Kill %d abnormal titans", 10 }, { "hard_kills", "Make %d hard cuts", 15 }, { "dungeon_rooms", "Clear %d rooms of the dungeon", 6 },
+    { "wins", "Win %d game", 1 }, { "minibosses", "Beat %d bosses in the dungeon", 2 }, { "doubles", "Kill two titans in a row %d times", 10 }, { "all_bosses", "Beat %d big boss", 1 } };
+static const Quest weekly[] = { { "kills", "Kill %d titans", 300 }, { "dungeon_rooms", "Clear %d rooms of the dungeon", 40 }, { "all_bosses", "Beat %d big bosses", 6 }, { "wins", "Win %d games", 8 }, { "challenges", "Do %d challenges", 15 } };
+#define DAILY ((int)(sizeof daily / sizeof *daily))
+#define WEEKLY ((int)(sizeof weekly / sizeof *weekly))
+
+static int day_now(void) { return pr_today(); }
+static int week_now(void) { return (pr_today() + 2) / 7; }   // 1 January 2020 was a Wednesday: weeks start on Monday
+static const Quest *quest(int i)
+{
+    if (i == 3) return &weekly[week_now() % WEEKLY];
+    static const int step[3] = { 0, 4, 7 };                  // three different ones
+    return &daily[(day_now() * 2 + step[i]) % DAILY];
+}
+static int stamp(int i) { return i == 3 ? 100000 + week_now() : day_now(); }
+static void quest_fresh(int i)
+{
+    if (pr_get(key("q_when", i)) == stamp(i)) return;
+    pr_put(key("q_when", i), stamp(i));
+    pr_put(key("q_from", i), pr_get(quest(i)->stat));
+    pr_put(key("q_done", i), 0);
+}
+int quest_coins(int i) { return i == 3 ? 5000 : 600; }
+void quest_text(int i, char *text, int size, int *have, int *goal, int *done)
+{
+    quest_fresh(i);
+    const Quest *q = quest(i);
+    snprintf(text, size, q->text, q->goal);
+    int h = pr_get(q->stat) - pr_get(key("q_from", i));
+    *goal = q->goal;
+    *done = pr_get(key("q_done", i)) == 1;
+    *have = *done || h > q->goal ? q->goal : h < 0 ? 0 : h;
+}
+void quests_check(void)
+{
+    for (int i = 0; i < QUESTS; i++) {
+        char t[80];
+        int have, goal, done;
+        quest_text(i, t, sizeof t, &have, &goal, &done);
+        if (done || have < goal) continue;
+        pr_put(key("q_done", i), 1);
+        pr_found(quest_coins(i));
+        tell(i == 3 ? "Weekly quest done! +%s coins" : "Daily quest done! +%s coins", num(quest_coins(i)));
+        sfx_me("flagwin", .7f);
+    }
+}
+
+// ---- the skill tree ----
+
+const char *const tree_names[TREES] = { "Fighter", "Survivor", "Treasure hunter" };
+const char *const node_texts[TREES][NODES] = {
+    { "10% more damage in the dungeon", "20% more damage in the dungeon", "30%, and 1 hit in 10 does three times as much", "40% more damage", "50%, and 1 hit in 5 does three times as much" },
+    { "1 more health in the dungeon", "Potions give 1 more health", "2 more health in the dungeon", "You heal 1 health every 40 seconds", "3 more health in the dungeon" },
+    { "Half as many coins again from chests", "Rooms of the dungeon pay 15% more", "Everything at the merchant is 20% cheaper", "Chests hold one thing more", "10% more coins from everything" } };
+int skill(int t) { int s = pr_get(key("skill_", t)); return s < 0 ? 0 : s > NODES ? NODES : s; }
+static int spent(void) { int n = 0; for (int t = 0; t < TREES; t++) for (int i = 1; i <= skill(t); i++) n += i; return n; }
+int skill_points(void) { int l = pr_level(); return (l > 50 ? 50 : l) / 2 + 25 * prestige() - spent(); }
+void skill_buy(int t)
+{
+    int s = skill(t);
+    if (s >= NODES) { note("You have all of it"); return; }
+    if (skill_points() < s + 1) { note("This one needs %d points, you have %d. You get one every 2 levels", s + 1, skill_points() < 0 ? 0 : skill_points()); return; }
+    pr_put(key("skill_", t), s + 1);
+    sfx_me("buy", .6f);
+    note("%s: %s", tree_names[t], node_texts[t][s]);
+}
+void skill_reset(void) { for (int t = 0; t < TREES; t++) pr_put(key("skill_", t), 0); note("All your skill points are free again"); }
+
+// ---- hats, trails, kill effects, titles ----
+
+static const Look hats[] = { { "", "No hat", 0, 0, 0, 0 }, { "crown", "Crown", 6000, M_H_CROWN, 0, 0 }, { "top", "Top hat", 2000, M_H_TOP, 0, 0 }, { "wizard", "Wizard hat", 3000, M_H_WIZARD, 0, 0 }, { "viking", "Viking helmet", 3500, M_H_VIKING, 0, 0 },
+    { "horns", "Demon horns", 4000, M_H_HORNS, 0, 0 }, { "halo", "Halo", 5000, M_H_HALO, 0, 0 }, { "party", "Party hat", 1000, M_H_PARTY, 0, 0 }, { "cowboy", "Cowboy hat", 2500, M_H_COWBOY, 0, 0 }, { "banana", "Banana crown", 4500, M_H_BANANA, 0, 0 }, { "dragon", "Dragon crest", 8000, M_H_DRAGON, 0, 0 } };
+static const Look trails[] = { { "", "No trail", 0, 0, 0, 0 }, { "spark", "Sparks", 1500, M_BSPARK, 0, 0 }, { "leaf", "Leaves", 1500, M_BLEAF, 0, 0 }, { "fluff", "Clouds", 2000, M_BFLUFF, 0, 0 }, { "goo", "Slime", 2000, M_BGOO, 0, 0 }, { "fire", "Fire", 5000, M_BURST, 0, 0 }, { "ice", "Ice", 4000, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 7000, M_GEMBIT, 0, 0 } };
+static const Look effects[] = { { "", "No effect", 0, 0, 0, 0 }, { "ring", "Golden pieces", 2500, M_RINGBIT, 0, 0 }, { "feather", "Feathers", 2000, M_FEATHER, 0, 0 }, { "fire", "Explosion", 4000, M_BURST, 0, 0 }, { "ice", "Ice", 3500, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 6000, M_GEMBIT, 0, 0 }, { "bone", "Bones", 3000, M_BBONE, 0, 0 } };
+static const Look titles[] = { { "", "No title", 0, 0, 0, 0 }, { "slayer", "Titan Slayer", 0, 0, "kills", 250 }, { "crawl", "Crawler Crusher", 0, 0, "crawlers", 100 }, { "diver", "Dungeon Diver", 0, 0, "dungeon_best", 10 }, { "dragon", "Dragonslayer", 0, 0, "dragons", 1 }, { "king", "King Breaker", 0, 0, "monkey", 3 },
+    { "ghost", "Ghost Hunter", 0, 0, "samurai", 1 }, { "hunter", "Boss Hunter", 0, 0, "all_bosses", 25 }, { "night", "Nightmare Walker", 0, 0, "dg_best_nightmare", 10 }, { "champ", "Champion", 0, 0, "wins", 25 }, { "rich", "Golden Hands", 0, 0, "best_coins", 50000 }, { "fast", "Speedrunner", 0, 0, "rush_best", 1 }, { "star", "Prestige", 0, 0, "prestige", 1 } };
+#define N(a) ((int)(sizeof(a) / sizeof *(a)))
+const Look *const looks[LOOKS] = { hats, trails, effects, titles };
+const int look_n[LOOKS] = { N(hats), N(trails), N(effects), N(titles) };
+static const char *const look_key[LOOKS] = { "own_hat_", "own_trail_", "own_effect_", "" }, *const wear_key[LOOKS] = { "wear_hat", "wear_trail", "wear_effect", "wear_title" };
+int look_have(int kind, int i) { const Look *l = &looks[kind][i]; return i == 0 || (l->stat ? pr_get(l->stat) >= l->goal : pr_get(key2(look_key[kind], l->id)) == 1); }
+int look_worn(int kind) { int i = pr_get(wear_key[kind]); return i > 0 && i < look_n[kind] && look_have(kind, i) ? i : 0; }
+void look_use(int kind, int i)
+{
+    if (i < 0 || i >= look_n[kind]) return;
+    const Look *l = &looks[kind][i];
+    if (!look_have(kind, i)) {
+        if (l->stat) { note("Not yet: %s of %s", num(pr_get(l->stat)), num(l->goal)); return; }
+        if (!pr_spend(l->price)) return;
+        pr_put(key2(look_key[kind], l->id), 1);
+        sfx_me("buy", .6f);
+    }
+    pr_put(wear_key[kind], look_worn(kind) == i ? 0 : i);
+    note(look_worn(kind) == i && i ? "%s: on" : "%s: off", l->name);
+}
+
+static void effect(int e, V3 at)
+{
+    if (e <= 0 || e >= N(effects)) return;
+    int m = effects[e].model;
+    for (int k = 0; k < 9; k++) beast_bit(m, vadd(at, rball()), vup(vmul(rball(), 7), 5), 1.3f, m == M_FEATHER ? 1.2f : m == M_ICESHARD ? 1.5f : m == M_BURST ? 1.4f : .5f, m == M_BURST ? 1.5f : .02f, m != M_BURST);
+    for (int k = 0; k < 4; k++) beast_bit(M_BSPARK, at, vup(vmul(rball(), 6), 3), .7f, .4f, .02f, 1);
+}
+void extra_kill(V3 at)
+{
+    if (*clan_tag()) pr_put("clan_mine", pr_get("clan_mine") + 1);
+    int e = look_worn(L_EFFECT);
+    if (!e) return;
+    effect(e, at);
+    if (in_room) net_msg(0, 0, "killfx", "iv", e, at);
+}
+
+// ---- what the others see ----
+
+typedef struct { int actor, hat, shown, title; uint32_t go, sign; V3 last; double next, seen_kill; char text[80]; } Seen;
+static Seen seen[24];
+static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
+static void sign_gone(uint32_t *h)
+{
+    static void *m;
+    void *t = il2_held(*h);
+    if (!m) m = il2_method(il2_class("UnityEngine", "Component"), "get_gameObject", 0, 0);
+    if (il2_alive(t)) { void *go = il2_call(m, t, 0); if (il2_alive(go)) game_destroy(go); }
+    il2_drop(*h);
+    *h = 0;
+}
+static void gone(Seen *s) { drop(&s->go); if (s->sign) sign_gone(&s->sign); s->actor = 0; }
+
+static void look_at(Person *p, V3 me, double now)
+{
+    Seen *s = 0;
+    for (int i = 0; i < 24; i++) if (seen[i].actor == p->actor) s = &seen[i];
+    for (int i = 0; i < 24 && !s; i++) if (!seen[i].actor) { s = &seen[i]; memset(s, 0, sizeof *s); s->actor = p->actor; s->last = p->head; s->hat = -1; s->title = -1; }
+    if (!s) return;
+    int hat = p->look & 15, trail = p->look >> 4 & 7, title = p->look >> 10 & 31, stars = p->look >> 15 & 31;
+    if (hat >= N(hats)) hat = 0;
+    if (title >= N(titles)) title = 0;
+    if (hat != s->hat) { drop(&s->go); s->hat = hat; }
+    if (hat) {
+        void *go = il2_held(s->go);
+        if (!il2_alive(go)) { il2_drop(s->go); go = simple_thing(hats[hat].model); s->go = il2_hold(go); if (go) game_scale(go_transform(go), (V3){ 1.25f, 1.25f, 1.25f }); }
+        V3 hand;
+        Q4 look = qturn(0, 0, 0);
+        float yaw = yaw_of(vsub(p->head, me));
+        if (person_hand((int)(p - people), 1, &hand, &look)) yaw = yaw_of(vsub(hand, p->head));       // their hands are in front of them
+        if (go) game_place(go_transform(go), vup(p->head, .16f), qturn(0, yaw, 0));
+    }
+    char t[80] = "";
+    int n = 0;
+    if (stars) n += snprintf(t + n, sizeof t - n, "<color=#C58AFF>*%d</color> ", stars);
+    if (p->clan[0]) n += snprintf(t + n, sizeof t - n, "<color=#6BC5FF>[%s]</color> ", p->clan);
+    if (title) snprintf(t + n, sizeof t - n, "<color=#FFC83D>%s</color>", titles[title].name);
+    if (strcmp(t, s->text) || (*t && !s->sign)) { if (s->sign) sign_gone(&s->sign); strcpy(s->text, t); if (*t) { s->sign = sign("DoggoLeveling_Title", p->head, 0, 1.1f); sign_text(s->sign, t); } }
+    if (s->sign) {
+        void *tr = il2_held(s->sign);
+        float far = vdist(me, p->head);
+        if (il2_alive(tr)) { void *r = game_transform(tr); game_place(r, vup(p->head, .78f), qturn(0, yaw_of(vsub(p->head, me)), 0)); float z = far > 60 ? .001f : 1 + far * .03f; game_scale(r, (V3){ z, z, z }); }
+    }
+    if (trail > 0 && trail < N(trails) && now > s->next) {
+        if (vdist(s->last, p->head) > 1.1f && vdist(s->last, p->head) < 30) beast_bit(trails[trail].model, vup(p->head, -.9f), vmul(rball(), .6f), .9f, trails[trail].model == M_ICESHARD ? .8f : .3f, .02f, 0);
+        s->last = p->head;
+        s->next = now + .12;
+    }
+}
+
+// ---- coins for others ----
+
+void gift(int actor, int coins)
+{
+    if (!in_room || actor == my_actor || person_of(actor) < 0) { note("Nobody there"); return; }
+    if (!people[person_of(actor)].has_mod || people[person_of(actor)].version < 132) { note("%s needs DoggoLeveling 1.32 or newer", person_name(actor)); return; }
+    static double next;
+    if (now_s() < next) { note("Wait a moment"); return; }
+    if (!pr_spend(coins)) return;
+    next = now_s() + 5;
+    net_msg(1, actor, "giftcoins", "i", coins);
+    note("You gave %s coins to %s", num(coins), person_name(actor));
+    pr_save(1);
+}
+
+// ---- clans ----
+
+const int clan_goals[3] = { 250, 1000, 3000 }, clan_coins[3] = { 2000, 5000, 12000 };
+const char *clan_tag(void)
+{
+    static char t[5];
+    int n = 0;
+    for (int i = 0; i < 4; i++) { int c = pr_get(key("clan_l", i)); if (c >= 1 && c <= 26) t[n++] = (char)('A' + c - 1); }
+    t[n] = 0;
+    return t;
+}
+static void clan_new(void) { pr_put("clan_n", 0); }
+void clan_letter(int i) { if (i < 0 || i > 3) return; pr_put(key("clan_l", i), (pr_get(key("clan_l", i)) + 1) % 27); clan_new(); }
+void clan_leave(void) { for (int i = 0; i < 4; i++) pr_put(key("clan_l", i), 0); clan_new(); note("You left the clan"); }
+static void clan_fresh(void)
+{
+    if (pr_get("clan_week") == week_now()) return;
+    pr_put("clan_week", week_now());
+    pr_put("clan_mine", 0);
+    for (int i = 0; i < 3; i++) pr_put(key("clan_got", i), 0);
+    clan_new();
+}
+static unsigned hash(const char *s) { unsigned h = 5381; for (; *s; s++) h = h * 33 + (unsigned char)*s; return h & 0x7fffffff; }
+/// Someone of my clan is here: remember how much they did this week.
+static void clan_meet(const char *name, int kills)
+{
+    int n = pr_get("clan_n"), h = (int)hash(name);
+    for (int i = 0; i < n && i < 30; i++) if (pr_get(key("clan_h", i)) == h) { if (kills > pr_get(key("clan_k", i))) pr_put(key("clan_k", i), kills); return; }
+    if (n >= 30) return;
+    pr_put(key("clan_h", n), h);
+    pr_put(key("clan_k", n), kills);
+    pr_put("clan_n", n + 1);
+    tell("%s is in your clan too!", name);
+}
+int clan_kills(int *who)
+{
+    clan_fresh();
+    int n = pr_get("clan_n"), sum = pr_get("clan_mine");
+    if (n > 30) n = 30;
+    for (int i = 0; i < n; i++) sum += pr_get(key("clan_k", i));
+    if (who) *who = n + 1;
+    return sum;
+}
+int clan_got(int i) { return pr_get(key("clan_got", i)) == 1; }
+
+void extra_tick(float dt)
+{
+    static double next;
+    double now = now_s();
+    V3 me;
+    (void)dt;
+    if (now > next) {
+        next = now + 2;
+        clan_fresh();
+        quests_check();
+        if (*clan_tag()) {
+            int sum = clan_kills(0);
+            for (int i = 0; i < 3; i++) if (sum >= clan_goals[i] && !clan_got(i)) { pr_put(key("clan_got", i), 1); pr_found(clan_coins[i]); tell("Your clan killed %s titans this week! +%s coins", num(clan_goals[i]), num(clan_coins[i])); }
+        }
+        if (in_room) {
+            char c[40] = "";
+            if (*clan_tag()) snprintf(c, sizeof c, "%s:%d:%d", clan_tag(), week_now(), pr_get("clan_mine"));
+            publish_text("dgClan", c);
+            publish_int("dgLook", look_worn(L_HAT) | look_worn(L_TRAIL) << 4 | look_worn(L_EFFECT) << 7 | look_worn(L_TITLE) << 10 | prestige() << 15);
+            for (int i = 0; i < people_n; i++) if (!people[i].mine && people[i].clan[0] && *clan_tag() && !strcmp(people[i].clan, clan_tag()) && people[i].clan_week == week_now()) clan_meet(person_name(people[i].actor), people[i].clan_kills);
+        }
+    }
+    int have = my_head(&me, 0);
+    for (int i = 0; i < 24; i++) { int k = seen[i].actor ? person_of(seen[i].actor) : 0; if (seen[i].actor && (k < 0 || !people[k].seen || !have)) gone(&seen[i]); }
+    if (!have) return;
+    for (int i = 0; i < people_n; i++) if (!people[i].mine && people[i].seen && (people[i].look || people[i].clan[0])) look_at(&people[i], me, now);
+    int trail = look_worn(L_TRAIL);                          // mine: behind me
+    static V3 last;
+    static double next_bit;
+    if (trail && now > next_bit) { next_bit = now + .12; if (vdist(last, me) > 1.1f && vdist(last, me) < 30) beast_bit(trails[trail].model, vup(last, -1), vmul(rball(), .6f), .9f, trails[trail].model == M_ICESHARD ? .8f : .3f, .02f, 0); last = me; }
+}
+
+int extra_message(int from, void **d, int n)
+{
+    if (il2_text_is(d[0], "killfx")) { if (n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Vector3") && vfine(UNBOX(d[2], V3)) && net_allowed(from, NET_LOOK, .4)) effect(UNBOX(d[1], int32_t), UNBOX(d[2], V3)); return 1; }
+    if (il2_text_is(d[0], "giftcoins")) {
+        int c = n > 1 && il2_is(d[1], "Int32") ? UNBOX(d[1], int32_t) : 0;
+        if (c < 1 || c > 5000 || !net_allowed(from, NET_GIFT, 4)) return 1;
+        if (pr_get("gift_day") != day_now()) { pr_put("gift_day", day_now()); pr_put("gift_sum", 0); }
+        if (pr_get("gift_sum") + c > 25000) { tell("%s wanted to give you coins, but you got enough for today", person_name(from)); return 1; }
+        pr_put("gift_sum", pr_get("gift_sum") + c);
+        pr_gift(c);
+        tell("%s gave you %s coins!", person_name(from), num(c));
+        sfx_me("buy", .8f);
+        pr_save(1);
+        return 1;
+    }
+    return 0;
+}

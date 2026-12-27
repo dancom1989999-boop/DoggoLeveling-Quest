@@ -5,6 +5,7 @@
 #include "arms.h"
 #include "beasts.h"
 #include "dungeon.h"
+#include "extra.h"
 #include "game.h"
 #include "models.h"
 #include "net.h"
@@ -190,9 +191,10 @@ static void loot(int hard)
     static const int least[3] = { 60, 150, 400 }, most[3] = { 150, 350, 800 };
     char s[200];
     int coins = rooms_coins((int)rnd(least[box.tier], most[box.tier] + 1), hard), n = 0;
+    if (skill(S_COINS) >= 1) coins = coins * 3 / 2;
     pr_found(coins);
     n += snprintf(s, sizeof s, "+%s coins", num(coins));
-    for (int i = 0; i < 1 + (box.tier == 2); i++) {
+    for (int i = 0; i < 1 + (box.tier == 2) + (skill(S_COINS) >= 4); i++) {
         float r = rnd(0, 1);
         if (r < .35f) { arms_find(ITEM_POTION, 1); n += snprintf(s + n, sizeof s - n, ", a potion"); }
         else if (r < .6f) { arms_find(ITEM_BOMB, 2); n += snprintf(s + n, sizeof s - n, ", 2 bombs"); }
@@ -231,6 +233,7 @@ static const struct { const char *name; int model, price, what, n; float size; }
 static struct { uint32_t stand, ware; } shelf[WARES];
 static uint32_t seller;
 static int near_, was[2], rung;
+static int cost(int i) { return skill(S_COINS) >= 3 ? wares[i].price * 4 / 5 : wares[i].price; }
 static double said, nod;
 
 static void shop_gone(void) { for (int i = 0; i < WARES; i++) { drop(&shelf[i].stand); drop(&shelf[i].ware); } drop(&seller); near_ = -1; rung = 0; }
@@ -259,7 +262,7 @@ static void shop_tick(void)
             now_near = i;
             if (!trigger(k) || was[k]) continue;
             if (wares[i].what < 3 && !arms_room(wares[i].what)) { tell("You can't carry more of those"); continue; }
-            if (wares[i].what == 12 ? rung : wares[i].price && !pr_spend(wares[i].price)) { tell(wares[i].what == 12 ? "You rang it already. The others have to ring it too" : "You have %s coins, it costs %s", num(pr_get("coins")), num(wares[i].price)); continue; }
+            if (wares[i].what == 12 ? rung : wares[i].price && !pr_spend(cost(i))) { tell(wares[i].what == 12 ? "You rang it already. The others have to ring it too" : "You have %s coins, it costs %s", num(pr_get("coins")), num(cost(i))); continue; }
             nod = now_s() + 1;
             buzz(k, .7f, .15f);
             sfx_me(wares[i].what == 12 ? "tink" : "buy", .8f);
@@ -272,7 +275,7 @@ static void shop_tick(void)
     was[1] = trigger(1);
     if (now_near >= 0 && (now_near != near_ || now_s() > said)) {
         said = now_s() + 4;
-        if (wares[now_near].price) tell("%s: %s coins. Trigger = buy", wares[now_near].name, num(wares[now_near].price)); else tell("%s. Trigger = ring", wares[now_near].name);
+        if (wares[now_near].price) tell("%s: %s coins. Trigger = buy", wares[now_near].name, num(cost(now_near))); else tell("%s. Trigger = ring", wares[now_near].name);
     }
     near_ = now_near;
 }

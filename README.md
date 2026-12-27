@@ -1,10 +1,11 @@
-# DoggoLeveling for Quest (standalone) 1.31.0 - test version
+# DoggoLeveling for Quest (standalone) 1.32.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
 - Shop: boomerang, thunder spears, 14 custom blades, 14 custom capes, 25 pets, 109 handles and grips
-- Six bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, and new in 1.27 the Monkey King,
-  the Storm Roc, the Sand Wyrm and the Widow Queen
+- Ten bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
+  the Sand Wyrm, the Widow Queen, and new in 1.32 the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai
+- Quests, a skill tree, prestige, hats, trails, kill effects, titles, clans and giving coins
 - A dungeon, alone or together: a new room each round, goblins, skeletons, slimes and mages, and a boss every third room
 - Weapons and spells for the dungeon: long sword, war hammer, bow, fire, ice, storm and healing staff, shield and armour
 - Gym with basketball, two paintball maps, a flag arena and a colosseum
@@ -14,13 +15,36 @@ For Attack on Quest 0.5.0 on the headset itself:
 - Races with your own checkpoints
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.31.0 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.32.0 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.31.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.32.0, test version)
+
+## New in 1.32
+**Four new bosses, so there are ten now:**
+- **Kraken:** breaks out of the ground, slams its arms down in long lines, spits ink, and dives to come up right under you. Cut the four arms with golden bands.
+- **Ember Dragon:** circles above you, spits fireballs and breathes fire. Cut the glowing knobs on its wings and the rings on its neck and tail.
+- **Stone Golem:** throws rocks and lets pillars of stone shoot up. Cut the bands on its arms and legs.
+- **Ghost Samurai:** the fastest one. His cuts fly over the ground. Cut the four spirit rings.
+
+**More to do with bosses** (the host starts it):
+- **Hard version:** twice the health and faster. 5,000 coins and 7,000 XP for every player instead of 2,000 and 3,000.
+- **Two at once:** one you pick, and the Frost Titan next to it.
+- **Boss rush:** nine bosses one after the other, with a clock. Your best time is kept.
+- **Trophies:** how often you beat each one, and how often on hard.
+
+**More to do with levels and coins:**
+- **Quests:** three each day (600 coins each) and one each week (5,000 coins).
+- **Skill tree:** Fighter, Survivor and Treasure hunter. One point for every 2 levels. For the dungeon and coins only, so the leaderboard is not touched.
+- **Prestige:** from level 50 you can start at level 1 again for 10% more coins and XP for ever, 10,000 coins, 25 skill points and a star.
+- **Hats, trails, kill effects and titles.** Others with the mod see them. Titles cost nothing: you earn them.
+- **Clans:** pick 2 to 4 letters. Together you kill titans for a goal every week. There is no server for it: you hear how much the others did when you are in the same server.
+- **Give coins** to another player, up to 5,000 at a time.
+
+Every player needs 1.32 for the bosses and for these new things.
 
 ## New in 1.31
 **The dungeon has an end now:** 30 rooms, and in the last one waits a **Dragon** that breathes fire, lets fire fall down and flies at you. Beating it pays 5,000 coins extra.

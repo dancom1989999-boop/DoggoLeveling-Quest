@@ -4,6 +4,7 @@
 #include "arms.h"
 #include "config.h"
 #include "dungeon.h"
+#include "extra.h"
 #include "fair.h"
 #include "frost.h"
 #include "game.h"
@@ -43,8 +44,8 @@
 #define GREY "#9AA4B2"
 #define BLUE "#6BC5FF"
 
-enum { HOME, GAMES_PAGE, ARENAS, PAINTGUNS, DUNGEON, GEAR, BOSS, RACES, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Paint guns", "Dungeon", "Dungeon shop", "Bosses", "Races", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
+enum { HOME, GAMES_PAGE, ARENAS, PAINTGUNS, DUNGEON, GEAR, BOSS, RACES, QUEST_PAGE, STYLE, FRIENDS, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
+static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Paint guns", "Dungeon", "Dungeon shop", "Bosses", "Races", "Quests and skills", "Style", "Clan and gifts", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
 
 static void *k_go, *m_go, *m_add, *t_tmp, *m_tr_go, *m_tr, *m_parent, *m_set_parent, *m_pos, *m_set_pos, *m_forward, *m_set_rot;
 static void *m_set_lpos, *m_set_scale, *m_cam, *m_text, *m_size, *m_align, *m_wrap, *m_colour, *m_rect, *m_bounds, *m_order, *m_destroy;
@@ -405,38 +406,55 @@ static void wear_page(int capes)
     }
 }
 
-static void summon_frost(void) { frost_summon(0); }
-static void summon_mountain(void) { frost_summon(1); }
-static void summon_monkey(void) { frost_summon(2); }
-static void summon_roc(void) { frost_summon(3); }
-static void summon_wyrm(void) { frost_summon(4); }
-static void summon_widow(void) { frost_summon(5); }
-static void about(const char *text) { if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", text); }
 static void place_here(void) { frost_set_place(1); }
 static void place_back(void) { frost_set_place(0); }
+static const char *const boss_texts[BOSSES] = {
+    "Break its 7 ice plates, then cut the glowing core in its nape.",
+    "One of the game's own titans, 60 metres tall, with a forest on its back.\nCut the 4 knots of roots on its elbows and knees, then its nape.\nLet go of it when the sap lights up!",
+    "He slams the ground and nine jungle trees shoot up. He swings through them and throws bananas.\nCut the 4 golden rings on his wrists and ankles, then the red jewel in his crown.\nBe in the air when he lands or beats his chest.",
+    "A giant bird. It dives, shoots feathers, calls lightning and blows you away.\nCut both wings, its tail and its crest, then the storm stone on its back.",
+    "It swims under the ground: watch the dust. It bursts out under you and makes sinkholes.\nCut its 4 glowing rings when it is out, then the purple stone on its tail.",
+    "A giant spider. Her webs make you slow, then she jumps on you.\nCut her 4 legs with the red bands, then the red mark on her back.",
+    "It comes out of the ground and slams its arms down in long lines. Its ink makes you slow, and it\ndives and comes up under you. Cut its 4 arms with the golden bands, then the red eye on its forehead.",
+    "It circles above you, dives, spits fire and burns what is in front of it.\nCut the glowing knobs on its wings and the rings on its neck and tail, then the fire stone on its back.",
+    "Slow and very hard. Its slam makes pillars of stone come up around you, and it throws rocks and houses.\nCut the 4 glowing bands on its arms and legs, then the stone on its head.",
+    "Fast. His cuts fly over the ground: go up or to the side. Cut the 4 spirit rings on his\narms and legs, then the jewel on his helmet." };
+static int boss_pick;
+static void boss_next(void) { boss_pick = (boss_pick + 1) % BOSSES; if (boss_pick == 0) sure = 0; }
+static void boss_call(void) { frost_summon(boss_pick); }
+static void boss_two(void) { if (boss_pick < 2) note("Pick another one: the second is the Frost Titan"); else bosses_pair(boss_pick); }
 static void boss_page(void)
 {
+    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai" };
+    char s[160], k[24];
     put("%s\n\n", frost_status());
-    if (frost_here()) action(frost_dismiss, "Send it away");
-    else {
-        action(summon_mountain, "Summon the <b>Mountain Titan</b>");
-        if (rows - 1 == row) put("<size=85%%><color=" GREY ">One of the game's own titans, 60 metres tall, with a forest on its back.\nCut the 4 knots of roots on its elbows and knees, then its nape.\nLet go of it when the sap lights up!</color></size>\n");
-        action(summon_frost, "Summon the <b>Frost Titan</b>");
-        if (rows - 1 == row) put("<size=85%%><color=" GREY ">Break its 7 ice plates, then cut the glowing core in its nape.</color></size>\n");
-        action(summon_monkey, "Summon the <b>Monkey King</b>");
-        about("He runs in from the edge of the map and slams the ground: nine giant jungle trees shoot up and stay.\nHe swings through them, throws their bananas and shakes them out. Cut the 4 golden rings on his\nwrists and ankles, then the red jewel in his crown. Be in the air when he lands or beats his chest.\nEveryone needs 1.31 for these four bosses.");
-        action(summon_roc, "Summon the <b>Storm Roc</b>");
-        about("A giant bird that circles above you. It dives, shoots feathers, calls lightning\nand blows you away. Cut both wings, its tail and its crest, then the storm stone on its back.\nCut one off and it falls to the ground for a moment.");
-        action(summon_wyrm, "Summon the <b>Sand Wyrm</b>");
-        about("It swims under the ground: watch the dust. It bursts out under you, spits rocks\nand makes sinkholes. Cut its 4 glowing rings when it is out, then the purple stone on its tail.");
-        action(summon_widow, "Summon the <b>Widow Queen</b>");
-        about("A giant spider. Her webs make you slow, then she jumps on you. She stabs with her legs\nand leaves poison on the ground. Cut her 4 legs with the red bands, then the red mark on her back.");
+    if (frost_here() || bosses_rushing()) action(frost_dismiss, "Send it away");
+    if (!frost_here()) {
+        snprintf(s, sizeof s, "Boss<pos=40%%><color=" GOLD ">%s</color>  (%d of %d)", boss_name(boss_pick), boss_pick + 1, BOSSES);
+        action(boss_next, s);
+        put("<size=80%%><color=" GREY ">%s</color></size>\n", boss_texts[boss_pick]);
+        snprintf(s, sizeof s, "Hard version<pos=40%%>%s", bosses_hard() ? "<color=#FF7A6B>On</color>: twice the health, faster" : "Off");
+        action(bosses_next_hard, s);
+        action(boss_call, "<b>Summon it</b>");
+        action(boss_two, "Summon it and the Frost Titan <b>at once</b>");
+        int best = pr_get("rush_best");
+        if (best) snprintf(s, sizeof s, "<b>Boss rush</b>: nine bosses against the clock. Your best: %d:%02d", best / 60, best % 60); else snprintf(s, sizeof s, "<b>Boss rush</b>: nine bosses against the clock");
+        if (!bosses_rushing()) action(bosses_rush, s);
     }
     action(frost_go, "Take me there");
-    put("\n<b>Where it appears</b>\n<size=85%%>%s</size>\n", frost_where());
-    action(place_here, "Make it the place where I stand");
-    action(place_back, "Back to the game's own place");
-    put("\n<size=85%%><color=" GREY ">Only the host can summon one, and one at a time. One hit from it and you are dead.\nHarder cuts do more damage. 75%% more health for each other player\nwith this mod. 2,000 coins and 3,000 XP for every player\nin the server with this mod, also those who did not get a cut in.\nBosses use the map: they throw houses and trees, sit on roofs and break walls. It all comes back.</color></size>\n");
+    action(place_here, "Bosses come where I stand");
+    action(place_back, "Bosses come at the game's own place");
+    put("<size=80%%><color=" GREY ">%s</color></size>\n", frost_where());
+    put("\n<b>Trophies</b>  <size=80%%>(beaten, and <color=#C58AFF>on hard</color>)\n");
+    for (int i = 0; i < BOSSES; i++) {
+        int n = pr_get(stats[i]), h;
+        snprintf(k, sizeof k, "hard_%s", stats[i]);
+        h = pr_get(k);
+        put("<color=%s>%s</color> %d", h ? "#C58AFF" : n ? GOLD : GREY, boss_name(i), n);
+        if (h) put(" <color=#C58AFF>%d</color>", h);
+        put(i % 4 == 3 || i == BOSSES - 1 ? "\n" : "   ");
+    }
+    put("</size>\n<size=80%%><color=" GREY ">The host summons them. One hit and you are dead. 2,000 coins and 3,000 XP for every player with this mod,\n5,000 and 7,000 on hard. Everyone needs 1.32. They throw houses and trees, and it all comes back.</color></size>\n");
 }
 
 static void stop_game(void) { games_stop("Game stopped"); }
@@ -591,6 +609,91 @@ static void stat_page(void)
     for (unsigned i = 0; i < sizeof s / sizeof *s; i++) put("%s<pos=55%%><b>%s</b>\n", s[i].name, num(pr_get(s[i].key)));
 }
 
+static void quest_page(void)
+{
+    char s[120];
+    put("<b>Today</b>\n");
+    for (int i = 0; i < QUESTS; i++) {
+        int have, goal, done;
+        quest_text(i, s, sizeof s, &have, &goal, &done);
+        if (i == 3) put("<b>This week</b>\n");
+        put("%s<pos=62%%>%s%d of %d</color><pos=80%%><color=" GOLD ">%s</color>\n", s, done ? "<color=" GREEN ">" : "<color=" GREY ">", have, goal, num(quest_coins(i)));
+    }
+    put("\n<b>Skills</b>  <size=85%%>%d points to spend. One for every 2 levels, 25 for each prestige</size>\n", skill_points() < 0 ? 0 : skill_points());
+    for (int t = 0; t < TREES; t++) {
+        int n = skill(t);
+        choice();
+        put("<b>%s</b><pos=40%%>", tree_names[t]);
+        for (int i = 0; i < NODES; i++) put(i < n ? "<color=" GOLD ">O</color> " : "<color=" GREY ">o</color> ");
+        if (n < NODES) put("<pos=60%%>next: %d points\n", n + 1); else put("<pos=60%%><color=" GREEN ">All of it</color>\n");
+        put("<size=80%%><color=" GREY ">%s</color></size>\n", node_texts[t][n < NODES ? n : NODES - 1]);
+    }
+    choice();
+    put("Take all skill points back\n");
+    choice();
+    put(sure ? "<color=#FF7A6B>Again to go back to level 1</color>\n" : "<b>Prestige</b>  %d of %d stars\n", prestige(), PRESTIGE_MOST);
+    put("<size=80%%><color=" GREY ">From level %d: your level starts at 1 again, and you get 10%% more coins and XP for ever,\n10,000 coins, 25 skill points and a star that others see. You keep everything else.</color></size>\n", PRESTIGE_LEVEL);
+}
+static void quest_choose(int was)
+{
+    if (row < TREES) skill_buy(row);
+    else if (row == TREES) skill_reset();
+    else if (pr_level() < PRESTIGE_LEVEL || was) prestige_up();
+    else sure = 1;
+}
+
+static int style_kind;
+static void style_page(void)
+{
+    static const char *const kinds[LOOKS] = { "Hats", "Trails", "Kill effects", "Titles" };
+    choice();
+    put("Show<pos=30%%><color=" GOLD ">%s</color>\n\n", kinds[style_kind]);
+    for (int i = 1; i < look_n[style_kind]; i++) {
+        const Look *l = &looks[style_kind][i];
+        choice();
+        put("%s<pos=50%%>", l->name);
+        if (look_worn(style_kind) == i) put("<color=" GREEN ">On</color>\n"); else if (look_have(style_kind, i)) put("Yours\n"); else if (l->stat) put("<color=" GREY ">%s of %s</color>\n", num(pr_get(l->stat)), num(l->goal)); else put("<color=" GOLD ">%s coins</color>\n", num(l->price));
+    }
+    put("\n<size=80%%><color=" GREY ">Players with DoggoLeveling 1.32 see your hat, your trail, your kill effect and your title.\nYou see your own trail and kill effect. Titles cost nothing: you earn them.</color></size>\n");
+}
+static void style_choose(void) { if (!row) style_kind = (style_kind + 1) % LOOKS; else look_use(style_kind, row); }
+
+static int gift_pick, gift_size;
+static const int gift_sizes[4] = { 100, 500, 1000, 5000 };
+static int friends(int *out) { int n = 0; for (int i = 0; i < people_n; i++) if (!people[i].mine) out[n++] = people[i].actor; return n; }
+static void friend_page(void)
+{
+    int who[24], n = friends(who), in;
+    int sum = clan_kills(&in);
+    put("<b>Clan</b>  <size=85%%>choose 2 to 4 letters. Everyone with the same letters is one clan</size>\n");
+    for (int i = 0; i < 4; i++) { choice(); int c = pr_get(i == 0 ? "clan_l0" : i == 1 ? "clan_l1" : i == 2 ? "clan_l2" : "clan_l3"); put("Letter %d<pos=30%%><color=" GOLD ">%c</color>\n", i + 1, c >= 1 && c <= 26 ? 'A' + c - 1 : '-'); }
+    choice();
+    put("Leave the clan\n");
+    if (*clan_tag()) {
+        put("[%s] killed %s titans together this week, %d player%s\n<size=85%%>", clan_tag(), num(sum), in, in == 1 ? "" : "s");
+        for (int i = 0; i < 3; i++) put("%s%s titans: %s coins</color>   ", clan_got(i) ? "<color=" GREEN ">" : "<color=" GREY ">", num(clan_goals[i]), num(clan_coins[i]));
+        put("</size>\n<size=80%%><color=" GREY ">You hear how much the others did when you are in the same server.</color></size>\n");
+    }
+    put("\n<b>Give coins</b>\n");
+    choice();
+    put("To<pos=30%%><color=" GOLD ">%s</color>\n", n ? person_name(who[gift_pick % n]) : "nobody is here");
+    choice();
+    put("How much<pos=30%%><color=" GOLD ">%s</color>\n", num(gift_sizes[gift_size]));
+    choice();
+    put(sure ? "<color=#FF7A6B>Again to give them</color>\n" : "Give them\n");
+}
+static void friend_choose(int was)
+{
+    int who[24], n = friends(who);
+    if (row < 4) clan_letter(row);
+    else if (row == 4) clan_leave();
+    else if (row == 5) gift_pick++;
+    else if (row == 6) gift_size = (gift_size + 1) % 4;
+    else if (!n) note("Nobody is here");
+    else if (was) gift(who[gift_pick % n], gift_sizes[gift_size]);
+    else sure = 1;
+}
+
 static void settings(void)
 {
     choice();
@@ -623,6 +726,9 @@ static void draw(void)
     else if (page == DUNGEON) dungeon_page();
     else if (page == GEAR) gear_page();
     else if (page == RACES) race_page();
+    else if (page == QUEST_PAGE) quest_page();
+    else if (page == STYLE) style_page();
+    else if (page == FRIENDS) friend_page();
     else if (page == BLADES || page == CAPES) wear_page(page == CAPES);
     else if (page == SHOP) shop();
     else if (page == PET_PAGE) pet_page();
@@ -652,6 +758,9 @@ static void choose(void)
         else pr_buy_weapon("own_boomerang", "The boomerang is", "Throw it with the buttons shown here");
     }
     else if (page == PET_PAGE) pet_use(row);
+    else if (page == QUEST_PAGE) quest_choose(was);
+    else if (page == STYLE) style_choose();
+    else if (page == FRIENDS) friend_choose(was);
     else if (page == PAINTGUNS) paint_gun_use(row);
     else if (page == GEAR) { if (row < ARMS) arms_use(row); else if (row == ARMS) arms_buy_up(arms_mine()); else if (row == ARMS + 1) arms_use_shield(); else if (row == ARMS + 2) arms_buy_armour(); else arms_buy_item(row - ARMS - 3); }
     else if (page == HANDLES || page == GRIPS) skin_use(skin_at(page == GRIPS, row));

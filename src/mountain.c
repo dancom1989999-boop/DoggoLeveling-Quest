@@ -286,7 +286,7 @@ int mountain_message(int from, int host, void **d, int n)
     if (il2_text_is(d[0], "mountatk")) { if (host && mountain_here() && IS(1, "Int32") && UNBOX(d[1], uint32_t) < KINDS) begin(UNBOX(d[1], int32_t)); return 1; }
     if (il2_text_is(d[0], "mountdead")) { if (host && id && !over) die(); return 1; }
     if (il2_text_is(d[0], "mountgone")) { if (host && id) remove_it(); return 1; }
-    if (il2_text_is(d[0], "mountwin")) { if (host && net_allowed(from, NET_WIN, 60)) pr_won_boss("mountain", "Mountain Titan"); return 1; }
+    if (il2_text_is(d[0], "mountwin")) { if (host && net_allowed(from, NET_WIN, 4)) pr_won_boss("mountain", "Mountain Titan"); return 1; }
     return 0;
 }
 

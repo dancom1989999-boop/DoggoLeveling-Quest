@@ -1,8 +1,11 @@
 #include "progress.h"
 #include "rooms.h"
 #include "admin.h"
+#include "extra.h"
 #include "fair.h"
+#include "frost.h"
 #include "games.h"
+#include "players.h"
 #include "help.h"
 #include "il2.h"
 #include "models.h"
@@ -130,8 +133,8 @@ static void refund(int coins) { add("coins", coins); set("spent", imax(0, pr_get
 static void earn(int xp, int coins)
 {
     int before = pr_level();
-    add("xp", (int)(xp * (1.f + .1f * perk("xp")) + .5f));
-    add("cents", coins * (100 + 20 * perk("coins")));          // whole coins only, the rest waits here
+    add("xp", (int)(xp * (1.f + .1f * perk("xp") + .1f * prestige()) + .5f));
+    add("cents", coins * (100 + 20 * perk("coins") + 10 * prestige() + (skill(S_COINS) >= NODES ? 10 : 0)));          // whole coins only, the rest waits here
     pay(pr_get("cents") / 100);
     set("cents", pr_get("cents") % 100);
     if (pr_level() <= before) return;
@@ -206,6 +209,7 @@ static int today(void)
     int days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 1;
     return days - 737730;
 }
+int pr_today(void) { return today(); }
 static int period(void) { return today() * 2 + (local().tm_hour >= 12); }
 
 void pr_time_left(char *out, int size)
@@ -406,18 +410,26 @@ void pr_check(void) { check_awards(1); }
 void pr_won_boss(const char *stat, const char *name)
 {
     static double next;
-    if (now_s() < next) return;
-    next = now_s() + 120;
+    static char last[16], key[24];
+    if (!strcmp(last, stat) && now_s() < next) return;       // the same one twice: that is one win
+    snprintf(last, sizeof last, "%s", stat);
+    next = now_s() + 60;
+    int hard = bosses_hard();
     add(stat, 1);
+    add("all_bosses", 1);
+    if (hard) { snprintf(key, sizeof key, "hard_%s", stat); add(key, 1); }
     int coins = pr_get("coins"), xp = pr_get("xp");
-    earn(3000, WIN_BOSS_COINS);
-    tell("%s beaten! +%s coins, +%s XP", name, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
+    earn(hard ? 7000 : 3000, hard ? WIN_BOSS_COINS * 5 / 2 : WIN_BOSS_COINS);
+    if (am_host) bosses_won();
+    tell(hard ? "%s beaten on hard! +%s coins, +%s XP" : "%s beaten! +%s coins, +%s XP", name, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
     check_awards(1);
 }
 
 /// A room of the dungeon is cleared and I was in it.
 /// Coins for a room of the dungeon: 80 for the first, 20 more for each next one, up to 460. Three times that with a mini boss.
 int pr_room_coins(int room) { return 60 + 20 * (room > 20 ? 20 : room < 1 ? 1 : room); }
+
+void pr_gift(int coins) { add("coins", coins); best("best_coins", pr_get("coins")); check_awards(1); }
 
 /// Coins from a treasure chest.
 void pr_found(int coins) { earn(0, coins); check_awards(1); }
@@ -434,7 +446,7 @@ void pr_dungeon(int room, int boss, int hard)
     if (room > pr_get(records[hard])) best(records[hard], room);
     if (room >= LAST_ROOM) add("dragons", 1);
     if (boss) add("minibosses", 1);
-    earn(rooms_coins((60 + 20 * (room > 20 ? 20 : room)) * k, hard), rooms_coins(pr_room_coins(room) * k + (room >= LAST_ROOM ? 5000 : 0), hard));
+    earn(rooms_coins((60 + 20 * (room > 20 ? 20 : room)) * k, hard), rooms_coins((pr_room_coins(room) * k + (room >= LAST_ROOM ? 5000 : 0)) * (skill(S_COINS) >= 2 ? 115 : 100) / 100, hard));
     tell("Room %d cleared! +%s coins, +%s XP", room, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
     check_awards(1);
 }
@@ -487,7 +499,7 @@ const char *pr_change(const char *what, int amount, const char *text)
         check_awards(1);
         snprintf(s, sizeof s, "%s XP %s", num(abs(now - was)), now >= was ? "added" : "removed");
     } else if (!strcmp(what, "stats")) {
-        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_" };
+        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_", "skill_", "prestige", "q_", "clan_", "gift_", "rush_best" };
         backup("progress-before-change.txt");
         for (int i = 0; i < SLOTS; i++) {
             int kept = 0;
