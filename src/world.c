@@ -185,6 +185,15 @@ uint32_t sign(const char *name, V3 at, float yaw, float size)
     return il2_hold(t);
 }
 
+void sign_gone(uint32_t h)
+{
+    static void *m;
+    void *t = il2_held(h);
+    if (!m) m = il2_method(il2_class("UnityEngine", "Component"), "get_gameObject", 0, 0);
+    if (il2_alive(t)) { void *go = il2_call(m, t, 0); if (il2_alive(go)) game_destroy(go); }
+    il2_drop(h);
+}
+
 void sign_text(uint32_t h, const char *text)
 {
     void *t = il2_held(h), *a[] = { il2_str(text) };

@@ -5,6 +5,7 @@ void races_tick(void);
 void races_scene(void);                                      // another level
 void race_add(void);
 void race_remove(void);
+void race_rings(void);                                       // 14 rings in the air, somewhere new each time
 void race_delete(void);
 void race_show(void);                                        // my checkpoints, on or off
 void race_start(int everyone);

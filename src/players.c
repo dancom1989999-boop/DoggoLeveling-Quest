@@ -101,6 +101,7 @@ static void look(void)
         q->arm = il2_is(v = prop(props, "dgArm"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 18 ? UNBOX(v, int32_t) : 0;
         q->gun = il2_is(v = prop(props, "dgGun"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 5 ? UNBOX(v, int32_t) : 0;
         q->look = il2_is(v = prop(props, "dgLook"), "Int32") ? UNBOX(v, int32_t) & 0xfffff : 0;
+        q->prop = il2_is(v = prop(props, "dgProp"), "Int32") ? UNBOX(v, int32_t) : 1;
         char clan[40];
         text_of(prop(props, "dgClan"), clan, sizeof clan);
         if (sscanf(clan, "%5[A-Z]:%d:%d", q->clan, &q->clan_week, &q->clan_kills) != 3 || q->clan_kills < 0 || q->clan_kills > 20000) q->clan[0] = 0;

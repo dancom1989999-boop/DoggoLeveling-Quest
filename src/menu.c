@@ -15,6 +15,7 @@
 #include "players.h"
 #include "progress.h"
 #include "quality.h"
+#include "party.h"
 #include "races.h"
 #include "skins.h"
 #include "weapons.h"
@@ -44,8 +45,8 @@
 #define GREY "#9AA4B2"
 #define BLUE "#6BC5FF"
 
-enum { HOME, GAMES_PAGE, ARENAS, PAINTGUNS, DUNGEON, GEAR, BOSS, RACES, QUEST_PAGE, STYLE, FRIENDS, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Paint guns", "Dungeon", "Dungeon shop", "Bosses", "Races", "Quests and skills", "Style", "Clan and gifts", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
+enum { HOME, GAMES_PAGE, NEW_GAMES, ARENAS, PAINTGUNS, DUNGEON, GEAR, BOSS, RACES, QUEST_PAGE, STYLE, FRIENDS, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
+static const char *const titles[PAGES] = { "Home", "Games", "New games", "Gym and maps", "Paint guns", "Dungeon", "Dungeon shop", "Bosses", "Races", "Quests and skills", "Style", "Clan and gifts", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
 
 static void *k_go, *m_go, *m_add, *t_tmp, *m_tr_go, *m_tr, *m_parent, *m_set_parent, *m_pos, *m_set_pos, *m_forward, *m_set_rot;
 static void *m_set_lpos, *m_set_scale, *m_cam, *m_text, *m_size, *m_align, *m_wrap, *m_colour, *m_rect, *m_bounds, *m_order, *m_destroy;
@@ -415,10 +416,10 @@ static const char *const boss_texts[BOSSES] = {
     "A giant bird. It dives, shoots feathers, calls lightning and blows you away.\nCut both wings, its tail and its crest, then the storm stone on its back.",
     "It swims under the ground: watch the dust. It bursts out under you and makes sinkholes.\nCut its 4 glowing rings when it is out, then the purple stone on its tail.",
     "A giant spider. Her webs make you slow, then she jumps on you.\nCut her 4 legs with the red bands, then the red mark on her back.",
-    "It comes out of the ground and slams its arms down in long lines. Its ink makes you slow, and it\ndives and comes up under you. Cut its 4 arms with the golden bands, then the red eye on its forehead.",
-    "It circles above you, dives, spits fire and burns what is in front of it.\nCut the glowing knobs on its wings and the rings on its neck and tail, then the fire stone on its back.",
-    "Slow and very hard. Its slam makes pillars of stone come up around you, and it throws rocks and houses.\nCut the 4 glowing bands on its arms and legs, then the stone on its head.",
-    "Fast. His cuts fly over the ground: go up or to the side. Cut the 4 spirit rings on his\narms and legs, then the jewel on his helmet." };
+    "Your blades do nothing to it. It spits barrels of powder with a burning fuse: hit a barrel, and it flies back\ninto its mouth. The harder you hit, the more it hurts. Be quick, or the barrel blows up where it lies.",
+    "It burns, so nothing can cut it. Stand behind one of the pillars of ice: it dives at you, crashes into the ice\nand its fire goes out. Then cut the stone on its back while it lies on the ground.",
+    "A memory game: its five runes light up one after the other. When it goes down on its knees, cut them\nin the same order. Three times: first 3 runes, then 4, then 5. A wrong one and it starts over.",
+    "A duel: blades go through him. Stay close when he lifts his sword, and swing hard when it says NOW!\nThen you can cut him. Later there are four of him: only the real one has a shadow. Cut that one." };
 static int boss_pick;
 static void boss_next(void) { boss_pick = (boss_pick + 1) % BOSSES; if (boss_pick == 0) sure = 0; }
 static void boss_call(void) { frost_summon(boss_pick); }
@@ -454,7 +455,7 @@ static void boss_page(void)
         if (h) put(" <color=#C58AFF>%d</color>", h);
         put(i % 4 == 3 || i == BOSSES - 1 ? "\n" : "   ");
     }
-    put("</size>\n<size=80%%><color=" GREY ">The host summons them. One hit and you are dead. 2,000 coins and 3,000 XP for every player with this mod,\n5,000 and 7,000 on hard. Everyone needs 1.32. They throw houses and trees, and it all comes back.</color></size>\n");
+    put("</size>\n<size=80%%><color=" GREY ">The host summons them. One hit and you are dead. 2,000 coins and 3,000 XP for every player with this mod,\n5,000 and 7,000 on hard. Everyone needs 1.33. They throw houses and trees, and it all comes back.</color></size>\n");
 }
 
 static void stop_game(void) { games_stop("Game stopped"); }
@@ -470,7 +471,7 @@ static void games_page(void)
     char s[80];
     put("<b>%s</b>\n\n", games_status());
     int on = row;
-    for (int i = 0; i < GAMES; i++) action(start_game, game_names[i]);
+    for (int i = 0; i < OLD_GAMES; i++) action(start_game, game_names[i]);
     snprintf(s, sizeof s, "Length of a game<pos=55%%>%d minutes", pr_option("set_minutes", 5));
     action(next_minutes, s);
     snprintf(s, sizeof s, "Paint guns in capture the flag<pos=55%%>%s", pr_get("set_flag_guns") ? "Yes" : "No");
@@ -484,7 +485,31 @@ static void games_page(void)
     snprintf(s, sizeof s, "Kill race: kills to win<pos=55%%>%d", pr_option("set_kill_goal", 10));
     action(next_kills, s);
     if (games_on()) action(stop_game, "<color=#FF7A6B>Stop the game</color>");
-    if (on < GAMES) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[on]);
+    if (on < OLD_GAMES) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[on]);
+}
+
+static int new_row;                                          // which line the first of them is
+static void start_new(void) { games_start(OLD_GAMES + row - new_row); }
+static void open_park(void) { arena_open(A_PARKOUR); }
+static void open_lobby(void) { arena_open(A_LOBBY); }
+static void next_course(void) { pr_put("set_park", (pr_option("set_park", 0) + 1) % 4); }
+static void new_page(void)
+{
+    static const char *const courses[4] = { "Another one each time", "Easy", "Medium", "Hard" };
+    char s[100];
+    put("<size=90%%>%s</size>\n\n", games_status());
+    if (inside()) action(arena_leave, "Go back to the map"); else if (arena_kind()) action(arena_enter, "Go in");
+    if (games_on()) action(stop_game, "<color=#FF7A6B>Stop the game</color>");
+    new_row = rows;
+    int on = row - new_row;
+    for (int i = OLD_GAMES; i < GAMES; i++) action(start_new, game_names[i]);
+    snprintf(s, sizeof s, "Parkour race: which course<pos=55%%>%s", courses[pr_option("set_park", 0) & 3]);
+    action(next_course, s);
+    put("\n");
+    if (arena_kind() != A_LOBBY) action(open_lobby, "Open the <b>lobby</b>: shooting range and your trophies");
+    if (arena_kind() != A_PARKOUR) action(open_park, "Open the <b>parkour</b>, to run alone");
+    if (on >= 0 && on < GAMES - OLD_GAMES) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[OLD_GAMES + on]);
+    put("\n<size=85%%><color=" GREY ">Best wave: zombies %d, castle %d.   Shooting range: %d\nParkour: %s\nEveryone needs 1.33. The host starts the games. Zombies and the castle use the dungeon's\ndifficulty, class and weapons.</color></size>\n", pr_get("zombie_best"), pr_get("castle_best"), range_best(), park_text());
 }
 
 static void open_gym(void) { arena_open(A_GYM); }
@@ -573,6 +598,7 @@ static void race_page(void)
     if (race_can_end()) action(race_end_all, "End the race for everyone");
     action(race_add, "Add a checkpoint where I stand");
     action(race_remove, "Remove the last checkpoint");
+    action(race_rings, "<b>Rings in the air</b>: a new course for your hooks");
     action(race_show, race_shown() ? "Hide my checkpoints" : "Show my checkpoints");
     action(race_alone, "Race alone");
     action(race_all, "Start a race for everyone");
@@ -721,6 +747,7 @@ static void draw(void)
     put("\n\n");
     if (page == HOME) home();
     else if (page == GAMES_PAGE) games_page();
+    else if (page == NEW_GAMES) new_page();
     else if (page == ARENAS) arena_page();
     else if (page == PAINTGUNS) gun_page();
     else if (page == DUNGEON) dungeon_page();

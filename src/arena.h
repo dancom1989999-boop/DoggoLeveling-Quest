@@ -1,7 +1,11 @@
 // The gym, the paintball map and the flag arena: high above the level, only one at a time. The same places and messages as in the PC mod.
 #pragma once
 #include "il2.h"
-enum { A_NONE, A_GYM, A_PAINT, A_FLAGS, A_COLOS, A_FORT, A_DUNGEON, A_KINDS };
+enum { A_NONE, A_GYM, A_PAINT, A_FLAGS, A_COLOS, A_FORT, A_DUNGEON, A_ZOMBIES, A_CASTLE, A_HALL, A_PARKOUR, A_LOBBY, A_KINDS };
+#define A_FIGHTS(k) ((k) == A_DUNGEON || (k) == A_ZOMBIES || (k) == A_CASTLE)       // where dungeon.c runs the monsters
+typedef struct { int kind, n; V3 at; } Mark;                 // a place that a game needs to know: a checkpoint, a target, a stand
+int  arena_marks(const Mark **m);
+int  arena_room(void);                                       // which version of it stands here: the room of the dungeon, open doors, the sport
 int  arena_paints(void);                                     // one of the two paintball maps is open
 typedef struct { int n, actor[24], side[24]; } Teams;        // side 0 red, 1 blue
 int  side_of(const Teams *t, int actor);                     // -1 = not in it
@@ -15,6 +19,7 @@ void arena_enter(void);
 void arena_leave(void);
 void arena_bring(void);                                      // host: everyone in
 void arena_spots(const Teams *t);                            // host: everyone to their own base
+void arena_room_put(int n);                                  // host
 void arena_send_to(V3 local);                                // me, to this place in it
 V3   arena_base(int side);                                   // in its own space, like all places below
 V3   arena_spot(int side, int k);
@@ -30,7 +35,13 @@ extern const PaintGun paint_guns[PAINT_GUNS];
 int  paint_gun(void);                                        // the one in my hand
 int  paint_gun_owned(int w);
 void paint_gun_use(int w);                                   // buys it if needed, then takes it
+enum { P_TEAMS, P_GUNS, P_PROPS };
 void paint_begin(const Teams *t);
+void paint_begin_as(const Teams *t, int style, float wait);  // gun game: everyone for themselves, a hit gives the next gun. Prop hunt: side 1 hides
+int  paint_is_prop(int actor);
+int  paint_hunt(void);                                       // prop hunt is on
+int  paint_level(int actor);
+int  paint_props(void);                                      // how many still hide
 void paint_end(void);
 int  paint_tick_host(void);                                  // 0 = a whole team is gone
 void paint_tick(float dt);

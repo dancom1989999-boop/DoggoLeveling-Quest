@@ -1,7 +1,8 @@
 // Games for a whole server. The host runs them; everyone with DoggoLeveling, on Quest or PC, can play along.
 #pragma once
 #include "il2.h"
-#define GAMES 16
+#define GAMES 25
+#define OLD_GAMES 16                                         // the rest has its own page in the menu
 extern const char *const game_names[GAMES], *const game_texts[GAMES];
 void games_init(void);
 void games_tick(float dt);
@@ -12,6 +13,13 @@ const char *games_status(void);
 int  games_use_gym(void);
 void games_my_kill(void);                                   // I killed a titan: it counts in a kill race
 void games_paint_point(int side, int by, int hit);
+int  games_sport_point(int side, const char *what);          // 1 = the game goes on
+void games_sport_won(int actor, int points);
+void games_park_won(int actor, int course, float seconds);
+void games_gun_point(int by, int hit, int level, int goal);
+void games_prop_found(int hit, int by);
+void games_ring_hurt(void);                                  // I am outside the circle
+void games_all(const char *s);
 void games_flags_over(int side, const char *text);
 int  games_message(int from, int host, void **d, int n);
 void fight_message(int from, void **d, int n);               // from Doggo Extras' own messages: blade fights and help

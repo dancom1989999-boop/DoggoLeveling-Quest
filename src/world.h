@@ -20,6 +20,7 @@ int   blade_at(int right, V3 *at);
 /// A line of text in the level, on a new object.
 uint32_t sign(const char *name, V3 at, float yaw, float size);
 void  sign_text(uint32_t sign, const char *text);
+void  sign_gone(uint32_t sign);
 // from arena.c
 int   in_arena(V3 p);                                        // somewhere in the arena that is open
 int   inside(void);                                          // I am in it

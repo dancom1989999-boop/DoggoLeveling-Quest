@@ -1,34 +1,52 @@
-# DoggoLeveling for Quest (standalone) 1.32.0 - test version
+# DoggoLeveling for Quest (standalone) 1.33.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
 - Shop: boomerang, thunder spears, 14 custom blades, 14 custom capes, 25 pets, 109 handles and grips
 - Ten bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
-  the Sand Wyrm, the Widow Queen, and new in 1.32 the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai
+  the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai
 - Quests, a skill tree, prestige, hats, trails, kill effects, titles, clans and giving coins
 - A dungeon, alone or together: a new room each round, goblins, skeletons, slimes and mages, and a boss every third room
 - Weapons and spells for the dungeon: long sword, war hammer, bow, fire, ice, storm and healing staff, shield and armour
 - Gym with basketball, two paintball maps, a flag arena and a colosseum
 - Paint guns to buy with coins: pistol, shotgun, automatic rifle and sniper
 - Games: wave survival, horde, size rounds, boss rush, tag, hide and seek, capture the flag, blade fights, dodgeball, paintball,
-  the dungeon, king of the hill, hot potato, kill race and floor is lava
-- Races with your own checkpoints
+  the dungeon, king of the hill, hot potato, kill race, floor is lava, and new in 1.33 zombies, protect the castle,
+  battle royale, gun game, prop hunt, football, volleyball, bowling and a parkour race
+- Races with your own checkpoints, or through 14 rings over the map
+- A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.32.0 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.33.0 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.32.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.33.0, test version)
+
+## New in 1.33
+**The four bosses of 1.32 were made again.** Each one is beaten in its own way now, and not by cutting weak spots:
+- **Kraken:** blades do nothing to it. It spits barrels of powder with a burning fuse. Hit a barrel and it flies back into its mouth.
+- **Ember Dragon:** it burns, so nothing can cut it. Stand behind a pillar of ice: it dives at you, crashes into the ice and its fire goes out. Then cut the stone on its back.
+- **Stone Golem:** a memory game. Its five runes light up one after the other: cut them in the same order, three times, and it gets longer each time.
+- **Ghost Samurai:** a duel. Swing hard when it says NOW and his guard breaks. Later there are four of him, and only the real one has a shadow.
+
+**New games** (menu: Games, *New games*; the host starts them):
+- **Zombies:** a graveyard, with more and faster zombies every wave. Points for hits and kills open doors and buy bombs, potions, strength and health. Alone works too.
+- **Protect the castle:** keep the crystal safe for 12 waves. Alone works too.
+- **Battle royale:** blades on the normal map, and a circle that gets smaller. The last one wins.
+- **Gun game:** paint guns, and every second hit gives you the next gun. The first with 10 hits wins.
+- **Prop hunt:** most players look like crates, barrels, bushes and stones and hide on the paintball fort. The others seek.
+- **Football, volleyball and bowling** in a sports hall.
+- **Parkour:** three courses over slime with checkpoints. Your best times are kept, and you can race.
+- **14 rings over the map** to fly through with your hooks, a new course every time (on the Races page).
+- **A lobby** with a shooting range and a trophy for each big boss you beat.
+
+Every player needs 1.33 for these games and for the four bosses.
 
 ## New in 1.32
-**Four new bosses, so there are ten now:**
-- **Kraken:** breaks out of the ground, slams its arms down in long lines, spits ink, and dives to come up right under you. Cut the four arms with golden bands.
-- **Ember Dragon:** circles above you, spits fireballs and breathes fire. Cut the glowing knobs on its wings and the rings on its neck and tail.
-- **Stone Golem:** throws rocks and lets pillars of stone shoot up. Cut the bands on its arms and legs.
-- **Ghost Samurai:** the fastest one. His cuts fly over the ground. Cut the four spirit rings.
+**Four new bosses, so there are ten now:** the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai. How you beat them changed in 1.33, see above.
 
 **More to do with bosses** (the host starts it):
 - **Hard version:** twice the health and faster. 5,000 coins and 7,000 XP for every player instead of 2,000 and 3,000.
@@ -121,7 +139,8 @@ and costs the team a heart. Every room pays coins and XP.
 **Paint guns** (menu: *Paint guns*). Everyone has the Marker. Pistol 1,000 coins, Shotgun 2,500, Rifle 3,500, Sniper 5,000.
 The host of a game can decide that everyone uses the Marker, and which of the two maps is played.
 
-**More games:** king of the hill (in the colosseum), hot potato, kill race and floor is lava. Every player needs 1.27 for the new games and bosses.
+**More games:** king of the hill (in the colosseum), hot potato, kill race, floor is lava, and new in 1.33 zombies, protect the castle,
+  battle royale, gun game, prop hunt, football, volleyball, bowling and a parkour race. Every player needs 1.27 for the new games and bosses.
 
 ## The leaderboard
 Kills with the boomerang, the thunder spears or fighting perks do **not** count for the leaderboard. All other kills do.

@@ -4815,6 +4815,137 @@ static const Part parts_177[] = {
 };
 static const uint32_t colours_177[] = { 0xFF9A2E, 0xD8322F, 0xF0E4C4 };
 static const Pivot pivots_177[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_178[] = {
+    { 'b', 'b', { 0.f, 1.08f, 0.02f, 0.22f, 0.3f, 0.13f, 8.f, 0.f, 0.f }, 0 },
+    { 'b', 'b', { 0.1f, 0.86f, 0.1f, 0.07f, 0.1f, 0.03f, 8.f, 0.f, 10.f }, 1 },
+    { 'b', 'b', { -0.12f, 1.2f, 0.16f, 0.08f, 0.04f, 0.02f, 8.f, 0.f, 24.f }, 2 },
+    { 'b', 'b', { 0.f, 0.78f, 0.f, 0.2f, 0.07f, 0.12f, 0.f, 0.f, 0.f }, 3 },
+    { 's', 'h', { 0.f, 1.6f, 0.08f, 0.15f, 0.18f, 0.16f, 0.f, 0.f, 0.f }, 4 },
+    { 'b', 'h', { 0.f, 1.47f, 0.2f, 0.08f, 0.03f, 0.04f, 0.f, 0.f, 0.f }, 5 },
+    { 'b', 'h', { 0.03f, 1.48f, 0.235f, 0.012f, 0.025f, 0.01f, 0.f, 0.f, 0.f }, 6 },
+    { 's', 'h', { 0.f, 1.72f, 0.04f, 0.14f, 0.08f, 0.14f, 0.f, 0.f, 0.f }, 7 },
+    { 's', 'h', { 0.06f, 1.62f, 0.21f, 0.035f, 0.035f, 0.03f, 0.f, 0.f, 0.f }, 8 },
+    { 's', 'h', { -0.06f, 1.62f, 0.21f, 0.028f, 0.028f, 0.03f, 0.f, 0.f, 0.f }, 9 },
+    { 's', 'h', { 0.09f, 1.7f, 0.16f, 0.05f, 0.04f, 0.04f, 0.f, 0.f, 0.f }, 2 },
+    { 's', 'r', { 0.275f, 1.31f, 0.15f, 0.06f, 0.176f, 0.06f, 101.31f, 0.f, -1.872f }, 0 },
+    { 's', 'r', { 0.265f, 1.3f, 0.45f, 0.045f, 0.175f, 0.045f, 82.405f, 0.f, 5.661f }, 4 },
+    { 's', 'r', { 0.25f, 1.33f, 0.66f, 0.05f, 0.035f, 0.07f, 0.f, 0.f, 0.f }, 1 },
+    { 's', '1', { 0.125f, 0.6f, 0.015f, 0.08f, 0.208f, 0.08f, 175.236f, 0.f, -1.586f }, 3 },
+    { 's', '1', { 0.13f, 0.26f, 0.005f, 0.055f, 0.186f, 0.055f, -171.119f, 0.f, -0.f }, 3 },
+    { 'b', '1', { 0.13f, 0.05f, 0.05f, 0.065f, 0.05f, 0.13f, 0.f, 0.f, 0.f }, 10 },
+    { 's', 'l', { -0.275f, 1.31f, 0.15f, 0.06f, 0.176f, 0.06f, 101.31f, 0.f, 1.872f }, 0 },
+    { 's', 'l', { -0.265f, 1.3f, 0.45f, 0.045f, 0.175f, 0.045f, 82.405f, 0.f, -5.661f }, 4 },
+    { 's', 'l', { -0.25f, 1.33f, 0.66f, 0.05f, 0.035f, 0.07f, 0.f, 0.f, 0.f }, 1 },
+    { 's', '2', { -0.125f, 0.6f, 0.015f, 0.08f, 0.208f, 0.08f, 175.236f, 0.f, 1.586f }, 3 },
+    { 's', '2', { -0.13f, 0.26f, 0.005f, 0.055f, 0.186f, 0.055f, -171.119f, 0.f, -0.f }, 4 },
+    { 'b', '2', { -0.13f, 0.05f, 0.05f, 0.065f, 0.05f, 0.13f, 0.f, 0.f, 0.f }, 10 },
+};
+static const uint32_t colours_178[] = { 0x4A5568, 0x5E7D4E, 0x8E2F3A, 0x3B3230, 0x7FA06A, 0x2A1A18, 0xE8E2C8, 0x2F2A24, 0xFFE45A, 0xFF6A4A, 0x2A2420 };
+static const Pivot pivots_178[] = { { 'h', { 0.f, 1.42f, 0.04f } }, { 'r', { 0.27f, 1.34f, 0.f } }, { 'l', { -0.27f, 1.34f, 0.f } }, { '1', { 0.12f, 0.78f, 0.f } }, { '2', { -0.12f, 0.78f, 0.f } }, { 0, { 0, 0, 0 } } };
+static const Part parts_179[] = {
+    { 'c', 'b', { 0.f, 1.5f, 0.f, 0.55f, 1.1f, 0.55f, 0.f, 0.f, 0.f }, 0 },
+    { 'c', 'b', { 0.f, 0.45f, 0.f, 0.55f, 0.5f, 0.55f, 180.f, 0.f, 0.f }, 1 },
+    { 'c', 'b', { 0.5f, 0.8f, 0.1f, 0.22f, 0.6f, 0.22f, 0.f, 0.f, -24.f }, 2 },
+    { 'c', 'b', { -0.45f, 0.7f, -0.15f, 0.2f, 0.5f, 0.2f, 0.f, 0.f, 28.f }, 2 },
+    { 's', 'b', { 0.f, 1.1f, 0.3f, 0.12f, 0.3f, 0.1f, 0.f, 0.f, 0.f }, 3 },
+};
+static const uint32_t colours_179[] = { 0x35E0FF, 0x1FA8D8, 0x8FF4FF, 0xF4FBFF };
+static const Pivot pivots_179[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_180[] = {
+    { 's', 'b', { 0.f, 0.f, 0.f, 0.62f, 0.62f, 0.03f, 0.f, 0.f, 0.f }, 0 },
+    { 's', 'b', { 0.f, 0.f, -0.015f, 0.48f, 0.48f, 0.03f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.f, 0.f, -0.03f, 0.34f, 0.34f, 0.03f, 0.f, 0.f, 0.f }, 0 },
+    { 's', 'b', { 0.f, 0.f, -0.045f, 0.2f, 0.2f, 0.03f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.f, 0.f, -0.06f, 0.08f, 0.08f, 0.03f, 0.f, 0.f, 0.f }, 2 },
+};
+static const uint32_t colours_180[] = { 0xF4F6FA, 0xD63C3A, 0xFFC83D };
+static const Pivot pivots_180[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_181[] = {
+    { 's', 'b', { 0.f, 0.14f, 0.f, 0.06f, 0.15f, 0.06f, 0.f, 0.f, 0.f }, 0 },
+    { 's', 'b', { 0.f, 0.33f, 0.f, 0.036f, 0.06f, 0.036f, 0.f, 0.f, 0.f }, 0 },
+    { 's', 'b', { 0.f, 0.27f, 0.f, 0.031f, 0.05f, 0.031f, 0.f, 0.f, 0.f }, 0 },
+    { 's', 'b', { 0.f, 0.265f, 0.f, 0.034f, 0.012f, 0.034f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.f, 0.29f, 0.f, 0.034f, 0.01f, 0.034f, 0.f, 0.f, 0.f }, 1 },
+};
+static const uint32_t colours_181[] = { 0xF4F6FA, 0xD63C3A };
+static const Pivot pivots_181[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_182[] = {
+    { 's', 'b', { 0.f, 0.f, 0.f, 0.35f, 0.35f, 0.35f, 0.f, 0.f, 0.f }, 0 },
+    { 's', 'b', { 0.f, 0.3f, 0.f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.f, -0.3f, 0.f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.27f, 0.132f, 0.f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { -0.27f, 0.132f, 0.f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.084f, 0.132f, 0.255f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.084f, 0.132f, -0.255f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { -0.216f, -0.132f, 0.159f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { -0.216f, -0.132f, -0.159f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.216f, -0.132f, 0.159f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.216f, -0.132f, -0.159f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { -0.084f, -0.132f, 0.255f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.f, 0.06f, -0.294f, 0.1f, 0.1f, 0.1f, 0.f, 0.f, 0.f }, 1 },
+};
+static const uint32_t colours_182[] = { 0xF4F6FA, 0x20242E };
+static const Pivot pivots_182[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_183[] = {
+    { 's', 'b', { 0.f, 0.f, 0.f, 0.24f, 0.24f, 0.24f, 0.f, 0.f, 0.f }, 0 },
+    { 's', 'b', { 0.f, 0.f, 0.f, 0.243f, 0.05f, 0.243f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.f, 0.f, 0.f, 0.05f, 0.243f, 0.243f, 0.f, 0.f, 0.f }, 2 },
+    { 's', 'b', { 0.f, 0.f, 0.f, 0.243f, 0.243f, 0.05f, 0.f, 0.f, 0.f }, 1 },
+};
+static const uint32_t colours_183[] = { 0xFFE27A, 0x4C8DFF, 0xF4F6FA };
+static const Pivot pivots_183[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_184[] = {
+    { 's', 'b', { 0.f, 0.f, 0.f, 0.16f, 0.16f, 0.16f, 0.f, 0.f, 0.f }, 0 },
+    { 's', 'b', { 0.f, 0.13f, 0.05f, 0.025f, 0.04f, 0.025f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.045f, 0.13f, -0.02f, 0.025f, 0.04f, 0.025f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { -0.045f, 0.13f, -0.02f, 0.025f, 0.04f, 0.025f, 0.f, 0.f, 0.f }, 1 },
+};
+static const uint32_t colours_184[] = { 0x5A2FB0, 0x1A1026 };
+static const Pivot pivots_184[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_185[] = {
+    { 'b', 'b', { 0.f, 0.5f, 0.f, 0.48f, 0.48f, 0.48f, 0.f, 0.f, 0.f }, 0 },
+    { 'b', 'b', { 0.45f, 0.5f, 0.49f, 0.06f, 0.5f, 0.02f, 0.f, 0.f, 0.f }, 1 },
+    { 'b', 'b', { 0.45f, 0.5f, -0.49f, 0.06f, 0.5f, 0.02f, 0.f, 0.f, 0.f }, 1 },
+    { 'b', 'b', { 0.f, 0.95f, 0.49f, 0.5f, 0.06f, 0.02f, 0.f, 0.f, 0.f }, 1 },
+    { 'b', 'b', { 0.f, 0.95f, -0.49f, 0.5f, 0.06f, 0.02f, 0.f, 0.f, 0.f }, 1 },
+    { 'b', 'b', { 0.49f, 0.5f, 0.f, 0.02f, 0.5f, 0.07f, 0.f, 0.f, 0.f }, 1 },
+    { 'b', 'b', { -0.45f, 0.5f, 0.49f, 0.06f, 0.5f, 0.02f, 0.f, 0.f, 0.f }, 1 },
+    { 'b', 'b', { -0.45f, 0.5f, -0.49f, 0.06f, 0.5f, 0.02f, 0.f, 0.f, 0.f }, 1 },
+    { 'b', 'b', { 0.f, 0.05f, 0.49f, 0.5f, 0.06f, 0.02f, 0.f, 0.f, 0.f }, 1 },
+    { 'b', 'b', { 0.f, 0.05f, -0.49f, 0.5f, 0.06f, 0.02f, 0.f, 0.f, 0.f }, 1 },
+    { 'b', 'b', { -0.49f, 0.5f, 0.f, 0.02f, 0.5f, 0.07f, 0.f, 0.f, 0.f }, 1 },
+};
+static const uint32_t colours_185[] = { 0xA87842, 0x8A5A2E };
+static const Pivot pivots_185[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_186[] = {
+    { 's', 'b', { 0.f, 0.55f, 0.f, 0.4f, 0.68f, 0.4f, 0.f, 0.f, 0.f }, 0 },
+    { 'b', 'b', { 0.f, 1.06f, 0.f, 0.26f, 0.03f, 0.26f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { 0.f, 0.3f, 0.f, 0.42f, 0.05f, 0.42f, 0.f, 0.f, 0.f }, 2 },
+    { 's', 'b', { 0.f, 0.55f, 0.f, 0.42f, 0.05f, 0.42f, 0.f, 0.f, 0.f }, 2 },
+    { 's', 'b', { 0.f, 0.8f, 0.f, 0.42f, 0.05f, 0.42f, 0.f, 0.f, 0.f }, 2 },
+};
+static const uint32_t colours_186[] = { 0x8A5A2E, 0x6B4A2E, 0x3A4254 };
+static const Pivot pivots_186[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_187[] = {
+    { 's', 'b', { 0.f, 0.4f, 0.f, 0.5f, 0.45f, 0.5f, 0.f, 0.f, 0.f }, 0 },
+    { 's', 'b', { 0.3f, 0.3f, 0.2f, 0.35f, 0.32f, 0.35f, 0.f, 0.f, 0.f }, 1 },
+    { 's', 'b', { -0.3f, 0.32f, -0.15f, 0.36f, 0.34f, 0.36f, 0.f, 0.f, 0.f }, 2 },
+    { 's', 'b', { -0.05f, 0.72f, 0.1f, 0.3f, 0.24f, 0.3f, 0.f, 0.f, 0.f }, 1 },
+};
+static const uint32_t colours_187[] = { 0x4E8B3A, 0x6FB04E, 0x3E7A30 };
+static const Pivot pivots_187[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_188[] = {
+    { 'b', 'b', { 0.f, 0.38f, 0.f, 0.5f, 0.4f, 0.42f, 8.f, 20.f, 5.f }, 0 },
+    { 'b', 'b', { 0.2f, 0.3f, 0.15f, 0.4f, 0.32f, 0.4f, -6.f, 50.f, -8.f }, 1 },
+    { 'b', 'b', { -0.2f, 0.62f, -0.05f, 0.3f, 0.2f, 0.3f, 10.f, 10.f, 12.f }, 2 },
+};
+static const uint32_t colours_188[] = { 0x7D7F86, 0x6A6C74, 0x90929A };
+static const Pivot pivots_188[] = { { 0, { 0, 0, 0 } } };
+static const Part parts_189[] = {
+    { 'b', 'b', { 0.f, 20.f, 0.f, 0.5f, 20.f, 0.06f, 0.f, 0.f, 0.f }, 0 },
+};
+static const uint32_t colours_189[] = { 0xFF4C6A };
+static const Pivot pivots_189[] = { { 0, { 0, 0, 0 } } };
 const Model models[] = {
     { "pup", "Pup", 'w', 2000, 0, parts_0, 19, colours_0, 7, pivots_0, -1 },
     { "kitten", "Kitten", 'w', 2000, 0, parts_1, 22, colours_1, 6, pivots_1, -1 },
@@ -4994,4 +5125,16 @@ const Model models[] = {
     { "h_cowboy", "Cowboy hat", 'w', 0, 0, parts_175, 5, colours_175, 3, pivots_175, -1 },
     { "h_banana", "Banana crown", 'w', 0, 0, parts_176, 16, colours_176, 2, pivots_176, -1 },
     { "h_dragon", "Dragon crest", 'w', 0, 0, parts_177, 7, colours_177, 3, pivots_177, -1 },
+    { "zombie", "zombie", 'w', 0, 0, parts_178, 23, colours_178, 11, pivots_178, -1 },
+    { "heartstone", "crystal of the castle", 'w', 0, 0, parts_179, 5, colours_179, 4, pivots_179, -1 },
+    { "target", "target", 'w', 0, 0, parts_180, 5, colours_180, 3, pivots_180, -1 },
+    { "pin", "bowling pin", 'w', 0, 0, parts_181, 5, colours_181, 2, pivots_181, -1 },
+    { "soccer", "football", 'w', 0, 0, parts_182, 13, colours_182, 2, pivots_182, -1 },
+    { "volley", "volleyball", 'w', 0, 0, parts_183, 4, colours_183, 3, pivots_183, -1 },
+    { "bowl", "bowling ball", 'w', 0, 0, parts_184, 4, colours_184, 2, pivots_184, -1 },
+    { "propcrate", "crate", 'w', 0, 0, parts_185, 11, colours_185, 2, pivots_185, -1 },
+    { "propbarrel", "barrel", 'w', 0, 0, parts_186, 5, colours_186, 3, pivots_186, -1 },
+    { "propbush", "bush", 'w', 0, 0, parts_187, 4, colours_187, 3, pivots_187, -1 },
+    { "propstone", "stone", 'w', 0, 0, parts_188, 3, colours_188, 3, pivots_188, -1 },
+    { "zonewall", "edge of the circle", 'w', 0, 0, parts_189, 1, colours_189, 1, pivots_189, -1 },
 };

@@ -435,7 +435,7 @@ int arms_message(int from, void **d, int n)
     if (il2_text_is(d[0], "dunshot")) {
         static struct { int actor, n; double until; } many[24];
         int w, k = from % 24;
-        if (arena_kind() != A_DUNGEON || n < 5 || !il2_is(d[1], "Int32") || !il2_is(d[2], "Vector3") || !il2_is(d[3], "Vector3") || !il2_is(d[4], "Single")) return 1;
+        if (!A_FIGHTS(arena_kind()) || n < 5 || !il2_is(d[1], "Int32") || !il2_is(d[2], "Vector3") || !il2_is(d[3], "Vector3") || !il2_is(d[4], "Single")) return 1;
         if (k < 0 || many[k].actor != from || now_s() > many[k].until) { if (k < 0) return 1; many[k].actor = from; many[k].n = 0; many[k].until = now_s() + 1; }
         if (++many[k].n > 20) return 1;
         w = UNBOX(d[1], int32_t);
@@ -448,7 +448,7 @@ int arms_message(int from, void **d, int n)
     }
     if (il2_text_is(d[0], "dunheal")) {
         V3 head;
-        if (arena_kind() != A_DUNGEON || n < 2 || !il2_is(d[1], "Vector3") || !net_allowed(from, NET_BRING, 7)) return 1;
+        if (!A_FIGHTS(arena_kind()) || n < 2 || !il2_is(d[1], "Vector3") || !net_allowed(from, NET_BRING, 7)) return 1;
         V3 at = UNBOX(d[1], V3);
         if (!vfine(at) || vlen(at) > 60) return 1;
         at = vadd(at, arena_place());

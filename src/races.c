@@ -69,6 +69,28 @@ void race_add(void)
     changed();
     note("Checkpoint %d added", mine.n);
 }
+/// A course of rings in the air around me, to fly through with the hooks: over the houses and between the trees.
+void race_rings(void)
+{
+    V3 p, at_;
+    if (!my_place(&p) || inside()) { note("Go to the normal map first"); return; }
+    mine.n = 0;
+    float way = rnd(0, 360), near_ = p.y;
+    at_ = p;
+    for (int tries = 0; tries < 120 && mine.n < 14; tries++) {
+        float turn = way + rnd(-55, 55), far_ = rnd(28, 48), y;
+        V3 q = vadd(at_, vmul(qrot(qturn(0, turn, 0), (V3){ 0, 0, 1 }), far_));
+        if (hypotf(q.x - p.x, q.z - p.z) > 170) { way = yaw_of(vsub(p, at_)); continue; }          // back towards the middle
+        if (!ground((V3){ q.x, near_ + 120, q.z }, 300, near_ + 120, &y) || fabsf(y - near_) > 45) { way += 40; continue; }        // the highest thing there: a roof, a tree or the ground
+        q.y = y + rnd(7, 15);
+        mine.p[mine.n++] = q;
+        way = turn;
+        at_ = q;
+    }
+    if (mine.n < 4) { mine.n = 0; note("There is no room for a course here"); }
+    changed();
+    if (mine.n) note("%d rings are up. Start the race, alone or with everyone", mine.n);
+}
 void race_remove(void) { if (mine.n) { mine.n--; changed(); } }
 void race_delete(void) { mine.n = 0; changed(); }
 void race_show(void) { shown = !shown; redraw = 1; share(0); }

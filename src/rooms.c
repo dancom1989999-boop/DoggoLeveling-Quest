@@ -177,7 +177,7 @@ static struct { int tier, state; V3 at; uint32_t go, lid; double since; } box;  
 void rooms_chest(int tier, V3 local)
 {
     static const int model[3] = { M_CHEST, M_CHEST2, M_CHEST3 };
-    if (tier < 0 || tier > 2 || arena_kind() != A_DUNGEON) return;
+    if (tier < 0 || tier > 2 || !A_FIGHTS(arena_kind())) return;
     drop(&box.lid); drop(&box.go);
     box.tier = tier; box.state = 1; box.at = local; box.since = now_s();
     box.go = put(model[tier], vadd(arena_place(), local), qturn(0, 0, 0), 1.15f);

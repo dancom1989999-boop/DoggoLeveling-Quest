@@ -567,6 +567,32 @@ model('h_dragon', 'Dragon crest');
 for k in range(5): cone('b', 0, .08 - abs(k - 1) * .015, .08 - k * .05, .018, .08 - k * .006, .035, 0xD8322F if k % 2 else 0xFF9A2E, (-20, 0, 0))
 for s in (1, -1): cone('b', s * .09, .05, -.03, .02, .12, .02, 0xF0E4C4, (-50, 0, -s * 20))
 
+# ---- 1.33: zombies, and things for the new games ----
+def zombie(i, name):
+    SK, SK2, SHIRT, PANTS = 0x7FA06A, 0x5E7D4E, 0x4A5568, 0x3B3230
+    model(i, name); pivot('h', 0, 1.42, .04); pivot('r', .27, 1.34, 0); pivot('l', -.27, 1.34, 0); pivot('1', .12, .78, 0); pivot('2', -.12, .78, 0)
+    box('b', 0, 1.08, .02, .22, .3, .13, SHIRT, (8, 0, 0)); box('b', .1, .86, .1, .07, .1, .03, SK2, (8, 0, 10)); box('b', -.12, 1.2, .16, .08, .04, .02, 0x8E2F3A, (8, 0, 24)); box('b', 0, .78, 0, .2, .07, .12, PANTS)
+    ball('h', 0, 1.6, .08, .15, .18, .16, SK); box('h', 0, 1.47, .2, .08, .03, .04, 0x2A1A18); box('h', .03, 1.48, .235, .012, .025, .01, 0xE8E2C8); ball('h', 0, 1.72, .04, .14, .08, .14, 0x2F2A24)
+    ball('h', .06, 1.62, .21, .035, .035, .03, 0xFFE45A); ball('h', -.06, 1.62, .21, .028, .028, .03, 0xFF6A4A); ball('h', .09, 1.7, .16, .05, .04, .04, 0x8E2F3A)
+    for s in (1, -1):
+        g, k = ('r', '1') if s > 0 else ('l', '2')
+        limb(g, (s * .27, 1.34, 0), (s * .28, 1.28, .3), .06, SHIRT); limb(g, (s * .28, 1.28, .3), (s * .25, 1.32, .6), .045, SK); ball(g, s * .25, 1.33, .66, .05, .035, .07, SK2)
+        limb(k, (s * .12, .78, 0), (s * .13, .42, .03), .08, PANTS); limb(k, (s * .13, .42, .03), (s * .13, .1, -.02), .055, PANTS if s > 0 else SK); box(k, s * .13, .05, .05, .065, .05, .13, 0x2A2420)
+zombie('zombie', 'zombie')
+model('heartstone', 'crystal of the castle'); cone('b', 0, 1.5, 0, .55, 1.1, .55, 0x35E0FF); cone('b', 0, .45, 0, .55, .5, .55, 0x1FA8D8, (180, 0, 0)); cone('b', .5, .8, .1, .22, .6, .22, 0x8FF4FF, (0, 0, -24)); cone('b', -.45, .7, -.15, .2, .5, .2, 0x8FF4FF, (0, 0, 28)); ball('b', 0, 1.1, .3, .12, .3, .1, 0xF4FBFF)
+model('target', 'target')
+for r, c, z in ((.62, 0xF4F6FA, 0), (.48, 0xD63C3A, .015), (.34, 0xF4F6FA, .03), (.2, 0xD63C3A, .045), (.08, 0xFFC83D, .06)): part('s', 'b', (0, 0, -z), (r, r, .03), (0, 0, 0), c)
+model('pin', 'bowling pin'); ball('b', 0, .14, 0, .06, .15, .06, 0xF4F6FA); ball('b', 0, .33, 0, .036, .06, .036, 0xF4F6FA); ball('b', 0, .27, 0, .031, .05, .031, 0xF4F6FA); ball('b', 0, .265, 0, .034, .012, .034, 0xD63C3A); ball('b', 0, .29, 0, .034, .01, .034, 0xD63C3A)
+model('soccer', 'football'); ball('b', 0, 0, 0, .35, .35, .35, 0xF4F6FA)
+for x, y, z in ((0, 1, 0), (0, -1, 0), (.9, .44, 0), (-.9, .44, 0), (.28, .44, .85), (.28, .44, -.85), (-.72, -.44, .53), (-.72, -.44, -.53), (.72, -.44, .53), (.72, -.44, -.53), (-.28, -.44, .85), (0, .2, -.98)): ball('b', x * .3, y * .3, z * .3, .1, .1, .1, 0x20242E)
+model('volley', 'volleyball'); ball('b', 0, 0, 0, .24, .24, .24, 0xFFE27A); part('s', 'b', (0, 0, 0), (.243, .05, .243), (0, 0, 0), 0x4C8DFF); part('s', 'b', (0, 0, 0), (.05, .243, .243), (0, 0, 0), 0xF4F6FA); part('s', 'b', (0, 0, 0), (.243, .243, .05), (0, 0, 0), 0x4C8DFF)
+model('bowl', 'bowling ball'); ball('b', 0, 0, 0, .16, .16, .16, 0x5A2FB0); [ball('b', x, .13, z, .025, .04, .025, 0x1A1026) for x, z in ((0, .05), (.045, -.02), (-.045, -.02))]
+model('propcrate', 'crate'); box('b', 0, .5, 0, .48, .48, .48, 0xA87842)
+for s in (1, -1): [box('b', *p) for p in ((s * .45, .5, .49, .06, .5, .02, 0x8A5A2E), (s * .45, .5, -.49, .06, .5, .02, 0x8A5A2E), (0, .5 + s * .45, .49, .5, .06, .02, 0x8A5A2E), (0, .5 + s * .45, -.49, .5, .06, .02, 0x8A5A2E), (s * .49, .5, 0, .02, .5, .07, 0x8A5A2E))]
+model('propbarrel', 'barrel'); ball('b', 0, .55, 0, .4, .68, .4, 0x8A5A2E); box('b', 0, 1.06, 0, .26, .03, .26, 0x6B4A2E); [part('s', 'b', (0, y, 0), (.42, .05, .42), (0, 0, 0), 0x3A4254) for y in (.3, .55, .8)]
+model('propbush', 'bush'); ball('b', 0, .4, 0, .5, .45, .5, 0x4E8B3A); ball('b', .3, .3, .2, .35, .32, .35, 0x6FB04E); ball('b', -.3, .32, -.15, .36, .34, .36, 0x3E7A30); ball('b', -.05, .72, .1, .3, .24, .3, 0x6FB04E)
+model('propstone', 'stone'); box('b', 0, .38, 0, .5, .4, .42, 0x7D7F86, (8, 20, 5)); box('b', .2, .3, .15, .4, .32, .4, 0x6A6C74, (-6, 50, -8)); box('b', -.2, .62, -.05, .3, .2, .3, 0x90929A, (10, 10, 12))
+model('zonewall', 'edge of the circle'); box('b', 0, 20, 0, .5, 20, .06, 0xFF4C6A)
 open(sys.argv[1], 'w').write('# The bosses and monsters built from simple shapes, made by tools/beasts.py of the Quest version. The same way of writing as pets.txt.\n' + '\n'.join(OUT) + '\n')
 print(sum(1 for l in OUT if l.startswith('pet')), 'models,', sum(1 for l in OUT if l[0] in 'sbc' and l[1] == ' '), 'parts')
 

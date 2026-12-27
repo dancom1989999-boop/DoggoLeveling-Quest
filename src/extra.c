@@ -1,4 +1,5 @@
 #include "extra.h"
+#include "arena.h"
 #include "beasts.h"
 #include "frost.h"
 #include "game.h"
@@ -152,16 +153,7 @@ void extra_kill(V3 at)
 typedef struct { int actor, hat, shown, title; uint32_t go, sign; V3 last; double next, seen_kill; char text[80]; } Seen;
 static Seen seen[24];
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
-static void sign_gone(uint32_t *h)
-{
-    static void *m;
-    void *t = il2_held(*h);
-    if (!m) m = il2_method(il2_class("UnityEngine", "Component"), "get_gameObject", 0, 0);
-    if (il2_alive(t)) { void *go = il2_call(m, t, 0); if (il2_alive(go)) game_destroy(go); }
-    il2_drop(*h);
-    *h = 0;
-}
-static void gone(Seen *s) { drop(&s->go); if (s->sign) sign_gone(&s->sign); s->actor = 0; }
+static void gone(Seen *s) { drop(&s->go); if (s->sign) { sign_gone(s->sign); s->sign = 0; } s->actor = 0; }
 
 static void look_at(Person *p, V3 me, double now)
 {
@@ -187,7 +179,7 @@ static void look_at(Person *p, V3 me, double now)
     if (stars) n += snprintf(t + n, sizeof t - n, "<color=#C58AFF>*%d</color> ", stars);
     if (p->clan[0]) n += snprintf(t + n, sizeof t - n, "<color=#6BC5FF>[%s]</color> ", p->clan);
     if (title) snprintf(t + n, sizeof t - n, "<color=#FFC83D>%s</color>", titles[title].name);
-    if (strcmp(t, s->text) || (*t && !s->sign)) { if (s->sign) sign_gone(&s->sign); strcpy(s->text, t); if (*t) { s->sign = sign("DoggoLeveling_Title", p->head, 0, 1.1f); sign_text(s->sign, t); } }
+    if (strcmp(t, s->text) || (*t && !s->sign)) { if (s->sign) { sign_gone(s->sign); s->sign = 0; } strcpy(s->text, t); if (*t) { s->sign = sign("DoggoLeveling_Title", p->head, 0, 1.1f); sign_text(s->sign, t); } }
     if (s->sign) {
         void *tr = il2_held(s->sign);
         float far = vdist(me, p->head);
@@ -283,9 +275,9 @@ void extra_tick(float dt)
         }
     }
     int have = my_head(&me, 0);
-    for (int i = 0; i < 24; i++) { int k = seen[i].actor ? person_of(seen[i].actor) : 0; if (seen[i].actor && (k < 0 || !people[k].seen || !have)) gone(&seen[i]); }
+    for (int i = 0; i < 24; i++) { int k = seen[i].actor ? person_of(seen[i].actor) : 0; if (seen[i].actor && (k < 0 || !people[k].seen || !have || paint_hunt())) gone(&seen[i]); }
     if (!have) return;
-    for (int i = 0; i < people_n; i++) if (!people[i].mine && people[i].seen && (people[i].look || people[i].clan[0])) look_at(&people[i], me, now);
+    for (int i = 0; i < people_n; i++) if (!people[i].mine && people[i].seen && !paint_hunt() && (people[i].look || people[i].clan[0])) look_at(&people[i], me, now);
     int trail = look_worn(L_TRAIL);                          // mine: behind me
     static V3 last;
     static double next_bit;

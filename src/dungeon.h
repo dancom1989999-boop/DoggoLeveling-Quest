@@ -1,6 +1,10 @@
 // The dungeon: rooms full of goblins and skeletons, with a mini boss every third room. The same game and messages as Dungeon.cs of the PC mod.
 #pragma once
 #include "il2.h"
+// Also zombies and protect the castle: the same monsters in another place, with waves instead of rooms.
+int  zombie_cash(void);                                      // my points
+int  zombie_pay(int n);                                      // 0 = not enough
+void zombie_door(int i, int who);
 int  dungeon_on(void);                                       // the host runs one now
 int  dungeon_room(void);
 const char *dungeon_status(void);
@@ -27,4 +31,5 @@ int  dungeon_message(int from, int host, void **d, int n);
 int  arena_obstacles(const float **xzr);
 // from progress.c
 void pr_dungeon(int room, int boss, int hard);
+void pr_wave(int mode, int wave, int boss, int hard, int won);          // 1 zombies, 2 the castle
 void dungeon_again(void);                                    // other graphics: it is built again

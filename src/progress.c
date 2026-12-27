@@ -434,6 +434,22 @@ void pr_gift(int coins) { add("coins", coins); best("best_coins", pr_get("coins"
 /// Coins from a treasure chest.
 void pr_found(int coins) { earn(0, coins); check_awards(1); }
 
+/// A wave of zombies, or of the castle, is over and I was in it.
+void pr_wave(int mode, int wave, int boss, int hard, int won)
+{
+    static double next;
+    if (now_s() < next || wave < 1) return;
+    next = now_s() + 6;
+    int coins = pr_get("coins"), xp = pr_get("xp"), pay = 40 + 20 * (wave > 15 ? 15 : wave);
+    add("waves", 1);
+    best(mode == 1 ? "zombie_best" : "castle_best", wave);
+    if (won) add("castles", 1);
+    if (boss) add("minibosses", 1);
+    earn(rooms_coins(pay * (boss ? 3 : 1), hard), rooms_coins((pay * (boss ? 3 : 1) + (won ? 3000 : 0)) * (skill(S_COINS) >= 2 ? 115 : 100) / 100, hard));
+    tell("Wave %d done! +%s coins, +%s XP", wave, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
+    check_awards(1);
+}
+
 void pr_dungeon(int room, int boss, int hard)
 {
     static double next;

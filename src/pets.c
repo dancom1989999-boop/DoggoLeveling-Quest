@@ -1,4 +1,5 @@
 #include "pets.h"
+#include "arena.h"
 #include "game.h"
 #include "models.h"
 #include "players.h"
@@ -61,10 +62,10 @@ static void make(Follower *f, int actor, int pet)
 static void check(void)
 {
     struct { int actor, pet; } want[12];
-    int n = 0, mine = pet_worn();
-    if (mine >= 0) { want[n].actor = 0; want[n++].pet = mine; }
+    int n = 0, mine = pet_worn(), hunt = paint_hunt();       // prop hunt: a pet would show where someone hides
+    if (mine >= 0 && !hunt) { want[n].actor = 0; want[n++].pet = mine; }
     publish_text("dgPet", mine >= 0 ? models[mine].id : "");
-    for (int i = 0; i < people_n && n < 12; i++)
+    for (int i = 0; i < people_n && n < 12 && !hunt; i++)
         for (int k = 0; !people[i].mine && people[i].seen && people[i].pet[0] && k < PETS; k++)
             if (!strcmp(people[i].pet, models[k].id)) { want[n].actor = people[i].actor; want[n++].pet = k; break; }
     for (int i = 0; i < 12; i++) {
