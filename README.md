@@ -30,7 +30,7 @@ Once you have used any of them, kill streaks and clear times are not sent anymor
 4. Start the game.
 
 ## Use
-- Hold **X** (left controller) for about a second, or press **both sticks** in: open or close the menu
+- press **both sticks** in: open or close the menu
 - Or in the loader's own menu: *Mods*, *Configure Mods*, *DoggoLeveling*, switch on **OpenMenu**. There you can also choose another button for the menu,
   and how loud the sounds are
 - **Left stick**: left and right for the pages, up and down for the lines. You stand still while the menu is open
