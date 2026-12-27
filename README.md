@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.36.2 - test version
+# DoggoLeveling for Quest (standalone) 1.37.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,22 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.36 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.37 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.36.2, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.37.0, test version)
+
+## New in 1.37
+- **Twenty towers of rubble** instead of ten when the Wall Ripper throws the houses, all over the town, so there is always one near to hook on to. Every player needs 1.37 to see the same towers.
+- **The menu looks and works better.**
+  - A strip at the top with your level and coins and the six groups, a **list of the group's pages on the left**, the page in the middle, and a strip at the bottom that says what the buttons do.
+  - The line you are on is **lit up**, and so are the group and the page you are in.
+  - **Tap Y** jumps to the top row and back (not when Y opens the menu).
+  - Down from the last line goes to the first line again. Up from the first line goes to the top row.
+  - A soft click when you move, and a beep when you choose.
 
 ## New in 1.36.2 (Quest only)
 - **Night over Shiganshina on Quest too.** The game on the headset can't change its own sky, so the mod now puts the night sky of Utgard Keep around the town as a very big box, in front of the game's sky. Its pictures are read from your own game file, like the wall. The town itself stays as bright as by day: that part can't be changed on Quest.

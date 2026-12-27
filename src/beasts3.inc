@@ -427,7 +427,7 @@ static void ripper_acting(V3 head, int have)
             next_dust = now + .08;
             V3 me = have ? head : feet, p = { me.x + rnd(-60, 60), me.y + rnd(20, 60), me.z + rnd(-60, 60) };
             beast_bit(rand() % 5 < 3 ? M_BROCK : M_BDUST, p, (V3){ rnd(-2, 2), -18, rnd(-2, 2) }, 2.5f, rnd(.6f, 2.2f), .02f, 1);
-            beast_bit(M_BROCK, vadd(rip_tower_top(rand() % 10), vmul(rball(), 12)), (V3){ rnd(-6, 6), -4, rnd(-6, 6) }, 3, rnd(1.5f, 3.5f), .02f, 1);
+            beast_bit(M_BROCK, vadd(rip_tower_top(rand() % RIP_TOWERS), vmul(rball(), 12)), (V3){ rnd(-6, 6), -4, rnd(-6, 6) }, 3, rnd(1.5f, 3.5f), .02f, 1);
             if (rand() % 3 == 0) dust((V3){ me.x + rnd(-90, 90), gy + 1, me.z + rnd(-90, 90) }, 12);
         }
     } else if (act == A_1 && !ALT) {                         // it throws pieces of the wall

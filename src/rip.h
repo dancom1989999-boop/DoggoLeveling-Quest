@@ -7,6 +7,7 @@ void rip_drive(float wall, double thrown_at);                // every frame whil
 void rip_tick(float dt);
 void rip_clear(void);                                        // another level
 int  rip_wall_open(void);
+#define RIP_TOWERS 20
 int  rip_tower(V3 p);                                        // which tower of rubble this point is in or on, -1 = none. Only once they stand
 V3   rip_tower_top(int t);
 void rip_shake(double at);

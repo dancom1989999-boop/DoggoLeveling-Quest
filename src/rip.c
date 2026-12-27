@@ -74,10 +74,10 @@ static int by_place(const void *a, const void *b)
     int ax = (int)floorf(x->p0.x + .5f), bx = (int)floorf(y->p0.x + .5f), az = (int)floorf(x->p0.z + .5f), bz = (int)floorf(y->p0.z + .5f);
     return ax != bx ? (ax > bx) - (ax < bx) : (az > bz) - (az < bz);
 }
-// Some houses do not fly to the walls: they pile up into ten towers in the town, as high as the Wall Ripper. You hook on to them.
-#define TOWERS 10
+// Some houses do not fly to the walls: they pile up into twenty towers in the town, as high as the Wall Ripper. You hook on to them.
+#define TOWERS RIP_TOWERS
 #define TOWER_HOUSES 11
-static const float tower_at[TOWERS][2] = { { -110, -310 }, { 110, -310 }, { 0, -225 }, { -205, -190 }, { 205, -190 }, { -95, -105 }, { 95, -105 }, { 0, 10 }, { -190, 40 }, { 190, 40 } };
+static const float tower_at[TOWERS][2] = { { -110, -310 }, { 110, -310 }, { 0, -225 }, { -205, -190 }, { 205, -190 }, { -95, -105 }, { 95, -105 }, { 0, 10 }, { -190, 40 }, { 190, 40 }, { -300, -300 }, { 300, -300 }, { -310, -70 }, { 310, -70 }, { -95, 130 }, { 95, 130 }, { -270, 170 }, { 270, 170 }, { 0, 230 }, { 0, -110 } };
 static float tower_y[TOWERS];
 static signed char in_tower[HOUSES];
 static double shake_at;
