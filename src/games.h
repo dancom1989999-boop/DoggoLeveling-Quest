@@ -24,6 +24,7 @@ void games_flags_over(int side, const char *text);
 int  games_message(int from, int host, void **d, int n);
 void fight_message(int from, void **d, int n);               // from Doggo Extras' own messages: blade fights and help
 // Titans, only for the host. Everyone sees them.
+void *spawn_titan_at(const char *kind, float size, V3 at);   // the same, and it is brought to this place as soon as it can walk
 void *spawn_titan(const char *kind, float size);             // "Normal", "Abnormal" or "Crawler"; size 0 = the game's own. Its GameObject
 void  titan_size(void *titan, float size);
 int   spawn_boss(int kind);                                  // 0 Armored, 1 Female, 2 Warhammer

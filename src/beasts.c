@@ -102,7 +102,7 @@ static float hdist(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static V3 ahead(float turn) { return qrot(qturn(0, turn, 0), (V3){ 0, 0, 1 }); }
 float floor_at(V3 p, float near) { float y; return ground((V3){ p.x, near + 40, p.z }, 120, near, &y) ? y : near; }
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
-static int most(int i) { if (OWN) return i < CORE ? 1 : kind == B_GOLEM ? 3 : (int)(9000 * strength + .5f); return (int)((i == CORE ? 9000 : 1500) * strength + .5f); }
+static int most(int i) { if (OWN) return i < CORE ? 1 : kind == B_GOLEM ? 3 : (int)((kind == B_RIPPER ? 30000 : 9000) * strength + .5f); return (int)((i == CORE ? 9000 : 1500) * strength + .5f); }
 static int guards_left(void) { int n = 0; for (int i = 0; i < CORE; i++) n += health[i] > 0; return n; }
 static int alive(void) { return on && il2_alive(il2_held(root)); }
 int beasts_here(void) { return on; }

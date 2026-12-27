@@ -123,6 +123,42 @@ void *spawn_titan(const char *kind, float size)
 /// Everyone sees the size: it is the game's own message.
 void titan_size(void *titan, float size) { void *a[] = { net_v3((V3){ size, size, size }) }; photon_rpc(titan, "ChangeScale_RPC", 3, a, 1); }
 
+/// A titan the game makes always starts at one of the game's own places. This one is brought to ours as soon as it can walk.
+static struct { uint32_t go; V3 at; double until; } to_place[24];
+void *spawn_titan_at(const char *kind, float size, V3 at)
+{
+    void *go = spawn_titan(kind, size);
+    if (go) for (int i = 0; i < 24; i++) if (!to_place[i].go) { to_place[i].go = il2_hold(go); to_place[i].at = at; to_place[i].until = now_s() + 8; break; }
+    return go;
+}
+
+static void place_tick(void)
+{
+    static void *t_titan, *f_agent, *m_child, *m_enable, *m_enabled;
+    if (!t_titan) {
+        void *k = il2_class("", "TitanAI_Multi"), *beh = il2_class("UnityEngine", "Behaviour");
+        t_titan = il2_held(il2_hold(il2_type(k)));
+        f_agent = il2_field(k, "agent");
+        m_child = il2_method(il2_class("UnityEngine", "GameObject"), "GetComponentInChildren", 2, "Type");
+        m_enable = il2_method(beh, "set_enabled", 1, 0);
+        m_enabled = il2_method(beh, "get_enabled", 0, 0);
+    }
+    for (int i = 0; i < 24; i++) {
+        if (!to_place[i].go) continue;
+        void *go = il2_held(to_place[i].go);
+        unsigned char yes = 1, no = 0;
+        void *a[] = { t_titan, &yes }, *t = il2_alive(go) && m_child ? il2_call(m_child, go, a) : 0, *agent = il2_alive(t) ? il2_ref(t, f_agent) : 0, *on = il2_alive(agent) ? il2_call(m_enabled, agent, 0) : 0;
+        if (on && UNBOX(on, unsigned char)) {
+            void *off[] = { &no }, *back[] = { &yes };
+            il2_call(m_enable, agent, off);
+            game_place(game_transform(t), to_place[i].at, qturn(0, 0, 0));
+            il2_call(m_enable, agent, back);
+        } else if (il2_alive(go) && now_s() < to_place[i].until) continue;
+        il2_drop(to_place[i].go);
+        to_place[i].go = 0;
+    }
+}
+
 static void size_tick(void)
 {
     for (int i = 0; i < 60; i++) {
@@ -601,6 +637,7 @@ static int leader(void)
 static void slow(void)
 {
     size_tick();
+    place_tick();
     if (!am_host) { waiting = -1; if (running >= 0) { running = -1; reset(); } return; }
     if (waiting >= 0) { if (arena_ready(waiting)) games_start(waiting); else if (now_s() > wait_ends) { waiting = -1; tell("The map could not be opened"); } }
     if (running < 0 || now_s() < next) return;

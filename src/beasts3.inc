@@ -1,15 +1,20 @@
 // The Wall Ripper: only in Shiganshina. It tears the back wall in two, roars so that every house flies to the walls, and titans pour in.
 // It wears four slabs of the wall: both shoulders, chest and back. Blades bounce off them. Put both hooks into one slab and hold on, and it tears off:
 // you rip its armour the way it ripped the wall. Under each slab is a wound, and only wounds can be cut. health[0..3]: 1 = that slab is on.
+// A wound stays open for 16 seconds, then it slams a new piece of the wall on it. At three quarters, half and a quarter of its health it roars,
+// all four slabs are back, and more titans come in through the hole.
+#define RIP_HOLD 3.f                                         // how long both hooks have to stay in a slab
+#define RIP_WOUND 16.                                        // how long a wound stays open
+#define RIP_HEALTH 30000
 #define RIP_WALK 4.f                                         // it walks up to the wall from outside
 #define RIP_TEAR 7.f                                         // the wall starts to move
 #define RIP_OPEN 11.f                                        // and is open
 #define RIP_IN 14.5f                                         // it stands in the town and roars: the houses fly
 #define RIP_FLOOD 16.5f                                      // the first titans come
 static const char *const slab_names[4] = { "right shoulder", "left shoulder", "chest", "back" };
-static int rip_latch = -1, rip_regrown, rip_flooded;
+static int rip_latch = -1, rip_regrown, rip_flooded, rip_gate;
 static float rip_hold;
-static double rip_next_flood, rip_said;
+static double rip_next_flood, rip_said, rip_back[4];
 int test_ripper_anywhere;                                    // for the tests: also where there is no Shiganshina
 
 static int slabs_on(void) { int n = 0; for (int i = 0; i < 4; i++) n += health[i] > 0; return n; }
@@ -22,14 +27,21 @@ static const char *ripper_status(void)
     else snprintf(s, sizeof s, "Wall Ripper: %d%% left. %d wound%s open: cut %s! %d slab%s still on it", p, 4 - on_, on_ == 3 ? " is" : "s are", on_ == 3 ? "it" : "them", on_, on_ == 1 ? " is" : "s are");
     return s;
 }
-static void ripper_start(void) { rip_latch = -1; rip_hold = 0; rip_regrown = rip_flooded = 0; rip_next_flood = 0; }
+static void ripper_start(void) { rip_latch = -1; rip_hold = 0; rip_regrown = rip_flooded = rip_gate = 0; rip_next_flood = 0; for (int i = 0; i < 4; i++) rip_back[i] = 0; }
 
-/// Host: the game's own titans, big ones, as if they came through the hole in the wall.
+/// Host: the game's own titans, big ones. They come in through the hole in the wall: the places are on the streets just inside it.
 static void flood(int n)
 {
+    static const float street[6] = { -26, -13, 34, -8, 30, -22 };
     void *all[64];
     int have = game_titans(all, 64);
-    for (int i = 0; i < n && have + i < 14; i++) spawn_titan(i % 3 == 2 ? "Abnormal" : "Normal", rnd(6, 9));
+    for (int i = 0; i < n && have + i < 16; i++) {
+        V3 at = { street[rip_gate % 6] + rnd(-2, 2), home.y, -428 + (rip_gate / 3 % 2) * 9 };
+        rip_gate++;
+        spawn_titan_at(i % 3 == 2 ? "Abnormal" : "Normal", rnd(7, 10), at);
+        dust((V3){ at.x, home.y + 20, -440 }, 30);
+    }
+    sfx("step", (V3){ 0, home.y, -440 }, 1, 500, .5f);
 }
 
 static int ripper_hit(V3 p, float reach, int amount)
@@ -54,7 +66,8 @@ static void ripper_heard(int what, int amount, int by)
         char s[120];
         if (health[k] <= 0 || act == A_ARRIVE) return;
         health[k] = 0;
-        snprintf(s, sizeof s, "%s tore the slab off its %s! Cut the wound under it", person_name(by), slab_names[k]);
+        rip_back[k] = now_s() + RIP_WOUND;
+        snprintf(s, sizeof s, "%s tore the slab off its %s! Cut the wound under it, before it covers it again", person_name(by), slab_names[k]);
         frost_announce(s);
         begin(A_HURT, pos);
         next_attack = now_s() + length[kind][A_HURT] + .5;
@@ -77,14 +90,26 @@ static int ripper_lead(float dt, V3 T, int has, float d, float speed, V3 *to)
     }
     pos.y = gy;
     if (a < 0 && has && d > 6) yaw = yaw_of(vsub(T, pos));
-    if (now > rip_next_flood && rip_flooded) { rip_next_flood = now + 25; flood(2); }
-    if (raged && !rip_regrown && a == A_ROAR && t > 2) {     // it tears new stone out of the wall
-        rip_regrown = 1;
-        health[0] = health[1] = 1;
+    if (now > rip_next_flood && rip_flooded) { rip_next_flood = now + 18; flood(3); }
+    for (int k = 0; k < 4; k++) if (health[k] <= 0 && now > rip_back[k]) {       // it slams a new piece of the wall on the wound
+        health[k] = 1;
+        send_state(1);
+        char s[80];
+        snprintf(s, sizeof s, "The Wall Ripper covers its %s again", slab_names[k]);
+        frost_announce(s);
+    }
+    int left = (int)(health[CORE] * 4ll / (most(CORE) > 0 ? most(CORE) : 1)), step = left >= 3 ? 0 : 3 - left;      // 1, 2, 3: under three quarters, half, a quarter
+    if (step > rip_regrown && health[CORE] > 0 && (a < 0 || a == A_HURT || (a == A_ROAR && t > 2))) {      // it tears new stone out of the wall
+        rip_regrown = step;
+        for (int k = 0; k < 4; k++) health[k] = 1;
+        if (a != A_ROAR) { begin(A_ROAR, pos); next_attack = now + length[kind][A_ROAR] + .5; }
         flood(4);
         send_state(1);
+        frost_announce(step == 3 ? "The Wall Ripper is nearly beaten: it is faster now, and all its slabs are back!" : "The Wall Ripper tears new slabs out of the wall, and more titans come in!");
+        return -1;
     }
     if (a >= 0) return -1;
+    if (next_attack > now + (rip_regrown >= 2 ? .5 : 1.2)) next_attack = now + (rip_regrown >= 2 ? .5 : 1.2);
     if (!(has && now > next_attack)) {
         if (has && d > 55) { walk_to(T, 10 * speed, dt); pos.x = clampf(pos.x, -300, 300); pos.z = clampf(pos.z, -420, 380); }
         return -1;
@@ -127,10 +152,10 @@ static void ripper_acting(V3 head, int have)
     } else if (act == A_1) {                                 // it throws pieces of the wall
         if (cue(0, .7f)) {
             sfx("rumble", chest, 1, 300, .8f);
-            for (int i = 0; i < (raged ? 10 : 7); i++) { float w = rr() * 2 * PI, far_ = i ? 12 + rr() * 34 : 0; V3 b = { aim.x + sinf(w) * far_, aim.y, aim.z + cosf(w) * far_ }; hazard(H_SHOT, M_LUMP, vup(shown, 62), b, now + i * .16, now + 2.3 + i * .16, 0, 9, 34, (V3){ 6, 6, 6 }, M_BMARK, 0); }
+            for (int i = 0; i < 9 + rip_regrown * 3; i++) { float w = rr() * 2 * PI, far_ = i ? 12 + rr() * 34 : 0; V3 b = { aim.x + sinf(w) * far_, aim.y, aim.z + cosf(w) * far_ }; hazard(H_SHOT, M_LUMP, vup(shown, 62), b, now + i * .16, now + 2.3 + i * .16, 0, 9, 34, (V3){ 6, 6, 6 }, M_BMARK, 0); }
         }
     } else if (act == A_2) {                                 // it stamps: be off the ground
-        if (cue(0, 0)) { hazard(H_ZONE, 0, (V3){ shown.x, gy, shown.z }, shown, now, act_at + 1.7, act_at + 2, 58, 7, none, M_BMARK, 0); sfx("rumble", shown, 1, 300, .6f); }
+        if (cue(0, 0)) { hazard(H_ZONE, 0, (V3){ shown.x, gy, shown.z }, shown, now, act_at + 1.7, act_at + 2, 75, 9, none, M_BMARK, 0); sfx("rumble", shown, 1, 300, .6f); }
         if (cue(1, 1.7f)) { sfx("slam", shown, 1, 500, .4f); buzz(0, 1, .4f); buzz(1, 1, .4f); for (int i = 0; i < 20; i++) beast_bit(M_BDUST, vup(shown, 1), vmul(ahead(i * 18), 50), 1.5f, 7, 12, 0); }
     } else if (act == A_3) {                                 // its claws sweep over the ground in front of it
         if (cue(0, .2f)) {
@@ -167,10 +192,11 @@ static void ripper_tick(void)
     if (rip_latch < 0) for (int k = 0; k < 4; k++) if (health[k] > 0 && vdist(l, spot_at_(k)) < 13 && vdist(r, spot_at_(k)) < 13) { rip_latch = k; rip_hold = 0; sfx_me("tink", .6f); }
     if (rip_latch < 0) return;
     if (health[rip_latch] <= 0) { rip_latch = -1; return; }  // someone else was faster
+    if (vdist(l, spot_at_(rip_latch)) > 17 || vdist(r, spot_at_(rip_latch)) > 17) { rip_latch = -1; rip_hold = 0; tell("A hook came loose: both hooks have to stay in the slab"); return; }
     rip_hold += dt;
     buzz(0, .5f, .1f); buzz(1, .5f, .1f);
-    if (now > rip_said) { rip_said = now + .5; tell("Tearing the slab off its %s... %d%%", slab_names[rip_latch], (int)(clamp01(rip_hold / 1.6f) * 100)); if (rr() < .6f) burst(M_BROCK, spot_at_(rip_latch), 3, 8, 1.5f); }
-    if (rip_hold < 1.6f) return;
+    if (now > rip_said) { rip_said = now + .5; tell("Tearing the slab off its %s... %d%%", slab_names[rip_latch], (int)(clamp01(rip_hold / RIP_HOLD) * 100)); if (rr() < .6f) burst(M_BROCK, spot_at_(rip_latch), 3, 8, 1.5f); }
+    if (rip_hold < RIP_HOLD) return;
     say_hit(300 + rip_latch, 1);
     rip_latch = -1;
     rip_hold = -1;                                           // not at once again

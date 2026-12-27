@@ -594,34 +594,82 @@ model('propbush', 'bush'); ball('b', 0, .4, 0, .5, .45, .5, 0x4E8B3A); ball('b',
 model('propstone', 'stone'); box('b', 0, .38, 0, .5, .4, .42, 0x7D7F86, (8, 20, 5)); box('b', .2, .3, .15, .4, .32, .4, 0x6A6C74, (-6, 50, -8)); box('b', -.2, .62, -.05, .3, .2, .3, 0x90929A, (10, 10, 12))
 model('zonewall', 'edge of the circle'); box('b', 0, 20, 0, .5, 20, .06, 0xFF4C6A)
 # ---- the Wall Ripper: 3 high here, 26 times that in the game, so it is nearly as tall as the wall of Shiganshina. The same joints as the Monkey King ----
-# It wears four slabs of the wall as armour: on both shoulders, on its chest and on its back. Under each one is a wound.
-SLATE, SLATE2, SLATE3, CRACK, SLAB, SLAB2, WOUND, CLAW = 0x3B3F4A, 0x2A2D36, 0x4C515E, 0xFF7A2E, 0xB9B4A6, 0x9C978A, 0xFF3B30, 0xE8E2D0
+# A hunched giant of black rock with a fire burning between its ribs, a horned skull, and claws as long as houses.
+# It wears four pieces of the wall as armour: on both shoulders, on its chest (with the gate still in it) and on its back. Under each one is a wound.
+ROCK, ROCK2, ROCK3, EMBER, HOT, SLAB, SLAB2, SLAB3, WOUND, CLAW, CLAW2, IRON, RAG = 0x2E313C, 0x1F2129, 0x424756, 0xFF6A1E, 0xFFD36A, 0xB9B4A6, 0x9C978A, 0x7E786B, 0xFF3B30, 0xEDE6D2, 0xC9BFA4, 0x4A4E5C, 0x8E1F24
 model('ripper', 'Wall Ripper'); PARENTS['ripper'] = 'ulvr42315r6l7b8b'
 pivot('h', 0, 2.42, .08); pivot('t', 0, 1.0, -.3)
-box('b', 0, 1.88, 0, .6, .36, .34, SLATE, (5, 0, 0)); box('b', 0, 1.42, 0, .44, .24, .28, SLATE2, (-3, 0, 0)); box('b', 0, 1.1, 0, .46, .16, .3, SLATE3); hit('b', (0, 1.1, 0), (0, 2.1, 0), .42)
-for k in range(7): box('b', (k - 3) * .13, 1.5 + (k % 3) * .08, .3, .012, .16 + .05 * (k % 2), .012, CRACK, (0, 0, (k - 3) * 9))        # glowing cracks
-for k in range(5): cone('b', 0, 2.24 - k * .26, -.36, .07, .16, .07, SLATE3, (-70, 0, 0))                                                 # spikes down its back
-box('h', 0, 2.6, .1, .22, .2, .22, SLATE3); box('h', 0, 2.47, .26, .18, .09, .1, SLATE2, (12, 0, 0)); hit('h', (0, 2.45, .1), (0, 2.75, .1), .24)
-for s in (1, -1): ball('h', s * .09, 2.64, .31, .04, .025, .02, CRACK); cone('h', s * .2, 2.86, .02, .06, .2, .06, CLAW, (0, 0, -s * 24)); cone('h', s * .07, 2.44, .34, .02, .05, .02, CLAW, (180, 0, 0))
-spot(4, 'h', (0, 2.6, .1), 6)
+# hips, a thin waist, and a chest like a barrel
+ball('b', 0, 1.06, 0, .36, .2, .27, ROCK2); ball('b', 0, 1.3, .02, .25, .2, .2, ROCK); ball('b', 0, 1.84, -.02, .58, .44, .37, ROCK); ball('b', 0, 2.14, -.2, .5, .32, .32, ROCK3); ball('b', 0, 2.3, -.02, .27, .18, .24, ROCK2)
+hit('b', (0, 1.1, 0), (0, 2.1, 0), .42)
+for s in (1, -1):
+    ball('b', s * .25, 2.0, .2, .27, .2, .17, ROCK3); ball('b', s * .2, 1.14, .12, .15, .1, .12, ROCK3)                               # chest and hip bones
+    for k in range(4):                                                                                                                 # ribs, and the fire shows between them
+        y = 1.36 + k * .085; limb('b', (s * .03, y, .245 - k * .004), (s * (.2 + k * .035), y + .05, .2), .026, CLAW2); limb('b', (s * (.2 + k * .035), y + .05, .2), (s * (.3 + k * .04), y + .09, .06), .026, CLAW2)
+    for k in range(3): box('b', s * (.18 + k * .1), 1.1 - k * .03, .22 - k * .05, .06, .15, .015, SLAB3, (-8, s * k * 25, s * 6))      # plates of stone hang from its hips
+    for k in range(3): box('b', s * (.12 + k * .13), 2.14 - k * .1, .335 - k * .03, .01, .1, .01, EMBER, (0, 0, s * (30 + k * 12)))    # cracks that glow
+ball('b', 0, 1.5, .13, .2, .21, .13, EMBER); ball('b', 0, 1.5, .19, .12, .15, .08, HOT); box('b', 0, 1.5, .25, .022, .2, .02, CLAW2)       # the fire, and its breastbone
+box('b', 0, 1.0, .25, .1, .2, .015, RAG, (-6, 0, 0)); box('b', 0, .82, .26, .08, .05, .012, RAG, (-10, 0, 8))                           # a torn flag as a loincloth
+for k in range(7):                                                                                                                     # a row of spikes down its back
+    y = 2.36 - k * .2; z = -.5 + abs(k - 2) * .05; cone('b', 0, y, z - .08, .07 - k * .004, .3 - k * .025, .07 - k * .004, CLAW if k % 2 == 0 else CLAW2, (-62 - k * 5, 0, 0))
+    if k < 5: [cone('b', s * .2, y - .05, z + .04, .04, .15, .04, ROCK3, (-55, 0, -s * 30)) for s in (1, -1)]
+# the head: a skull with a crown of horns
+ball('h', 0, 2.63, .1, .2, .2, .23, ROCK); box('h', 0, 2.69, .27, .2, .035, .07, ROCK2, (18, 0, 0)); ball('h', 0, 2.55, .27, .13, .09, .13, ROCK3); box('h', 0, 2.43, .25, .13, .04, .14, ROCK2, (16, 0, 0)); ball('h', 0, 2.5, .1, .16, .12, .16, ROCK2)
+hit('h', (0, 2.45, .12), (0, 2.86, .12), .3)
+ball('h', 0, 2.5, .28, .07, .04, .07, EMBER)                                                                                             # fire in its throat
+for k in range(5): cone('h', (k - 2) * .05, 2.5, .385 - abs(k - 2) * .025, .016, .045, .016, CLAW, (180, 0, 0)); cone('h', (k - 2) * .052, 2.46, .375 - abs(k - 2) * .025, .016, .04, .016, CLAW, (8, 0, 0))
+for s in (1, -1):
+    ball('h', s * .085, 2.635, .295, .045, .028, .03, HOT); ball('h', s * .085, 2.635, .285, .06, .04, .03, EMBER); box('h', s * .09, 2.675, .31, .07, .014, .03, ROCK2, (0, 0, -s * 16))
+    limb('h', (s * .15, 2.74, .06), (s * .33, 2.9, -.02), .06, CLAW2); limb('h', (s * .33, 2.9, -.02), (s * .38, 3.12, .1), .045, CLAW, 'c', 1.2)       # the big horns, bent forward
+    limb('h', (s * .07, 2.8, .0), (s * .12, 3.0, -.12), .035, CLAW, 'c', 1.2); limb('h', (s * .2, 2.56, .08), (s * .34, 2.5, .2), .03, CLAW2, 'c', 1.2)     # small horns and tusks
+    for k in range(3): cone('h', s * (.06 + k * .07), 2.6 - k * .06, -.14, .04, .16, .04, ROCK3, (-75 - k * 12, 0, -s * 18))                             # a mane of stone
+    box('h', s * .13, 2.57, .3, .008, .05, .008, EMBER, (0, 0, s * 20))
+cone('h', 0, 2.84, .04, .04, .13, .04, CLAW2, (-12, 0, 0))
+spot(4, 'h', (0, 2.66, .1), 6)
+def bigger_head(k):                                               # the head is too small for such a body: make it bigger, from the neck
+    first = max(i for i, l in enumerate(OUT) if l.startswith('pet ripper|'))
+    for i in range(first, len(OUT)):
+        w = OUT[i].split()
+        if w[0] in 'sbc' and w[1] == 'h':
+            v = [float(x) for x in w[2:8]]; c = (0, 2.42, .08)
+            OUT[i] = ' '.join(w[:2] + ['%g' % round(c[j] + (v[j] - c[j]) * k, 3) for j in range(3)] + ['%g' % round(x * k, 3) for x in v[3:]] + w[8:])
+bigger_head(1.32)
 def ripper_side(s):
     up, fore, thigh, shin = ('r', 'v', '1', '3') if s > 0 else ('l', 'u', '2', '4'); sh, el, wr = (s * .78, 2.12, 0), (s * .98, 1.4, .08), (s * 1.0, .64, .3)
     pivot(up, *sh); pivot(fore, *el)
-    limb(up, sh, el, .17, SLATE); limb(fore, el, wr, .15, SLATE2); hit(up, sh, el, .17); hit(fore, el, wr, .15); ball(fore, wr[0], wr[1] - .06, wr[2] + .04, .19, .17, .2, SLATE3)
-    for k in range(3): cone(fore, s * (.86 + k * .14), .34, .44, .04, .22, .04, CLAW, (150, 0, 0))                                        # the claws it rips with
+    ball(up, sh[0], sh[1], sh[2], .25, .24, .25, ROCK3); limb(up, sh, el, .17, ROCK); ball(up, s * .9, 1.72, .08, .17, .24, .19, ROCK3); hit(up, sh, el, .17)
+    cone(up, s * 1.02, 1.36, -.1, .06, .2, .06, CLAW2, (-120, 0, 0))                                                                    # a spike on the elbow
+    limb(fore, el, wr, .14, ROCK2); ball(fore, s * .99, 1.08, .17, .17, .26, .18, ROCK); hit(fore, el, wr, .15)
+    for k in range(3): disc(fore, lerp(el, wr, .5 + k * .18), el, wr, .17 - k * .012, .03, SLAB3 if k != 1 else IRON)                  # bands of stone round its arm
+    for k in range(2): box(fore, s * 1.12, 1.2 - k * .2, .2 + k * .06, .008, .09, .008, EMBER, (20, 0, 0))
+    ball(fore, wr[0], wr[1] - .07, wr[2] + .04, .19, .16, .2, ROCK3)
+    for k in range(4):                                                                                                                 # claws as long as houses
+        x = s * (.84 + k * .105); limb(fore, (x, .5, .42), (x, .3, .56), .04, CLAW2); limb(fore, (x, .3, .56), (x * .98, .0 + abs(k - 1.5) * .05, .5), .036, CLAW, 'c', 1.25)
+    limb(fore, (s * .82, .56, .3), (s * .7, .36, .46), .036, CLAW, 'c', 1.2)
     ball(up, s * .9, 1.96, 0, .13, .2, .2, WOUND); ball(up, s * .92, 1.96, 0, .1, .15, .15, 0xFFB0A0)                                    # the wound under the slab
     g = '5' if s > 0 else '6'; at = (s * .96, 1.98, 0); pivot(g, *at)
-    box(g, s * .98, 2.0, 0, .16, .34, .32, SLAB, (0, 0, s * 8)); box(g, s * 1.02, 2.2, .1, .12, .12, .16, SLAB2, (10, 0, s * 20)); box(g, s * .98, 1.72, -.08, .13, .1, .2, SLAB2, (0, 12, 0))
-    for k in range(3): box(g, s * 1.14, 1.82 + k * .16, 0, .012, .012, .3, SLAB2)                                                          # the joints of the stones
+    box(g, s * 1.0, 2.06, 0, .15, .27, .31, SLAB, (0, 0, s * 20)); box(g, s * 1.1, 1.74, .06, .1, .13, .22, SLAB2, (0, 14, s * 4)); box(g, s * .9, 2.3, -.2, .15, .08, .12, SLAB3, (20, 0, s * 30)); box(g, s * .86, 2.3, .16, .14, .07, .13, SLAB2, (-14, 0, s * 34))
+    for k in range(3): box(g, s * 1.1, 2.36, -.22 + k * .22, .07, .06, .07, SLAB2 if k != 1 else SLAB, (0, 0, s * 20))                   # the battlements are still on it
+    for k in range(3): box(g, s * (1.19 - k * .055), 1.92 + k * .15, 0, .012, .012, .3, SLAB3, (0, 0, s * 20))                                                    # the joints of the stones
+    cone(g, s * 1.2, 2.5, .0, .05, .16, .05, IRON, (0, 0, -s * 24)); box(g, s * 1.2, 1.8, .3, .012, .2, .08, RAG, (0, 0, s * 4))      # a spike of iron and a flag
     spot(0 if s > 0 else 1, up, at, 9)
     hp, kn, an = (s * .32, 1.0, 0), (s * .36, .52, .06), (s * .36, .08, 0); pivot(thigh, *hp); pivot(shin, *kn)
-    limb(thigh, hp, kn, .19, SLATE); limb(shin, kn, an, .16, SLATE2); box(shin, s * .37, .06, .1, .2, .07, .3, SLATE3); hit(thigh, hp, kn, .19); hit(shin, kn, an, .16)
+    limb(thigh, hp, kn, .18, ROCK); ball(thigh, s * .35, .8, .08, .17, .22, .17, ROCK3); hit(thigh, hp, kn, .19)
+    cone(shin, s * .36, .56, .2, .07, .14, .07, CLAW2, (60, 0, 0))                                                                      # a spike on the knee
+    limb(shin, kn, an, .13, ROCK2); ball(shin, s * .36, .36, -.06, .14, .18, .14, ROCK); hit(shin, kn, an, .16)
+    for k in range(2): disc(shin, (s * .36, .2 - k * .08, .02), kn, an, .15, .03, SLAB3 if k else IRON)
+    ball(shin, s * .37, .07, .1, .19, .08, .26, ROCK3)
+    for k in range(3): cone(shin, s * (.25 + k * .12), .05, .4, .04, .13, .04, CLAW, (100, 0, 0))                                       # toes
+    box(thigh, s * .47, .78, .12, .008, .12, .008, EMBER, (0, 0, s * 10))
 both(ripper_side)
 for g, z in (('7', 1), ('8', -1)):                                                # chest and back
     at = (0, 1.86, z * .4); pivot(g, *at)
-    ball('b', 0, 1.86, z * .33, .26, .24, .06, WOUND); ball('b', 0, 1.86, z * .35, .18, .17, .05, 0xFFB0A0)
-    box(g, 0, 1.88, z * .42, .5, .36, .07, SLAB, (z * 4, 0, 0)); box(g, -.3, 2.12, z * .45, .16, .12, .06, SLAB2, (0, 0, 14)); box(g, .28, 1.62, z * .45, .2, .1, .06, SLAB2, (0, 0, -10))
-    for k in range(4): box(g, 0, 1.6 + k * .18, z * .495, .5, .012, .012, SLAB2)
+    ball('b', 0, 1.88, z * .33, .26, .22, .06, WOUND); ball('b', 0, 1.88, z * .35, .18, .15, .05, 0xFFB0A0)
+    box(g, 0, 1.92, z * .43, .2, .3, .07, SLAB, (z * 4, 0, 0)); box(g, -.3, 1.98, z * .4, .14, .22, .06, SLAB2, (z * 4, -z * 16, 7)); box(g, .3, 1.94, z * .4, .13, .25, .06, SLAB2, (z * 4, z * 16, -9)); box(g, -.2, 1.66, z * .42, .1, .07, .05, SLAB3, (0, 0, -20)); box(g, .36, 1.66, z * .38, .07, .06, .05, SLAB3, (0, 0, 30))
+    for k in range(4): box(g, 0, 1.7 + k * .15, z * .503, .2, .01, .01, SLAB3)
+    for k in range(3): box(g, (k - 1) * .14, 2.26, z * .44, .05, .05, .06, SLAB2 if k % 2 else SLAB)                                    # battlements
+    if z > 0: box(g, 0, 1.84, .505, .1, .18, .012, ROCK2); ball(g, 0, 2.02, .505, .1, .08, .012, ROCK2); [box(g, (k - 1) * .06, 1.86, .517, .007, .18, .007, IRON) for k in range(3)]       # the gate is still in it
+    else: [cone(g, (k - 1) * .3, 2.0 - abs(k - 1) * .12, -.52, .05, .2, .05, IRON, (-80, 0, 0)) for k in range(3)]
     spot(2 if z > 0 else 3, 'b', at, 10)
 model('wallslab', 'a slab of the wall')                         # about 1 wide: what flies off when a slab is torn away
 box('b', 0, 0, 0, .5, .12, .4, SLAB, (0, 10, 0)); box('b', .3, .02, .2, .2, .1, .18, SLAB2, (0, 35, 8)); box('b', -.32, -.02, -.22, .16, .09, .2, SLAB2, (6, -20, 0))
