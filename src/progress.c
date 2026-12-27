@@ -480,7 +480,7 @@ const char *pr_change(const char *what, int amount, const char *text)
         check_awards(1);
         snprintf(s, sizeof s, "%s XP %s", num(abs(now - was)), now >= was ? "added" : "removed");
     } else if (!strcmp(what, "stats")) {
-        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_" };
+        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_" };
         backup("progress-before-change.txt");
         for (int i = 0; i < SLOTS; i++) {
             int kept = 0;

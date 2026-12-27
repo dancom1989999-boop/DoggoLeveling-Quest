@@ -2,6 +2,7 @@
 // Everyone with DoggoLeveling sees it, and every player's own game says whether that player was hit.
 // Each has four weak spots that have to be cut first, and then one more that ends the fight.
 #include "beasts.h"
+#include "ruins.h"
 #include "frost.h"
 #include "game.h"
 #include "games.h"
@@ -17,13 +18,15 @@
 
 #include "beasthits.inc"
 
-enum { A_ARRIVE, A_HURT, A_ROAR, A_1, A_2, A_3, A_4, A_5, ACTS };
+enum { A_ARRIVE, A_HURT, A_ROAR, A_1, A_2, A_3, A_4, A_5, A_6, ACTS };
 #define CORE 4
 #define SEGS 12
 // Monkey King: slam, bananas, leap, spin, swinging through his trees.  Storm Roc: dive, feathers, lightning, gust.
 // Sand Wyrm: erupt, spit, circle, sinkhole.  Widow Queen: webs, pounce, stabs, poison.
+// The last one uses what stands on the map: he tears out a house or a tree and throws it, it perches on the highest roof,
+// it comes up through a house, she jumps on a roof and shoots from there.
 static const float length[BEASTS][ACTS] = {
-    { 6.2f, 2, 2.6f, 2.6f, 3.2f, 2.4f, 1.9f, 6.6f }, { 4, 6, 2, 3.4f, 2.6f, 3.6f, 2.6f, 0 }, { 3.8f, 5, 2, 3.8f, 3, 4.2f, 3, 0 }, { 4.5f, 2.2f, 2, 2.4f, 2.4f, 2.6f, 3, 0 } };
+    { 6.2f, 2, 2.6f, 2.6f, 3.2f, 2.4f, 1.9f, 6.6f, 3.6f }, { 4, 6, 2, 3.4f, 2.6f, 3.6f, 2.6f, 0, 6 }, { 3.8f, 5, 2, 3.8f, 3, 4.2f, 3, 0, 4.2f }, { 4.5f, 2.2f, 2, 2.4f, 2.4f, 2.6f, 3, 0, 5.4f } };
 static const Weak spots_wyrm[5] = { { 'b', { 0, 0, 0 }, 3.6f }, { 'b', { 0, 0, 0 }, 3.6f }, { 'b', { 0, 0, 0 }, 3.6f }, { 'b', { 0, 0, 0 }, 3.6f }, { 'b', { 0, 0, -2.5f }, 3 } };
 static const int guard_seg[4] = { 2, 5, 7, 9 };              // which parts of the wyrm's body carry a glowing ring
 typedef struct {
@@ -56,7 +59,9 @@ static int trail_n, grove_made;
 static V3 sw[3];                                             // the three trees he swings through
 static float yaw, facing, strength = 1, orbit, stride, gy, moved;
 static double born, act_at, heard, next_send, next_full, next_attack, next_target, dying, quiet, safe_until, slow_until, next_cut[2], next_thrown, next_dust, next_ground, next_step;
-static uint32_t root, part[24], bar, fill, seg[SEGS], thread_, rs;
+static uint32_t root, part[24], bar, fill, seg[SEGS], thread_, load_, rs;
+static Ruin prey;                                            // host: the house or tree it is going to use
+static double next_wreck, want_until;
 static void *f_scene, *m_reset;
 
 // ---- small helpers ----
@@ -105,7 +110,7 @@ void beast_bit(int model, V3 where, V3 way, float time, float size, float grow, 
         void *go = simple_thing(model);
         if (!go) return;
         bits[i] = (Bit){ il2_hold(go), where, way, now_s(), now_s() + time, size, grow, falls };
-        game_place(go_transform(go), where, qturn(rnd(0, 360), rnd(0, 360), 0));
+        if (model == M_HEALRING || model == M_SPELLMARK) game_place(go_transform(go), where, qturn(0, 0, 0)); else game_place(go_transform(go), where, qturn(rnd(0, 360), rnd(0, 360), 0));
         game_scale(go_transform(go), (V3){ size, size, size });
         return;
     }
@@ -130,10 +135,10 @@ static void bits_tick(float dt)
 
 // ---- being hit ----
 
-static void hurt_me(int fx)
+static void hurt_me(int fx, V3 from)
 {
     void *pm = game_player(), *scene = il2_ref(pm, f_scene);
-    if (fx == 2) { dungeon_hit_me(); return; }
+    if (fx >= 2) { dungeon_hit_me(fx - 1, from); return; }   // 2: one health, 3: two
     if (inside() || dead_or_grabbed()) return;
     if (fx == 1) { if (now_s() > slow_until) tell("You are stuck in a web! You can hardly move"); slow_until = now_s() + 6; return; }
     if (now_s() < safe_until || !on || !il2_alive(scene)) return;
@@ -144,18 +149,21 @@ static void hurt_me(int fx)
 
 // ---- dangers: trees that shoot up, things that fly and burst, rings on the ground, and places you must leave ----
 
-typedef struct { int type, model, mark_model, fx, phase; uint32_t go, mark; V3 a, b, s; double t0, t1, t2; float r, h; } Hz;
-static Hz hz[48];
+int hazard_owner;
+typedef struct { int type, model, mark_model, fx, phase, owner; uint32_t go, mark; V3 a, b, s; double t0, t1, t2; float r, h; } Hz;
+#define HAZARDS 72
+static Hz hz[HAZARDS];
 void hazard(int type, int model, V3 a, V3 b, double t0, double t1, double t2, float r, float h, V3 scale, int mark, int fx)
 {
-    for (int i = 0; i < 48; i++) if (!hz[i].type) { hz[i] = (Hz){ type, model, mark, fx, 0, 0, 0, a, b, scale, t0, t1, t2, r, h }; return; }
+    for (int i = 0; i < HAZARDS; i++) if (!hz[i].type) { hz[i] = (Hz){ type, model, mark, fx, 0, hazard_owner, 0, 0, a, b, scale, t0, t1, t2, r, h }; return; }
 }
-void hazards_clear(void) { for (int i = 0; i < 48; i++) { drop(&hz[i].go); drop(&hz[i].mark); hz[i].type = H_NONE; } }
-static int trees(void) { int n = 0; for (int i = 0; i < 48; i++) n += hz[i].type == H_TREE && now_s() < hz[i].t2; return n; }
+void hazards_stop(int owner) { for (int i = 0; i < HAZARDS && owner; i++) if (hz[i].type && hz[i].owner == owner) { drop(&hz[i].go); drop(&hz[i].mark); hz[i].type = H_NONE; } }
+void hazards_clear(void) { for (int i = 0; i < HAZARDS; i++) { drop(&hz[i].go); drop(&hz[i].mark); hz[i].type = H_NONE; } }
+static int trees(void) { int n = 0; for (int i = 0; i < HAZARDS; i++) n += hz[i].type == H_TREE && now_s() < hz[i].t2; return n; }
 static int nearest_tree(V3 p)
 {
     int best = -1;
-    for (int i = 0; i < 48; i++) if (hz[i].type == H_TREE && now_s() > hz[i].t1 + 1 && now_s() < hz[i].t2 - 6 && (best < 0 || hdist(p, hz[i].a) < hdist(p, hz[best].a))) best = i;
+    for (int i = 0; i < HAZARDS; i++) if (hz[i].type == H_TREE && now_s() > hz[i].t1 + 1 && now_s() < hz[i].t2 - 6 && (best < 0 || hdist(p, hz[i].a) < hdist(p, hz[best].a))) best = i;
     return best;
 }
 static void show_mark(Hz *z, int want_it, float r)
@@ -169,7 +177,7 @@ static void ring(V3 p) { hazard(H_RING, 0, p, p, now_s(), now_s(), now_s() + 1.3
 static void hazards_tick(V3 head, int have)
 {
     double now = now_s();
-    for (int i = 0; i < 48; i++) {
+    for (int i = 0; i < HAZARDS; i++) {
         Hz *z = &hz[i];
         if (!z->type) continue;
         void *go = il2_held(z->go), *tr = go_transform(go);
@@ -197,7 +205,7 @@ static void hazards_tick(V3 head, int have)
             k = 1 - (1 - k) * (1 - k) * (1 - k);              // fast at first, then it settles, with a little shake
             float s = z->h * (.04f + .96f * k + (k < 1 ? .03f * sinf(k * 30) * (1 - k) : 0)) * (1 - gone);
             if (tr) game_scale(tr, (V3){ wide, s, wide });
-            if (have && now < z->t1 + .5 && d < z->r && head.y < z->a.y + z->h * .9f && head.y > z->a.y - 2) hurt_me(z->fx);
+            if (have && now < z->t1 + .5 && d < z->r && head.y < z->a.y + z->h * .9f && head.y > z->a.y - 2) hurt_me(z->fx, z->a);
             if (now > z->t2 + 1.5) { drop(&z->go); z->type = H_NONE; }
         } else if (z->type == H_SHOT) {
             show_mark(z, now < z->t1, z->r);
@@ -207,7 +215,7 @@ static void hazards_tick(V3 head, int have)
             V3 p = vup(vlerp(z->a, z->b, k), z->h * 4 * k * (1 - k)), way = vup(vsub(z->b, z->a), z->h * 4 * (1 - 2 * k));
             if (tr) game_place(tr, p, z->model == M_FEATHER ? qlook(way) : qmul(qlook(way), qturn((float)now * 400, 0, 0)));
             if (now < z->t1) continue;
-            if (have && vdist(head, z->b) < z->r) hurt_me(z->fx);
+            if (have && vdist(head, z->b) < z->r) hurt_me(z->fx, z->a);
             sfx(z->fx == 1 ? "splat" : z->model == M_BANANA ? "blast" : "slam", z->b, 1, 14, z->model == M_BANANA ? 1.5f : 1.1f);
             burst(z->model == M_BANANA ? M_BSPARK : z->model == M_BROCK || z->model == M_BBONE ? M_BDUST : M_BFLUFF, vup(z->b, 1), z->model == M_BBONE ? 2 : 6, 8, z->r * .25f);
             if (z->model != M_BBONE) dust(z->b, z->r);
@@ -215,7 +223,7 @@ static void hazards_tick(V3 head, int have)
             z->type = H_NONE;
         } else if (z->type == H_RING) {
             float at = z->r * (float)(now - z->t0);
-            if (have && fabsf(d - at) < 1.7f && head.y < z->a.y + z->h && head.y > z->a.y - 3) hurt_me(z->fx);
+            if (have && fabsf(d - at) < 1.7f && head.y < z->a.y + z->h && head.y > z->a.y - 3) hurt_me(z->fx, z->a);
             if (now > z->t2) z->type = H_NONE;
         } else {                                             // a place: marked first, then it strikes for a while
             show_mark(z, now >= z->t0 && now < (z->model == M_BPOOL ? z->t2 : z->t1), z->r);
@@ -226,12 +234,12 @@ static void hazards_tick(V3 head, int have)
                 if (z->model == M_BOLT) { sfx("blast", z->a, 1, 30, 1.8f); burst(M_BSPARK, vup(z->a, 1), 5, 10, 1); }
                 else if (z->model == M_BSTAB) sfx("spikes", z->a, .9f, 12, 1.2f);
                 else if (z->model == M_BPOOL) sfx("sizzle", z->a, .8f, 10, 1);
-                else if (z->fx == 2 && z->r < 3) sfx("throw", z->a, .6f, 4, 1.6f);
+                else if (z->fx >= 2 && z->r < 3) sfx("throw", z->a, .6f, 4, 1.6f);
                 else { sfx("slam", z->a, 1, 20, .8f); for (int k = 0; k < 5; k++) dust(vadd(z->a, vmul(rball(), z->r * .7f)), z->r * .6f); }
             }
             float k = clamp01((float)(now - z->t1) / .15f) * clamp01((float)(z->t2 - now) / .2f);
             if (tr) game_scale(tr, (V3){ z->s.x, z->s.y * (z->model == M_BOLT ? 1 : k), z->s.z });
-            if (have && d < z->r && head.y < z->a.y + z->h && head.y > z->a.y - 3) hurt_me(z->fx);
+            if (have && d < z->r && head.y < z->a.y + z->h && head.y > z->a.y - 3) hurt_me(z->fx, z->a);
             if (now > z->t2) { drop(&z->go); drop(&z->mark); z->type = H_NONE; }
         }
     }
@@ -242,8 +250,9 @@ static void hazards_tick(V3 head, int have)
 /// His trees go back into the ground.
 static void fell_trees(void)
 {
-    for (int i = 0; i < 48; i++) if (hz[i].type == H_TREE && hz[i].t2 > now_s()) hz[i].t2 = now_s();
+    for (int i = 0; i < HAZARDS; i++) if (hz[i].type == H_TREE && hz[i].t2 > now_s()) hz[i].t2 = now_s();
     grove_made = 0;
+    drop(&load_);
 }
 
 static void remove_it(void)
@@ -420,16 +429,16 @@ static void damage(int spot, int amount, int by)
 /// Three of his trees to swing through: the one closest to him, one on the way, and the one closest to you. 0 = not enough trees.
 static int swing_plan(V3 to)
 {
-    int pick[3] = { -1, -1, -1 };
-    V3 mid = vlerp(pos, to, .5f), goal[3] = { pos, mid, to };
+    V3 feet[40], mid = vlerp(pos, to, .5f), goal[3] = { pos, mid, to };
+    float high[40];
+    int n = 0, pick[3] = { -1, -1, -1 };
+    for (int i = 0; i < HAZARDS && n < 12; i++) if (hz[i].type == H_TREE && now_s() > hz[i].t1 + 2 && now_s() < hz[i].t2) { feet[n] = hz[i].a; high[n++] = hz[i].h; }
+    n += ruins_trees(mid, 60, 26, feet + n, high + n, 28);   // and the big trees of the map itself
     for (int k = 0; k < 3; k++)
-        for (int i = 0; i < 48; i++) {
-            if (hz[i].type != H_TREE || now_s() < hz[i].t1 + 2 || now_s() > hz[i].t2 || i == pick[0] || i == pick[1]) continue;
-            if (pick[k] < 0 || hdist(hz[i].a, goal[k]) < hdist(hz[pick[k]].a, goal[k])) pick[k] = i;
-        }
+        for (int i = 0; i < n; i++) if (i != pick[0] && i != pick[1] && (pick[k] < 0 || hdist(feet[i], goal[k]) < hdist(feet[pick[k]], goal[k]))) pick[k] = i;
     if (pick[1] < 0) return 0;
     if (pick[2] < 0) pick[2] = pick[0];
-    for (int k = 0; k < 3; k++) sw[k] = vup(hz[pick[k]].a, hz[pick[k]].h * .8f - 21);      // he hangs under a branch by one arm
+    for (int k = 0; k < 3; k++) sw[k] = vup(feet[pick[k]], fminf(high[pick[k]] * .8f, 40) - 21);     // he hangs under a branch by one arm
     return 1;
 }
 
@@ -483,15 +492,21 @@ static void lead(float dt)
             V3 way = t > 3.6f && t < 4.8f ? vsub(aim, pos) : vsub(pos, was);
             way.y = 0;
             if (vlen(way) > .02f) yaw = yaw_of(way);
-        } else if (a < 0) {
+        } else if (a == A_6) yaw = yaw_of(vsub(t < 1 ? prey.at : aim, pos));
+        else if (a < 0) {
             pos.y = gy;
             if (has && d > 3) yaw = yaw_of(vsub(T, pos));
-            if (want == A_2) {                               // he needs bananas: to the nearest tree first
+            if (want == A_6) {                               // to the house or tree that he is going to throw
+                if (now > want_until) want = -1;
+                else if (hdist(prey.at, pos) > 10 + fminf(fmaxf(prey.half.x, prey.half.z), 6)) walk_to(prey.at, 14 * speed, dt);
+                else { want = -1; pick = A_6; }
+            } else if (want == A_2) {                        // he needs bananas: to the nearest tree first
                 int tree = nearest_tree(pos);
                 if (tree < 0) want = -1;
                 else if (hdist(hz[tree].a, pos) > 11) walk_to(hz[tree].a, 12 * speed, dt);
                 else { want = -1; pick = A_2; }
             } else if (now < next_attack || !has) { if (has && d > 22) walk_to(T, 9 * speed, dt); }
+            else if (last_act != A_6 && rnd(0, 1) < .3f && ruins_near(pos, 45, R_TREE | R_HOUSE | R_OTHER, 4, &prey)) { want = A_6; want_until = now + 5; }
             else if (d < 15 && last_act != A_4 && r < .5f) pick = A_4;
             else if (last_act != A_5 && rnd(0, 1) < .4f && swing_plan(T)) pick = A_5;
             else if (trees() > 0 && last_act != A_2 && r < .6f) want = A_2;
@@ -504,10 +519,14 @@ static void lead(float dt)
         else if (a == A_HURT) pos = vlerp(from, (V3){ from.x, gy + 2, from.z }, smooth(t));
         else if (a == A_1) { pos = t < .6f ? pos : t < 1.8f ? vlerp(from, aim, smooth((t - .6f) / 1.2f)) : vlerp(aim, O, smooth((t - 1.8f) / 1.6f)); if (t > .6f && t < 1.8f) yaw = yaw_of(vsub(aim, from)); }
         else if (a == A_4) { V3 back = { from.x - aim.x, 0, from.z - aim.z }; back = vlen(back) > 1 ? vunit(back) : (V3){ 0, 0, 1 }; pos = vlerp(from, vup(vadd(aim, vmul(back, 25)), 9), smooth(t / .8f)); yaw = yaw_of(vmul(back, -1)); }
-        else { pos = vlerp(pos, O, 1 - expf(-1.5f * dt)); yaw = yaw_of((V3){ -sinf(orbit), 0, cosf(orbit) }); if (a < 0 && now > next_attack && has) pick = r < .35f ? A_1 : r < .6f ? A_2 : r < .85f ? A_3 : A_4; }
+        else if (a == A_6) {                                 // on the highest roof around, then off again
+            V3 top = { prey.at.x, prey.at.y + prey.half.y + 5, prey.at.z };
+            pos = t < 1.5f ? vlerp(from, top, smooth(t / 1.5f)) : t < 4.8f ? top : vlerp(top, O, smooth((t - 4.8f) / 1.2f));
+            yaw = yaw_of(t < 1.5f ? vsub(top, from) : vsub(aim, pos));
+        } else { pos = vlerp(pos, O, 1 - expf(-1.5f * dt)); yaw = yaw_of((V3){ -sinf(orbit), 0, cosf(orbit) }); if (a < 0 && now > next_attack && has) pick = last_act != A_6 && rnd(0, 1) < .28f && ruins_tallest(home, 75, &prey) ? A_6 : r < .35f ? A_1 : r < .6f ? A_2 : r < .85f ? A_3 : A_4; }
         break;
     case B_WYRM:
-        if (a == A_ARRIVE || a == A_1) {
+        if (a == A_ARRIVE || a == A_1 || a == A_6) {
             if (t < 1.2f) { V3 p = vlerp(from, aim, smooth(t)); pos = (V3){ p.x, gy - 10, p.z }; }
             else if (t < 2) pos = vup(aim, -10 + 42 * smooth((t - 1.2f) / .8f));
             else { float q = clamp01((t - 2) / 1.4f); pos = vup(vadd(aim, vmul(flat, 34 * q)), 32 - 42 * q * q); }
@@ -522,22 +541,36 @@ static void lead(float dt)
         else if (a < 0) {
             pos.y = lerpf(pos.y, gy - 10, 3 * dt);
             if (has && d > 12) walk_to(T, 12 * speed, dt);
-            if (now > next_attack && has && d < 34) pick = r < .4f ? A_1 : r < .6f ? A_2 : r < .85f ? A_3 : A_4;
+            if (now > next_attack && has && last_act != A_6 && rnd(0, 1) < (d < 34 ? .3f : .02f) && ruins_near(T, 26, R_TREE | R_HOUSE | R_OTHER, 3, &prey)) pick = A_6;
+            else if (now > next_attack && has && d < 34) pick = r < .4f ? A_1 : r < .6f ? A_2 : r < .85f ? A_3 : A_4;
         }
         break;
     default:
         if (a == A_ARRIVE) pos = vup(home, 70 * (1 - smooth(t / 3.5f)));
         else if (a == A_2) { float q = clamp01((t - .4f) / 1); pos = vup(vlerp(from, aim, q), 36 * q * (1 - q)); }
-        else if (a < 0) {
+        else if (a == A_6) {                                 // up on a roof, and from there down on you
+            V3 top = { prey.at.x, prey.at.y + prey.half.y, prey.at.z };
+            if (t < 1.4f) { float q = clamp01((t - .4f) / 1); pos = vup(vlerp(from, top, q), 40 * q * (1 - q)); }
+            else if (t < 4) pos = top;
+            else { float q = clamp01(t - 4); pos = vup(vlerp(top, aim, q), 24 * q * (1 - q)); }
+            yaw = yaw_of(vsub(t < 1.4f ? top : aim, pos));
+        } else if (a < 0) {
             pos.y = gy;
             if (has && d > 3) yaw = yaw_of(vsub(T, pos));
             if (now < next_attack || !has) { if (has && d > 20) walk_to(T, 11 * speed, dt); }
+            else if (last_act != A_6 && rnd(0, 1) < .28f && ruins_near(T, 45, R_HOUSE | R_OTHER | R_BIG, 4, &prey) && prey.half.x < 25 && prey.half.z < 25) pick = A_6;
             else if (last_act == A_1 && r < .7f) pick = A_2;
             else if (d < 16 && last_act != A_3 && r < .6f) pick = A_3;
             else pick = r < .4f ? A_1 : r < .65f && d > 14 ? A_2 : r < .85f ? A_4 : A_3;
         }
     }
-    if (pick >= 0) { V3 to = T; if (!(kind == B_ROC && pick == A_1)) to.y = floor_at(T, T.y - 1.5f); begin(pick, to); }
+    if (pick >= 0) {
+        V3 to = T;
+        if (kind == B_WYRM && pick == A_6) { to = prey.at; to.y = gy; }
+        else if (!(kind == B_ROC && pick == A_1)) to.y = floor_at(T, T.y - 1.5f);
+        begin(pick, to);
+    }
+    if ((kind == B_MONKEY || kind == B_WIDOW) && now > next_wreck && pos.y < gy + 3) { next_wreck = now + .25; ruins_smash(vup(pos, 3), kind == B_MONKEY ? 4.5f : 5, 2); }       // it walks right through them
     if (now > next_send) send_state(0);
 }
 
@@ -567,10 +600,11 @@ static void acting(V3 head, int have, float dt)
         if (act == A_ARRIVE) {
             if (cue(0, 0)) sfx("roar", body, 1, 250, K->pitch);
             if (cue(2, 3)) grove(act_at + 5.2, 1);           // the circles show where his trees will come up
-            if (cue(1, 5.2f)) { ring(home); sfx("slam", home, 1, 80, .6f); sfx("blast", home, 1, 80, .5f); for (int i = 0; i < 10; i++) dust(vadd(home, vmul(ahead(i * 36), 9)), 9); burst(M_BROCK, home, 10, 16, .8f); }
+            if (cue(3, 5.5f) && am_host) for (int i = 0; i < HAZARDS; i++) if (hz[i].type == H_TREE) ruins_smash(vup(hz[i].a, 2), 3, 1);    // they come up through the houses
+            if (cue(1, 5.2f)) { if (am_host) ruins_smash(vup(home, 2), 14, 6); ring(home); sfx("slam", home, 1, 80, .6f); sfx("blast", home, 1, 80, .5f); for (int i = 0; i < 10; i++) dust(vadd(home, vmul(ahead(i * 36), 9)), 9); burst(M_BROCK, home, 10, 16, .8f); }
         } else if (act == A_ROAR) { for (int i = 0; i < 3; i++) if (cue(i, .7f + i * .5f)) { ring(shown); sfx("slam", shown, 1, 50, .9f); } }
         else if (act == A_1) {                               // a slam shakes the bananas out of his trees
-            if (cue(0, .25f)) for (int i = 0; i < 48; i++) {
+            if (cue(0, .25f)) for (int i = 0; i < HAZARDS; i++) {
                 Hz *z = &hz[i];
                 if (z->type != H_TREE || now < z->t1 + 1 || now > z->t2) continue;
                 rs = (uint32_t)(seq * 7919) + (uint32_t)(int32_t)floorf(z->a.x) * 31u + (uint32_t)(int32_t)floorf(z->a.z) * 17u;
@@ -581,30 +615,46 @@ static void acting(V3 head, int have, float dt)
                     hazard(H_SHOT, M_BANANA, top, to, act_at + wait, act_at + wait + 1.1, 0, 4.5f, 1, (V3){ 2.6f, 2.6f, 2.6f }, M_BMARK, 0);
                 }
             }
-            if (cue(1, 1.1f)) { ring(shown); sfx("slam", shown, 1, 60, .7f); dust(shown, 12); burst(M_BROCK, shown, 6, 12, .6f); }
+            if (cue(1, 1.1f)) { if (am_host) ruins_smash(vup(shown, 2), 11, 4); ring(shown); sfx("slam", shown, 1, 60, .7f); dust(shown, 12); burst(M_BROCK, shown, 6, 12, .6f); }
         } else if (act == A_2) {
             n = raged ? 5 : 3;
             for (int i = 0; i < n; i++) if (cue(i, 1 + i * .45f)) shot(M_BANANA, spot_at_(0), i == 0 ? aim : around(aim, 3, 12), 1.3f, 5.5f, 9, 2.6f, M_BMARK, 0);
         } else if (act == A_3) {
             if (cue(0, 0)) hazard(H_ZONE, 0, aim, aim, now, act_at + 1.6, act_at + 1.85, 8, 8, none, M_BMARK, 0);
-            if (cue(1, 1.6f)) ring(aim);
+            if (cue(1, 1.6f)) { ring(aim); if (am_host) ruins_smash(vup(aim, 2), 10, 4); }
         } else if (act == A_4 && cue(0, .8f)) {
             sfx("throw", body, 1, 30, .6f);
             for (int i = 0; i < 8; i++) dust(vadd(shown, vmul(ahead(i * 45), 11)), 5);
-            if (have && hdist(head, shown) < 14 && head.y < shown.y + 5.5f) hurt_me(0);
+            if (have && hdist(head, shown) < 14 && head.y < shown.y + 5.5f) hurt_me(0, shown);
         } else if (act == A_5) {
             if (cue(0, 0)) { hazard(H_ZONE, 0, aim, aim, now, act_at + 5.8, act_at + 6.05, 8, 8, none, M_BMARK, 0); sfx("roar", body, 1, 120, 1.1f); }
             for (int i = 0; i < 3; i++) if (cue(1 + i, 3.8f + i * .35f)) shot(M_BANANA, spot_at_(0), i == 0 ? aim : around(aim, 3, 10), 1.2f, 5.5f, 6, 2.6f, M_BMARK, 0);
             for (int i = 0; i < 3; i++) if (cue(4 + i, 1 + i * 1.3f)) { burst(M_BLEAF, vup(shown, 20), 6, 10, 1.4f); sfx("throw", body, .8f, 40, .5f); }
-            if (cue(8, 5.8f)) { ring(aim); sfx("slam", aim, 1, 60, .7f); dust(aim, 12); }
+            if (cue(8, 5.8f)) { if (am_host) ruins_smash(vup(aim, 2), 10, 4); ring(aim); sfx("slam", aim, 1, 60, .7f); dust(aim, 12); }
         }
+        if (act == A_6) {                                    // he tears it out, holds it over his head, and throws it
+            V3 hands = vlerp(spot_at_(0), spot_at_(1), .5f);
+            if (cue(0, .8f)) { if (am_host) ruins_fell(prey.at); sfx("roar", body, 1, 80, K->pitch); }
+            if (cue(1, .95f)) { drop(&load_); void *go = simple_thing(ruins_last() == R_TREE ? M_TRUNK : M_LUMP); load_ = il2_hold(go); if (go) game_scale(go_transform(go), (V3){ 5, 5, 5 }); }
+            void *tr = go_transform(il2_held(load_));
+            if (tr) game_place(tr, vup(hands, 4), qturn(0, facing, 0));
+            if (cue(2, 2)) { drop(&load_); shot(ruins_last() == R_TREE ? M_TRUNK : M_LUMP, vup(hands, 4), aim, 1.4f, 9, 7, 5, M_BMARK, 0); }
+            if (cue(3, 3.4f)) { for (int i = 0; i < 6; i++) beast_bit(ruins_last() == R_TREE ? M_BLEAF : M_LUMP, vup(aim, 2), vup(vmul(rball(), 14), 8), 1.6f, 1.4f, .1f, 1); dust(aim, 12); if (am_host) ruins_smash(vup(aim, 2), 8, 3); }
+        } else if (load_) drop(&load_);
         if (moved > 3 && shown.y < gy + 1 && now > next_step) { next_step = now + .32; sfx("step", shown, .8f, 25, .8f); dust(shown, 4); }
         break;
     case B_ROC:
         if (act == A_ARRIVE && cue(0, 0)) sfx("roar", shown, 1, 250, K->pitch);
-        if (act == A_1) { if (cue(0, .4f)) sfx("launch", shown, 1, 80, .7f); if (have && t > 1 && t < 2.3f && vdist(head, shown) < 9) hurt_me(0); }
+        if (act == A_6) {                                    // it sits on a roof, screeches, and feathers rain down all around you
+            if (cue(0, 1.5f)) { sfx("slam", shown, 1, 60, .8f); for (int i = 0; i < 8; i++) dust(vadd(shown, vmul(ahead(i * 45), 7)), 6); }
+            if (cue(1, 1.7f)) sfx("roar", shown, 1, 150, K->pitch);
+            for (int i = 0; i < 3; i++) if (cue(2 + i, 2.1f + i * .8f)) for (int k = 0; k < (raged ? 9 : 6); k++) shot(M_FEATHER, vup(shown, 3), k == 0 ? aim : around(aim, 3, 9 + i * 6), 1.1f, 3.2f, 6, 4, M_ZMARK, 0);
+            if (cue(6, 4.8f)) { sfx("launch", shown, 1, 80, .7f); if (am_host) ruins_fell(prey.at); }
+        }
+        if (act == A_1) { if (cue(1, 1.7f) && am_host) ruins_smash(shown, 7, 3); if (cue(0, .4f)) sfx("launch", shown, 1, 80, .7f); if (have && t > 1 && t < 2.3f && vdist(head, shown) < 9) hurt_me(0, shown); }
         else if (act == A_2) { n = raged ? 10 : 7; for (int i = 0; i < n; i++) if (cue(i, .8f + i * .16f)) shot(M_FEATHER, shown, i == 0 ? aim : around(aim, 2, 10), .8f, 3.2f, 1.5f, 4, M_ZMARK, 0); }
         else if (act == A_3) {
+            if (cue(1, 1.75f) && am_host) ruins_smash(vup(aim, 2), 12, 3);
             n = raged ? 12 : 8;
             if (cue(0, .3f)) { sfx("charge", shown, 1, 120, 1); for (int i = 0; i < n; i++) zone(M_BOLT, i == 0 ? aim : around(aim, 5, 23), act_at + 1.6 + i * .22, .45f, 4.5f, 90, (V3){ 3, 1.6f, 3 }, M_ZMARK); }
         } else if (act == A_4 && t > .8f && t < 2.2f) {
@@ -617,11 +667,15 @@ static void acting(V3 head, int have, float dt)
     case B_WYRM: {
         int under = shown.y < gy - 3;
         if (under && moved > 2 && now > next_dust) { next_dust = now + .22; dust((V3){ shown.x, gy + .3f, shown.z }, 5); }
-        if (have && !under && vdist(head, shown) < 6) hurt_me(0);
-        if (act == A_ARRIVE || act == A_1) {
+        if (have && !under && vdist(head, shown) < 6) hurt_me(0, shown);
+        if (!under && act == A_3 && am_host && now > next_wreck) { next_wreck = now + .3; ruins_smash(vup(shown, 2), 5, 2); }
+        if (act == A_ARRIVE || act == A_1 || act == A_6) {
+            if (cue(2, 1.2f) && am_host) ruins_smash(vup(aim, 2), act == A_6 ? 5 : 8, 4);
+            if (act == A_6 && cue(3, 1.3f)) for (int i = 0; i < (raged ? 9 : 6); i++) shot(ruins_last() == R_TREE ? M_TRUNK : M_LUMP, vup(aim, 14), around(aim, 9, 26), 1.3f + i * .12f, 5, 7, 2.4f, M_BMARK, 0);       // pieces of it rain down
             if (cue(0, 0)) { hazard(H_ZONE, 0, aim, aim, now, act_at + 1.2, act_at + 1.7, 7.5f, 36, none, M_BMARK, 0); sfx("rumble", aim, 1, 60, 1); }
             if (cue(1, 1.2f)) { sfx("blast", aim, 1, 80, .6f); sfx("roar", aim, 1, 80, K->pitch); burst(M_BROCK, aim, 14, 18, .9f); for (int i = 0; i < 8; i++) dust(vadd(aim, vmul(ahead(i * 45), 6)), 10); }
         } else if (act == A_2) { n = raged ? 5 : 3; for (int i = 0; i < n; i++) if (cue(i, 1.1f + i * .3f)) shot(M_BROCK, vup(shown, 2), i == 0 ? aim : around(aim, 3, 12), 1.2f, 5, 8, 2.2f, M_BMARK, 0); }
+        else if (act == A_4 && cue(1, 1.9f)) { if (am_host) ruins_smash(vup(aim, 2), 9, 4); }
         else if (act == A_4 && cue(0, 0)) { hazard(H_ZONE, 0, aim, aim, now, act_at + 1.8, act_at + 2.4, 10, 3.2f, none, M_BMARK, 0); sfx("rumble", aim, 1, 60, 1.2f); }
         break; }
     default:
@@ -629,7 +683,14 @@ static void acting(V3 head, int have, float dt)
         if (act == A_1) { n = raged ? 5 : 3; for (int i = 0; i < n; i++) if (cue(i, .8f + i * .4f)) shot(M_BWEB, vadd(body, vmul(ahead(facing), 5)), i == 0 ? aim : around(aim, 3, 11), 1, 4.5f, 4, 2.5f, M_GMARK, 1); }
         else if (act == A_2) {
             if (cue(0, 0)) hazard(H_ZONE, 0, aim, aim, now, act_at + 1.4, act_at + 1.65, 7, 7, none, M_BMARK, 0);
-            if (cue(1, 1.4f)) dust(aim, 10);
+            if (cue(1, 1.4f)) { dust(aim, 10); if (am_host) ruins_smash(vup(aim, 2), 7, 3); }
+        } else if (act == A_6) {                             // from the roof: webs in a fan, then she drops on you and the house gives way
+            if (cue(0, 1.4f)) { sfx("slam", shown, 1, 40, 1.2f); dust(shown, 9); sfx("growl", body, 1, 80, K->pitch); }
+            n = raged ? 7 : 5;
+            for (int i = 0; i < n; i++) if (cue(1 + i, 1.8f + i * .3f)) shot(M_BWEB, vadd(body, vmul(ahead(facing), 5)), i == 0 ? aim : around(aim, 3, 12), 1.1f, 4.5f, 4, 2.5f, M_GMARK, 1);
+            if (cue(10, 3.4f)) hazard(H_ZONE, 0, aim, aim, now, act_at + 5, act_at + 5.25, 8, 7, none, M_BMARK, 0);
+            if (cue(11, 4) && am_host) ruins_fell(prey.at);
+            if (cue(12, 5)) { dust(aim, 12); sfx("slam", aim, 1, 50, .9f); if (am_host) ruins_smash(vup(aim, 2), 7, 3); }
         } else if (act == A_3) { n = raged ? 7 : 5; if (cue(0, .3f)) for (int i = 0; i < n; i++) zone(M_BSTAB, i == 0 ? aim : around(aim, 2, 10), act_at + 1 + i * .2, .5f, 3, 8, (V3){ 4.5f, 2.6f, 4.5f }, M_BMARK); }
         else if (act == A_4) { n = raged ? 7 : 5; if (cue(0, .6f)) { sfx("breath", body, 1, 40, 1.5f); for (int i = 0; i < n; i++) zone(M_BPOOL, around(i % 2 ? aim : shown, 4, 16), act_at + 1.5 + i * .12, 9, 5.5f, 2.5f, (V3){ 5.5f, 3, 5.5f }, M_GMARK); } }
         if (moved > 3 && now > next_step) { next_step = now + .18; sfx("step", shown, .5f, 20, 1.8f); }
@@ -678,6 +739,9 @@ static void pose(float dt)
         } else if (act == A_1) {
             float up = smooth(t / .9f) * (t < 1.1f), down = clamp01((t - 1.1f) / .12f);
             sl = sr = -165 * up + 16 * down; el = er = -28 * up; pitch = -24 * up + 14 * down * (t < 1.7f); head = -25 * up;
+        } else if (act == A_6) {                             // bends down, tears it out, holds it up, throws
+            float up = smooth((t - .8f) / .4f) * (t < 2), thrown = clamp01((t - 2) / .15f) * (t < 2.7f), bend = smooth(t / .5f) * (t < .9f);
+            sl = sr = -40 * bend - 168 * up - 55 * thrown; el = er = -30 * bend - 14 * up; pitch = 22 * bend - 12 * up + 16 * thrown; head = -10 * up;
         } else if (act == A_2) {
             float go = fmodf(fmaxf(t - .55f, 0), .45f) / .45f, th = t < .55f ? 0 : smooth(go * 2.2f) * (go < .6f);
             sr = t < .55f ? -165 * smooth(t / .55f) : -165 + 120 * th; er = t < .55f ? -70 * smooth(t / .55f) : -70 + 62 * th; pitch = -8; head = -10;
@@ -700,10 +764,11 @@ static void pose(float dt)
         int dive = act == A_1 && t > .6f && t < 1.8f, down = act == A_HURT;
         float beat = act == A_4 ? 2.4f : .9f, flap = sinf(w * beat) * (act == A_4 ? 40 : 28), tip = sinf(w * beat - 1.1f) * (act == A_4 ? 34 : 24) - 6;
         if (dive) { flap = -8; tip = -30; }
+        if (act == A_6 && t > 1.4f && t < 4.8f) { flap = -26 + (t < 2 ? 40 * sinf(w * 2) : 3 * sinf(w * .7f)); tip = 62; }      // wings folded on its perch
         if (down) { flap = -22 + 5 * sinf(w * 2); tip = 48 + 8 * sinf(w * 2.3f); }
         turn('r', 0, dive ? 38 : 0, flap); turn('l', 0, dive ? -38 : 0, -flap);
         turn('v', 0, dive ? 30 : 0, tip); turn('u', 0, dive ? -30 : 0, -tip);
-        turn('t', sinf(w * .9f) * 8 + (dive ? -10 : 0), 0, 0); turn('h', act == A_2 || act == A_3 ? 28 : dive ? 12 : sinf(w * .3f) * 6, sinf(w * .2f) * 10, 0);
+        turn('t', sinf(w * .9f) * 8 + (dive ? -10 : 0), 0, 0); turn('h', act == A_6 && t > 1.6f && t < 2.2f ? -25 : act == A_2 || act == A_3 || act == A_6 ? 28 : dive ? 12 : sinf(w * .3f) * 6, sinf(w * .2f) * 10, 0);
         turn('1', dive ? -75 : down ? 0 : 40, 0, 0); turn('2', dive ? -75 : down ? 0 : 40, 0, 0);
         pitch = act == A_1 ? (dive ? 38 : t >= 1.8f ? -28 : 0) : act == A_4 ? -32 : 0;
         roll = act < 0 || act == A_2 || act == A_3 ? -16 : 0;
@@ -714,7 +779,7 @@ static void pose(float dt)
         for (int i = 0; i < 8; i++) {
             float ph = (i % 2 == (i / 2) % 2 ? s : -s) * walking, side = i % 2 ? -1 : 1, up = fmaxf(ph, 0) * 16, y = ph * 14 * side, z = side * up, knee = -side * up * .7f;
             if (act == A_3 && i < 2) { float rise = smooth(t / .8f) * (t < 1), strike = clamp01((t - 1) / .1f) * (t < 2.2f); z = side * (48 * rise - 14 * strike); knee = side * (-55 * rise + 62 * strike); }
-            if (act == A_2 && shown.y > gy + 1.5f) { z = side * -24; knee = side * 40; }
+            if (((act == A_2) || (act == A_6 && (t < 1.4f || t > 4))) && shown.y > gy + 1.5f) { z = side * -24; knee = side * 40; }
             if (act == A_ARRIVE && t < 3.5f) { z = side * (-18 + 6 * sinf(w * 2 + i)); knee = side * 34; }
             if (act == A_HURT) { z = side * 10 * sinf(t * 12 + i); knee = side * 14 * sinf(t * 9 + i); }
             turn(upper[i], 0, y, z); turn(lower[i], 0, 0, knee);
@@ -727,7 +792,7 @@ static void pose(float dt)
         break; }
     default: {                                               // the wyrm's four jaws
         float open = 10 + 6 * sinf(w * .7f);
-        if ((act == A_ARRIVE || act == A_1) && t > 1 && t < 2.8f) open = 46;
+        if ((act == A_ARRIVE || act == A_1 || act == A_6) && t > 1 && t < 2.8f) open = 46;
         if (act == A_2 && t > .8f && t < 2.3f) open = 30 + 16 * sinf(w * 2.4f);
         if (act == A_HURT) open = 28 + 10 * sinf(t * 10);
         turn('r', 0, open, 0); turn('l', 0, -open, 0); turn('1', -open, 0, 0); turn('2', open, 0, 0);
@@ -794,6 +859,23 @@ void beasts_thrown(V3 p, float reach, int amount)
     if (spot < 0) return;
     next_thrown = now_s() + .4;
     hurt(spot, amount);
+}
+
+/// The weak spot that can be hit now and is closest to where I point. For the boomerang.
+int beasts_aim(V3 from, V3 dir, float far, V3 *out)
+{
+    int open = guards_left() == 0, found = 0;
+    float least = .8f;
+    if (!alive()) return 0;
+    for (int i = 0; i <= CORE; i++) {
+        if (health[i] <= 0 || (i == CORE) != open) continue;
+        V3 p = spot_at_(i), way = vsub(p, from);
+        if (vlen(way) > far || vdot(vunit(way), dir) < least) continue;
+        least = vdot(vunit(way), dir);
+        *out = p;
+        found = 1;
+    }
+    return found;
 }
 
 int beasts_touches(V3 p)

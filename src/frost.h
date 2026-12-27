@@ -15,6 +15,7 @@ int   frost_kind(void);
 const char *boss_name(int which);
 const char *frost_status(void);
 float frost_slow(void);                                      // its cold breath: my running speed
+int  frost_aim(V3 from, V3 dir, float far, V3 *out);
 int   frost_touches(V3 p);                                   // a spear explodes on it
 void  frost_thrown(V3 p, float reach, int amount);           // my boomerang or spear came by here
 int   frost_message(int from, int host, void **d, int n);    // 1 if it was one of its messages

@@ -278,6 +278,71 @@ def skeleton(i, name, bone, big):
         box('r', .27, 1.25, .5, .015, .05, .55, 0xC6CDD8, (-48, 0, 0)); box('r', .27, .86, .2, .09, .015, .02, 0xFFC83D, (-48, 0, 0))
 skeleton('skeleton', 'Skeleton', 0xEDE8DA, False); skeleton('knight', 'Bone Knight', 0xD9D2BE, True)
 
+
+# ---- more monsters of the dungeon ----
+model('slime', 'Slime')                                      # 1 wide, .8 high; the Slime King is the same one, much bigger
+pivot('b', 0, 0, 0)
+ball('b', 0, .34, 0, .5, .36, .5, 0x3FB868); ball('b', 0, .5, 0, .4, .3, .4, 0x6FD98C); ball('b', -.14, .68, .1, .1, .06, .08, 0xD9FFE4); ball('b', 0, .03, 0, .56, .05, .56, 0x2E8A4C)
+for s in (1, -1): ball('b', s * .16, .46, .4, .085, .1, .06, 0xFFFFFF); ball('b', s * .16, .46, .45, .04, .055, .03, 0x14241A)
+box('b', 0, .29, .47, .14, .022, .02, 0x14241A)
+for a in range(5): ball('b', math.sin(a * 1.4) * .22, .3 + .05 * (a % 3), math.cos(a * 1.4) * .2, .06, .06, .06, 0x2E8A4C)
+model('mage', 'Dark Mage')
+ROBE, ROBE2, MAGIC = 0x3A2458, 0x24163A, 0xB45CFF
+pivot('h', 0, 1.42, 0); pivot('r', .2, 1.32, 0); pivot('l', -.2, 1.32, 0); pivot('1', .1, .5, 0); pivot('2', -.1, .5, 0)
+cone('b', 0, .72, 0, .42, .72, .34, ROBE); ball('b', 0, 1.2, 0, .22, .24, .16, ROBE); box('b', 0, .85, .2, .05, .4, .02, MAGIC, (-14, 0, 0)); ball('b', 0, 1.0, .02, .24, .05, .2, 0xFFC83D)
+ball('h', 0, 1.6, .02, .14, .15, .14, 0x14101E); cone('h', 0, 1.82, -.05, .2, .34, .2, ROBE2, (-14, 0, 0)); ball('h', 0, 1.62, -.03, .18, .2, .16, ROBE2)
+for s in (1, -1):
+    ball('h', s * .05, 1.6, .15, .026, .02, .015, 0xFF6FD0); g = 'r' if s > 0 else 'l'
+    limb(g, (s * .2, 1.32, 0), (s * .33, 1.0, .16), .07, ROBE); ball(g, s * .34, .97, .19, .05, .05, .05, 0xCFC6B0)
+limb('r', (.34, .35, .2), (.34, 1.75, .2), .022, 0x59391F); ball('r', .34, 1.84, .2, .08, .08, .08, MAGIC); ball('r', .34, 1.84, .2, .045, .11, .045, 0xF0D9FF)
+
+# ---- what you can buy for the dungeon. The hand is at 0, 0, 0 and points along +z ----
+STEEL, EDGE, WOOD, WRAP = 0x8A94A6, 0xE4EAF4, 0x6B4A2E, 0x3A2616
+model('w_sword', 'Long sword')
+box('b', 0, 0, .78, .032, .012, .58, STEEL); box('b', 0, 0, .78, .012, .016, .56, 0x5C6679); box('b', .034, 0, .78, .01, .005, .57, EDGE); box('b', -.034, 0, .78, .01, .005, .57, EDGE); cone('b', 0, 0, 1.44, .036, .1, .012, EDGE, (90, 0, 0))
+box('b', 0, 0, .18, .15, .02, .024, 0xFFC83D); ball('b', .16, 0, .18, .03, .03, .03, 0xE5383B); ball('b', -.16, 0, .18, .03, .03, .03, 0xE5383B); limb('b', (0, 0, -.12), (0, 0, .17), .02, WRAP); ball('b', 0, 0, -.14, .034, .034, .034, 0xFFC83D)
+model('w_hammer', 'War hammer')
+limb('b', (0, 0, -.15), (0, 0, .95), .02, WOOD); limb('b', (0, 0, -.13), (0, 0, .12), .025, WRAP)
+box('b', 0, 0, .95, .11, .2, .11, STEEL); box('b', 0, .21, .95, .125, .03, .125, 0x5C6679); box('b', 0, -.21, .95, .125, .03, .125, 0x5C6679); box('b', 0, 0, .95, .118, .05, .118, 0xFFC83D); cone('b', 0, 0, 1.12, .04, .08, .04, STEEL, (90, 0, 0))
+model('w_bow', 'Bow')                                        # held in the left hand; the arrow flies along +z
+prev = None
+for k in range(-6, 7):
+    y = k * .1; p = (0, y, .06 - (k / 6) ** 2 * .2 + (.05 if abs(k) == 6 else 0))
+    if prev: limb('b', prev, p, .017 if abs(k) < 4 else .012, WOOD if k % 2 else 0x8A5A2E)
+    prev = p
+limb('b', (0, -.08, .055), (0, .08, .055), .022, WRAP); ball('b', 0, .6, -.09, .018, .018, .018, 0xFFC83D); ball('b', 0, -.6, -.09, .018, .018, .018, 0xFFC83D)
+def staff(i, name, c, c2, light):
+    model(i, name)
+    limb('b', (0, 0, -.35), (0, 0, .72), .017, WOOD); limb('b', (0, 0, -.06), (0, 0, .08), .022, WRAP)
+    for a in range(4): x, y = math.sin(a * 1.571) * .06, math.cos(a * 1.571) * .06; limb('b', (x * .2, y * .2, .68), (x, y, .78), .011, c2); limb('b', (x, y, .78), (x * .5, y * .5, .92), .009, c2, 'c', 1.0)
+    ball('b', 0, 0, .81, .05, .05, .055, c); ball('b', 0, 0, .81, .024, .024, .08, light)
+staff('w_fire', 'Fire staff', 0xFF6A1A, 0x5C2A1A, 0xFFE27A); staff('w_ice', 'Ice staff', 0x6FD8FF, 0x4A6E8A, 0xFFFFFF); staff('w_storm', 'Storm staff', 0xFFE27A, 0x4A4A6B, 0xFFFFFF); staff('w_heal', 'Healing staff', 0x7CE04A, 0xE4EAF4, 0xFFFFFF)
+model('w_shield', 'Shield')                                  # on the left arm, its front along +z
+ball('b', 0, 0, .08, .36, .42, .05, WOOD); ball('b', 0, 0, .1, .1, .1, .07, STEEL); box('b', 0, 0, .125, .025, .38, .012, STEEL); box('b', 0, 0, .125, .32, .025, .012, STEEL)
+for a in range(14): ang = a * .4488; box('b', math.sin(ang) * .345, math.cos(ang) * .405, .085, .09, .022, .025, STEEL, (0, 0, -math.degrees(ang)))
+model('arrow', 'arrow')
+limb('b', (0, 0, -.35), (0, 0, .35), .007, 0xC9A66B, 'b'); cone('b', 0, 0, .4, .02, .05, .02, STEEL, (90, 0, 0)); box('b', 0, .02, -.3, .003, .02, .06, 0xE5383B); box('b', .02, 0, -.3, .02, .003, .06, 0xE8EEF5)
+model('fireball', 'fireball')
+ball('b', 0, 0, 0, .2, .2, .2, 0xFF6A1A); ball('b', 0, 0, .04, .13, .13, .13, 0xFFE27A)
+for a in range(6): cone('b', math.sin(a * 1.047) * .1, math.cos(a * 1.047) * .1, -.24, .07, .2, .07, 0xFF9A2E, (-90, 0, 0))
+model('iceshard', 'ice shard')
+cone('b', 0, 0, .2, .07, .25, .07, 0xBFF0FF, (90, 0, 0)); cone('b', 0, 0, -.12, .07, .1, .07, 0x6FD8FF, (-90, 0, 0)); cone('b', .06, .03, .05, .03, .12, .03, 0xFFFFFF, (80, 20, 0))
+model('lightball', 'light')
+ball('b', 0, 0, 0, .1, .1, .1, 0xB8FF8A); ball('b', 0, 0, 0, .05, .14, .05, 0xFFFFFF)
+model('healring', 'healing')                                 # 1 wide
+for a in range(16): ang = a * .3927; box('b', math.sin(ang) * .97, 0, math.cos(ang) * .97, .2, .02, .03, 0x7CE04A, (0, math.degrees(ang), 0))
+model('spellmark', 'spell circle')                           # 1 wide, for the mage
+for a in range(12): ang = a * .5236; box('b', math.sin(ang) * .96, 0, math.cos(ang) * .96, .26, .014, .05, MAGIC, (0, math.degrees(ang), 0))
+for a in range(5): ang = a * 1.257; box('b', math.sin(ang) * .3, 0, math.cos(ang) * .3, .02, .012, .55, 0x8A3FE0, (0, math.degrees(ang) + 72, 0))
+model('spellblast', 'spell')                                 # 1 wide, 3 high
+cone('b', 0, 1.5, 0, .8, 1.5, .8, MAGIC); cone('b', 0, 1.2, 0, .45, 1.6, .45, 0xF0D9FF)
+model('lump', 'a piece of a house')                          # what the bosses tear off and throw: about 1 to each side
+box('b', 0, -.2, 0, .8, .55, .6, 0xD9C9A8); box('b', 0, -.2, 0, .82, .07, .62, WOOD); box('b', -.5, -.2, 0, .06, .56, .62, WOOD); box('b', .5, -.2, 0, .06, .56, .62, WOOD); box('b', .2, -.15, .61, .15, .2, .02, 0x2A2C34)
+box('b', 0, .52, .33, .92, .06, .5, 0xA8452E, (38, 0, 0)); box('b', 0, .52, -.33, .92, .06, .5, 0x8E3A26, (-38, 0, 0)); box('b', .7, -.7, .1, .3, .2, .3, 0x9A8A6A, (20, 30, 10)); box('b', -.5, -.75, -.2, .25, .2, .3, 0x86775A, (-15, 10, 30))
+model('trunk', 'a tree the boss tore out')                   # about 2 long, along +z
+limb('b', (0, 0, -.9), (0, 0, .6), .16, 0x6B4A2E); ball('b', 0, 0, .95, .5, .5, .45, 0x3E8A34); ball('b', .2, .2, 1.2, .35, .3, .35, 0x4FA043); ball('b', -.25, -.1, .8, .35, .35, .35, 0x357A2C)
+for a in range(6): ang = a * 1.047; limb('b', (0, 0, -.85), (math.sin(ang) * .4, math.cos(ang) * .4, -1.1), .05, 0x59391F)
+
 open(sys.argv[1], 'w').write('# The bosses and monsters built from simple shapes, made by tools/beasts.py of the Quest version. The same way of writing as pets.txt.\n' + '\n'.join(OUT) + '\n')
 print(sum(1 for l in OUT if l.startswith('pet')), 'models,', sum(1 for l in OUT if l[0] in 'sbc' and l[1] == ' '), 'parts')
 
@@ -331,7 +396,7 @@ if len(sys.argv) > 2 and sys.argv[2] != '-':
         a = l.split()
         if a[0] == 'pet': cur = mods.setdefault(l[4:].split('|')[0], [])
         elif a[0] != 'p': cur.append((a[0], [float(v) for v in a[2:11]], int(a[11], 16)))
-    show = ['monkey', 'jtree', 'roc', 'wyrmhead', 'wyrmarm', 'wyrmtail', 'spider', 'goblin', 'chief', 'skeleton', 'knight', 'banana']
+    show = ['monkey', 'jtree', 'roc', 'wyrmhead', 'wyrmarm', 'wyrmtail', 'spider', 'slime', 'mage', 'w_sword', 'w_hammer', 'w_bow']
     W = 420; im = Image.new('RGB', (W * 4, W * 3), (40, 46, 60)); d = ImageDraw.Draw(im); light = np.array([.4, .8, .45]); light /= np.linalg.norm(light)
     for n_, name in enumerate(show):
         view = euler(-18, 35, 0); all_ = []

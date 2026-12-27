@@ -13,12 +13,15 @@ V3    beasts_at(void);
 const char *beasts_name(int which);
 const char *beasts_status(void);
 float beasts_slow(void);                                     // stuck in a web: my running speed
+int   beasts_aim(V3 from, V3 dir, float far, V3 *out);
 int   beasts_touches(V3 p);                                  // a spear explodes on it
 void  beasts_thrown(V3 p, float reach, int amount);
 int   beasts_message(int from, int host, void **d, int n);
 // What can hit you. fx: 0 = a boss got you, 1 = a web, 2 = something in the dungeon
 enum { H_NONE, H_TREE, H_SHOT, H_RING, H_ZONE };
 void  hazard(int type, int model, V3 a, V3 b, double t0, double t1, double t2, float r, float h, V3 scale, int mark, int fx);
+extern int hazard_owner;                                     // whose danger the next ones are (a monster of the dungeon), 0 = nobody's
+void  hazards_stop(int owner);                               // it is dead or was interrupted: its dangers are gone
 void  hazards_clear(void);
 void  beast_bit(int model, V3 where, V3 way, float time, float size, float grow, int falls);
 float floor_at(V3 p, float near);
@@ -28,4 +31,4 @@ int   hook_layer(void);
 void  boss_capsule(void *parent, V3 at, float wide, float high, int layer);
 void  boss_bar(void *parent, V3 a, V3 b, float r, int layer);  // something round between two points of a part, for hooks to hold on to
 // from dungeon.c
-void  dungeon_hit_me(void);
+void  dungeon_hit_me(int hurt, V3 from);

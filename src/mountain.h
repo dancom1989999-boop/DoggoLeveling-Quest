@@ -12,5 +12,6 @@ int  mountain_is(void *titan);                               // the game's own k
 V3   mountain_at(void);
 const char *mountain_status(void);
 void mountain_thrown(V3 p, float reach, int amount);
+int  mountain_aim(V3 from, V3 dir, float far, V3 *out);
 int  mountain_touches(V3 p);
 int  mountain_message(int from, int host, void **d, int n);

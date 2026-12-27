@@ -1,11 +1,12 @@
-# DoggoLeveling for Quest (standalone) 1.29.0 - test version
+# DoggoLeveling for Quest (standalone) 1.30.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
 - Shop: boomerang, thunder spears, 14 custom blades, 14 custom capes, 25 pets, 109 handles and grips
 - Six bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, and new in 1.27 the Monkey King,
   the Storm Roc, the Sand Wyrm and the Widow Queen
-- A dungeon for everyone together: a new room each round, goblins and skeletons, and a mini boss every third room
+- A dungeon, alone or together: a new room each round, goblins, skeletons, slimes and mages, and a boss every third room
+- Weapons and spells for the dungeon: long sword, war hammer, bow, fire, ice, storm and healing staff, shield and armour
 - Gym with basketball, two paintball maps, a flag arena and a colosseum
 - Paint guns to buy with coins: pistol, shotgun, automatic rifle and sniper
 - Games: wave survival, horde, size rounds, boss rush, tag, hide and seek, capture the flag, blade fights, dodgeball, paintball,
@@ -13,13 +14,41 @@ For Attack on Quest 0.5.0 on the headset itself:
 - Races with your own checkpoints
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.29.0 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.30.0 can play together
 if they are in the same room.
 
-Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
+Not the same as on PC: no flames and sparks around the blades, no titan rain, no graphics levels, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.29.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.30.0, test version)
+
+## New in 1.30
+**The dungeon was rebuilt.**
+- You have 3 health now (more with armour) instead of going back at every hit. At 0 you go back to the door and the team loses a heart. A cleared room makes you healthy again.
+- A dead monster can't hit you any more. Hit a small monster while it swings and its attack stops.
+- Fewer monsters strike at the same time, and how many come depends on how many players there are. You can play it alone too.
+- New monsters: slimes that fall apart into two small ones, mages with magic circles, and a third boss, the Slime King. Bosses get dizzy at every quarter of their health.
+- The boomerang stuns monsters, and thunder spears work in there as well.
+
+**Weapons and spells for the dungeon** (menu: *Dungeon shop*). You keep them for ever, and take one at a time.
+
+| | Coins | |
+|---|---|---|
+| Long sword | 2,000 | Twice as long as a blade. Cuts everything it goes through |
+| War hammer | 3,000 | Slow and heavy. Stuns, and hurts what stands next to it |
+| Bow | 3,500 | Hold the trigger, pull back, let go. Heads count double |
+| Healing staff | 3,000 | A bolt of light, and health for everyone near you |
+| Ice staff | 4,000 | Fast shards that make monsters slow |
+| Fire staff | 4,500 | A ball of fire that bursts |
+| Storm staff | 6,000 | Lightning that jumps to 3 more monsters |
+| Shield | 2,500 | Hold it towards an attack and nothing happens to you |
+| Armour | 1,500, 3,000, 5,000 | One more health each |
+
+**Bosses use the map.** The Monkey King tears out houses and trees and throws them, walks right through houses, and swings through the map's own trees.
+The Storm Roc lands on the highest roof, the Sand Wyrm bursts up through a house, the Widow Queen shoots webs from a roof, and the slams of the Frost and Mountain Titan
+break houses. Everything comes back after a while. The boomerang now bends towards the weak spots of these bosses.
+
+Every player needs 1.30 for the dungeon and the bosses. The graphics levels of the PC version are not in the Quest version.
 
 ## New in 1.29: the coins redone
 What you earn now fits what things cost.

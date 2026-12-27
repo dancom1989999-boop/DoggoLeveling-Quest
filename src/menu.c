@@ -1,6 +1,7 @@
 #include "menu.h"
 #include "admin.h"
 #include "arena.h"
+#include "arms.h"
 #include "config.h"
 #include "fair.h"
 #include "frost.h"
@@ -40,8 +41,8 @@
 #define GREY "#9AA4B2"
 #define BLUE "#6BC5FF"
 
-enum { HOME, GAMES_PAGE, ARENAS, PAINTGUNS, BOSS, RACES, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Paint guns", "Bosses", "Races", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
+enum { HOME, GAMES_PAGE, ARENAS, PAINTGUNS, GEAR, BOSS, RACES, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
+static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Paint guns", "Dungeon shop", "Bosses", "Races", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
 
 static void *k_go, *m_go, *m_add, *t_tmp, *m_tr_go, *m_tr, *m_parent, *m_set_parent, *m_pos, *m_set_pos, *m_forward, *m_set_rot;
 static void *m_set_lpos, *m_set_scale, *m_cam, *m_text, *m_size, *m_align, *m_wrap, *m_colour, *m_rect, *m_bounds, *m_order, *m_destroy;
@@ -421,7 +422,7 @@ static void boss_page(void)
         action(summon_frost, "Summon the <b>Frost Titan</b>");
         if (rows - 1 == row) put("<size=85%%><color=" GREY ">Break its 7 ice plates, then cut the glowing core in its nape.</color></size>\n");
         action(summon_monkey, "Summon the <b>Monkey King</b>");
-        about("He runs in from the edge of the map and slams the ground: nine giant jungle trees shoot up and stay.\nHe swings through them, throws their bananas and shakes them out. Cut the 4 golden rings on his\nwrists and ankles, then the red jewel in his crown. Be in the air when he lands or beats his chest.\nEveryone needs 1.28 for these four bosses.");
+        about("He runs in from the edge of the map and slams the ground: nine giant jungle trees shoot up and stay.\nHe swings through them, throws their bananas and shakes them out. Cut the 4 golden rings on his\nwrists and ankles, then the red jewel in his crown. Be in the air when he lands or beats his chest.\nEveryone needs 1.30 for these four bosses.");
         action(summon_roc, "Summon the <b>Storm Roc</b>");
         about("A giant bird that circles above you. It dives, shoots feathers, calls lightning\nand blows you away. Cut both wings, its tail and its crest, then the storm stone on its back.\nCut one off and it falls to the ground for a moment.");
         action(summon_wyrm, "Summon the <b>Sand Wyrm</b>");
@@ -433,7 +434,7 @@ static void boss_page(void)
     put("\n<b>Where it appears</b>\n<size=85%%>%s</size>\n", frost_where());
     action(place_here, "Make it the place where I stand");
     action(place_back, "Back to the game's own place");
-    put("\n<size=85%%><color=" GREY ">Only the host can summon one, and one at a time. One hit from it and you are dead.\nHarder cuts do more damage. 75%% more health for each other player\nwith this mod. 2,000 coins and 3,000 XP for every player\nin the server with this mod, also those who did not get a cut in.</color></size>\n");
+    put("\n<size=85%%><color=" GREY ">Only the host can summon one, and one at a time. One hit from it and you are dead.\nHarder cuts do more damage. 75%% more health for each other player\nwith this mod. 2,000 coins and 3,000 XP for every player\nin the server with this mod, also those who did not get a cut in.\nBosses use the map: they throw houses and trees, sit on roofs and break walls. It all comes back.</color></size>\n");
 }
 
 static void stop_game(void) { games_stop("Game stopped"); }
@@ -481,6 +482,25 @@ static void gun_page(void)
         if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", paint_guns[i].about);
     }
     put("\n<size=85%%><color=" GREY ">Right trigger shoots, right grip reloads. The host of a game can decide\nthat everyone uses the Marker.</color></size>\n");
+}
+static void gear_page(void)
+{
+    put("What you fight with in the dungeon. Start it on the Games page.\n\n");
+    for (int i = 0; i < ARMS; i++) {
+        choice();
+        put("<b>%s</b><pos=50%%>", arms[i].name);
+        if (arms_mine() == i) put("<color=" GREEN ">In your hand</color>\n"); else if (arms_owned(i)) put("Yours\n"); else put("<color=" GOLD ">%s coins</color>\n", num(arms[i].price));
+        if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", arms[i].about);
+    }
+    choice();
+    put("<b>Shield</b><pos=50%%>");
+    if (arms_shield() == 2) put("<color=" GREEN ">On your arm</color>\n"); else if (arms_shield()) put("Yours\n"); else put("<color=" GOLD ">%s coins</color>\n", num(SHIELD_PRICE));
+    if (rows - 1 == row) put("<size=85%%><color=" GREY ">On your left arm, with the sword, the hammer or a staff. Hold it towards a hit to block it.</color></size>\n");
+    choice();
+    put("<b>Armour</b>  %d of 3<pos=50%%>", arms_armour());
+    if (arms_armour() < 3) put("<color=" GOLD ">%s coins</color>\n", num(arms_armour_price())); else put("<color=" GREEN ">All of it</color>\n");
+    if (rows - 1 == row) put("<size=85%%><color=" GREY ">1 more health in the dungeon for each. You start with 3.</color></size>\n");
+    put("\n<size=85%%><color=" GREY ">The boomerang and the thunder spears work in the dungeon too.</color></size>\n");
 }
 static void arena_page(void)
 {
@@ -568,6 +588,7 @@ static void draw(void)
     else if (page == GAMES_PAGE) games_page();
     else if (page == ARENAS) arena_page();
     else if (page == PAINTGUNS) gun_page();
+    else if (page == GEAR) gear_page();
     else if (page == RACES) race_page();
     else if (page == BLADES || page == CAPES) wear_page(page == CAPES);
     else if (page == SHOP) shop();
@@ -599,6 +620,7 @@ static void choose(void)
     }
     else if (page == PET_PAGE) pet_use(row);
     else if (page == PAINTGUNS) paint_gun_use(row);
+    else if (page == GEAR) { if (row < ARMS) arms_use(row); else if (row == ARMS) arms_use_shield(); else arms_buy_armour(); }
     else if (page == HANDLES || page == GRIPS) skin_use(skin_at(page == GRIPS, row));
     else if (page == BLADES || page == CAPES) { int k = row; for (int i = 0; i < wear_count; i++) if (wears[i].cape == (page == CAPES) && !k--) { wear_use(i); break; } }
     else if (page == FIGHT_PERKS) { if (row < FIGHT) pr_buy(row); else pr_remove_perks(); }

@@ -1,4 +1,5 @@
 #include "weapons.h"
+#include "dungeon.h"
 #include "fair.h"
 #include "frost.h"
 #include "game.h"
@@ -241,7 +242,7 @@ static int fired(int w)
 
 #define FLIGHT 1.6f
 #define TARGETS 48
-typedef struct { uint32_t go; V3 from, dir; float age, far, wide; int mine, hits, count; uint32_t titan[TARGETS], nape[TARGETS]; } Throw;
+typedef struct { uint32_t go; V3 from, dir; float age, far, wide; int seeks, dungeon, mine, hits, count; uint32_t titan[TARGETS], nape[TARGETS]; } Throw;
 static Throw throws[10];
 static double next_throw, next_spear;
 
@@ -267,14 +268,43 @@ static void launch(V3 from, V3 dir, int mine)
     if (!mine) return;
     t->far *= 1 + .1f * pr_perk("boomfar");
     t->wide *= 1 + .1f * pr_perk("boomwide");
+    t->dungeon = dungeon_fight();
+    if (t->dungeon) t->far = 16;                             // the room is not bigger
     void *all[TARGETS];
     int n = game_titans(all, TARGETS);
     for (int i = 0; i < n; i++) { t->titan[i] = il2_hold(all[i]); t->nape[i] = il2_hold(nape_of(all[i])); }
     t->count = n;
 }
 
+/// The monster of the dungeon closest to where I point.
+static int monster_there(V3 from, V3 dir, float far, V3 *out)
+{
+    float least = .8f, tall, wide;
+    int found = 0;
+    for (int i = 0; i < MON; i++) {
+        V3 p;
+        if (!dungeon_monster(i, &p, &tall, &wide)) continue;
+        p.y += tall * .6f;
+        V3 way = sub(p, from);
+        if (size(way) > far || dot(unit(way), dir) < least) continue;
+        least = dot(unit(way), dir);
+        *out = p;
+        found = 1;
+    }
+    return found;
+}
+
 static void fly(Throw *t, float dt, void *hand)
 {
+    V3 goal;
+    // On the way out it bends to a weak spot of a boss, or to a monster of the dungeon, and turns around there.
+    if (t->mine && t->age < FLIGHT * .45f && (t->dungeon ? monster_there(t->from, t->dir, 17, &goal) : frost_aim(t->from, t->dir, t->seeks ? 60 : t->far * 1.1f, &goal))) {
+        V3 way = sub(goal, t->from);
+        float k = fminf(1, dt * 9);
+        t->seeks = 1;
+        t->dir = unit(add(mul(t->dir, 1 - k), mul(unit(way), k)));
+        t->far += (size(way) - t->far) * k;
+    }
     t->age += dt;
     float f = t->age / FLIGHT;
     if (f >= 1 || !il2_alive(il2_held(t->go))) { throw_end(t); return; }
@@ -283,7 +313,8 @@ static void fly(Throw *t, float dt, void *hand)
     V3 at = add(origin, mul(t->dir, sinf(f * 3.14159265f) * t->far));
     float spin = t->age * 1500 * .0174533f / 2;
     move(t->go, at, (Q4){ 0, sinf(spin), 0, cosf(spin) });
-    if (t->mine) frost_thrown(at, t->wide, 500);
+    if (t->mine && t->dungeon) dungeon_thrown(at, 1.2f, 420, 2);
+    else if (t->mine) frost_thrown(at, t->wide + 1, 800);
     for (int i = 0; i < t->count; i++) {
         if (!t->titan[i]) continue;
         void *titan = il2_held(t->titan[i]);
@@ -364,7 +395,7 @@ static int titan_there(V3 p, int solid)
 {
     for (int i = 0; i < body_count; i++)
         if (from_body(p, body[i].feet, body[i].nape) < fmaxf(.6f, body[i].tall * (solid ? .35f : .16f))) return 1;
-    if (frost_touches(p)) return 1;
+    if (frost_touches(p) || dungeon_touches(p)) return 1;
     void *all[8];
     int n;
     for (int k = 0; solid && k < 2; k++) {
@@ -376,6 +407,7 @@ static int titan_there(V3 p, int solid)
 
 static void blast(V3 at)
 {
+    if (dungeon_fight()) { dungeon_thrown(at, 3.5f, 800, 2); return; }
     frost_thrown(at, BLAST, 1200);
     void *all[TARGETS];
     int n = game_titans(all, TARGETS), kills = 0, damage = 300;

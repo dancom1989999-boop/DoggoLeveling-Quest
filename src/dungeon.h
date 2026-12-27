@@ -10,6 +10,14 @@ void dungeon_end(void);
 int  dungeon_tick_host(float dt);                            // 0 = it is over
 void dungeon_tick(float dt);
 void dungeon_attack(int id, int kind, V3 from, V3 to);
+#define MON 16
+int  dungeon_fight(void);                                    // I am in the dungeon
+int  dungeon_health(int *most);
+void dungeon_heal(int much);
+int  dungeon_monster(int i, V3 *feet, float *tall, float *wide);       // 0 = there is none with this number, 0 to MON - 1
+void dungeon_cut(int i, int amount, int effect);             // effect: 1 slower, 2 stunned
+void dungeon_thrown(V3 at, float reach, int amount, int effect);
+int  dungeon_touches(V3 p);
 void dungeon_cleared(int room, int boss);
 int  dungeon_message(int from, int host, void **d, int n);
 // from arena.c: the round things in this room that monsters walk around. x, z and how wide, three numbers each

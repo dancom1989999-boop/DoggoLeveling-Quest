@@ -2,6 +2,7 @@
 #include "beasts.h"
 #include "game.h"
 #include "mountain.h"
+#include "ruins.h"
 #include "models.h"
 #include "moves.h"
 #include "net.h"
@@ -700,6 +701,25 @@ void frost_thrown(V3 p, float reach, int amount)
     hurt(spot, amount);
 }
 
+/// Where a boomerang should bend to: the open weak spot closest to where I point. 0 = there is none there.
+int frost_aim(V3 from, V3 dir, float far, V3 *out)
+{
+    if (beasts_here()) return beasts_aim(from, dir, far, out);
+    if (mountain_here()) return mountain_aim(from, dir, far, out);
+    int open = plates_left() == 0, found = 0;
+    float least = .8f;
+    if (!here_()) return 0;
+    for (int i = 0; i <= NAPE; i++) {
+        if (health[i] <= 0 || (i == NAPE) != open) continue;
+        V3 p = on_joint(i == NAPE ? 'K' : plates[i], 0, 0, 0), way = vsub(p, from);
+        if (vlen(way) > far || vdot(vunit(way), dir) < least) continue;
+        least = vdot(vunit(way), dir);
+        *out = p;
+        found = 1;
+    }
+    return found;
+}
+
 int frost_touches(V3 p)
 {
     if (beasts_here()) return beasts_touches(p);
@@ -739,7 +759,7 @@ static void attacking(V3 head, float dt)
     // What you hear.
     if (attack == STOMP) { if (cue(0, .25f)) speak("growl", .9f); if (cue(1, 1.05f)) { sfx("slam", at, 1, 22, S->pitch); sfx("spikes", attack_to, .9f, 14, S->pitch); } }
     else if (attack == SNOWBALL) { if (cue(0, .92f)) sfx("throw", on_joint('f', 0, 0, 0), 1, 18, S->pitch); }
-    else if (attack == LEAP) { if (cue(0, .05f)) speak("growl", 1); if (cue(1, .5f)) sfx("launch", at, 1, 22, S->pitch); if (cue(2, 1.55f)) sfx("slam", attack_to, 1, 30, S->pitch); }
+    else if (attack == LEAP) { if (cue(0, .05f)) speak("growl", 1); if (cue(1, .5f)) sfx("launch", at, 1, 22, S->pitch); if (cue(2, 1.55f)) { sfx("slam", attack_to, 1, 30, S->pitch); if (am_host) ruins_smash(vup(attack_to, 2), 10, 5); } }
     else if (attack == RAIN) { if (cue(0, .45f)) speak("roar", 1); }
     else if (attack == BEAM) { if (cue(0, .02f)) speak("charge", .9f); if (cue(1, .9f)) speak("beam", .9f); if (cue(2, 3.7f)) sfx_stop(voice, voice_name); }
     else if (attack == SWIPE) { if (cue(0, .1f)) speak("growl", .8f); if (cue(1, .45f)) sfx("throw", on_joint('f', 0, 0, 0), 1, 20, S->pitch * .75f); }
@@ -821,6 +841,7 @@ void frost_tick(float dt)
 {
     effects(dt);
     beasts_tick(dt);
+    ruins_tick();
     mountain_tick(dt);
     if (!in_room) { if (on || root) remove_it(); return; }
     if (dying) { fall(dt); return; }
@@ -884,7 +905,7 @@ void frost_tick(float dt)
 
 int frost_message(int from, int host, void **d, int n)
 {
-    if (beasts_message(from, host, d, n)) return 1;
+    if (ruins_message(from, host, d, n) || beasts_message(from, host, d, n)) return 1;
     if (mountain_message(from, host, d, n)) return 1;
     if (il2_text_is(d[0], "frost")) {
         if (!host || am_host || now_s() < quiet || n < 6 || !il2_is(d[1], "Vector3") || !il2_is(d[2], "Single") || !il2_is(d[3], "Boolean") || !il2_is(d[4], "Int32[]") || !il2_is(d[5], "Single")) return 1;

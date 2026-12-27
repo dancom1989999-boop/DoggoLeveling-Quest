@@ -1,3 +1,4 @@
+#include "ruins.h"
 #include "mountain.h"
 #include "frost.h"
 #include "game.h"
@@ -401,7 +402,7 @@ static void attacking(V3 me)
         if (cue(1, .3)) for (int i = 0; i < 8; i++) frost_fog(on_bone(h_head, (V3){ 0, 0, 0 }), vmul(vunit(rball()), 26), .8f, 6);
     } else {                                                 // down on its knees: a ring runs out over the ground
         V3 h = on_bone(h_hips, (V3){ 0, 0, 0 });
-        if (((s > .3f && h.y - at.y < size * 3.2f) || s > 2.4f) && cue(0, 0)) { V3 p = { h.x, at.y, h.z }; sfx("slam", p, 1, 60, .55f); frost_ring(p); }
+        if (((s > .3f && h.y - at.y < size * 3.2f) || s > 2.4f) && cue(0, 0)) { V3 p = { h.x, at.y, h.z }; sfx("slam", p, 1, 60, .55f); frost_ring(p); if (am_host) ruins_smash(vup(p, 2), 16, 6); }
     }
     if (s > length[attack]) attack = -1;
 }
@@ -436,6 +437,22 @@ static int find_spot(V3 p, float reach)
     }
     return best;
 }
+int mountain_aim(V3 from, V3 dir, float far, V3 *out)
+{
+    int open = !roots_left(), found = 0;
+    float least = .8f;
+    if (!mountain_here() || !parts[0] || !shown) return 0;
+    for (int i = 0; i <= NAPE; i++) {
+        if (health[i] <= 0 || (i == NAPE) != open) continue;
+        V3 p = spot_at(i), way = vsub(p, from);
+        if (vlen(way) > far || vdot(vunit(way), dir) < least) continue;
+        least = vdot(vunit(way), dir);
+        *out = p;
+        found = 1;
+    }
+    return found;
+}
+
 static void hurt(int spot, V3 p, int amount)
 {
     frost_puff(p, 1.6f, .35f);
