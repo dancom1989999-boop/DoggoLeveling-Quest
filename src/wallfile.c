@@ -133,13 +133,72 @@ static float half(uint16_t h)
 
 void wallfile_free(WallMesh *m) { free(m->pos); free(m->uv); free(m->tri); memset(m, 0, sizeof *m); }
 
-// Where they are in the files of version 0.5.0: 32 bytes for each corner (the place first, the place in the picture last), then the triangles as short numbers.
-static int one(const Bundle *b, uint64_t assets, uint64_t res, int verts, uint64_t v_at, int idx, uint64_t i_at, float wide, float high, float deep, WallMesh *m)
+// ---- finding a shape in one of the game's files by its name. Nothing is known beforehand but how the game's engine writes a shape down ----
+
+typedef struct { int verts, idx; uint64_t i_at, v_at; char res[64]; } MeshAt;       // i_at: in this file. v_at: in the file called res
+
+/// The next shape with this name at or after "from". 0 = no more.
+static int mesh_find(const unsigned char *d, size_t n, const char *name, size_t from, MeshAt *m, size_t *found)
 {
-    unsigned char *v = malloc((size_t)verts * 32), *t = malloc((size_t)idx * 2);
+    size_t l = strlen(name), pad = (l + 3) & ~(size_t)3;
+    for (size_t at_ = from; at_ + 4 + pad + 400 < n; at_++) {
+        if (d[at_] != l || d[at_ + 1] || d[at_ + 2] || d[at_ + 3] || memcmp(d + at_ + 4, name, l)) continue;
+        int zero = 1;
+        for (size_t k = l; k < pad; k++) zero &= !d[at_ + 4 + k];
+        if (!zero) continue;
+        size_t p = at_ + 4 + pad;
+        #define NEED(x) if (p + (x) > n) continue
+        #define U32 le32(d + p)
+        NEED(4); uint32_t sub = U32; if (sub < 1 || sub > 16) continue;
+        p += 4 + sub * 48;
+        NEED(36);
+        int plain = 1;
+        for (int k = 0; k < 9; k++) if (k != 6 && le32(d + p + k * 4)) plain = 0;       // no shapes to blend, no bones (the seventh is only a number)
+        if (!plain) continue;
+        p += 36 + 4;                                         // and four small switches
+        NEED(8); if (U32) continue;                          // short numbers for the triangles
+        p += 4;
+        uint32_t isz = U32; p += 4;
+        if (isz < 6 || isz > (1u << 26) || isz % 6) continue;
+        m->i_at = p; m->idx = (int)(isz / 2);
+        p += isz; p = (p + 3) & ~(size_t)3;
+        NEED(8); uint32_t vc = U32, ch = le32(d + p + 4); p += 8;
+        if (vc < 3 || vc > 400000 || ch > 32) continue;
+        p += ch * 4;
+        NEED(4); uint32_t ds = U32; p += 4; if (ds > (1u << 26)) continue; p += ds; p = (p + 3) & ~(size_t)3;
+        int bad = 0;
+        for (int k = 0; k < 10 && !bad; k++) {               // the packed way of writing it down: ten lists, all empty here
+            int floats = k < 4 || k == 7;
+            NEED(floats ? 20 : 12);
+            p += floats ? 12 : 4;
+            uint32_t c = U32; p += 4;
+            if (c > (1u << 26)) { bad = 1; break; }
+            p += c; p = (p + 3) & ~(size_t)3;
+            p += 4;
+        }
+        if (bad) continue;
+        p += 4 + 24 + 4;                                     // one more number, the box around it, what it is used for
+        for (int k = 0; k < 2 && !bad; k++) { NEED(4); uint32_t c = U32; p += 4; if (c > (1u << 28)) { bad = 1; break; } p += c; p = (p + 3) & ~(size_t)3; }       // what you bump into, worked out beforehand
+        if (bad) continue;
+        p += 8;
+        NEED(12); uint32_t off = U32, size = le32(d + p + 4), pl = le32(d + p + 8); p += 12;
+        if (pl < 6 || pl > 60 || p + pl > n || size != vc * 32 || memcmp(d + p + pl - 5, ".resS", 5)) continue;        // 32 bytes for each corner: the place first, the place in the picture last
+        memcpy(m->res, d + p, pl); m->res[pl] = 0;
+        m->verts = (int)vc; m->v_at = off;
+        *found = at_;
+        return 1;
+        #undef NEED
+        #undef U32
+    }
+    return 0;
+}
+
+/// The shape itself, once it is known where its numbers are. v: 32 bytes for each corner. t: the triangles as short numbers.
+static int shape(const unsigned char *v, const unsigned char *t, int verts, int idx, float wide, float high, float deep, WallMesh *m)
+{
     memset(m, 0, sizeof *m);
     m->pos = malloc(sizeof(float) * 3 * verts); m->uv = malloc(sizeof(float) * 2 * verts); m->tri = malloc(sizeof(int) * idx);
-    int ok = v && t && m->pos && m->uv && m->tri && bundle_read(b, res + v_at, v, (size_t)verts * 32) && bundle_read(b, assets + i_at, t, (size_t)idx * 2);
+    int ok = m->pos && m->uv && m->tri;
     float most[3] = { 0, 0, 0 };
     for (int i = 0; ok && i < verts; i++) {
         memcpy(m->pos + i * 3, v + i * 32, 12);
@@ -150,26 +209,73 @@ static int one(const Bundle *b, uint64_t assets, uint64_t res, int verts, uint64
     for (int i = 0; ok && i < idx; i++) { m->tri[i] = t[i * 2] | t[i * 2 + 1] << 8; if (m->tri[i] >= verts) ok = 0; }
     // It is really the wall: as wide, as high and as long as it has to be.
     if (ok && (most[0] < wide - .5f || most[0] > wide + .5f || most[1] < high - .5f || most[1] > high + .5f || most[2] < deep - .5f || most[2] > deep + .5f)) ok = 0;
-    free(v); free(t);
     if (!ok) { wallfile_free(m); return 0; }
     m->verts = verts; m->tris = idx / 3;
     return 1;
 }
 
+/// Every file of the game that can hold shapes, until the one with this name and this size is found.
+static int look_for(const Bundle *b, const char *name, float wide, float high, float deep, WallMesh *m)
+{
+    int p = b->nodes_at, n = (int)be32(b->info + p);
+    p += 4;
+    for (int i = 0; i < n && p + 21 < b->info_n; i++) {
+        const char *path = (const char *)b->info + p + 20;
+        size_t l = strnlen(path, b->info_n - p - 20);
+        uint64_t off = be64(b->info + p), size = be64(b->info + p + 8);
+        p += 20 + (int)l + 1;
+        if (l < 7 || strcmp(path + l - 7, ".assets") || size < 1000 || size > (200u << 20)) continue;
+        unsigned char *d = malloc((size_t)size);
+        if (!d) continue;
+        if (bundle_read(b, off, d, (size_t)size)) {
+            MeshAt at_;
+            size_t from = 0, found;
+            while (mesh_find(d, (size_t)size, name, from, &at_, &found)) {
+                uint64_t res, rs;
+                from = found + 1;
+                if (!bundle_node(b, at_.res, &res, &rs) || at_.v_at + (uint64_t)at_.verts * 32 > rs) continue;
+                unsigned char *v = malloc((size_t)at_.verts * 32);
+                int ok = v && bundle_read(b, res + at_.v_at, v, (size_t)at_.verts * 32) && shape(v, d + at_.i_at, at_.verts, at_.idx, wide, high, deep, m);
+                free(v);
+                if (ok) { free(d); return 1; }
+            }
+        }
+        free(d);
+    }
+    return 0;
+}
+
+const char *wallfile_why = "";                               // why the last reading did not work
+
 int wallfile_read(const char *apk, WallMesh *walls, WallMesh *brick)
 {
     memset(walls, 0, sizeof *walls); memset(brick, 0, sizeof *brick);
     FILE *f = apk ? fopen(apk, "rb") : 0;
-    if (!f) return 0;
+    if (!f) { wallfile_why = "the game's own file could not be opened"; return 0; }
     Bundle b;
-    uint64_t start = in_zip(f, "assets/bin/Data/data.unity3d"), assets, res, s1, s2;
+    uint64_t start = in_zip(f, "assets/bin/Data/data.unity3d");
     int ok = start && bundle_open(&b, f, start);
+    if (!start) wallfile_why = "the game's data is not in its file the way it is expected";
+    else if (!ok) wallfile_why = "the game's data could not be read";
     if (ok) {
-        ok = bundle_node(&b, "sharedassets2.assets", &assets, &s1) && bundle_node(&b, "sharedassets2.assets.resS", &res, &s2) && s1 == 5886420 && s2 == 103569168
-            && one(&b, assets, res, 5373, 102992896, 8109, 2958744, 410.94f, 91.23f, 466.91f, walls) && one(&b, assets, res, 482, 103164832, 810, 2999384, 16.77f, 87.76f, 464.46f, brick);
-        if (!ok) { wallfile_free(walls); wallfile_free(brick); }
+        ok = look_for(&b, "Walls", 410.94f, 91.23f, 466.91f, walls);
+        if (!ok) wallfile_why = "the wall was not found in the game's data";
+        else if (!(ok = look_for(&b, "Brick", 16.77f, 87.76f, 464.46f, brick))) wallfile_why = "the gate was not found in the game's data";
+        if (!ok) { wallfile_free(walls); wallfile_free(brick); } else wallfile_why = "";
     }
     if (start) bundle_close(&b);
     fclose(f);
     return ok;
 }
+
+#ifdef WALLFILE_TEST
+/// For trying it on a file of the PC version: where the shapes with this name are.
+int wallfile_test(const unsigned char *d, size_t n, const char *name)
+{
+    MeshAt m;
+    size_t from = 0, found;
+    int c = 0;
+    while (mesh_find(d, n, name, from, &m, &found)) { printf("%s at %zu: %d corners at %llu of %s, %d numbers at %llu\n", name, found, m.verts, (unsigned long long)m.v_at, m.res, m.idx, (unsigned long long)m.i_at); from = found + 1; c++; }
+    return c;
+}
+#endif

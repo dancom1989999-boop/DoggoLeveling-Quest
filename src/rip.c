@@ -2,6 +2,8 @@
 #include "beasts.h"
 #include "game.h"
 #include "models.h"
+#include "net.h"
+#include "players.h"
 #include "progress.h"
 #include "sfx.h"
 #include "vec.h"
@@ -15,6 +17,7 @@
 typedef struct { uint32_t tr, col, rend, copy; V3 p0, p1; Q4 q0, q1; float u, delay, high; } House;
 static House hs[HOUSES];
 static int hn, looked, made, failed, told;
+static const char *why = "";                               // why the wall could not be torn here
 static uint32_t wall_go[6], wall_mesh[6], old[4];           // mine: the rest, the left half, the right half, each as wall and as bricks. old: the game's wall and bricks, what shows them and what you bump into
 static float wall_u, want_wall;
 static double thrown, driven;
@@ -275,10 +278,11 @@ static void wall_make(void)
     void *wr = comp(walls, t_rend), *wc = comp(walls, t_meshcol), *br = comp(brick, t_rend), *bc = comp(brick, t_meshcol);
     failed = 1;                                              // once for each level
     char *file = 0, *end = 0;               // "jar:file:///data/app/.../base.apk!/assets"
+    why = !wr || !wc || !br || !bc ? "the wall of this map was not found" : "the game's own file was not found";
     if (!wr || !wc || !br || !bc || !m_path || !text(il2_call(m_path, 0, 0), apk, sizeof apk) || !(file = strstr(apk, "file://")) || !(end = strchr(file, '!'))) { say("the wall of this map was not found: the Wall Ripper comes through it without tearing it"); return; }
     *end = 0;
     file += 7;
-    if (!wallfile_read(file, &w, &b)) { say("the wall's shape could not be read from %s: this is not version 0.5.0 of the game", file); return; }
+    if (!wallfile_read(file, &w, &b)) { why = wallfile_why; say("the wall's shape could not be read from %s: %s", file, wallfile_why); return; }
     int ok = 1;
     for (int i = 0; i < 3; i++) {
         V3 at = i ? (V3){ i == 1 ? -HINGE_X : HINGE_X, 0, HINGE_Z } : none_;
@@ -291,7 +295,7 @@ static void wall_make(void)
     }
     wallfile_free(&w); wallfile_free(&b);
     old[0] = il2_hold(wr); old[1] = il2_hold(wc); old[2] = il2_hold(br); old[3] = il2_hold(bc);
-    if (!ok) { wall_gone(); say("the pieces of the wall could not be made"); return; }
+    if (!ok) { why = "the pieces of the wall could not be made"; wall_gone(); say("the pieces of the wall could not be made"); return; }
     on_(m_rend_on, old[0], 0); on_(m_on, old[1], 0); on_(m_rend_on, old[2], 0); on_(m_on, old[3], 0);
     made = 1;
     failed = 0;
@@ -330,6 +334,14 @@ int rip_tower(V3 p)
 V3 rip_tower_top(int t) { return t >= 0 && t < TOWERS ? (V3){ tower_at[t][0], tower_y[t] + 80, tower_at[t][1] } : (V3){ 0, 0, 0 }; }
 void rip_shake(double at) { shake_at = at; }
 
+void rip_heard_why(void *t, const char *who)
+{
+    char s[120];
+    if (!text(t, s, sizeof s)) return;
+    say("%s: the wall is not torn on their device: %s", who, s);
+    if (am_host) tell("%s does not see the wall torn: %s", who, s);
+}
+
 void rip_tick(float dt)
 {
     if (!looked && !made) return;
@@ -337,7 +349,11 @@ void rip_tick(float dt)
     if (driven > 0 && now_s() - driven > .6) { driven = 0; want_wall = 0; thrown = 0; }       // it is gone
     wall(dt);
     houses(dt);
-    if (failed && !told && want_wall > 0) { told = 1; }
+    if (failed && !told && want_wall > 0) {                  // say it, and tell the host, so it can be mended
+        told = 1;
+        tell("The wall can't be torn open on this device: %s. The fight is the same", why);
+        net_msg(1, 0, "beastwhy", "s", why);
+    }
 }
 
 void rip_clear(void)

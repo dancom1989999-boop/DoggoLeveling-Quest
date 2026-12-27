@@ -9,4 +9,5 @@ void rip_clear(void);                                        // another level
 int  rip_wall_open(void);
 int  rip_tower(V3 p);                                        // which tower of rubble this point is in or on, -1 = none. Only once they stand
 V3   rip_tower_top(int t);
-void rip_shake(double at);                                   // everything that was thrown hops for a few seconds                                    // the wall could really be opened
+void rip_shake(double at);
+void rip_heard_why(void *text, const char *who);             // another player says why the wall is not torn on their device                                   // everything that was thrown hops for a few seconds                                    // the wall could really be opened

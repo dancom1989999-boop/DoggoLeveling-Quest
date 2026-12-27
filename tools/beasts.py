@@ -677,8 +677,9 @@ box('b', 0, 0, 0, .5, .12, .4, SLAB, (0, 10, 0)); box('b', .3, .02, .2, .2, .1, 
 # ---- the Wall Ripper's own titans. They come in through the hole. 3 high here; the code makes them 14 to 22 m. Cut the glowing nape. ----
 # Groups: b body, h head, l and u left arm (upper, fore), r and v right arm, 1 and 3 left leg (thigh, shin), 2 and 4 right leg.
 def wallborn(name, title, wide, slabs):
-    model(name, title)
+    model(name, title); PARENTS[name] = 'ulvr3142'               # the fore arm hangs on the upper arm, the shin on the thigh
     pivot('h', 0, 2.34, .1)
+    hit('b', (0, 1.15, 0), (0, 2.1, 0), .34 * wide); hit('h', (0, 2.42, .14), (0, 2.7, .14), .22)       # what hooks hold on to
     ball('b', 0, 1.1, 0, .3 * wide, .2, .24 * wide, ROCK2); ball('b', 0, 1.4, .04, .24 * wide, .24, .2 * wide, ROCK); ball('b', 0, 1.86, 0, .46 * wide, .38, .32 * wide, ROCK); ball('b', 0, 2.1, -.16, .4 * wide, .28, .28, ROCK3)
     ball('b', 0, 2.26, -.02, .2, .16, .2, ROCK2)
     ball('b', 0, 2.3, -.25, .15, .13, .1, EMBER); ball('b', 0, 2.3, -.3, .1, .09, .07, HOT)                              # the nape: the only place a blade goes in
@@ -704,12 +705,14 @@ def wallborn(name, title, wide, slabs):
     def side(s):
         up, fore, thigh, shin = ('r', 'v', '2', '4') if s > 0 else ('l', 'u', '1', '3'); sh, el, wr = (s * .6 * wide, 2.06, 0), (s * .76 * wide, 1.42, .06), (s * .78 * wide, .78, .26)
         pivot(up, *sh); pivot(fore, *el)
+        hit(up, sh, el, .16); hit(fore, el, wr, .15)
         ball(up, *sh, .2, .19, .2, ROCK3); limb(up, sh, el, .13, ROCK); ball(up, s * .7 * wide, 1.7, .05, .13, .2, .15, ROCK3); cone(up, s * .8 * wide, 1.38, -.08, .045, .16, .045, CLAW2, (-120, 0, 0))
         if slabs: box(up, s * .74 * wide, 2.1, 0, .1, .2, .22, SLAB2, (0, 0, s * 18)); box(up, s * .8 * wide, 2.32, 0, .05, .05, .2, SLAB, (0, 0, s * 18))
         limb(fore, el, wr, .11, ROCK2); ball(fore, s * .77 * wide, 1.12, .14, .13, .2, .14, ROCK); disc(fore, lerp(el, wr, .8), el, wr, .13, .028, IRON)
         box(fore, s * .87 * wide, 1.2, .16, .008, .1, .008, EMBER, (20, 0, 0)); ball(fore, wr[0], wr[1] - .06, wr[2] + .03, .15, .13, .16, ROCK3)
         for k in range(3): x = wr[0] + s * (k - 1) * .09; limb(fore, (x, .68, .36), (x, .5, .48), .034, CLAW2); limb(fore, (x, .5, .48), (x, .26, .44), .03, CLAW, 'c', 1.25)
         hp, kn, an = (s * .26 * wide, 1.02, 0), (s * .3 * wide, .54, .06), (s * .3 * wide, .08, 0); pivot(thigh, *hp); pivot(shin, *kn)
+        hit(thigh, hp, kn, .18); hit(shin, kn, an, .15)
         limb(thigh, hp, kn, .15, ROCK); ball(thigh, s * .29 * wide, .82, .07, .14, .2, .14, ROCK3); box(thigh, s * .39 * wide, .8, .1, .008, .11, .008, EMBER, (0, 0, s * 10))
         cone(shin, kn[0], .57, .18, .055, .12, .055, CLAW2, (60, 0, 0)); limb(shin, kn, an, .11, ROCK2); ball(shin, kn[0], .36, -.05, .12, .16, .12, ROCK); disc(shin, (kn[0], .16, .02), kn, an, .125, .028, IRON)
         ball(shin, kn[0], .06, .09, .15, .07, .22, ROCK3)
@@ -754,7 +757,7 @@ if len(sys.argv) > 3:
     txt = ['# Made by tools/beasts.py. parent <model> <pairs: part, the part it hangs on>; hit <model> <part> <from> <to> <how thick>; spot <model> <which> <part> <where> <how far a blade reaches it>']
     inc = ['// Made by tools/beasts.py: which part hangs on which, where hooks and blades can touch, and the weak spots. In the model\'s own size, seen from the part\'s turning point.',
            'typedef struct { char g; float a[3], b[3], r; } Hit;', 'typedef struct { char g; float at[3], reach; } Weak;']
-    for m in ('monkey', 'jtree', 'roc', 'wyrmseg', 'wyrmtail', 'wyrmhead', 'spider', 'wyvern', 'golem', 'samurai', 'kraken', 'ripper'):
+    for m in ('monkey', 'jtree', 'roc', 'wyrmseg', 'wyrmtail', 'wyrmhead', 'spider', 'wyvern', 'golem', 'samurai', 'kraken', 'ripper', 'wallborn', 'wallbrute'):
         if m in PARENTS: txt.append(f'parent {m} {PARENTS[m]}')
         inc.append(f'static const char parents_{m}[] = "{PARENTS.get(m, "")}";')
         inc.append(f'static const Hit hits_{m}[] = {{')
@@ -770,7 +773,6 @@ if len(sys.argv) > 3:
                 txt.append(f'spot {m} {i} {g} ' + ' '.join('%g' % v for v in (*at, reach)))
                 inc.append("    { '%s', { %s }, %s }," % (g, ', '.join(cf(v) for v in at), cf(reach)))
             inc.append('};')
-    for m in ('wallborn', 'wallbrute'): txt.append(f'parent {m} ulvr3142')        # the fore arm hangs on the upper arm, the shin on the thigh
     open(sys.argv[3], 'w').write('\n'.join(txt) + '\n'); open(sys.argv[4], 'w').write('\n'.join(inc) + '\n')
     print(sum(len(v) for v in HITS.values()), 'hit shapes')
 # ---- a picture to look at ----

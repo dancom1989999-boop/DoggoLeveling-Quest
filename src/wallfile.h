@@ -5,3 +5,8 @@
 typedef struct { int verts, tris; float *pos, *uv; int *tri; } WallMesh;       // pos: 3 for each, uv: 2 for each, tri: 3 for each
 int  wallfile_read(const char *apk, WallMesh *walls, WallMesh *brick);         // 1 = both are there
 void wallfile_free(WallMesh *m);
+extern const char *wallfile_why;                            // why the last reading did not work
+#ifdef WALLFILE_TEST
+#include <stddef.h>
+int wallfile_test(const unsigned char *d, size_t n, const char *name);
+#endif

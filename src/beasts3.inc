@@ -188,6 +188,12 @@ static void horde_tick(float dt)
                 il2_drop(v->part[k]);
                 v->part[k] = o ? il2_hold(o) : 0;
             }
+            int layer = hook_layer();                        // something on every part for hooks to hold on to
+            for (const Hit *h = v->type ? hits_wallbrute : hits_wallborn; h->g; h++) {
+                const char *q = strchr(wb_groups, h->g);
+                void *on_ = q ? go_transform(il2_held(v->part[q - wb_groups])) : 0;
+                if (on_) boss_bar(on_, (V3){ h->a[0], h->a[1], h->a[2] }, (V3){ h->b[0], h->b[1], h->b[2] }, h->r, layer);
+            }
             game_scale(go_transform(go), (V3){ size, size, size });
         }
         float bx = v->sx, bz = v->sz, k = 1 - expf(-8 * dt);
@@ -220,7 +226,6 @@ static void horde_tick(float dt)
 
 static int ripper_message(int from, int host, void **d, int n)
 {
-    (void)from;
     if (il2_text_is(d[0], "beastrip")) {
         if (!host || am_host || n < 5 || !il2_is(d[1], "Int32") || !il2_is(d[2], "Int32") || !il2_is(d[3], "Int32") || !il2_is(d[4], "Single[]") || il2_count(d[4]) % 6 || il2_count(d[4]) > HORDE * 6) return 1;
         rip_stage = UNBOX(d[1], int32_t); rip_kills = UNBOX(d[2], int32_t); rip_need = UNBOX(d[3], int32_t);
@@ -228,6 +233,7 @@ static int ripper_message(int from, int host, void **d, int n)
         horde_take((const float *)il2_items(d[4]), il2_count(d[4]));
         return 1;
     }
+    if (il2_text_is(d[0], "beastwhy")) { if (n > 1 && il2_is(d[1], "String")) rip_heard_why(d[1], person_name(from)); return 1; }
     if (il2_text_is(d[0], "beastwb")) { if (host && !am_host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Vector3") && vfine(UNBOX(d[2], V3))) horde_strike(UNBOX(d[1], int32_t), UNBOX(d[2], V3)); return 1; }
     return 0;
 }
