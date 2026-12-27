@@ -8,7 +8,8 @@
 // health[0..3]: 1 = that slab is on. A wound stays open for a while, then it slams a new piece of the wall on it. At three quarters, half and
 // a quarter of its health the quake comes again, all four slabs are back, and more Wallborn come in.
 // Its attacks. A_1: pieces of the wall, or rocks from the sky. A_2: a stamp, or three rings that run over the ground. A_3: its claws, or
-// fire from its chest. A_4: it tears a keep out of the ground, jumps and throws it down. A_5: it slams its hands down, and spikes of rock
+// fire from its chest. A_4: it leaps to one of the bridges of the map, tears it out, jumps and throws it down (when all three are gone:
+// a keep out of the ground), or it runs you down. A_5: it slams its hands down, and spikes of rock
 // shoot out of the ground. A_6: the quake. Which of the two it is: by the number of the act, so everyone sees the same.
 #define RIP_HOLD 2.2f                                        // how long the two hooks have to stay where they are
 #define RIP_WOUND 18.                                        // how long a wound stays open
@@ -29,9 +30,12 @@ static int rip_latch = -1, rip_tower_ = -1, rip_regrown, rip_stage, rip_kills, r
 static float rip_hold;
 static double rip_next_spawn, rip_said, rip_back[4], rip_next_send, rip_next_throw, rip_heard, rip_growl, rip_strain;
 static uint32_t rip_prop;
-static V3 rip_was;
+static V3 rip_was, rip_from, rip_end, rip_stand, rip_flung;
+static int rip_pick = -1, rip_planned = -1;
 int test_ripper_anywhere;                                    // for the tests: also where there is no Shiganshina
 
+static void quake_wave(V3 p, int n, float speed, float size);
+static void shake_hands(float much, float time);
 static int slabs_on(void) { int n = 0; for (int i = 0; i < 4; i++) n += health[i] > 0; return n; }
 static float wb_size(int id, int type) { return type ? 6.6f + (id * 53 % 8) * .1f : 4.6f + (id * 37 % 10) * .1f; }
 static int horde_alive(void) { int n = 0; for (int i = 0; i < HORDE; i++) n += wb[i].id > 0; return n; }
@@ -246,7 +250,7 @@ static int ripper_hit(V3 p, float reach, int amount)
         WbView *v = &wv[i];
         if (!v->id || v->hp <= 0) continue;
         float size = wb_size(v->id, v->type);
-        if (vdist(p, wb_nape(v)) < 1.6f + size * .3f + reach) {
+        if (vdist(p, wb_nape(v)) < 1 + size * .24f + reach) {
             if (now_s() - v->cut < .3) return 0;
             v->cut = now_s();
             tell("Nape hit! %d", amount);
@@ -258,7 +262,7 @@ static int ripper_hit(V3 p, float reach, int amount)
         if (hypotf(p.x - v->sx, p.z - v->sz) < size * .8f + reach && p.y < home.y + 3 * size) { word("Its titans are rock. Only the glowing nape, at the back of the neck, can be cut"); return 0; }
     }
     for (int k = 0; k < 4; k++) {
-        if (vdist(p, spot_at_(k)) > 9 + reach) continue;
+        if (vdist(p, spot_at_(k)) > (health[k] > 0 ? 9.5f : 7.5f) + reach) continue;       // the slab is bigger than the wound under it
         if (health[k] > 0) { word(rip_stage < 2 ? "Your blade bounces off the stone! First cut down its titans" : "Your blade bounces off the stone! One hook into this slab and the other into a tower of rubble, and hold on"); return 0; }
         tell("Wound hit! %d", amount);
         burst(M_BSPARK, p, 5, 9, 1.4f);
@@ -301,6 +305,36 @@ static void ripper_heard(int what, int amount, int by)
     if (what >= 0 && what < 4 && health[what] <= 0 && rip_stage == 2) damage(CORE, amount, by);
 }
 
+/// Once for each A_4, on every machine: where the run ends, or which bridge it takes and where it stands to take it.
+static void rip_plan(V3 start)
+{
+    if (act != A_4 || rip_planned == seq) return;
+    rip_planned = seq;
+    rip_from = (V3){ start.x, gy, start.z };
+    V3 way = { aim.x - start.x, 0, aim.z - start.z };
+    way = vlen(way) > 1 ? vunit(way) : ahead(facing);
+    rip_end = (V3){ clampf(aim.x + way.x * 50, -300, 300), gy, clampf(aim.z + way.z * 50, -395, 380) };
+    rip_pick = ALT ? -1 : rip_bridge_near(start);
+    if (rip_pick >= 0) {
+        V3 b = rip_bridge_at(rip_pick), off = { start.x - b.x, 0, start.z - b.z };
+        off = vlen(off) > 1 ? vunit(off) : (V3){ 1, 0, 0 };
+        rip_stand = (V3){ b.x + off.x * 34, gy, b.z + off.z * 34 };
+    }
+}
+
+/// Everyone: what it threw comes down. Pieces fly everywhere, and a ring runs out.
+static void big_landing(void)
+{
+    double now = now_s();
+    V3 none = { 1, 1, 1 };
+    sfx("crash", aim, 1, 1200, .7f); sfx("blast", aim, 1, 900, .6f);
+    shake_hands(1, 1);
+    quake_wave(aim, 30, 70, 16);
+    burst(M_LUMP, vup(aim, 6), 14, 40, 6); burst(M_BROCK, vup(aim, 6), 24, 50, 5);
+    hazard(H_RING, 0, aim, aim, now, now, now + 2.5, 40, 4, none, 0, 0);
+    for (int i = 0; i < 16; i++) { float w = i * 22.5f + rr() * 15, far_ = 85 + rr() * 80; V3 b = vadd(aim, vmul(ahead(w), far_)); b.y = floor_at(b, aim.y); hazard(H_SHOT, i % 3 ? M_LUMP : M_BROCK, vup(aim, 8), b, now, now + 1.5 + rr() * .7, 0, 10, 45, (V3){ 7, 7, 7 }, M_BMARK, 0); }
+}
+
 // ---- host: what it does ----
 
 static int ripper_lead(float dt, V3 T, int has, float d, float speed, V3 *to)
@@ -336,7 +370,7 @@ static int ripper_lead(float dt, V3 T, int has, float d, float speed, V3 *to)
             *to = pos;
             return A_6;
         }
-        if (has && now > rip_next_throw) { rip_next_throw = now + 9; *to = (V3){ T.x, gy, T.z }; return A_1; }
+        if (has && now > rip_next_throw) { rip_next_throw = now + 9; *to = (V3){ T.x, floor_at(T, T.y - 1.6f), T.z }; return A_1; }       // where they stand: on the ground, a roof or the wall
         return -1;
     }
     if (a < 0 && has && d > 6) yaw = yaw_of(vsub(T, pos));
@@ -356,6 +390,18 @@ static int ripper_lead(float dt, V3 T, int has, float d, float speed, V3 *to)
         *to = pos;
         return A_6;
     }
+    if (a == A_4) {
+        rip_plan(pos);
+        if (ALT) {                                           // the run
+            pos = vlerp(rip_from, rip_end, clamp01((t - 1.5f) / 2.6f));
+            yaw = yaw_of(vsub(rip_end, rip_from));
+            if (t > 5.2f) { last_act = A_4; act = -1; next_attack = now + 1.2; send_state(1); }
+        } else if (rip_pick >= 0) {                          // the leap to the bridge; then it turns to where it throws
+            pos = vlerp(rip_from, rip_stand, smooth(t / 1.4f));
+            yaw = t < 2.6f ? yaw_of(vsub(rip_bridge_at(rip_pick), pos)) : yaw_of(vsub(aim, pos));
+        }
+        return -1;
+    }
     if (a >= 0) return -1;
     if (pos.z < -398) { walk_to((V3){ 0, gy, -390 }, 17, dt); yaw = 0; return -1; }       // through the hole first
     if (next_attack > now + (rip_regrown >= 2 ? .5 : 1.2)) next_attack = now + (rip_regrown >= 2 ? .5 : 1.2);
@@ -363,8 +409,8 @@ static int ripper_lead(float dt, V3 T, int has, float d, float speed, V3 *to)
         if (has && d > 55) { walk_to(T, 10 * speed, dt); pos.x = clampf(pos.x, -300, 300); pos.z = clampf(pos.z, -395, 380); }
         return -1;
     }
-    *to = (V3){ T.x, gy, T.z };
-    if (last_act != A_4 && d > 60 && r < .2f) return A_4;
+    *to = (V3){ T.x, floor_at(T, T.y - 1.6f), T.z };                  // where they stand: on the ground, a roof or the wall
+    if (last_act != A_4 && d > 60 && r < .3f) return A_4;
     if (last_act != A_5 && d > 30 && r < .45f) return A_5;
     if (d < 70) return last_act != A_2 && r < .72f ? A_2 : A_3;
     if (d < 120) return last_act != A_3 && r < .75f ? A_3 : A_1;
@@ -382,6 +428,7 @@ static void ripper_acting(V3 head, int have)
     float t = (float)(now - act_at);
     V3 none = { 1, 1, 1 }, gap = { 0, home.y, -447 }, chest = vup(shown, K->middle), feet = { shown.x, gy, shown.z }, mouth = vadd(vup(shown, K->top * .9f), vmul(ahead(facing), 12));
     if (act != A_4) drop(&rip_prop);
+    rip_plan(shown);
     if (act != A_ARRIVE && hdist(shown, rip_was) > .12f && now > next_step) {       // its steps
         float near = have ? clamp01(1 - hdist(head, shown) / 400) : 0;
         next_step = now + .85;
@@ -405,7 +452,7 @@ static void ripper_acting(V3 head, int have)
             for (int s = -1; s <= 1; s += 2) { V3 p = { s * wide, home.y + rnd(5, 88), rnd(-462, -448) }; beast_bit(rr() < .5f ? M_BROCK : M_LUMP, p, (V3){ -s * rnd(2, 10), rnd(-2, 6), rnd(2, 14) }, 3, rnd(2.5f, 6), .02f, 1); dust(p, 13); }
             if (rr() < .3f) sfx("rumble", gap, .9f, 500, rnd(.5f, .9f));
         }
-        if (cue(5, RIP_OPEN)) { sfx("crash", gap, 1, 800, .8f); shake_hands(1, .5f); }
+        if (cue(5, RIP_OPEN)) { sfx("crash", gap, 1, 800, .8f); shake_hands(1, .5f); if (am_host) frost_announce("The houses are about to fly, and they kill! Get up on the wall, or high above the roofs"); }
         if (cue(3, RIP_IN)) {                                // the roar that throws the houses
             sfx("riproar", vup(gap, 60), 1, 1000, .9f);
             shake_hands(1, 1.2f);
@@ -430,16 +477,22 @@ static void ripper_acting(V3 head, int have)
             beast_bit(M_BROCK, vadd(rip_tower_top(rand() % RIP_TOWERS), vmul(rball(), 12)), (V3){ rnd(-6, 6), -4, rnd(-6, 6) }, 3, rnd(1.5f, 3.5f), .02f, 1);
             if (rand() % 3 == 0) dust((V3){ me.x + rnd(-90, 90), gy + 1, me.z + rnd(-90, 90) }, 12);
         }
-    } else if (act == A_1 && !ALT) {                         // it throws pieces of the wall
+    } else if (act == A_1 && !ALT) {                         // it throws houses: they land where you stand, on the ground, on a roof or on the wall
         if (cue(0, .7f)) {
             sfx("slabrip", chest, 1, 400, 1.2f);
-            for (int i = 0; i < 9 + rip_regrown * 3; i++) { float w = rr() * 2 * PI, far_ = i ? 12 + rr() * 34 : 0; V3 b = { aim.x + sinf(w) * far_, aim.y, aim.z + cosf(w) * far_ }; hazard(H_SHOT, M_LUMP, vup(shown, 62), b, now + i * .16, now + 2.6 + i * .16, 0, 9, 60, (V3){ 6, 6, 6 }, M_BMARK, 0); }
+            for (int i = 0; i < 9 + rip_regrown * 3; i++) {
+                float w = rr() * 2 * PI, far_ = i ? 12 + rr() * 34 : 0;
+                V3 b = { aim.x + sinf(w) * far_, aim.y, aim.z + cosf(w) * far_ };
+                b.y = floor_at(b, aim.y);
+                hazard(H_SHOT, M_FLYHOUSE, vup(shown, 62), b, now + i * .16, now + 2.6 + i * .16, 0, 10, 60, (V3){ 11, 11, 11 }, M_BMARK, 0);
+            }
         }
     } else if (act == A_1) {                                 // it roars at the sky, and rocks come down
         if (cue(0, .3f)) { sfx("riproar", mouth, 1, 700, 1.3f); quake_wave(feet, 12, 40, 10); }
         if (cue(1, .9f)) for (int i = 0; i < 12 + rip_regrown * 2; i++) {
             float w = rr() * 2 * PI, far_ = i < 2 ? 0 : 14 + rr() * 60;
             V3 b = { aim.x + sinf(w) * far_, aim.y, aim.z + cosf(w) * far_ }, a_ = { b.x + rr() * 40 - 20, b.y + 240, b.z + rr() * 40 - 20 };
+            b.y = floor_at(b, aim.y);
             hazard(H_SHOT, M_LUMP, a_, b, now + i * .22, now + 2 + i * .22, 0, 12, 0, (V3){ 8, 8, 8 }, M_BMARK, 0);
         }
     } else if (act == A_2 && !ALT) {                         // it stamps: be off the ground
@@ -455,21 +508,46 @@ static void ripper_acting(V3 head, int have)
     } else if (act == A_3 && !ALT) {                         // its claws sweep over the ground in front of it
         if (cue(0, .2f)) {
             float mid = yaw_of(vsub(aim, shown));
-            for (int i = 0; i < 9; i++) { V3 p = vadd(feet, vmul(ahead(mid - 64 + i * 16), 50 + (i % 2) * 22)); zone(0, p, act_at + 1.5 + i * .07, .3f, 15, 34, none, M_BMARK); }
+            for (int i = 0; i < 9; i++) { V3 p = vadd(feet, vmul(ahead(mid - 64 + i * 16), 50 + (i % 2) * 22)); p.y = aim.y; zone(0, p, act_at + 1.5 + i * .07, .3f, 15, 34, none, M_BMARK); }
         }
         if (cue(1, 1.5f)) { sfx("slam", shown, 1, 400, .9f); sfx("throw", shown, 1, 300, .5f); dust(vadd(shown, vmul(ahead(facing), 50)), 30); }
     } else if (act == A_3) {                                 // the fire in its chest: it sweeps over the ground from one side to the other
         float mid = yaw_of(vsub(aim, shown));
         if (cue(0, .2f)) {
             sfx("flame", chest, 1, 500, .8f);
-            for (int i = 0; i < 11; i++) for (int k = 0; k < 3; k++) { V3 p = vadd(feet, vmul(ahead(mid - 55 + i * 11), 42 + k * 30)); zone(0, p, act_at + 1.2 + i * .16, .4f, 14, 16, none, M_BMARK); }
+            for (int i = 0; i < 11; i++) for (int k = 0; k < 3; k++) { V3 p = vadd(feet, vmul(ahead(mid - 55 + i * 11), 42 + k * 30)); p.y = aim.y; zone(0, p, act_at + 1.2 + i * .16, .4f, 14, 16, none, M_BMARK); }
         }
         if (cue(1, 1.9f)) sfx("flame", chest, 1, 500, 1);
         if (t > 1.1f && t < 3.1f) {
             float w = mid - 55 + clamp01((t - 1.2f) / 1.76f) * 110;
             for (int i = 0; i < 2; i++) { V3 to_ = vadd(feet, vmul(ahead(w + rnd(-4, 4)), rnd(40, 105))); beast_bit(rand() % 3 ? M_BURST : M_FIREBALL, chest, vmul(vsub(to_, chest), 1.4f), .7f, rnd(3, 6), 9, 0); }
         }
-    } else if (act == A_4) {                                 // it tears a keep out of the ground, jumps, and throws it down
+    } else if (act == A_4 && ALT) {                          // it runs you down: get out of its way, or very high up
+        float far_ = hypotf(rip_end.x - rip_from.x, rip_end.z - rip_from.z);
+        if (cue(0, 0)) {
+            int n = (int)(far_ / 34) + 1;
+            if (n > 13) n = 13;
+            sfx("riproar", mouth, 1, 900, 1.25f);
+            for (int i = 0; i <= n; i++) { V3 p = vlerp(rip_from, rip_end, i / (float)n); double when = act_at + 1.5 + 2.6 * i / n; hazard(H_ZONE, 0, p, p, now, when - .15, when + .5, 30, 62, none, M_BMARK, 0); }
+        }
+        if (t < 1.5f && now > next_dust) { next_dust = now + .12; dust(vadd(feet, vmul(ahead(facing + 180), 14)), 18); burst(M_BROCK, feet, 2, 14, 2.5f); }       // it paws the ground
+        if (cue(1, 1.5f)) { sfx("crash", feet, 1, 800, 1); sfx("ripgrowl", mouth, 1, 700, 1.4f); shake_hands(1, .5f); quake_wave(feet, 16, 50, 12); }
+        if (t > 1.5f && t < 4.2f && now > next_dust) { next_dust = now + .07; dust(vadd(feet, vmul(rball(), 16)), 26); beast_bit(M_BROCK, feet, vup(vmul(rball(), 22), 14), 1.6f, rnd(1.5f, 3.5f), .02f, 1); shake_hands(.6f, .1f); }
+        if (cue(2, 4.1f)) { sfx("crash", feet, 1, 800, .8f); quake_wave(feet, 24, 70, 14); shake_hands(1, .5f); }
+    } else if (act == A_4 && rip_pick >= 0) {                // it leaps to a bridge of the map, tears it out with its towers, jumps, and throws it down
+        V3 b0 = rip_bridge_at(rip_pick);
+        float jump = t > 2.6f && t < 4.5f ? sinf(clamp01((t - 2.6f) / 1.9f) * PI) : 0;
+        V3 hands = vup(vadd(shown, vmul(ahead(facing), 6)), K->top + 4 + 2.2f * K->scale * jump);
+        if (cue(0, 0)) { sfx("riproar", mouth, 1, 900, 1.2f); sfx("launch", feet, 1, 500, .5f); quake_wave(feet, 16, 50, 12); }
+        if (cue(1, 1.4f)) { sfx("crash", feet, 1, 800, .9f); sfx("tear", b0, 1, 700, 1.2f); shake_hands(1, .4f); quake_wave(feet, 20, 60, 14); }
+        if (t > 1.4f && t < 2.3f && now > next_dust) { next_dust = now + .08; dust(vadd(b0, vmul(rball(), 22)), 16); burst(M_BROCK, vadd(b0, vmul(rball(), 20)), 2, 16, 3); }
+        if (t >= 1.6f && t < 3.6f) rip_bridge_put(rip_pick, t < 2.4f ? vlerp(b0, hands, smooth((t - 1.6f) / .8f)) : hands, qturn(10 * sinf(t * 5), facing + 90, 8 * cosf(t * 4)));
+        if (cue(2, 2.6f)) { sfx("riproar", mouth, 1, 800, 1.2f); quake_wave(feet, 20, 50, 12); sfx("launch", feet, 1, 400, .5f); }
+        if (cue(3, 3.6f)) { rip_flung = hands; hazard(H_SHOT, M_LUMP, hands, aim, now, now + 1.3, 0, 72, 0, (V3){ .01f, .01f, .01f }, M_BMARK, 0); sfx("throw", hands, 1, 600, .4f); }
+        if (t >= 3.6f && t < 4.9f) rip_bridge_put(rip_pick, vlerp(rip_flung, aim, (t - 3.6f) / 1.3f), qturn(t * 300, facing + 90, t * 140));
+        if (cue(4, 4.5f)) { sfx("ripstep", feet, 1, 600, .6f); quake_wave(feet, 20, 50, 12); shake_hands(.8f, .3f); }
+        if (cue(5, 4.9f)) { rip_bridge_broke(rip_pick); big_landing(); }
+    } else if (act == A_4) {                                 // no bridge is left: it tears a keep out of the ground, jumps, and throws it down
         V3 hands = vup(vadd(shown, vmul(ahead(facing), 6)), K->top + 18 + (t > 2 && t < 3.9f ? 2.2f * K->scale * sinf(clamp01((t - 2) / 1.9f) * PI) : 0));
         if (cue(0, 0)) { sfx("tear", feet, 1, 600, 1.2f); sfx("rumble", feet, 1, 400, .7f); }
         if (t < 1.2f && now > next_dust) { next_dust = now + .1; dust(vadd(feet, vmul(rball(), 20)), 16); burst(M_BROCK, vadd(feet, vmul(ahead(facing), 18)), 2, 16, 3); }
@@ -478,14 +556,7 @@ static void ripper_acting(V3 head, int have)
         if (cue(2, 2)) { sfx("riproar", mouth, 1, 800, 1.2f); quake_wave(feet, 20, 50, 12); sfx("launch", feet, 1, 400, .5f); }
         if (cue(3, 3)) { drop(&rip_prop); hazard(H_SHOT, M_RIPCASTLE, hands, aim, now, now + 1.3, 0, 72, 0, (V3){ 22, 22, 22 }, M_BMARK, 0); sfx("throw", hands, 1, 600, .4f); }
         if (cue(4, 3.9f)) { sfx("ripstep", feet, 1, 600, .6f); quake_wave(feet, 20, 50, 12); shake_hands(.8f, .3f); }
-        if (cue(5, 4.3f)) {                                  // it lands: pieces fly everywhere, and a ring runs out
-            sfx("crash", aim, 1, 1200, .7f); sfx("blast", aim, 1, 900, .6f);
-            shake_hands(1, 1);
-            quake_wave(aim, 30, 70, 16);
-            burst(M_LUMP, vup(aim, 6), 14, 40, 6); burst(M_BROCK, vup(aim, 6), 24, 50, 5);
-            hazard(H_RING, 0, aim, aim, now, now, now + 2.5, 40, 4, none, 0, 0);
-            for (int i = 0; i < 16; i++) { float w = i * 22.5f + rr() * 15, far_ = 85 + rr() * 80; V3 b = vadd(aim, vmul(ahead(w), far_)); b.y = aim.y; hazard(H_SHOT, i % 3 ? M_LUMP : M_BROCK, vup(aim, 8), b, now, now + 1.5 + rr() * .7, 0, 10, 45, (V3){ 7, 7, 7 }, M_BMARK, 0); }
-        }
+        if (cue(5, 4.3f)) big_landing();
     } else if (act == A_5) {                                 // both hands on the ground, and spikes of rock shoot out, row after row
         float mid = yaw_of(vsub(aim, shown));
         if (cue(0, 0)) sfx("ripgrowl", mouth, 1, 500, 1.3f);
@@ -497,6 +568,7 @@ static void ripper_acting(V3 head, int have)
             for (int i = 0; i < rows; i++) for (int k = 0; k < 7; k++) {
                 V3 p = vadd(feet, vmul(ahead(mid + (i - (rows - 1) * .5f) * 17 + rr() * 5 - 2.5f), 34 + k * 22));
                 float high = 22 + rr() * 12;
+                p.y = aim.y;
                 zone(M_EARTHSPIKE, p, now + .5 + k * .14, 1.1f, 9, high, (V3){ 17, high, 17 }, M_BMARK);
             }
             for (int i = 0; i < 6; i++) { V3 p = vadd(aim, vmul(ahead(i * 60 + rr() * 30), i ? 16 : 0)); zone(M_EARTHSPIKE, p, now + 1.7 + i * .06, 1.1f, 9, 30, (V3){ 17, 30, 17 }, M_BMARK); }
@@ -591,11 +663,18 @@ static void ripper_limbs(float t, float w, float *sl, float *sr, float *el, floa
         float k = smooth(t / .9f) * (1 - smooth((t - 3.1f) / .6f)), turn_ = clamp01((t - 1.2f) / 1.76f) * 2 - 1;
         *pitch = 30 * k; *sl = *sr = 50 * k; *zl = -30 * k; *zr = 30 * k; *el = *er = -30 * k; *head = -22 * k; *roll = -12 * turn_ * k; *kl = *kr = 16 * k; *hl = *hr = -14 * k;
     }
-    else if (act == A_4) {                                   // down to the ground, up with the keep, the jump, the throw
+    else if (act == A_4 && ALT) {                            // head down, arms back, and it runs
+        float k = smooth(t / 1.2f) * (1 - smooth((t - 4.2f) / .8f)), run = t > 1.5f && t < 4.1f, paw = t < 1.5f ? fmaxf(0, sinf(t * 9)) : 0, s_ = sinf(t * 11);
+        *pitch = 34 * k; *head = -26 * k; *sl = *sr = 60 * k; *zl = -24 * k; *zr = 24 * k; *el = *er = -50 * k;
+        *hl = -38 * s_ * run - 10 * k; *hr = 38 * s_ * run - 10 * k - 40 * paw; *kl = 30 * run + 24 * fmaxf(0, s_) * run; *kr = 30 * run + 24 * fmaxf(0, -s_) * run + 60 * paw; *lift = .08f * fabsf(s_) * run; *roll = 3 * s_ * run;
+    }
+    else if (act == A_4) {                                   // (the leap to the bridge,) down to the ground, up with it, the jump, the throw
+        float leap = rip_pick >= 0 && t < 1.4f ? sinf(t / 1.4f * PI) : 0;
+        if (rip_pick >= 0) t -= .6f;
         float down = smooth(t / .6f) * (1 - smooth((t - 1.2f) / .7f)), hold = smooth((t - 1.3f) / .7f) * (1 - smooth((t - 3) / .15f)), jump = t > 2 && t < 3.9f ? sinf(clamp01((t - 2) / 1.9f) * PI) : 0, thrown_ = smooth((t - 3) / .15f) * (1 - smooth((t - 3.6f) / .8f)), land = smooth((t - 3.8f) / .12f) * (1 - smooth((t - 4.2f) / 1.2f));
         float crouch = smooth((t - 1.6f) / .4f) * (1 - smooth((t - 2) / .12f));
         *pitch = 42 * down - 10 * hold + 30 * thrown_ + 10 * land; *sl = *sr = -60 * down - 172 * hold - 60 * thrown_; *el = *er = -30 * down - 10 * hold; *zl = -14 * hold; *zr = 14 * hold;
-        *kl = *kr = 50 * down + 46 * crouch + 44 * land - 20 * jump; *hl = *hr = -44 * down - 40 * crouch - 38 * land + 10 * jump; *lift = 2.2f * jump - .16f * (down + crouch + land); *head = -10 * hold + 16 * thrown_;
+        *kl = *kr = 50 * down + 46 * crouch + 44 * land - 20 * jump; *hl = *hr = -44 * down - 40 * crouch - 38 * land + 10 * jump; *lift = 2.2f * jump - .16f * (down + crouch + land) + 1.1f * leap; *head = -10 * hold + 16 * thrown_;
     }
     else if (act == A_5) {                                   // both arms up, and down on the ground
         float up = smooth(t / .8f) * (1 - smooth((t - .95f) / .14f)), down = smooth((t - .95f) / .14f) * (1 - smooth((t - 3.2f) / .9f)), tremble = t > 1.1f && t < 3 ? sinf(t * 34) : 0;

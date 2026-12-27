@@ -172,7 +172,10 @@ static void look_at(Person *p, V3 me, double now)
         Q4 look = qturn(0, 0, 0);
         float yaw = yaw_of(vsub(p->head, me));
         if (person_hand((int)(p - people), 1, &hand, &look)) yaw = yaw_of(vsub(hand, p->head));       // their hands are in front of them
-        if (go) game_place(go_transform(go), vup(p->head, .16f), qturn(0, yaw, 0));
+        V3 top;
+        Q4 turned;
+        if (go && person_head((int)(p - people), &top, &turned)) game_place(go_transform(go), vadd(top, qrot(turned, (V3){ 0, .12f, 0 })), turned);       // on the head itself, turned and tilted with it
+        else if (go) game_place(go_transform(go), vup(p->head, .16f), qturn(0, yaw, 0));
     }
     char t[80] = "";
     int n = 0;

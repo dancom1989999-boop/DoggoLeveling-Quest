@@ -166,6 +166,8 @@ static void houses(float dt)
     if (!hn || !il2_alive(il2_held(hs[0].tr))) return;
     float since = (float)(now - shake_at), shake = shake_at > 0 && since > 0 && since < 3.2f ? sinf(since / 3.2f * PI) : 0;
     int still = was_shaking;
+    V3 me;
+    int have_me = my_head(&me, 0);
     was_shaking = shake > 0;
     for (int i = 0; i < hn; i++) {
         House *h = &hs[i];
@@ -194,6 +196,7 @@ static void houses(float dt)
             continue;
         }
         V3 p = vup(vlerp(h->p0, h->p1, e), h->high * air);
+        if (thrown > 0 && u > .1f && u < .97f && have_me && vdist(vup(p, 5), me) < 8.5f) beasts_hurt(p);       // a house in flight
         float hop = u >= 1 ? shake * fabsf(sinf(since * 13 + i * 1.7f)) : 0;        // the quake: everything that lies there hops
         if (hop > 0) p.y += hop * (in_tower[i] >= 0 ? .7f : 2.2f);
         game_place(tr, p, qmul(between(h->q0, h->q1, e), qturn(air * 140 + hop * 5 * sinf(i * 2.3f), 0, air * 100 + hop * 5 * cosf(i * 1.9f))));
@@ -392,6 +395,61 @@ void rip_drive(float w, double thrown_at)
     if (!looked && rip_map()) look();
 }
 
+// ---- the three bridges with their towers over the river: the Wall Ripper tears one out and throws it ----
+
+#define BRIDGES 3
+static uint32_t bridge_go[BRIDGES];
+static V3 bridge_p0[BRIDGES];
+static int bridge_looked, bridge_gone_;                      // bridge_gone_: one bit for each that was thrown
+
+static void bridges_look(void)
+{
+    static const char *const names[BRIDGES] = { "ShigBridge", "ShigBridge (1)", "ShigBridge (2)" };
+    bridge_looked = 1;
+    init();
+    for (int i = 0; i < BRIDGES; i++) {
+        void *n[] = { il2_str(names[i]) }, *go = m_go_find ? il2_call(m_go_find, 0, n) : 0, *tr = il2_alive(go) ? go_transform(go) : 0;
+        il2_drop(bridge_go[i]);
+        bridge_go[i] = tr ? il2_hold(go) : 0;
+        if (tr) bridge_p0[i] = game_pos(tr);
+    }
+}
+/// The bridge closest to this place that still stands, -1 = none.
+int rip_bridge_near(V3 p)
+{
+    int best = -1;
+    float near = 1e9f;
+    if (!rip_map()) return -1;
+    if (!bridge_looked) bridges_look();
+    for (int i = 0; i < BRIDGES; i++) if (!(bridge_gone_ >> i & 1) && il2_alive(il2_held(bridge_go[i])) && vdist(p, bridge_p0[i]) < near) { near = vdist(p, bridge_p0[i]); best = i; }
+    return best;
+}
+V3 rip_bridge_at(int i) { return i >= 0 && i < BRIDGES ? bridge_p0[i] : (V3){ 0, 0, 0 }; }
+/// Where it is right now: in its claws, or in the air.
+void rip_bridge_put(int i, V3 at, Q4 turn)
+{
+    void *go = i >= 0 && i < BRIDGES ? il2_held(bridge_go[i]) : 0;
+    if (il2_alive(go)) game_place(go_transform(go), at, turn);
+}
+/// It was thrown and broke: it is not there until the boss is gone.
+void rip_bridge_broke(int i)
+{
+    void *go = i >= 0 && i < BRIDGES ? il2_held(bridge_go[i]) : 0;
+    if (!il2_alive(go)) return;
+    bridge_gone_ |= 1 << i;
+    go_show(go, 0);
+}
+static void bridges_back(void)
+{
+    for (int i = 0; i < BRIDGES && bridge_looked; i++) {
+        void *go = il2_held(bridge_go[i]);
+        if (!il2_alive(go)) continue;
+        go_show(go, 1);
+        game_place(go_transform(go), bridge_p0[i], qturn(0, 0, 0));
+    }
+    bridge_gone_ = 0;
+}
+
 int rip_tower(V3 p)
 {
     if (thrown <= 0 || now_s() - thrown < FLIGHT + 7 || hn <= TOWERS * TOWER_HOUSES) return -1;
@@ -413,7 +471,7 @@ void rip_tick(float dt)
 {
     if (!looked && !made) return;
     if ((hn && !il2_alive(il2_held(hs[0].tr))) || strcmp(where, map_name())) { rip_clear(); return; }
-    if (driven > 0 && now_s() - driven > .6) { driven = 0; want_wall = 0; thrown = 0; }       // it is gone
+    if (driven > 0 && now_s() - driven > .6) { driven = 0; want_wall = 0; thrown = 0; bridges_back(); }       // it is gone
     wall(dt);
     houses(dt);
     sky_tick();
@@ -429,6 +487,8 @@ void rip_clear(void)
     for (int i = 0; i < hn; i++) { il2_drop(hs[i].tr); il2_drop(hs[i].col); il2_drop(hs[i].rend); il2_drop(hs[i].copy); }
     for (int i = 0; i < 6; i++) { il2_drop(wall_go[i]); wall_go[i] = 0; il2_drop(wall_mesh[i]); wall_mesh[i] = 0; }
     for (int i = 0; i < 4; i++) { il2_drop(old[i]); old[i] = 0; }
+    for (int i = 0; i < BRIDGES; i++) { il2_drop(bridge_go[i]); bridge_go[i] = 0; }
+    bridge_looked = bridge_gone_ = 0;
     for (int i = 0; i < 6; i++) { il2_drop(sky_mesh[i]); sky_mesh[i] = 0; il2_drop(sky_mat[i]); sky_mat[i] = 0; }      // the pictures stay: they are made once
     il2_drop(sky_go); sky_go = 0; sky_tried = sky_shown = 0;
     hn = looked = made = failed = told = 0;

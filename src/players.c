@@ -8,7 +8,7 @@
 
 Person people[24];
 int people_n, my_actor = 1, am_host, in_room;
-static void *t_assign, *f_tag, *m_find, *m_view, *m_owner, *m_mine, *m_number, *m_props, *m_item, *m_in, *m_master, *m_local, *m_list, *m_ismaster, *m_nick;
+static void *t_assign, *f_tag, *f_head, *m_find, *m_view, *m_owner, *m_mine, *m_number, *m_props, *m_item, *m_in, *m_master, *m_local, *m_list, *m_ismaster, *m_nick;
 static void *k_bool, *m_room, *m_roomprops, *m_roomset, *k_hash, *m_hash, *m_put, *m_setprops, *k_int, *f_eye, *m_euler;
 static double next;
 
@@ -18,6 +18,7 @@ void players_init(void)
     void *as = il2_class("", "NetworkAssign");
     t_assign = il2_held(il2_hold(il2_type(as)));
     f_tag = il2_field(as, "nameTag");
+    f_head = il2_field(as, "headPrefab");
     m_find = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
     m_view = il2_method(il2_class("Photon.Pun", "MonoBehaviourPun"), "get_photonView", 0, 0);
     m_owner = il2_method(view, "get_Owner", 0, 0);
@@ -71,7 +72,7 @@ static void *prop(void *props, const char *key) { void *a[] = { il2_str(key) }; 
 
 static void look(void)
 {
-    for (int i = 0; i < people_n; i++) { il2_drop(people[i].h_assign); il2_drop(people[i].h_player); il2_drop(people[i].h_tag); }
+    for (int i = 0; i < people_n; i++) { il2_drop(people[i].h_assign); il2_drop(people[i].h_player); il2_drop(people[i].h_tag); il2_drop(people[i].h_head); }
     people_n = 0;
     in_room = yes(il2_call(m_in, 0, 0));
     am_host = in_room && yes(il2_call(m_master, 0, 0));
@@ -119,6 +120,7 @@ static void look(void)
         if (k < 0 || people[k].h_assign) continue;
         people[k].h_assign = il2_hold(as);
         people[k].h_tag = il2_hold(il2_ref(as, f_tag));
+        people[k].h_head = f_head ? il2_hold(il2_ref(as, f_head)) : 0;
     }
 }
 
@@ -197,6 +199,20 @@ void room_put(const char *key, void *value, const char *key2, void *value2)
 }
 
 /// Their handles are on their avatar. The blade points along -z.
+int person_head(int i, V3 *at, Q4 *turn)
+{
+    static void *m_rot;
+    if (!m_rot) m_rot = il2_method(il2_class("UnityEngine", "Transform"), "get_rotation", 0, 0);
+    if (i < 0 || i >= people_n || !people[i].h_head) return 0;
+    void *h = il2_held(people[i].h_head), *tr = il2_alive(h) ? go_transform(h) : 0, *r = tr && m_rot ? il2_call(m_rot, tr, 0) : 0;
+    if (!r) return 0;
+    V3 p = game_pos(tr);
+    if (vdist(p, people[i].head) > 1.5f) return 0;           // not the head that is shown: it is somewhere else
+    *at = p;
+    *turn = UNBOX(r, Q4);
+    return 1;
+}
+
 int person_hand(int i, int right, V3 *at, Q4 *turn)
 {
     static void *t_look, *f_handle[2], *m_rot;

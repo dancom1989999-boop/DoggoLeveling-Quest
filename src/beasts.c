@@ -30,7 +30,7 @@ enum { A_ARRIVE, A_HURT, A_ROAR, A_1, A_2, A_3, A_4, A_5, A_6, ACTS };
 static const float length[BEASTS][ACTS] = {
     { 6.2f, 2, 2.6f, 2.6f, 3.2f, 2.4f, 1.9f, 6.6f, 3.6f }, { 4, 6, 2, 3.4f, 2.6f, 3.6f, 2.6f, 0, 6 }, { 3.8f, 5, 2, 3.8f, 3, 4.2f, 3, 0, 4.2f }, { 4.5f, 2.2f, 2, 2.4f, 2.4f, 2.6f, 3, 0, 5.4f },
     { 4, 2.2f, 2, 2.8f, 3.2f, 2.8f, 2.4f, 4.4f, 3.6f }, { 4, 9, 2, 3.4f, 3.4f, 4.4f, 2.8f, 0, 6 }, { 4, 3, 2.6f, 2.8f, 3.6f, 3, 2.4f, 6, 17 }, { 3, 6, 2.4f, 2.6f, 2.4f, 2.8f, 3, 8, 0 },
-    { 17.5f, 3, 5, 3.6f, 4.2f, 3.9f, 6.5f, 4.4f, 6 } };
+    { 17.5f, 3, 5, 3.6f, 4.2f, 3.9f, 7.5f, 4.4f, 6 } };
 // The four from here on are not beaten by cutting weak spots one after the other. Each has its own way:
 // Kraken: nothing cuts it. It spits barrels of powder; hit one and it flies back into its mouth. Arms that slam, arms from under you, a whirl, a dive.
 // Ember Dragon: it burns, so nothing cuts it. Stand behind a pillar of ice: it dives into that, lies on the ground, and its stone can be cut.
@@ -100,7 +100,7 @@ static void seed(int n) { rs = (uint32_t)(seq * 7919 + act * 104729 + n * 31337 
 static V3 around(V3 p, float least, float most) { float a = rr() * 2 * PI, d = least + rr() * (most - least); return (V3){ p.x + sinf(a) * d, p.y, p.z + cosf(a) * d }; }
 static float hdist(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static V3 ahead(float turn) { return qrot(qturn(0, turn, 0), (V3){ 0, 0, 1 }); }
-float floor_at(V3 p, float near) { float y; return ground((V3){ p.x, near + 40, p.z }, 120, near, &y) ? y : near; }
+float floor_at(V3 p, float near) { float y, far = near - gy + 80; return ground((V3){ p.x, near + 40, p.z }, far > 120 ? far : 120, near, &y) ? y : near; }      // from high up too: never in mid air
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
 static int most(int i) { if (OWN) return i < CORE ? 1 : kind == B_GOLEM ? 3 : (int)((kind == B_RIPPER ? 30000 : 9000) * strength + .5f); return (int)((i == CORE ? 9000 : 1500) * strength + .5f); }
 static int guards_left(void) { int n = 0; for (int i = 0; i < CORE; i++) n += health[i] > 0; return n; }
@@ -166,6 +166,7 @@ static void bits_tick(float dt)
 
 // ---- being hit ----
 
+void beasts_hurt(V3 from);
 static void hurt_me(int fx, V3 from)
 {
     void *pm = game_player(), *scene = il2_ref(pm, f_scene);
@@ -276,6 +277,8 @@ static void hazards_tick(V3 head, int have)
         }
     }
 }
+
+void beasts_hurt(V3 from) { hurt_me(0, from); }
 
 // ---- building it ----
 

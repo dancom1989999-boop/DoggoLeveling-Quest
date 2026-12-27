@@ -30,6 +30,7 @@ float floor_at(V3 p, float near);
 int   boss_place(V3 *p);
 int   hook_layer(void);
 void  boss_capsule(void *parent, V3 at, float wide, float high, int layer);
+void  beasts_hurt(V3 from);                                  // something of the boss hit me
 void  boss_bar(void *parent, V3 a, V3 b, float r, int layer);  // something round between two points of a part, for hooks to hold on to
 // from dungeon.c
 void  dungeon_hit_me(int hurt, V3 from);

@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.37.0 - test version
+# DoggoLeveling for Quest (standalone) 1.38.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,26 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.37 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.38 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.37.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.38.0, test version)
+
+## New in 1.38
+**Wall Ripper**
+- **Its attacks come to where you are.** Houses, rocks, claws, fire and spikes land on what you stand on: the ground, a roof, a tower of rubble or the top of the wall. Nothing lands in mid air any more.
+- **It throws houses** now, not lumps of wall.
+- **The houses that fly at its first roar kill.** Be up on the wall or high above the roofs. A warning comes a few seconds before.
+- **The bridge throw.** Shiganshina has no castle, but it has three bridges with towers over the river. It leaps to the nearest one, tears it out of the map, jumps, and throws it down. The bridge is back when the boss is gone. When all three are thrown it tears a keep out of the ground, as before.
+- **A new attack: the run.** It puts its head down and runs at you. Circles show its way: get out of it, or be higher than 60 m.
+- **Finer hit boxes.** Hooks hold on to its hips, chest, hump, neck, skull, jaws, horns, hands, feet and the slabs themselves. A blade has to be closer to a wound, and closer to the nape of its titans.
+
+**Hats** sit on the other players' heads now, and turn and tilt with them. Before, they hung under the name.
+
+Every player needs 1.38 for this boss.
 
 ## New in 1.37
 - **Twenty towers of rubble** instead of ten when the Wall Ripper throws the houses, all over the town, so there is always one near to hook on to. Every player needs 1.37 to see the same towers.
