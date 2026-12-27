@@ -1,7 +1,7 @@
 // Who is in the room, where they are, and what they tell about themselves.
 #pragma once
 #include "il2.h"
-typedef struct { int actor; int mine, master; V3 head; int seen; char pet[24]; int handle, grip, blade, cape, has_mod, version, plays, left; uint32_t h_assign, h_player, h_tag; } Person;   // version 126 = 1.26
+typedef struct { int actor; int mine, master; V3 head; int seen; char pet[24]; int handle, grip, blade, cape, has_mod, version, plays, left, gun; uint32_t h_assign, h_player, h_tag; } Person;   // version 126 = 1.26
 extern Person people[24];
 extern int people_n, my_actor, am_host, in_room;
 void players_init(void);

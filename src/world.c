@@ -70,6 +70,7 @@ const char *map_name(void)
     return s;
 }
 
+int on_ground(void) { void *cc = comp(me(), t_cc); return cc && yes(il2_call(m_ground, cc, 0)); }
 int dead_or_grabbed(void) { return il2_sbool(s_killed) || il2_sbool(s_grabbed); }
 int my_place(V3 *at) { void *tr = go_transform(me()); if (!tr) return 0; *at = game_pos(tr); return 1; }
 

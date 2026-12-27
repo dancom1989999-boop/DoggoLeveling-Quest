@@ -1,6 +1,7 @@
 #include "progress.h"
 #include "admin.h"
 #include "fair.h"
+#include "games.h"
 #include "help.h"
 #include "il2.h"
 #include "models.h"
@@ -303,6 +304,7 @@ static int mix(const char *a, const char *b, const char *c) { return imin(pr_get
 void pr_kill(const KillInfo *k)
 {
     count("kills");
+    games_my_kill();
     count(k->solo ? "solo" : "online");
     if (k->thrown) count(k->thrown);                           // "boom" or "spear"
     count(k->crawler ? "crawlers" : k->abnormal ? "abnormals" : "normals");
@@ -408,6 +410,21 @@ void pr_won_boss(const char *stat, const char *name)
     int coins = pr_get("coins"), xp = pr_get("xp");
     earn(3000, 2000);
     tell("%s beaten! +%s coins, +%s XP", name, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
+    check_awards(1);
+}
+
+/// A room of the dungeon is cleared and I was in it.
+void pr_dungeon(int room, int boss)
+{
+    static double next;
+    if (now_s() < next || room < 1) return;
+    next = now_s() + 8;
+    int k = boss ? 3 : 1, coins = pr_get("coins"), xp = pr_get("xp");
+    add("dungeon_rooms", 1);
+    best("dungeon_best", room);
+    if (boss) add("minibosses", 1);
+    earn((60 + 20 * (room > 20 ? 20 : room)) * k, (40 + 15 * (room > 24 ? 24 : room)) * k);
+    tell("Room %d cleared! +%s coins, +%s XP", room, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
     check_awards(1);
 }
 

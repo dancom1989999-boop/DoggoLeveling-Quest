@@ -98,6 +98,7 @@ static void look(void)
         if (il2_is(v = prop(props, "dgCape"), "Int32")) q->cape = UNBOX(v, int32_t);
         q->plays = q->mine || (il2_is(v = prop(props, "dgxPlay"), "Boolean") && UNBOX(v, unsigned char));
         q->left = il2_is(v = prop(props, "dgLeft"), "Boolean") && UNBOX(v, unsigned char);
+        q->gun = il2_is(v = prop(props, "dgGun"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 5 ? UNBOX(v, int32_t) : 0;
         char ver[16];
         int big = 0, small = 0;
         text_of(prop(props, "dgLeveling"), ver, sizeof ver);

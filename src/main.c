@@ -7,6 +7,7 @@
 #include "fair.h"
 #include "game.h"
 #include "frost.h"
+#include "beasts.h"
 #include "games.h"
 #include "help.h"
 #include "hooks.h"
@@ -366,6 +367,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     arena_init();
     games_init();
     frost_init();
+    beasts_init();
     mountain_init();
     menu_init();
     pr_load(DATA);

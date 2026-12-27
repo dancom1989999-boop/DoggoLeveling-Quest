@@ -1,21 +1,41 @@
-# DoggoLeveling for Quest (standalone) 1.26.1 - test version
+# DoggoLeveling for Quest (standalone) 1.27.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
-- Levels, XP, coins, 20 perks, challenges and 181 awards for your titan kills
+- Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
 - Shop: boomerang, thunder spears, 14 custom blades, 14 custom capes, 25 pets, 109 handles and grips
-- Two bosses for the host of a server: the Frost Titan and the Mountain Titan, at a fixed place on every map
-- Gym with basketball, paintball map and flag arena
-- Games: wave survival, horde, size rounds, boss rush, tag, hide and seek, capture the flag, blade fights, dodgeball, paintball
+- Six bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, and new in 1.27 the Monkey King,
+  the Storm Roc, the Sand Wyrm and the Widow Queen
+- A dungeon for everyone together: a new room each round, goblins and skeletons, and a mini boss every third room
+- Gym with basketball, two paintball maps, a flag arena and a colosseum
+- Paint guns to buy with coins: pistol, shotgun, automatic rifle and sniper
+- Games: wave survival, horde, size rounds, boss rush, tag, hide and seek, capture the flag, blade fights, dodgeball, paintball,
+  the dungeon, king of the hill, hot potato, kill race and floor is lava
 - Races with your own checkpoints
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.26.0 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.27.0 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.26.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.27.0, test version)
+
+## New in 1.27
+**Bosses** (menu: *Bosses*). Each has four weak spots to cut first, then one that ends the fight. Circles on the ground show where something is about to hit.
+- **Monkey King:** he runs in from the edge of the map and slams the ground, and giant jungle trees shoot up. He picks their bananas and throws them.
+  Cut the 4 golden rings on his wrists and ankles, then the red jewel on his crown.
+- **Storm Roc:** a giant bird. It dives, shoots feathers, calls lightning and blows you away. Cut both wings, its tail and its crest, then the stone on its back.
+- **Sand Wyrm:** it swims under the ground and bursts out under you. Cut its 4 glowing plates, then the purple stone on its tail.
+- **Widow Queen:** a giant spider. Her webs make you slow, then she jumps on you. Cut her 4 legs with the red bands, then the red mark on her back.
+
+**Dungeon** (menu: *Games*, *Dungeon*). On foot, with blades. Cut every monster in the room and the next door opens. A hit sends you back to the door
+and costs the team a heart. Every room pays coins and XP.
+
+**Paint guns** (menu: *Paint guns*). Everyone has the Marker. Pistol 1,500 coins, Shotgun 4,000, Rifle 6,000, Sniper 8,000.
+The host of a game can decide that everyone uses the Marker, and which of the two maps is played.
+
+**More games:** king of the hill (in the colosseum), hot potato, kill race and floor is lava. Every player needs 1.27 for the new games and bosses.
 
 ## The leaderboard
 Kills with the boomerang, the thunder spears or fighting perks do **not** count for the leaderboard. All other kills do.

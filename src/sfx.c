@@ -90,7 +90,7 @@ static int start(const char *name, V3 at, float volume, float near, float pitch,
         if (voices[i].since < voices[v].since) v = i;
     }
     void *src = il2_held(voices[v].source);
-    if (!il2_alive(src)) {
+    if (!il2_alive(src) || !il2_alive(il2_held(voices[v].go))) {
         il2_drop(voices[v].source); il2_drop(voices[v].go);
         voices[v].source = voices[v].go = 0;
         void *go = game_make("DoggoLeveling_Sound");

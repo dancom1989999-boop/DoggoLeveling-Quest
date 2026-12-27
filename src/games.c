@@ -1,5 +1,7 @@
 #include "games.h"
 #include "arena.h"
+#include "dungeon.h"
+#include "weapons.h"
 #include "fair.h"
 #include "game.h"
 #include "help.h"
@@ -14,8 +16,9 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT };
-const char *const game_names[GAMES] = { "Wave survival", "Horde", "Size rounds", "Boss rush", "Tag", "Hide and seek", "Capture the flag", "Blade fight", "Team blade fight", "Dodgeball", "Paintball" };
+enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT, G_DUNGEON, G_HILL, G_POTATO, G_RACE, G_LAVA };
+const char *const game_names[GAMES] = { "Wave survival", "Horde", "Size rounds", "Boss rush", "Tag", "Hide and seek", "Capture the flag", "Blade fight", "Team blade fight", "Dodgeball", "Paintball",
+    "Dungeon", "King of the hill", "Hot potato", "Kill race", "Floor is lava" };
 const char *const game_texts[GAMES] = {
     "Bigger and bigger waves of titans, with a boss every 5 waves.",
     "A lot of titans, all the time.",
@@ -27,12 +30,19 @@ const char *const game_texts[GAMES] = {
     "Everyone against everyone with blades.",
     "Two teams with blades.",
     "In the gym. Hit the other team with a ball, or catch theirs.\nThe last team standing wins the round.",
-    "On the paintball map, with paint guns. A hit knocks them out."
+    "On the paintball map, with paint guns. A hit knocks them out.",
+    "Everyone together against goblins and skeletons, on foot with your blades.\nEvery round is a new room, and every third room has a mini boss.",
+    "In the colosseum, with blades. Stand alone on the hill in the middle to score.",
+    "One player holds the bomb and passes it on by touching someone.\nWhoever holds it when it goes off is out. The last one wins.",
+    "Kill titans. The first player with enough kills wins.",
+    "After 10 seconds the floor is lava: touch it and you are out.\nThe last one in the air wins."
 };
 
 static void *m_make, *m_rpc, *m_id, *m_find, *m_go, *k_obj, *m_destroy, *f_reset, *m_reset, *m_parent, *t_view;
 static int running = -1, waiting = -1, wave, left_, size_, it, seekers[24], seeker_n, score[24], score_of[24], caps[2], sized[80], sized_n, fight_max;
 static Teams team;
+static int alive[24], alive_n, kill_goal, lava, lava_was, lava_out;
+static double fuse, grounded;
 static double next_slow, next, wave_ends, next_spawn, ends, seek_at, safe_until, wait_ends, next_round;
 static uint32_t mine[60], bosses[4];
 static const float sizes[] = { .5f, 1, 2.2f, 5, 9 };
@@ -130,8 +140,9 @@ static void bosses_gone(void) { for (int i = 0; i < 4; i++) { void *go = il2_hel
 // ---- start and stop ----
 
 int games_on(void) { return running >= 0 || waiting >= 0; }
-static int arena_game(int g) { return g == G_FLAGS || g == G_BALL || g == G_PAINT; }
-static int arena_of(int g) { return g == G_FLAGS ? A_FLAGS : g == G_PAINT ? A_PAINT : A_GYM; }
+static int arena_game(int g) { return g == G_FLAGS || g == G_BALL || g == G_PAINT || g == G_DUNGEON || g == G_HILL; }
+static int arena_of(int g) { return g == G_FLAGS ? A_FLAGS : g == G_PAINT ? pr_get("set_paint_fort") ? A_FORT : A_PAINT : g == G_DUNGEON ? A_DUNGEON : g == G_HILL ? A_COLOS : A_GYM; }
+static int single(int g) { return g == G_HILL || g == G_POTATO || g == G_RACE || g == G_LAVA || g == G_TAG || g == G_FIGHT; }      // everyone for themselves
 int games_use_gym(void) { return running >= 0 && arena_game(running); }
 static int players(int *out, int need)
 {
@@ -145,12 +156,14 @@ static void publish(void)                                    // blade fights nee
     char s[400] = "";
     int n = 0;
     if (running == G_TEAMS) for (int i = 0; i < team.n && n < 380; i++) n += snprintf(s + n, sizeof s - n, "%d:%d,", team.actor[i], team.side[i]);
-    room_put("dgxFight", net_int(running == G_FIGHT || running == G_TEAMS ? pr_option("set_fight_health", 3) : 0), "dgxTeams", il2_str(s));
+    room_put("dgxFight", net_int(running == G_FIGHT || running == G_TEAMS || running == G_HILL ? pr_option("set_fight_health", 3) : 0), "dgxTeams", il2_str(s));
+    room_put("dgKills", net_int(running == G_RACE ? pr_option("set_kill_goal", 10) : 0), "dgLava", net_int(0));
 }
 
 static void reset(void)
 {
-    wave = left_ = seeker_n = sized_n = caps[0] = caps[1] = 0;
+    wave = left_ = seeker_n = sized_n = caps[0] = caps[1] = alive_n = 0;
+    fuse = 0;
     size_ = 2;
     next = wave_ends = next_spawn = next_round = 0;
     team.n = 0;
@@ -168,6 +181,8 @@ static const char *scores(void)
 {
     static char s[200];
     if (running == G_FLAGS) return ctf_status();
+    if (running == G_DUNGEON) return dungeon_status();
+    if (running == G_POTATO || running == G_LAVA) { snprintf(s, sizeof s, "%d player%s left", alive_n, alive_n == 1 ? "" : "s"); return s; }
     if (running == G_BALL || running == G_PAINT) snprintf(s, sizeof s, "Red %d - Blue %d", caps[0], caps[1]);
     else if (running == G_HIDE) snprintf(s, sizeof s, "%d seeker%s", seeker_n, seeker_n == 1 ? "" : "s");
     else if (running == G_TEAMS) {
@@ -199,6 +214,7 @@ const char *games_status(void)
     else if (running == G_RUSH) snprintf(s, sizeof s, "Boss %d", wave);
     else if (running == G_HORDE) return "Horde";
     else if (running == G_FLAGS) snprintf(s, sizeof s, "Capture the flag. %s", scores());
+    else if (running == G_DUNGEON) snprintf(s, sizeof s, "Dungeon. %s", scores());
     else snprintf(s, sizeof s, "%s, %.0f s left. %s", game_names[running], ends > now_s() ? ends - now_s() : 0, scores());
     return s;
 }
@@ -213,7 +229,7 @@ void games_stop(const char *why)
     if (g >= G_TAG && strcmp(why ? why : "", over_text)) snprintf(last, sizeof last, "%s", scores());
     snprintf(s, sizeof s, "%s%s%s", why ? why : "", *last ? ". " : "", last);
     running = -1;
-    if (am_host) { dodge_end(); paint_end(); ctf_end(); }
+    if (am_host) { dodge_end(); paint_end(); ctf_end(); dungeon_end(); }
     bosses_gone();
     reset();
     if (!am_host) return;
@@ -226,7 +242,7 @@ void games_start(int g)
     int l[24], n = 0;
     if (!am_host) { note("Only the host of a server can start games"); return; }
     if (g >= G_TAG) {
-        int need = g == G_FLAGS ? 126 : g == G_PAINT ? 121 : g == G_BALL ? 119 : 0;
+        int need = g >= G_DUNGEON || (g == G_PAINT && pr_get("set_paint_fort")) ? 127 : g == G_FLAGS ? 126 : g == G_PAINT ? 121 : g == G_BALL ? 119 : 0;
         n = players(l, need);
         if (n < 2) { if (need) note("Needs at least 2 players with DoggoLeveling 1.%d or newer", need - 100); else note("Needs at least 2 players who have the mod"); return; }
         if (arena_game(g) && arena_kind() != arena_of(g)) { waiting = g; wait_ends = now_s() + 12; arena_open(arena_of(g)); return; }
@@ -242,6 +258,18 @@ void games_start(int g)
     for (int i = n - 1; i > 0; i--) { int j = rand() % (i + 1), x = l[i]; l[i] = l[j]; l[j] = x; }
     if (g == G_TAG) { it = l[0]; all("Tag! %s is it", person_name(it)); }
     else if (g == G_HIDE) { seekers[seeker_n++] = l[0]; seek_at = now_s() + 30; all("Hide! %s seeks in 30 seconds", person_name(l[0])); }
+    else if (g == G_DUNGEON || g == G_HILL) {
+        team.n = n;
+        for (int i = 0; i < n; i++) { team.actor[i] = l[i]; team.side[i] = g == G_HILL ? i % 2 : 0; }
+        arena_score(0, 0);
+        arena_spots(&team);
+        if (g == G_DUNGEON) dungeon_begin(n); else all("King of the hill! Stand alone on the hill in the middle. %d points win", pr_option("set_hill_points", 40));
+    } else if (g == G_POTATO || g == G_LAVA) {
+        memcpy(alive, l, sizeof alive);
+        alive_n = n;
+        if (g == G_POTATO) { it = l[0]; fuse = now_s() + rnd(18, 28); safe_until = now_s() + 3; all("Hot potato! %s holds the bomb. Touch someone to pass it on", person_name(it)); }
+        else { fuse = now_s() + 10; all("In 10 seconds the floor is lava! Get in the air and stay there"); }
+    } else if (g == G_RACE) all("Kill race! The first with %d titan kills wins", pr_option("set_kill_goal", 10));
     else {
         char names[2][90] = { "", "" };
         team.n = n;
@@ -263,8 +291,12 @@ void games_start(int g)
 }
 
 /// Coins and XP for everyone on the team that won. Each player's own DoggoLeveling adds them.
+static void reward_one(int actor) { if (actor == my_actor) pr_won_game(); else if (person_of(actor) >= 0) net_msg(1, actor, "gamewon", ""); }
+static int best_player(void) { int b = -1; for (int i = 0; i < 24; i++) if (score_of[i] && score[i] > 0 && (b < 0 || score[i] > score[b])) b = i; return b < 0 ? 0 : score_of[b]; }
+
 static void reward(int side)
 {
+    if (running >= 0 && single(running)) { if (running == G_LAVA) for (int i = 0; i < alive_n; i++) reward_one(alive[i]); else if (running != G_POTATO && best_player()) reward_one(best_player()); return; }
     if (side < 0) return;
     for (int i = 0; i < team.n; i++) {
         if (team.side[i] != side) continue;
@@ -425,6 +457,102 @@ static void ball_tick(void)
     next_round = now_s() + 5;
 }
 
+// ---- the games of 1.27 ----
+
+static void out_of(int actor)                                // hot potato and lava: this one is out
+{
+    for (int i = 0; i < alive_n; i++) if (alive[i] == actor) { alive[i] = alive[--alive_n]; return; }
+}
+static void last_one(void)
+{
+    char s[80];
+    if (alive_n == 1) { snprintf(s, sizeof s, "%s wins", person_name(alive[0])); reward_one(alive[0]); } else snprintf(s, sizeof s, "Nobody is left");
+    games_stop(s);
+}
+
+static void hill_tick(void)
+{
+    V3 c = arena_place();
+    int on_it = 0, who = 0, goal = pr_option("set_hill_points", 40);
+    if (arena_kind() != A_COLOS) { games_stop("The colosseum was closed"); return; }
+    for (int i = 0; i < people_n; i++) {
+        Person *p = &people[i];
+        if (!p->seen || !p->plays || hypotf(p->head.x - c.x, p->head.z - c.z) > 5.2f || p->head.y > c.y + 4.5f || p->head.y < c.y) continue;
+        on_it++;
+        who = p->actor;
+    }
+    if (on_it != 1) return;
+    add(who, 1);
+    int has = 0;
+    for (int i = 0; i < 24; i++) if (score_of[i] == who) has = score[i];
+    arena_score(has, goal);
+    if (has >= goal) { char s[80]; snprintf(s, sizeof s, "%s is king of the hill", person_name(who)); reward_one(who); games_stop(s); }
+    else if (has % 10 == 0) all("%s has %d of %d", person_name(who), has, goal);
+}
+
+static void potato_tick(void)
+{
+    V3 me, o;
+    for (int i = alive_n - 1; i >= 0; i--) if (person_of(alive[i]) < 0) out_of(alive[i]);
+    if (alive_n < 2) { last_one(); return; }
+    int here = 0;
+    for (int i = 0; i < alive_n; i++) here |= alive[i] == it;
+    if (!here) { it = alive[rand() % alive_n]; all("%s holds the bomb now", person_name(it)); }
+    if (now_s() > fuse) {
+        char old[40];
+        snprintf(old, sizeof old, "%s", person_name(it));
+        if (head_of(it, &me)) { net_spear_hit(me, 7); spear_seen_hit(it, me, 7); }
+        out_of(it);
+        if (alive_n < 2) { all("BOOM! %s is out", old); last_one(); return; }
+        it = alive[rand() % alive_n];
+        fuse = now_s() + rnd(14, 24);
+        safe_until = now_s() + 3;
+        all("BOOM! %s is out. %s holds the next bomb", old, person_name(it));
+        return;
+    }
+    if (now_s() < safe_until || !head_of(it, &me)) return;
+    for (int i = 0; i < alive_n; i++) {
+        if (alive[i] == it || !head_of(alive[i], &o) || vdist(me, o) > 2.5f) continue;
+        it = alive[i];
+        safe_until = now_s() + 1.5;
+        all("%s has the bomb!", person_name(it));
+        return;
+    }
+}
+
+static void race_kill(int actor)                             // host: a titan kill by this player
+{
+    if (running != G_RACE) return;
+    int goal = pr_option("set_kill_goal", 10), has = 0;
+    add(actor, 1);
+    for (int i = 0; i < 24; i++) if (score_of[i] == actor) has = score[i];
+    if (has < goal) { all("%s: %d of %d kills", person_name(actor), has, goal); return; }
+    char s[80];
+    snprintf(s, sizeof s, "%s wins the kill race", person_name(actor));
+    reward_one(actor);
+    games_stop(s);
+}
+
+static void lava_tick(void)
+{
+    for (int i = alive_n - 1; i >= 0; i--) if (person_of(alive[i]) < 0) out_of(alive[i]);
+    if (fuse && now_s() > fuse) { fuse = 0; room_put("dgLava", net_int(1), 0, 0); all("The floor is lava! Stay in the air"); }
+    if (alive_n < 2) last_one();
+}
+
+static void lava_gone(int actor)                             // host: this player touched the floor
+{
+    if (running != G_LAVA || fuse) return;
+    int in = 0;
+    for (int i = 0; i < alive_n; i++) in |= alive[i] == actor;
+    if (!in) return;
+    out_of(actor);
+    if (alive_n > 1) all("%s touched the lava! %d left", person_name(actor), alive_n); else { all("%s touched the lava!", person_name(actor)); last_one(); }
+}
+
+/// My own kill of a titan: the host counts it in a kill race.
+void games_my_kill(void) { if (kill_goal <= 0) return; if (am_host) race_kill(my_actor); else net_msg(1, 0, "gamekill", ""); }
+
 static int leader(void)
 {
     int t[2] = { caps[0], caps[1] };
@@ -448,11 +576,16 @@ static void slow(void)
         else if (pr_get("set_flag_guns")) paint_tick_host();
         return;
     }
+    if (running == G_DUNGEON) return;                        // it has no clock, and goes on every frame
+    if (running == G_RACE) return;
     if (now_s() > ends) { reward(leader()); games_stop("Time's up"); return; }
     if (running == G_TAG) tag_tick();
     else if (running == G_HIDE) hide_tick();
     else if (running == G_BALL) ball_tick();
-    else if (running == G_PAINT) { if (arena_kind() != A_PAINT) games_stop("The paintball map was closed"); else if (!paint_tick_host()) games_stop("A whole team has left"); }
+    else if (running == G_PAINT) { if (!arena_paints()) games_stop("The paintball map was closed"); else if (!paint_tick_host()) games_stop("A whole team has left"); }
+    else if (running == G_HILL) hill_tick();
+    else if (running == G_POTATO) potato_tick();
+    else if (running == G_LAVA) lava_tick();
 }
 
 // ---- blade fights: every player's own game keeps their health ----
@@ -476,6 +609,11 @@ static void fight_tick(void)
         next_rules = now_s() + .5;
         void *v = room_prop("dgxFight"), *t = room_prop("dgxTeams");
         fight_max = il2_is(v, "Int32") ? UNBOX(v, int32_t) : 0;
+        void *kills = room_prop("dgKills"), *hot = room_prop("dgLava");
+        kill_goal = il2_is(kills, "Int32") ? UNBOX(kills, int32_t) : 0;
+        lava = il2_is(hot, "Int32") && UNBOX(hot, int32_t) == 1;
+        if (lava && !lava_was) { lava_out = 0; grounded = 0; }
+        lava_was = lava;
         if (fight_max > 100) fight_max = 100;
         int n = 0;
         if (il2_is(t, "String")) { const uint16_t *c = (const uint16_t *)((char *)t + 2 * sizeof(void *) + 4); for (; n < UNBOX(t, int32_t) && n < (int)sizeof teams_text - 1; n++) teams_text[n] = (char)c[n]; }
@@ -523,21 +661,36 @@ void fight_message(int from, void **d, int n)
         tell("%s got you", person_name(from));
         net_extras("pvpdown", from);
         if (running == G_FIGHT || running == G_TEAMS) add(from, 1);
+        int was_in = inside();
         void *l = il2_ref(game_player(), f_reset);
         if (il2_alive(l)) il2_call(m_reset, l, 0);
+        if (was_in && arena_kind()) arena_send_to(arena_spot(rand() % 2, rand() % 10));      // back into the arena, at a start place
     }
 }
 
 void games_tick(float dt)
 {
-    (void)dt;
     if (now_s() > next_slow) { next_slow = now_s() + .5; slow(); }
-    if (in_room) fight_tick(); else hp = 0;
+    if (in_room) fight_tick(); else { hp = 0; lava = kill_goal = 0; }
+    if (running == G_DUNGEON && am_host && !dungeon_tick_host(dt)) games_stop("The dungeon is over");
+    if (lava && !lava_out && !inside()) {                    // the floor is lava: a moment on the ground and I am out
+        int down = dead_or_grabbed();
+        if (down || on_ground()) {
+            if (!grounded) grounded = now_s();
+            if (down || now_s() - grounded > 1.2) {
+                lava_out = 1;
+                tell("You touched the lava. You are out!");
+                if (am_host) lava_gone(my_actor); else net_msg(1, 0, "lavaout", "");
+            }
+        } else grounded = 0;
+    }
 }
 
 int games_message(int from, int host, void **d, int n)
 {
     (void)n;
+    if (il2_text_is(d[0], "gamekill")) { if (am_host && net_allowed(from, NET_GAME, .3)) race_kill(from); return 1; }
+    if (il2_text_is(d[0], "lavaout")) { if (am_host && net_allowed(from, NET_GAME, 2)) lava_gone(from); return 1; }
     if (!il2_text_is(d[0], "gamewon")) return 0;
     if (host && net_allowed(from, NET_WIN, 30)) pr_won_game();
     return 1;

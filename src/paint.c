@@ -13,22 +13,54 @@
 #include <stdio.h>
 #include <string.h>
 
-#define SPEED 48
-#define DROP 5
-#define MAGAZINE 30
 #define OUT_TIME 3
 #define PROTECTED 2
-typedef struct { uint32_t go; V3 at, way; int owner; double ends; } Pellet;
-static Pellet balls[40];
+// The paint guns. Everyone has the marker; the others are bought with coins. speed, how fast it falls, seconds between shots, seconds to reload, how much it spreads.
+const PaintGun paint_guns[PAINT_GUNS] = {
+    { "Marker", "The gun everyone has. 30 shots, steady fire.", 0, 48, 5, .25f, 1.4f, .008f, 30, 1, 1, .43f, 0 },
+    { "Pistol", "Fast and exact, and quick to reload. 12 shots, one for each pull.", 1500, 60, 4, .14f, .8f, .004f, 12, 1, 0, .21f, M_PISTOL },
+    { "Shotgun", "Seven balls of paint at once. Best up close. 6 shots.", 4000, 42, 7, .9f, 2, .06f, 6, 7, 0, .53f, M_SHOTGUN },
+    { "Rifle", "Automatic: hold the trigger. 40 shots, but they spread.", 6000, 52, 5, .09f, 1.8f, .022f, 40, 1, 1, .51f, M_RIFLE },
+    { "Sniper", "One fast, straight shot that reaches across the map. 5 shots, and slow.", 8000, 150, .6f, 1.6f, 2.4f, 0, 5, 1, 0, .88f, M_SNIPER },
+};
+typedef struct { uint32_t go; V3 at, way; int owner; double ends; float drop; } Pellet;
+static Pellet balls[60];
 static uint32_t blots[40], my_gun, screen[5];
-static int blot_at, gun_colour = -1, on, ammo = MAGAZINE;
+static int blot_at, gun_colour = -1, gun_kind = -1, on, ammo = 30, was_trigger, plain_only;
 static Teams team;
-static struct { int actor, colour, kos; uint32_t gun; double out, shot, told, safe; } seen[24];
+static struct { int actor, colour, kind, kos; uint32_t gun; double out, shot, told, safe; } seen[24];
+
+int paint_gun_owned(int w) { char k[16]; snprintf(k, sizeof k, "own_gun%d", w); return w == 0 || pr_get(k); }
+/// The gun in my hand: the one I chose, if I own it and the host allows it.
+int paint_gun(void) { int w = pr_get("paint_gun"); return w > 0 && w < PAINT_GUNS && paint_gun_owned(w) && !(on && plain_only) ? w : 0; }
+void paint_gun_use(int w)
+{
+    char k[16];
+    snprintf(k, sizeof k, "own_gun%d", w);
+    if (w < 0 || w >= PAINT_GUNS) return;
+    if (!paint_gun_owned(w)) { if (!pr_spend(paint_guns[w].price)) { note("Not enough coins yet"); return; } pr_put(k, 1); sfx_me("buy", .6f); pr_check(); }
+    pr_put("paint_gun", w);
+    note("Your paint gun is the %s now", paint_guns[w].name);
+}
+static void *make_gun(int w, int c)
+{
+    if (w <= 0) return simple_thing(M_GUN0 + c);
+    void *go = simple_thing(paint_guns[w].model), *pot = go ? thing("paint", go_transform(go), (V3){ 0, .1f, .05f }, mesh_of(M_PELLET0 + c, 'b'), paint_of(M_PELLET0 + c)) : 0;
+    if (pot) game_scale(go_transform(pot), (V3){ .8f, .6f, 1 });
+    return go;
+}
+static uint32_t spread_seed;
+static V3 spread(V3 way, float much)                         // the same on every machine
+{
+    float v[3];
+    for (int i = 0; i < 3; i++) { spread_seed = spread_seed * 1103515245u + 12345u; v[i] = (spread_seed >> 16 & 0x7fff) / 16384.f - 1; }
+    return vunit(vadd(way, vmul((V3){ v[0], v[1], v[2] }, much)));
+}
 static double starts, heard, next_send, next_shot, reloaded, my_safe, out_ends, screen_ends;
 
 int ctf_guns(void);
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
-static int here(void) { int k = arena_kind(); return k == A_PAINT || (k == A_FLAGS && on); }
+static int here(void) { int k = arena_kind(); return arena_paints() || (k == A_FLAGS && on); }
 static int about(int actor)                                  // what I know about this player
 {
     int free_ = -1;
@@ -55,12 +87,13 @@ const char *paint_best(void)
 
 void paint_clear(void)
 {
-    for (int i = 0; i < 40; i++) { drop(&balls[i].go); balls[i].owner = 0; drop(&blots[i]); }
+    for (int i = 0; i < 60; i++) { drop(&balls[i].go); balls[i].owner = 0; }
+    for (int i = 0; i < 40; i++) drop(&blots[i]);
     for (int i = 0; i < 24; i++) drop(&seen[i].gun);
     for (int i = 0; i < 5; i++) drop(&screen[i]);
     memset(seen, 0, sizeof seen);
     drop(&my_gun);
-    gun_colour = -1;
+    gun_colour = gun_kind = -1;
     out_ends = 0;
 }
 
@@ -71,7 +104,8 @@ static void tell_all(void)
     next_send = now_s() + 2;
     heard = now_s();
     double wait = starts - now_s();
-    net_msg(1, 0, "paint", "bIIf", on, team.actor, team.n, team.side, team.n, wait > 0 ? wait : 0.);
+    plain_only = pr_get("set_plain_guns") != 0;
+    net_msg(1, 0, "paint", "bIIfb", on, team.actor, team.n, team.side, team.n, wait > 0 ? wait : 0., plain_only);
 }
 void paint_begin(const Teams *t) { team = *t; on = 1; starts = now_s() + 6; for (int i = 0; i < 24; i++) seen[i].safe = 0; tell_all(); }
 void paint_end(void) { if (!on) return; on = 0; team.n = 0; tell_all(); }
@@ -113,16 +147,19 @@ static void splash(V3 at, int c, int n)
     for (int i = 0; i < n; i++) { V3 h, nn, w = vunit(vup(rball(), .4f)); if (arena_wall(at, vup(vadd(at, vmul(w, 2.5f)), -1.2f), &h, &nn)) splat(h, nn, c); }
 }
 
-static void shoot(int owner, V3 at, V3 way)
+static void shoot(int owner, V3 at, V3 way, int w, int seed)
 {
-    for (int i = 0; i < 40; i++) {
-        if (balls[i].owner) continue;
-        void *go = simple_thing(M_PELLET0 + colour(owner));
-        balls[i] = (Pellet){ il2_hold(go), at, vmul(way, SPEED), owner, now_s() + 2.5 };
-        if (go) { game_place(go_transform(go), at, qturn(0, 0, 0)); game_scale(go_transform(go), (V3){ 1.6f, 1.6f, 1.6f }); }
-        break;
-    }
-    sfx("pop", at, .8f, 2, rnd(.92f, 1.08f));
+    const PaintGun *g = &paint_guns[w];
+    spread_seed = (uint32_t)seed;
+    for (int k = 0; k < g->pellets; k++)
+        for (int i = 0; i < 60; i++) {
+            if (balls[i].owner) continue;
+            void *go = simple_thing(M_PELLET0 + colour(owner));
+            balls[i] = (Pellet){ il2_hold(go), at, vmul(spread(way, g->spread), g->speed), owner, now_s() + 2.5, g->drop };
+            if (go) { game_place(go_transform(go), at, qturn(0, 0, 0)); game_scale(go_transform(go), (V3){ 1.6f, 1.6f, 1.6f }); }
+            break;
+        }
+    sfx("pop", at, w == 2 || w == 4 ? 1 : .8f, w == 4 ? 5 : 2, w == 2 ? .6f : w == 4 ? .45f : w == 3 ? 1.25f : rnd(.92f, 1.08f));
 }
 
 static int touches(V3 from, V3 to, V3 head)
@@ -143,6 +180,7 @@ static void knocked(int who, int by, V3 at)
 {
     seen[about(who)].out = now_s() + OUT_TIME;
     if (who != my_actor) splash(vadd(arena_place(), at), colour(by), 6);
+    if (by == my_actor && who != my_actor) { pr_put("paint_kos", pr_get("paint_kos") + 1); pr_check(); }
     if (on) return;                                          // in a game the host says so
     seen[about(by)].kos++;
     if (who == my_actor || !inside()) return;
@@ -155,7 +193,7 @@ void paint_down(int by, int paint)
     if (now_s() < my_safe) return;
     my_safe = now_s() + OUT_TIME + PROTECTED;
     out_ends = now_s() + OUT_TIME;
-    ammo = MAGAZINE;
+    ammo = paint_guns[paint_gun()].mag;
     reloaded = 0;
     my_head(&head, 0);
     V3 was = vsub(head, arena_place());
@@ -194,7 +232,7 @@ static void got(int actor)
 static int fly(Pellet *p, float dt)
 {
     if (now_s() > p->ends) return 0;
-    p->way.y -= DROP * dt;
+    p->way.y -= p->drop * dt;
     V3 to = vadd(p->at, vmul(p->way, dt)), hit, normal, head;
     int wall = arena_wall(p->at, to, &hit, &normal);
     V3 end = wall ? hit : to;
@@ -217,17 +255,21 @@ static void fire(void)
 {
     V3 at;
     Q4 turn;
+    int w = paint_gun(), pull = trigger(1), fresh = pull && !was_trigger, seed = rand() & 0xffff;
+    const PaintGun *g = &paint_guns[w];
+    was_trigger = pull;
     if (now_s() < reloaded || dead_or_grabbed() || !hand_at(1, &at, &turn)) return;
-    if (reloaded > 0) { reloaded = 0; ammo = MAGAZINE; }
-    if (ammo <= 0 || (ammo < MAGAZINE && grip(1))) { reloaded = now_s() + 1.4; sfx_me("reload", .5f); return; }
-    if (!trigger(1) || now_s() < next_shot || (on && now_s() < starts)) return;
-    next_shot = now_s() + .25;
+    if (reloaded > 0) { reloaded = 0; ammo = g->mag; }
+    if (ammo > g->mag) ammo = g->mag;
+    if (ammo <= 0 || (ammo < g->mag && grip(1))) { reloaded = now_s() + g->reload; sfx_me("reload", .5f); return; }
+    if (!(g->hold ? pull : fresh) || now_s() < next_shot || (on && now_s() < starts)) return;
+    next_shot = now_s() + g->every;
     ammo--;
-    V3 from = vadd(at, qrot(turn, (V3){ 0, .055f, .43f })), way = vunit(vadd(qrot(turn, (V3){ 0, 0, 1 }), vmul(rball(), .008f))), hit, normal;
+    V3 from = vadd(at, qrot(turn, (V3){ 0, .055f, g->muzzle })), way = qrot(turn, (V3){ 0, 0, 1 }), hit, normal;
     if (arena_wall(at, from, &hit, &normal)) { splat(hit, normal, colour(my_actor)); return; }          // not through a wall that the gun sticks out of
-    shoot(my_actor, from, way);
-    net_msg(1, 0, "shot", "vv", vsub(from, arena_place()), way);
-    buzz(1, .5f, .06f);
+    shoot(my_actor, from, way, w, seed);
+    net_msg(1, 0, "shot", "vvii", vsub(from, arena_place()), way, w, seed);
+    buzz(1, w == 2 || w == 4 ? 1 : .5f, w == 2 || w == 4 ? .12f : .06f);
 }
 
 void paint_tick(float dt)
@@ -249,7 +291,8 @@ void paint_tick(float dt)
     if (!here()) return;
     int in = inside(), mine = colour(my_actor), out = now_s() < out_ends;
     if (in && !out && hand_at(1, &at, &turn)) {
-        if (!il2_alive(il2_held(my_gun)) || gun_colour != mine) { drop(&my_gun); my_gun = il2_hold(simple_thing(M_GUN0 + mine)); gun_colour = mine; }
+        int w = paint_gun();
+        if (!il2_alive(il2_held(my_gun)) || gun_colour != mine || gun_kind != w) { drop(&my_gun); my_gun = il2_hold(make_gun(w, mine)); gun_colour = mine; if (gun_kind != w) { ammo = paint_guns[w].mag; reloaded = 0; } gun_kind = w; publish_int("dgGun", w); }
         void *tr = go_transform(il2_held(my_gun));
         if (tr) game_place(tr, at, turn);
         fire();
@@ -259,24 +302,26 @@ void paint_tick(float dt)
         if (q->mine) continue;
         int k = about(q->actor), c = colour(q->actor);
         if (!q->seen || !in_arena(q->head) || now_s() < seen[k].out) { drop(&seen[k].gun); continue; }
-        if (!il2_alive(il2_held(seen[k].gun)) || seen[k].colour != c) { drop(&seen[k].gun); seen[k].gun = il2_hold(simple_thing(M_GUN0 + c)); seen[k].colour = c; }
+        int theirs = on && plain_only ? 0 : q->gun;
+        if (!il2_alive(il2_held(seen[k].gun)) || seen[k].colour != c || seen[k].kind != theirs) { drop(&seen[k].gun); seen[k].gun = il2_hold(make_gun(theirs, c)); seen[k].colour = c; seen[k].kind = theirs; }
         Q4 look;
         V3 hand;
         if (!person_hand(i, q->left ? 0 : 1, &hand, &look)) { look = qturn(0, 0, 0); hand = vup(q->head, -.55f); }
         void *tr = go_transform(il2_held(seen[k].gun));
         if (tr) game_place(tr, hand, look);
     }
-    for (int i = 0; i < 40; i++) if (balls[i].owner && !fly(&balls[i], dt)) { drop(&balls[i].go); balls[i].owner = 0; }
+    for (int i = 0; i < 60; i++) if (balls[i].owner && !fly(&balls[i], dt)) { drop(&balls[i].go); balls[i].owner = 0; }
 }
 
 int paint_message(int from, int host, void **d, int n)
 {
     if (il2_text_is(d[0], "shot")) {
-        if (!here() || n < 3 || !il2_is(d[1], "Vector3") || !il2_is(d[2], "Vector3") || !net_allowed(from, NET_SHOT, .12)) return 1;
+        if (!here() || n < 3 || !il2_is(d[1], "Vector3") || !il2_is(d[2], "Vector3") || !net_allowed(from, NET_SHOT, .07)) return 1;
         V3 at = UNBOX(d[1], V3), way = UNBOX(d[2], V3);
         if (!vfine(at) || !vfine(way) || vlen(at) > 60 || vlen(way) < .7f) return 1;
         seen[about(from)].shot = now_s();
-        shoot(from, vadd(arena_place(), at), vunit(way));
+        int w = n > 3 && il2_is(d[3], "Int32") ? UNBOX(d[3], int32_t) : 0;
+        shoot(from, vadd(arena_place(), at), vunit(way), w > 0 && w < PAINT_GUNS ? w : 0, n > 4 && il2_is(d[4], "Int32") ? UNBOX(d[4], int32_t) : 1);
         return 1;
     }
     if (il2_text_is(d[0], "painthit")) { if (here() && inside() && enemy(from) && now_s() - seen[about(from)].shot < 4) painted(from); return 1; }
@@ -293,9 +338,10 @@ int paint_message(int from, int host, void **d, int n)
         heard = now_s();
         starts = now_s() + clampf(UNBOX(d[4], float), 0, 30);
         team.n = c;
+        plain_only = n > 5 && il2_is(d[5], "Boolean") && UNBOX(d[5], unsigned char);
         memcpy(team.actor, il2_items(d[2]), c * 4);
         for (int i = 0; i < c; i++) team.side[i] = ((int *)il2_items(d[3]))[i] != 0;
-        if (on && !was && side_of(&team, my_actor) >= 0) { ammo = MAGAZINE; if (arena_kind() == A_PAINT) tell("Paintball! You are on %s", side_of(&team, my_actor) ? "Blue" : "Red"); }
+        if (on && !was && side_of(&team, my_actor) >= 0) { ammo = paint_guns[paint_gun()].mag; if (arena_paints()) tell("Paintball! You are on %s", side_of(&team, my_actor) ? "Blue" : "Red"); }
         return 1;
     }
     return 0;

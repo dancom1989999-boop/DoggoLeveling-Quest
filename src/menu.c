@@ -40,8 +40,8 @@
 #define GREY "#9AA4B2"
 #define BLUE "#6BC5FF"
 
-enum { HOME, GAMES_PAGE, ARENAS, BOSS, RACES, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Bosses", "Races", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
+enum { HOME, GAMES_PAGE, ARENAS, PAINTGUNS, BOSS, RACES, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
+static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Paint guns", "Bosses", "Races", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
 
 static void *k_go, *m_go, *m_add, *t_tmp, *m_tr_go, *m_tr, *m_parent, *m_set_parent, *m_pos, *m_set_pos, *m_forward, *m_set_rot;
 static void *m_set_lpos, *m_set_scale, *m_cam, *m_text, *m_size, *m_align, *m_wrap, *m_colour, *m_rect, *m_bounds, *m_order, *m_destroy;
@@ -400,6 +400,11 @@ static void wear_page(int capes)
 
 static void summon_frost(void) { frost_summon(0); }
 static void summon_mountain(void) { frost_summon(1); }
+static void summon_monkey(void) { frost_summon(2); }
+static void summon_roc(void) { frost_summon(3); }
+static void summon_wyrm(void) { frost_summon(4); }
+static void summon_widow(void) { frost_summon(5); }
+static void about(const char *text) { if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", text); }
 static void place_here(void) { frost_set_place(1); }
 static void place_back(void) { frost_set_place(0); }
 static void boss_page(void)
@@ -411,18 +416,30 @@ static void boss_page(void)
         if (rows - 1 == row) put("<size=85%%><color=" GREY ">One of the game's own titans, 60 metres tall, with a forest on its back.\nCut the 4 knots of roots on its elbows and knees, then its nape.\nLet go of it when the sap lights up!</color></size>\n");
         action(summon_frost, "Summon the <b>Frost Titan</b>");
         if (rows - 1 == row) put("<size=85%%><color=" GREY ">Break its 7 ice plates, then cut the glowing core in its nape.</color></size>\n");
+        action(summon_monkey, "Summon the <b>Monkey King</b>");
+        about("He runs in from the edge of the map and slams the ground: giant jungle trees shoot up.\nHe picks their bananas and throws them. Cut the 4 golden rings on his wrists and ankles,\nthen the red jewel in his crown. Be in the air when he lands or beats his chest.");
+        action(summon_roc, "Summon the <b>Storm Roc</b>");
+        about("A giant bird that circles above you. It dives, shoots feathers, calls lightning\nand blows you away. Cut both wings, its tail and its crest, then the storm stone on its back.\nCut one off and it falls to the ground for a moment.");
+        action(summon_wyrm, "Summon the <b>Sand Wyrm</b>");
+        about("It swims under the ground: watch the dust. It bursts out under you, spits rocks\nand makes sinkholes. Cut its 4 glowing plates when it is out, then the purple stone on its tail.");
+        action(summon_widow, "Summon the <b>Widow Queen</b>");
+        about("A giant spider. Her webs make you slow, then she jumps on you. She stabs with her legs\nand leaves poison on the ground. Cut her 4 legs with the red bands, then the red mark on her back.");
     }
     action(frost_go, "Take me there");
     put("\n<b>Where it appears</b>\n<size=85%%>%s</size>\n", frost_where());
     action(place_here, "Make it the place where I stand");
     action(place_back, "Back to the game's own place");
-    put("\n<size=85%%><color=" GREY ">Only the host can summon one. One hit from it and you are dead.\nHarder cuts do more damage. 75%% more health for each other player\nwith this mod. 2,000 coins and 3,000 XP for everyone who hurt it.</color></size>\n");
+    put("\n<size=85%%><color=" GREY ">Only the host can summon one, and one at a time. One hit from it and you are dead.\nHarder cuts do more damage. 75%% more health for each other player\nwith this mod. 2,000 coins and 3,000 XP for everyone who hurt it.</color></size>\n");
 }
 
 static void stop_game(void) { games_stop("Game stopped"); }
 static void start_game(void) { games_start(row); }
 static void next_minutes(void) { int m = pr_option("set_minutes", 5); pr_put("set_minutes", m >= 20 ? 3 : m >= 10 ? m + 5 : m >= 5 ? 10 : 5); }
 static void flag_guns(void) { pr_put("set_flag_guns", !pr_get("set_flag_guns")); }
+static void paint_map(void) { pr_put("set_paint_fort", !pr_get("set_paint_fort")); }
+static void plain_guns(void) { pr_put("set_plain_guns", !pr_get("set_plain_guns")); }
+static void next_hill(void) { int v = pr_option("set_hill_points", 40); pr_put("set_hill_points", v >= 120 ? 20 : v + 20); }
+static void next_kills(void) { int v = pr_option("set_kill_goal", 10); pr_put("set_kill_goal", v >= 50 ? 5 : v >= 20 ? v + 10 : v + 5); }
 static void games_page(void)
 {
     char s[80];
@@ -433,6 +450,14 @@ static void games_page(void)
     action(next_minutes, s);
     snprintf(s, sizeof s, "Paint guns in capture the flag<pos=55%%>%s", pr_get("set_flag_guns") ? "Yes" : "No");
     action(flag_guns, s);
+    snprintf(s, sizeof s, "Paintball map<pos=55%%>%s", pr_get("set_paint_fort") ? "The fort" : "The field");
+    action(paint_map, s);
+    snprintf(s, sizeof s, "Paintball: everyone uses the Marker<pos=55%%>%s", pr_get("set_plain_guns") ? "Yes" : "No");
+    action(plain_guns, s);
+    snprintf(s, sizeof s, "King of the hill: points to win<pos=55%%>%d", pr_option("set_hill_points", 40));
+    action(next_hill, s);
+    snprintf(s, sizeof s, "Kill race: kills to win<pos=55%%>%d", pr_option("set_kill_goal", 10));
+    action(next_kills, s);
     if (games_on()) action(stop_game, "<color=#FF7A6B>Stop the game</color>");
     if (on < GAMES) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[on]);
 }
@@ -440,6 +465,19 @@ static void games_page(void)
 static void open_gym(void) { arena_open(A_GYM); }
 static void open_paint(void) { arena_open(A_PAINT); }
 static void open_flags(void) { arena_open(A_FLAGS); }
+static void open_colos(void) { arena_open(A_COLOS); }
+static void open_fort(void) { arena_open(A_FORT); }
+static void gun_page(void)
+{
+    put("Your gun on the paintball maps. Others see which one you hold.\n\n");
+    for (int i = 0; i < PAINT_GUNS; i++) {
+        choice();
+        put("<b>%s</b><pos=50%%>", paint_guns[i].name);
+        if (pr_get("paint_gun") == i && paint_gun_owned(i)) put("<color=" GREEN ">In your hand</color>\n"); else if (paint_gun_owned(i)) put("Yours\n"); else put("<color=" GOLD ">%s coins</color>\n", num(paint_guns[i].price));
+        if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", paint_guns[i].about);
+    }
+    put("\n<size=85%%><color=" GREY ">Right trigger shoots, right grip reloads. The host of a game can decide\nthat everyone uses the Marker.</color></size>\n");
+}
 static void arena_page(void)
 {
     put("%s\n\n", arena_status());
@@ -450,7 +488,9 @@ static void arena_page(void)
     if (arena_kind() != A_GYM) action(open_gym, "Open the <b>gym</b>: basketball");
     if (arena_kind() != A_PAINT) action(open_paint, "Open the <b>paintball map</b>");
     if (arena_kind() != A_FLAGS) action(open_flags, "Open the <b>flag arena</b>");
-    put("\n<size=85%%><color=" GREY ">They float high above the level. In a server the host opens them.\nGym: hold a grip button near a ball, let go to throw it.\nPaintball: right trigger shoots, right grip reloads. A hit knocks\nthe other player out for 3 seconds.\n%s</color></size>\n", arena_kind() == A_PAINT ? paint_best() : "");
+    if (arena_kind() != A_FORT) action(open_fort, "Open the <b>paintball fort</b>");
+    if (arena_kind() != A_COLOS) action(open_colos, "Open the <b>colosseum</b>");
+    put("\n<size=85%%><color=" GREY ">They float high above the level. In a server the host opens them.\nGym: hold a grip button near a ball, let go to throw it.\nPaintball: right trigger shoots, right grip reloads. A hit knocks\nthe other player out for 3 seconds.\n%s</color></size>\n", arena_paints() ? paint_best() : "");
 }
 
 static void race_alone(void) { race_start(0); }
@@ -523,6 +563,7 @@ static void draw(void)
     if (page == HOME) home();
     else if (page == GAMES_PAGE) games_page();
     else if (page == ARENAS) arena_page();
+    else if (page == PAINTGUNS) gun_page();
     else if (page == RACES) race_page();
     else if (page == BLADES || page == CAPES) wear_page(page == CAPES);
     else if (page == SHOP) shop();
@@ -553,6 +594,7 @@ static void choose(void)
         else pr_buy_weapon("own_boomerang", "The boomerang is", "Throw it with the buttons shown here");
     }
     else if (page == PET_PAGE) pet_use(row);
+    else if (page == PAINTGUNS) paint_gun_use(row);
     else if (page == HANDLES || page == GRIPS) skin_use(skin_at(page == GRIPS, row));
     else if (page == BLADES || page == CAPES) { int k = row; for (int i = 0; i < wear_count; i++) if (wears[i].cape == (page == CAPES) && !k--) { wear_use(i); break; } }
     else if (page == FIGHT_PERKS) { if (row < FIGHT) pr_buy(row); else pr_remove_perks(); }

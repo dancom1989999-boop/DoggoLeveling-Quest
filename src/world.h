@@ -14,6 +14,7 @@ int   grip(int right);
 void  buzz(int right, float strength, float seconds);
 void  buzz_tick(void);
 int   dead_or_grabbed(void);
+int   on_ground(void);                                      // my feet are on something
 float blade_force(int right);
 int   blade_at(int right, V3 *at);
 /// A line of text in the level, on a new object.
