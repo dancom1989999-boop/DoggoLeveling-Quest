@@ -45,8 +45,16 @@
 #define GREY "#9AA4B2"
 #define BLUE "#6BC5FF"
 
-enum { HOME, GAMES_PAGE, NEW_GAMES, ARENAS, PAINTGUNS, DUNGEON, GEAR, BOSS, RACES, QUEST_PAGE, STYLE, FRIENDS, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Games", "New games", "Gym and maps", "Paint guns", "Dungeon", "Dungeon shop", "Bosses", "Races", "Quests and skills", "Style", "Clan and gifts", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
+// The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
+enum { HOME, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+    QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
+static const char *const titles[PAGES] = { "Home", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Weapons", "Fight perks", "Reward perks",
+    "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
+#define GROUPS 6
+static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Shop", "Me", "Settings" };
+static const int first_of[GROUPS + 1] = { HOME, PLAYER_GAMES, BOSS, SHOP, QUEST_PAGE, SETTINGS, PAGES };
+static int group_of(int p) { int g = 0; while (g < GROUPS - 1 && p >= first_of[g + 1]) g++; return g; }
+static int on_bar;                                           // the cursor is on the line with the groups
 
 static void *k_go, *m_go, *m_add, *t_tmp, *m_tr_go, *m_tr, *m_parent, *m_set_parent, *m_pos, *m_set_pos, *m_forward, *m_set_rot;
 static void *m_set_lpos, *m_set_scale, *m_cam, *m_text, *m_size, *m_align, *m_wrap, *m_colour, *m_rect, *m_bounds, *m_order, *m_destroy;
@@ -273,7 +281,7 @@ static void bar(float part, const char *colour)
 /// Starts a line you can choose. Returns if you are on it.
 static int choice(void)
 {
-    int me = rows++ == row;
+    int me = rows++ == row && !on_bar;
     put(me ? "<color=" BLUE "><b>> </b></color>" : "<color=#00000000>> </color>");
     return me;
 }
@@ -459,59 +467,75 @@ static void boss_page(void)
 }
 
 static void stop_game(void) { games_stop("Game stopped"); }
-static void start_game(void) { games_start(row); }
 static void next_minutes(void) { int m = pr_option("set_minutes", 5); pr_put("set_minutes", m >= 20 ? 3 : m >= 10 ? m + 5 : m >= 5 ? 10 : 5); }
 static void flag_guns(void) { pr_put("set_flag_guns", !pr_get("set_flag_guns")); }
 static void paint_map(void) { pr_put("set_paint_fort", !pr_get("set_paint_fort")); }
 static void plain_guns(void) { pr_put("set_plain_guns", !pr_get("set_plain_guns")); }
 static void next_hill(void) { int v = pr_option("set_hill_points", 40); pr_put("set_hill_points", v >= 120 ? 20 : v + 20); }
 static void next_kills(void) { int v = pr_option("set_kill_goal", 10); pr_put("set_kill_goal", v >= 50 ? 5 : v >= 20 ? v + 10 : v + 5); }
-static void games_page(void)
-{
-    char s[80];
-    put("<b>%s</b>\n\n", games_status());
-    int on = row;
-    for (int i = 0; i < OLD_GAMES; i++) action(start_game, game_names[i]);
-    snprintf(s, sizeof s, "Length of a game<pos=55%%>%d minutes", pr_option("set_minutes", 5));
-    action(next_minutes, s);
-    snprintf(s, sizeof s, "Paint guns in capture the flag<pos=55%%>%s", pr_get("set_flag_guns") ? "Yes" : "No");
-    action(flag_guns, s);
-    snprintf(s, sizeof s, "Paintball map<pos=55%%>%s", pr_get("set_paint_fort") ? "The fort" : "The field");
-    action(paint_map, s);
-    snprintf(s, sizeof s, "Paintball: everyone uses the Marker<pos=55%%>%s", pr_get("set_plain_guns") ? "Yes" : "No");
-    action(plain_guns, s);
-    snprintf(s, sizeof s, "King of the hill: points to win<pos=55%%>%d", pr_option("set_hill_points", 40));
-    action(next_hill, s);
-    snprintf(s, sizeof s, "Kill race: kills to win<pos=55%%>%d", pr_option("set_kill_goal", 10));
-    action(next_kills, s);
-    if (games_on()) action(stop_game, "<color=#FF7A6B>Stop the game</color>");
-    if (on < OLD_GAMES) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[on]);
-}
-
-static int new_row;                                          // which line the first of them is
-static void start_new(void) { games_start(OLD_GAMES + row - new_row); }
-static void open_park(void) { arena_open(A_PARKOUR); }
-static void open_lobby(void) { arena_open(A_LOBBY); }
+enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT, G_DUNGEON, G_HILL, G_POTATO, G_RACE, G_LAVA, G_ZOMBIES, G_CASTLE, G_ROYALE, G_GUNS, G_PROPS, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK };
+static int game_at[90];                                      // which game the line starts, -1 = none
+static void start_row(void) { if (row < 90 && game_at[row] >= 0) games_start(game_at[row]); }
+static void game_row(int g) { action(start_row, game_names[g]); if (rows <= 90) game_at[rows - 1] = g; }
 static void next_course(void) { pr_put("set_park", (pr_option("set_park", 0) + 1) % 4); }
-static void new_page(void)
+/// The top of every page with games: what runs, and the way in and out.
+static void play_top(void)
+{
+    put("<b>%s</b>\n", games_status());
+    if (games_on()) action(stop_game, "<color=#FF7A6B>Stop the game</color>");
+    if (inside()) action(arena_leave, "Go back to the map"); else if (arena_kind()) action(arena_enter, "Go in");
+    put("\n");
+}
+/// Under the games: what the one you are on is.
+static void play_text(void) { if (!on_bar && row < rows && row < 90 && game_at[row] >= 0) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[game_at[row]]); }
+static void setting(void (*what)(void), const char *name, const char *value) { char s[110]; snprintf(s, sizeof s, "%s<pos=55%%><color=" GOLD ">%s</color>", name, value); action(what, s); }
+static const char *number(int n) { static char s[4][16]; static int k; k = (k + 1) & 3; snprintf(s[k], sizeof s[k], "%d", n); return s[k]; }
+
+static void player_page(void)
+{
+    static const int list[] = { G_TAG, G_HIDE, G_FIGHT, G_TEAMS, G_HILL, G_ROYALE, G_POTATO, G_RACE, G_LAVA };
+    char s[24];
+    play_top();
+    for (int i = 0; i < (int)(sizeof list / sizeof *list); i++) game_row(list[i]);
+    put("\n");
+    snprintf(s, sizeof s, "%d minutes", pr_option("set_minutes", 5));
+    setting(next_minutes, "Length of a game", s);
+    setting(next_hill, "King of the hill: points to win", number(pr_option("set_hill_points", 40)));
+    setting(next_kills, "Kill race: kills to win", number(pr_option("set_kill_goal", 10)));
+    play_text();
+    put("\n<size=85%%><color=" GREY ">The host starts the games. King of the hill opens the colosseum by itself.</color></size>\n");
+}
+static void paint_page(void)
+{
+    play_top();
+    game_row(G_PAINT); game_row(G_GUNS); game_row(G_PROPS); game_row(G_FLAGS);
+    put("\n");
+    setting(paint_map, "Paintball map", pr_get("set_paint_fort") ? "The fort" : "The field");
+    setting(plain_guns, "Paintball: everyone uses the Marker", pr_get("set_plain_guns") ? "Yes" : "No");
+    setting(flag_guns, "Paint guns in capture the flag", pr_get("set_flag_guns") ? "Yes" : "No");
+    play_text();
+    put("\n<size=85%%><color=" GREY ">Right trigger shoots, right grip reloads. A hit knocks the other player out.\nPick or buy your gun: Shop, Paint guns. The maps open by themselves.</color></size>\n");
+}
+static void sport_page(void)
 {
     static const char *const courses[4] = { "Another one each time", "Easy", "Medium", "Hard" };
-    char s[100];
-    put("<size=90%%>%s</size>\n\n", games_status());
-    if (inside()) action(arena_leave, "Go back to the map"); else if (arena_kind()) action(arena_enter, "Go in");
-    if (games_on()) action(stop_game, "<color=#FF7A6B>Stop the game</color>");
-    new_row = rows;
-    int on = row - new_row;
-    for (int i = OLD_GAMES; i < GAMES; i++) action(start_new, game_names[i]);
-    snprintf(s, sizeof s, "Parkour race: which course<pos=55%%>%s", courses[pr_option("set_park", 0) & 3]);
-    action(next_course, s);
+    play_top();
+    game_row(G_BALL); game_row(G_FOOTBALL); game_row(G_VOLLEY); game_row(G_BOWLING); game_row(G_PARK);
     put("\n");
-    if (arena_kind() != A_LOBBY) action(open_lobby, "Open the <b>lobby</b>: shooting range and your trophies");
-    if (arena_kind() != A_PARKOUR) action(open_park, "Open the <b>parkour</b>, to run alone");
-    if (on >= 0 && on < GAMES - OLD_GAMES) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[OLD_GAMES + on]);
-    put("\n<size=85%%><color=" GREY ">Best wave: zombies %d, castle %d.   Shooting range: %d\nParkour: %s\nEveryone needs 1.33. The host starts the games. Zombies and the castle use the dungeon's\ndifficulty, class and weapons.</color></size>\n", pr_get("zombie_best"), pr_get("castle_best"), range_best(), park_text());
+    setting(next_course, "Parkour race: which course", courses[pr_option("set_park", 0) & 3]);
+    play_text();
+    put("\n<size=85%%><color=" GREY ">Your parkour times: %s\nBasketball, or the parkour alone: open the gym or the parkour on the Maps page.\nFootball, volleyball and bowling also work alone, to practise.</color></size>\n", park_text());
+}
+static void titan_page(void)
+{
+    play_top();
+    game_row(G_WAVES); game_row(G_HORDE); game_row(G_SIZES); game_row(G_RUSH);
+    play_text();
+    put("\n<size=85%%><color=" GREY ">These work for everyone in the server, also without the mod.\nThis boss rush uses the game's own bosses. The rush with the ten big bosses is on the Bosses page.</color></size>\n");
 }
 
+static void open_park(void) { arena_open(A_PARKOUR); }
+static void open_lobby(void) { arena_open(A_LOBBY); }
 static void open_gym(void) { arena_open(A_GYM); }
 static void open_paint(void) { arena_open(A_PAINT); }
 static void open_flags(void) { arena_open(A_FLAGS); }
@@ -533,15 +557,24 @@ static void dungeon_page(void)
 {
     static const char *const hard[3] = { "Easy", "Normal", "Nightmare" }, *const record[3] = { "dg_best_easy", "dg_best_normal", "dg_best_nightmare" };
     int next = pr_option("set_dg_hard", 2) - 1;
-    put("<size=90%%>%s</size>\n\n", dungeon_status());
-    if (!dungeon_on()) action(start_dungeon, "<b>Start the dungeon</b> (the host, also alone)");
+    put("<size=90%%>%s</size>\n", dungeon_status());
+    if (games_on()) action(stop_game, "<color=#FF7A6B>Stop the game</color>");
+    if (inside()) action(arena_leave, "Go back to the map"); else if (arena_kind()) action(arena_enter, "Go in");
+    put("\n");
+    if (!dungeon_on()) {                                     // the host, also alone
+        action(start_dungeon, "<b>Start the dungeon</b>");
+        game_row(G_ZOMBIES);
+        if (!on_bar && rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[G_ZOMBIES]);
+        game_row(G_CASTLE);
+        if (!on_bar && rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[G_CASTLE]);
+    }
     char s[90];
     snprintf(s, sizeof s, "Difficulty<pos=50%%><color=" GOLD ">%s</color>", hard[next < 0 || next > 2 ? 1 : next]);
     action(dungeon_next_hard, s);
     snprintf(s, sizeof s, "My class<pos=50%%><color=" GOLD ">%s</color>", class_names[arms_class()]);
     action(arms_next_class, s);
     if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", class_texts[arms_class()]);
-    put("\n<b>Best room</b>  easy %d, normal %d, nightmare %d\n", pr_get(record[0]), pr_get(record[1]), pr_get(record[2]));
+    put("\n<b>Best room</b>  easy %d, normal %d, nightmare %d   <b>Best wave</b>  zombies %d, castle %d\n", pr_get(record[0]), pr_get(record[1]), pr_get(record[2]), pr_get("zombie_best"), pr_get("castle_best"));
     put("\n<size=85%%><color=" GREY ">30 rooms, with a dragon at the end. Every third room has a boss, and then the\nmerchant comes. Every 5 rooms it looks different: jungle, ice, lava.\nTouch a <b>chest</b> to open it: everyone finds their own things.\nWatch out for spikes, swinging axes, cracked floors and pools.\n<b>Left trigger</b>: potion, bomb or knife. <b>Hold the left grip</b> to take it, let go to throw.\nHold a potion to your mouth. Everyone needs 1.31.</color></size>\n");
 }
 
@@ -586,6 +619,9 @@ static void arena_page(void)
     if (arena_kind() != A_FLAGS) action(open_flags, "Open the <b>flag arena</b>");
     if (arena_kind() != A_FORT) action(open_fort, "Open the <b>paintball fort</b>");
     if (arena_kind() != A_COLOS) action(open_colos, "Open the <b>colosseum</b>");
+    if (arena_kind() != A_PARKOUR) action(open_park, "Open the <b>parkour</b>, to run alone");
+    if (arena_kind() != A_LOBBY) action(open_lobby, "Open the <b>lobby</b>: shooting range and your trophies");
+    put("\n<size=85%%><color=" GREY ">Shooting range: your best is %d. The sports hall, the graveyard and the castle open with their games.</color></size>", range_best());
     put("\n<size=85%%><color=" GREY ">They float high above the level. In a server the host opens them.\nGym: hold a grip button near a ball, let go to throw it.\nPaintball: right trigger shoots, right grip reloads. A hit knocks\nthe other player out for 3 seconds.\n%s</color></size>\n", arena_paints() ? paint_best() : "");
 }
 
@@ -742,12 +778,18 @@ static void draw(void)
     len = rows = 0;
     memset(todo, 0, sizeof todo);
     put("<b><color=" GOLD ">DoggoLeveling</color></b><pos=70%%><color=" GOLD ">%s coins</color>\n", num(pr_get("coins")));
-    put("<color=" GREY ">< %s</color>     <b><u>%s</u></b>     <color=" GREY ">%s ></color>   <size=70%%><color=#5A6472>%d of %d</color></size>",
-        titles[(page + PAGES - 1) % PAGES], titles[page], titles[(page + 1) % PAGES], page + 1, PAGES);
-    put("\n\n");
+    memset(game_at, -1, sizeof game_at);
+    int g = group_of(page), many = first_of[g + 1] - first_of[g];
+    put(on_bar ? "<color=" BLUE "><b>> </b></color>" : "<color=#00000000>> </color>");
+    for (int i = 0; i < GROUPS; i++) put(i != g ? "<color=" GREY ">%s</color>     " : on_bar ? "<b><color=" BLUE ">%s</color></b>     " : "<b><color=" GOLD ">%s</color></b>     ", group_names[i]);
+    put("\n<size=85%%><color=" GREY ">< %s</color>     <b><u>%s</u></b>     <color=" GREY ">%s ></color>", titles[(page + PAGES - 1) % PAGES], titles[page], titles[(page + 1) % PAGES]);
+    if (many > 1) put("   <color=#5A6472>%d of %d in %s</color>", page - first_of[g] + 1, many, group_names[g]);
+    put("</size>\n\n");
     if (page == HOME) home();
-    else if (page == GAMES_PAGE) games_page();
-    else if (page == NEW_GAMES) new_page();
+    else if (page == PLAYER_GAMES) player_page();
+    else if (page == PAINT_GAMES) paint_page();
+    else if (page == SPORTS) sport_page();
+    else if (page == TITAN_GAMES) titan_page();
     else if (page == ARENAS) arena_page();
     else if (page == PAINTGUNS) gun_page();
     else if (page == DUNGEON) dungeon_page();
@@ -767,7 +809,7 @@ static void draw(void)
     else if (page == STATS) stat_page();
     else settings();
     if (now_s() < note_until) put("\n<color=" GOLD ">%s</color>", note_text);
-    else put("\n<size=80%%><color=" GREY ">Left stick: move   Tap X: choose   Hold %s: close</color></size>", config_buttons() == 2 ? "Y" : config_buttons() == 3 ? "both sticks" : "X");
+    else put("\n<size=80%%><color=" GREY ">Left stick: move   Top line: jump a whole group   Tap X: choose   Hold %s: close</color></size>", config_buttons() == 2 ? "Y" : config_buttons() == 3 ? "both sticks" : "X");
     if (!strcmp(out, shown)) return;
     strcpy(shown, out);
     void *text = il2_held(h_text), *a[] = { il2_str(out) };
@@ -778,6 +820,7 @@ static void choose(void)
 {
     int was = sure;
     sure = 0;
+    if (on_bar) return;                                      // nothing to choose up there
     if (row < 90 && todo[row]) { todo[row](); return; }
     if (page == SHOP) {
         if (pr_get(row ? "own_spear" : "own_boomerang") == 1) note("You own it already");
@@ -839,8 +882,13 @@ void menu_tick(void)
     if (!il2_alive(il2_held(h_board)) || !il2_alive(il2_held(h_text))) { close_menu(); return; }      // another level was loaded
 
     int go = pushed(1, RIGHT, now) - pushed(0, LEFT, now), step = pushed(3, DOWN, now) - pushed(2, UP, now);
-    if (go) { page = (page + go + PAGES) % PAGES; row = 0; sure = 0; next_draw = 0; }
-    else if (step && rows > 0) { row = (row + step + rows) % rows; sure = 0; next_draw = 0; }
+    if (go || step) { sure = 0; next_draw = 0; }
+    if (on_bar) {                                            // on the top line: a whole group at a time
+        if (go) { page = first_of[(group_of(page) + go + GROUPS) % GROUPS]; row = 0; }
+        else if (step) { on_bar = 0; row = step > 0 || rows < 1 ? 0 : rows - 1; }
+    }
+    else if (go) { page = (page + go + PAGES) % PAGES; row = 0; }
+    else if (step) { if (row + step < 0 || row + step >= rows) on_bar = 1; else row += step; }
     if (tap) { choose(); next_draw = 0; }
     size_back();
     if (now < next_draw) return;

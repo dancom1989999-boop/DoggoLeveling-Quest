@@ -70,7 +70,7 @@ int  zombie_pay(int n) { if (cash < n) return 0; cash -= n; return 1; }
 const char *dungeon_status(void)
 {
     static char s[200];
-    if (seen_phase == 2 && !on) return "The dungeon is closed. Start it on the Games page: pick Dungeon.";
+    if (seen_phase == 2 && !on) return "The dungeon is closed. Start it in the menu: Dungeon and monsters.";
     int most, h = dungeon_health(&most);
     if (mode() == 1) { snprintf(s, sizeof s, "Zombies, wave %d. %d left. The team has %d heart%s. Your health: %d of %d. Your points: %d", dungeon_room(), seen_left, seen_hearts, seen_hearts == 1 ? "" : "s", h, most, cash); return s; }
     if (mode() == 2) { snprintf(s, sizeof s, "Protect the castle, wave %d of %d. %d monsters left. The crystal: %d of 60. Your health: %d of %d", dungeon_room(), LAST_WAVE, seen_left, seen_hearts, h, most); return s; }

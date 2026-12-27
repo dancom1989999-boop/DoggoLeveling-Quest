@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.33.0 - test version
+# DoggoLeveling for Quest (standalone) 1.33.1 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,20 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.33.0 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.33 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.33.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.33.1, test version)
+
+## New in 1.33.1
+**The menu is tidier.** Nothing was taken out, it is only sorted. Players with 1.33.0 and 1.33.1 can play together.
+- **Six groups** in the top line: Home, Games, Bosses, Shop, Me and Settings. Go up to the top line, and left and right jump a whole group. On a page, left and right still go one page at a time.
+- **Games** are sorted: Player games, Paintball and flags, Sports, Dungeon and monsters, Titan games, Maps and Races. Every one of these pages shows what is running and has *Stop the game* and the way in and out of the map.
+- **Shop** has everything that costs coins next to each other: weapons, perks, pets, blades, capes, handles, grips, style, paint guns and the dungeon shop.
+- **Me** has quests and skills, awards, stats, and clan and gifts.
 
 ## New in 1.33
 **The four bosses of 1.32 were made again.** Each one is beaten in its own way now, and not by cutting weak spots:
@@ -32,7 +39,7 @@ Not the same as on PC: no flames and sparks around the blades, no titan rain, an
 - **Stone Golem:** a memory game. Its five runes light up one after the other: cut them in the same order, three times, and it gets longer each time.
 - **Ghost Samurai:** a duel. Swing hard when it says NOW and his guard breaks. Later there are four of him, and only the real one has a shadow.
 
-**New games** (menu: Games, *New games*; the host starts them):
+**New games** (menu: *Games*; the host starts them):
 - **Zombies:** a graveyard, with more and faster zombies every wave. Points for hits and kills open doors and buy bombs, potions, strength and health. Alone works too.
 - **Protect the castle:** keep the crystal safe for 12 waves. Alone works too.
 - **Battle royale:** blades on the normal map, and a circle that gets smaller. The last one wins.
@@ -159,6 +166,7 @@ Once you have used any of them, kill streaks and clear times are not sent anymor
 - Or in the loader's own menu: *Mods*, *Configure Mods*, *DoggoLeveling*, switch on **OpenMenu**. There you can also choose another button for the menu,
   and how loud the sounds are
 - **Left stick**: left and right for the pages, up and down for the lines. You stand still while the menu is open
+- The pages are in six groups: Home, Games, Bosses, Shop, Me and Settings. Go **up to the top line** and left and right jump a whole group
 - Tap **X**: choose. In Pets, Blades, Capes, Handles and Grips it buys it, uses it, or takes it off
 - Boomerang: hold **left stick click** and press **Y**. Thunder spears: hold **left stick click** and press **X**. You can change both in Settings
 
