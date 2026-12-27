@@ -15,6 +15,7 @@ void *mesh_of(int model, char group);
 void *paint_of(int model);                                   // 0 = not ready yet
 void *picture(int id);
 void *texture_raw(const unsigned char *rgba, int w, int h, int repeat);
+void *texture_packed(const unsigned char *data, int bytes, int w, int h, int format);    // bytes that are already packed for the headset
 void *material_like(void *material);
 void  material_picture(void *material, void *texture, void *glow, float repeat);
 V3    pivot_of(int model, char group);

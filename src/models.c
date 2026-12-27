@@ -99,6 +99,21 @@ void *texture_raw(const unsigned char *rgba, int w, int h, int repeat)
     return t;
 }
 
+/// A picture from bytes that are already packed the way the headset wants them (what the game's own files hold). No smaller copies.
+void *texture_packed(const unsigned char *data, int bytes, int w, int h, int format)
+{
+    void *t = models_ok ? il2_new(k_tex) : 0;
+    unsigned char no = 0;
+    void *a[] = { &w, &h, &format, &no }, *b[] = { &data, &bytes };
+    if (!t) return 0;
+    il2_call(m_tex, t, a);
+    if (!il2_alive(t)) return 0;
+    il2_call(m_raw, t, b);
+    il2_call(m_apply, t, 0);
+    keep(t);
+    return t;
+}
+
 void *picture(int id)
 {
     if (id < 0 || id >= PICTURES) return 0;

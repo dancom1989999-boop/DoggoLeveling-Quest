@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.36.1 - test version
+# DoggoLeveling for Quest (standalone) 1.36.2 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -23,7 +23,11 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.36.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.36.2, test version)
+
+## New in 1.36.2 (Quest only)
+- **Night over Shiganshina on Quest too.** The game on the headset can't change its own sky, so the mod now puts the night sky of Utgard Keep around the town as a very big box, in front of the game's sky. Its pictures are read from your own game file, like the wall. The town itself stays as bright as by day: that part can't be changed on Quest.
+- Plays together with 1.36.0 and 1.36.1, on PC too.
 
 ## New in 1.36.1
 Fixes for the Wall Ripper. Players with 1.36.0 and 1.36.1 can play together.
@@ -41,7 +45,7 @@ Fixes for the Wall Ripper. Players with 1.36.0 and 1.36.1 can play together.
 - **A new way to tear its armour off.** Put **one hook into a slab** on it and **the other into a tower of rubble**, and hold on for two seconds. The slab is torn off and flies to the tower, and the boss is pulled after it.
 - **Eight attacks instead of three.** New: rocks from the sky, three rings from its fists, fire from its chest, spikes of rock that shoot out of the ground in rows, and **the keep**: it tears a keep out of the ground, jumps, and throws it down, and pieces fly everywhere.
 - **New sounds**: its roar, its steps, the wall tearing, a slab coming off, the quake, the keep landing, the spikes, and the voices of its titans.
-- **Night (PC only).** While it is there it is night over Shiganshina, with the night sky of Utgard Keep. The sky is read from your own game files, like the wall. The Quest version of the game has no way left to change the sky, so on Quest it stays day.
+- **Night (PC only).** While it is there it is night over Shiganshina, with the night sky of Utgard Keep. The sky is read from your own game files, like the wall. On Quest the sky is done another way since 1.36.2, and the town stays bright there.
 
 **Mini games**
 - **Dungeon:** every room has twelve clay pots, and anything of yours **smashes** them. In one of four is a heart.

@@ -318,6 +318,73 @@ static void wall(float dt)
     if (wall_u <= 0 && driven <= 0) wall_gone();
 }
 
+// ---- night: the sky of Utgard Keep, as a very big box around the town. The game on the headset has no way left to change its own sky,
+// so this one stands in front of it. Its six pictures are read from the game's own file, like the wall. The town's light stays as it is. ----
+
+#define SKY_R 1000.f
+static uint32_t sky_tex[6], sky_mesh[6], sky_mat[6], sky_go, sky_white;
+static int sky_tried, sky_shown;
+
+static void sky_make(void)
+{
+    static const char *const names[6] = { "Night Moon Burst_Cam_0_Front+Z", "Night Moon Burst_Cam_1_Back-Z", "Night Moon Burst_Cam_2_Left+X", "Night Moon Burst_Cam_3_Right-X", "Night Moon Burst_Cam_4_Up+Y", "Night Moon Burst_Cam_5_Down-Y" };
+    // Each side as you see it from inside: bottom left, bottom right, top right, top left.
+    static const float corner[6][4][3] = {
+        { { -1, -1, 1 }, { 1, -1, 1 }, { 1, 1, 1 }, { -1, 1, 1 } },          // front: +z
+        { { 1, -1, -1 }, { -1, -1, -1 }, { -1, 1, -1 }, { 1, 1, -1 } },      // back: -z
+        { { 1, -1, 1 }, { 1, -1, -1 }, { 1, 1, -1 }, { 1, 1, 1 } },          // the picture called left: +x
+        { { -1, -1, -1 }, { -1, -1, 1 }, { -1, 1, 1 }, { -1, 1, -1 } },      // the picture called right: -x
+        { { -1, 1, 1 }, { 1, 1, 1 }, { 1, 1, -1 }, { -1, 1, -1 } },          // up: its bottom edge is over the front
+        { { -1, -1, -1 }, { 1, -1, -1 }, { 1, -1, 1 }, { -1, -1, 1 } } };    // down: its top edge is under the front
+    char apk[400], *file = 0, *end = 0;
+    sky_tried = 1;
+    init();
+    int ready = 1;
+    for (int i = 0; i < 6; i++) ready &= il2_alive(il2_held(sky_tex[i]));
+    if (!ready) {                                            // once for as long as the game runs: they stay
+        unsigned char *data[6];
+        int bytes[6], wide[6], high[6], format[6];
+        if (!m_path || !text(il2_call(m_path, 0, 0), apk, sizeof apk) || !(file = strstr(apk, "file://")) || !(end = strchr(file, '!'))) { why = "night sky: the game's own file was not found"; return; }
+        *end = 0;
+        int n = wallfile_pictures(file + 7, names, 6, data, bytes, wide, high, format);
+        for (int i = 0; i < 6 && n == 6; i++) { void *t = texture_packed(data[i], bytes[i], wide[i], high[i], format[i]); il2_drop(sky_tex[i]); sky_tex[i] = t ? il2_hold(t) : 0; }
+        for (int i = 0; i < 6; i++) free(data[i]);
+        if (n < 6) { why = "night sky: the sky of Utgard Keep was not found in the game's data"; return; }
+        for (int i = 0; i < 6; i++) if (!il2_alive(il2_held(sky_tex[i]))) { why = "night sky: its pictures could not be made"; return; }
+    }
+    if (!il2_alive(il2_held(sky_white))) { static const unsigned char px[16] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255 }; void *t = texture_raw(px, 2, 2, 1); il2_drop(sky_white); sky_white = t ? il2_hold(t) : 0; }
+    void *base = paint_of(M_WALLSLAB), *root = base ? thing("DoggoLeveling_Sky", 0, (V3){ 0, 0, 0 }, 0, 0) : 0;
+    if (!root) { why = "night sky: not ready yet"; sky_tried = 0; return; }
+    sky_go = il2_hold(root);
+    for (int i = 0; i < 6; i++) {
+        V3 v[4], nrm[4];
+        float e = 1.f / 2048, uv[8] = { e, e, 1 - e, e, 1 - e, 1 - e, e, 1 - e };      // a little inside the edge, or the other edge shows through
+        int t[12] = { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 };                             // seen from both sides
+        for (int k = 0; k < 4; k++) { v[k] = (V3){ corner[i][k][0] * SKY_R, corner[i][k][1] * SKY_R, corner[i][k][2] * SKY_R }; nrm[k] = (V3){ 0, 1, 0 }; }       // the same light on every side
+        void *mesh = mesh_raw(v, nrm, uv, 4, t, 12), *mat = material_like(base);
+        if (!mesh || !mat) { why = "night sky: its shape could not be made"; continue; }
+        material_picture(mat, il2_held(sky_tex[i]), il2_held(sky_white), 1);
+        il2_drop(sky_mesh[i]); sky_mesh[i] = il2_hold(mesh);
+        il2_drop(sky_mat[i]); sky_mat[i] = il2_hold(mat);
+        thing("side", go_transform(root), (V3){ 0, 0, 0 }, mesh, mat);
+    }
+    sky_shown = 1;
+    say("night over Shiganshina: the sky of Utgard Keep stands around the town");
+}
+
+static void sky_tick(void)
+{
+    int want = driven > 0 && thrown > 0 && now_s() >= thrown && rip_map();
+    void *go = il2_held(sky_go);
+    if (want && !il2_alive(go) && !sky_tried) {
+        const char *before = why;
+        sky_make();
+        if (why != before && sky_tried) { tell("The night sky can't be shown on this device: %s", why); net_msg(1, 0, "beastwhy", "s", why); }
+        go = il2_held(sky_go);
+    }
+    if (il2_alive(go) && want != sky_shown) { sky_shown = want; go_show(go, want); }
+}
+
 void rip_drive(float w, double thrown_at)
 {
     if (strcmp(where, map_name())) { rip_clear(); strncpy(where, map_name(), sizeof where - 1); }      // another level: what I knew is gone
@@ -349,6 +416,7 @@ void rip_tick(float dt)
     if (driven > 0 && now_s() - driven > .6) { driven = 0; want_wall = 0; thrown = 0; }       // it is gone
     wall(dt);
     houses(dt);
+    sky_tick();
     if (failed && !told && want_wall > 0) {                  // say it, and tell the host, so it can be mended
         told = 1;
         tell("The wall can't be torn open on this device: %s. The fight is the same", why);
@@ -361,6 +429,8 @@ void rip_clear(void)
     for (int i = 0; i < hn; i++) { il2_drop(hs[i].tr); il2_drop(hs[i].col); il2_drop(hs[i].rend); il2_drop(hs[i].copy); }
     for (int i = 0; i < 6; i++) { il2_drop(wall_go[i]); wall_go[i] = 0; il2_drop(wall_mesh[i]); wall_mesh[i] = 0; }
     for (int i = 0; i < 4; i++) { il2_drop(old[i]); old[i] = 0; }
+    for (int i = 0; i < 6; i++) { il2_drop(sky_mesh[i]); sky_mesh[i] = 0; il2_drop(sky_mat[i]); sky_mat[i] = 0; }      // the pictures stay: they are made once
+    il2_drop(sky_go); sky_go = 0; sky_tried = sky_shown = 0;
     hn = looked = made = failed = told = 0;
     wall_u = want_wall = 0;
     thrown = driven = 0;

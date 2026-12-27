@@ -268,6 +268,58 @@ int wallfile_read(const char *apk, WallMesh *walls, WallMesh *brick)
     return ok;
 }
 
+/// Pictures of the game, found by their names: for each one its raw bytes (to be freed), how wide and high it is, and how it is packed.
+/// Returns how many were found.
+int wallfile_pictures(const char *apk, const char *const *names, int count, unsigned char **data, int *bytes, int *wide, int *high, int *format)
+{
+    int have = 0;
+    for (int i = 0; i < count; i++) { data[i] = 0; bytes[i] = wide[i] = high[i] = format[i] = 0; }
+    FILE *f = apk ? fopen(apk, "rb") : 0;
+    if (!f) return 0;
+    Bundle b;
+    uint64_t start = in_zip(f, "assets/bin/Data/data.unity3d");
+    if (!start || !bundle_open(&b, f, start)) { if (start) bundle_close(&b); fclose(f); return 0; }
+    int p = b.nodes_at, n = (int)be32(b.info + p);
+    p += 4;
+    for (int k = 0; k < n && p + 21 < b.info_n && have < count; k++) {
+        const char *path = (const char *)b.info + p + 20;
+        size_t l = strnlen(path, b.info_n - p - 20);
+        uint64_t off = be64(b.info + p), size = be64(b.info + p + 8);
+        p += 20 + (int)l + 1;
+        if (l < 7 || strcmp(path + l - 7, ".assets") || size < 1000 || size > (200u << 20)) continue;
+        unsigned char *d = malloc((size_t)size);
+        if (!d) continue;
+        if (bundle_read(&b, off, d, (size_t)size)) for (int i = 0; i < count; i++) {
+            size_t nl = strlen(names[i]), pad = (nl + 3) & ~(size_t)3;
+            if (data[i]) continue;
+            for (size_t at_ = 0; at_ + 4 + pad + 260 < size && !data[i]; at_++) {
+                if (d[at_] != nl || d[at_ + 1] || d[at_ + 2] || d[at_ + 3] || memcmp(d + at_ + 4, names[i], nl)) continue;
+                size_t q0 = at_ + 4 + pad;
+                int w = (int)le32(d + q0 + 8), h = (int)le32(d + q0 + 12), sz = (int)le32(d + q0 + 16), fm = (int)le32(d + q0 + 20);
+                if (w < 4 || w > 8192 || h < 4 || h > 8192 || sz < 16 || sz > (64 << 20)) continue;
+                for (size_t q = q0 + 36; q < q0 + 200; q++) {    // further on: where it is in the other file, how long, and that file's name
+                    if (memcmp(d + q, "shar", 4)) continue;
+                    uint32_t pl = le32(d + q - 4);
+                    char res[64];
+                    uint64_t ro, rs;
+                    if (pl < 6 || pl > 60 || le32(d + q - 8) != (uint32_t)sz) continue;
+                    memcpy(res, d + q, pl); res[pl] = 0;
+                    uint32_t from = le32(d + q - 12);
+                    if (!bundle_node(&b, res, &ro, &rs) || (uint64_t)from + sz > rs) break;
+                    unsigned char *px = malloc((size_t)sz);
+                    if (px && bundle_read(&b, ro + from, px, (size_t)sz)) { data[i] = px; bytes[i] = sz; wide[i] = w; high[i] = h; format[i] = fm; have++; }
+                    else free(px);
+                    break;
+                }
+            }
+        }
+        free(d);
+    }
+    bundle_close(&b);
+    fclose(f);
+    return have;
+}
+
 #ifdef WALLFILE_TEST
 /// For trying it on a file of the PC version: where the shapes with this name are.
 int wallfile_test(const unsigned char *d, size_t n, const char *name)
