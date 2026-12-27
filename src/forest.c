@@ -1,6 +1,8 @@
 #include "forest.h"
 #include "beasts.h"
 #include "game.h"
+#include "games.h"
+#include "mountain.h"
 #include "models.h"
 #include "net.h"
 #include "players.h"
@@ -16,7 +18,7 @@ DATA(forest_pak, "forest.pak");
 DATA(foresttex_bin, "foresttex.bin");
 
 // ---- what is in the file: tools/forest.py wrote it ----
-#define MODELS 9
+#define MODELS 24
 #define TYPES 8
 #define HIGHS 6
 enum { E_HOUSE, E_REFILL, E_TREE, E_GROVE, KINDS };
@@ -27,7 +29,7 @@ typedef struct { int x, z, trees; uint32_t go, mesh; char shown, failed; } Cell;
 #define CELL 160.f
 #define CELLS 200
 static Shape shape[MODELS];
-static int refill_shape;
+static int refill_shape, giant_shape = -1;
 static Ent *ents;
 static int ent_n, circle_n, walk_n, cell_n;
 static const float *circle, *walk, *trunk;                  // x, z, how wide; x, z; for 8 kinds at 6 heights: height, x, z, how thick
@@ -45,6 +47,7 @@ static void read_file(void)
         shape[i].box = (const float *)p;
         p += h[2] * 40;
         if (!strncmp(shape[i].name, "refill", 12)) refill_shape = i;
+        if (!strncmp(shape[i].name, "giant", 12)) giant_shape = i;
     }
     int32_t houses, refills, trees, groves;
     const unsigned char *a = p; memcpy(&houses, a, 4); p += 4 + houses * 20;
@@ -70,7 +73,7 @@ static void read_file(void)
 }
 
 // ---- the game's own things ----
-static void *m_find, *m_go, *m_active, *m_rend_on, *m_get, *m_mat, *m_tex, *m_clone, *m_mesh, *m_col_mesh, *m_child, *m_children, *m_scale, *m_turn, *m_agent_on, *m_agent_at, *m_agent_put, *m_agent_goal;
+static void *m_find, *m_go, *m_active, *m_rend_on, *m_get, *m_mat, *m_tex, *m_clone, *m_mesh, *m_col_mesh, *m_child, *m_children, *m_scale, *m_turn, *m_agent_on, *m_agent_set_on, *m_agent_at, *m_agent_put, *m_agent_goal;
 static void *t_rend, *t_filter, *t_meshcol, *t_box, *t_barrier, *f_follow, *f_scene, *f_respawning, *k_transform;
 static int started, up, tried;                              // up: the forest stands
 static double next_try, busy_until;
@@ -86,10 +89,14 @@ static Stretch stretch[8];
 static int stretch_n;
 static uint32_t cabin, refill_looks[12];
 static int refill_look_n;
-#define GUIDES 12
+#define GUIDES 16
 static struct { uint32_t tr; V3 at; int goal; } guide[GUIDES];
 static uint32_t old_follow, player_was;
-static double next_push;
+static double next_push, next_count, next_bring;
+static void *m_objects, *t_spawner, *t_scoring, *f_max, *f_delay, *f_seconds, *f_max1, *f_now1, *m_more1;
+static uint32_t counter[2];                                 // what makes the titans: in a server, and alone
+static int max_was[2], outside_share;
+static float delay_was;
 
 static void init(void)
 {
@@ -118,6 +125,12 @@ static void init(void)
     m_scale = il2_method(tr, "get_localScale", 0, 0);
     m_turn = il2_method(tr, "get_rotation", 0, 0);
     m_agent_on = il2_method(il2_class("UnityEngine", "Behaviour"), "get_enabled", 0, 0);
+    m_agent_set_on = il2_method(il2_class("UnityEngine", "Behaviour"), "set_enabled", 1, 0);
+    m_objects = il2_method(ob, "FindObjectsOfType", 1, "Type");
+    void *sc = il2_class("", "NetworkSceneController"), *so = il2_class("", "Scoring");
+    t_spawner = il2_held(il2_hold(il2_type(sc))); t_scoring = il2_held(il2_hold(il2_type(so)));
+    f_max = il2_field(sc, "maxTitans"); f_delay = il2_field(sc, "spawnDelay"); f_seconds = il2_field(il2_class("UnityEngine", "WaitForSeconds"), "m_Seconds");
+    f_max1 = il2_field(so, "maxTitans"); f_now1 = il2_field(so, "currentTitans"); m_more1 = il2_method(so, "SpawnNewTitan", 0, 0);
     m_agent_at = il2_method(ag, "get_nextPosition", 0, 0);
     m_agent_put = il2_method(ag, "set_nextPosition", 1, 0);
     m_agent_goal = il2_method(ag, "get_destination", 0, 0);
@@ -209,23 +222,51 @@ static void hold_barrier(void)
 }
 static void free_barrier(void) { void *s = il2_held(player_was); if (il2_alive(s)) il2_set_bool(s, f_respawning, 0); forget(&player_was); busy_until = 0; }
 
+static V3 heads[24];
+static int head_n;
+static void look_heads(void)
+{
+    head_n = 0;
+    for (int i = 0; i < people_n && head_n < 24; i++) if (people[i].seen && fabsf(people[i].head.y) < 350) heads[head_n++] = people[i].head;
+    if (!head_n && my_place(&heads[0])) head_n = 1;
+}
+static float flat(V3 a, float x, float z) { return hypotf(a.x - x, a.z - z); }
+static float nearest(float x, float z) { float best = 1e9f; for (int i = 0; i < head_n; i++) best = fminf(best, flat(heads[i], x, z)); return best; }
+static int is_outside(V3 p) { return hypotf(p.x, p.z) > 430; }
+/// One of the places outside. With somebody: between these distances of them, and not next to anybody. -1 = there is none.
+static int outer_place(const V3 *who, float from, float to)
+{
+    int any = -1;
+    for (int k = 0; k < 160 && walk_n; k++) {
+        int w = rand() % walk_n;
+        float x = walk[w * 2], z = walk[w * 2 + 1];
+        if (!who) { if (hypotf(x, z) > 430) return w; any = w; continue; }
+        float d = flat(*who, x, z);
+        if (d >= from && d <= to && nearest(x, z) > 90) return w;
+    }
+    return who ? -1 : any;
+}
+
 static void titans_far(void *pm)                             // the host's titans begin at these places and walk towards them
 {
-    void *now = il2_ref(pm, f_follow);
-    int n = il2_count(now);
+    void *now = old_follow ? il2_held(old_follow) : il2_ref(pm, f_follow);
+    int n = il2_count(now), twice = outside_share == 2 ? 1 : outside_share ? 2 : 3;      // the more players are outside, the more begin there
     if (!n || n > 40) return;
-    void *all = il2_array(k_transform, n * 2 + GUIDES);
+    void *all = il2_array(k_transform, n * twice + GUIDES);
     if (!all) return;
     uint32_t keep_all = il2_hold(all);
-    old_follow = il2_hold(now);
-    for (int i = 0; i < n * 2; i++) il2_items(all)[i] = il2_items(now)[i % n];
+    if (!old_follow) old_follow = il2_hold(now);
+    for (int i = 0; i < n * twice; i++) il2_items(all)[i] = il2_items(now)[i % n];
     for (int i = 0; i < GUIDES; i++) {
-        int w = i * walk_n / GUIDES;
-        guide[i].at = (V3){ walk[w * 2], 0, walk[w * 2 + 1] };
-        guide[i].goal = (w + 1) % walk_n;
-        void *tr = go_transform(thing("DoggoLeveling_Path", 0, guide[i].at, 0, 0));
-        guide[i].tr = tr ? il2_hold(tr) : 0;
-        il2_items(all)[n * 2 + i] = tr ? tr : il2_items(now)[i % n];
+        void *tr = il2_held(guide[i].tr);
+        if (!il2_alive(tr)) {
+            int w = outer_place(0, 0, 0);
+            guide[i].at = (V3){ walk[w * 2], 0, walk[w * 2 + 1] };
+            guide[i].goal = outer_place(0, 0, 0);
+            tr = go_transform(thing("DoggoLeveling_Path", 0, guide[i].at, 0, 0));
+            il2_drop(guide[i].tr); guide[i].tr = tr ? il2_hold(tr) : 0;
+        }
+        il2_items(all)[n * twice + i] = tr ? tr : il2_items(now)[i % n];
     }
     il2_set(pm, f_follow, all);
     il2_drop(keep_all);
@@ -286,7 +327,7 @@ static int build(void)
         shown(r, 0);
         for (int i = 0; i < kids && refill_look_n < 12; i++) { void *a[] = { &i }, *k = il2_call(m_child, tr, a), *o = il2_alive(k) ? il2_call(m_go, k, 0) : 0; if (il2_alive(o)) { refill_looks[refill_look_n++] = il2_hold(o); go_show(o, 0); } }
     }
-    if (am_host || !in_room) titans_far(pm);
+    if (am_host || !in_room) { look_heads(); titans_far(pm); }
     why = "";
     say("the better Titan Forest stands: %d things, %d circles", ent_n, circle_n);
     tell("Better Titan Forest: the forest goes on behind the old edge");
@@ -295,6 +336,7 @@ static int build(void)
 
 static void lose(Ent *e) { gone(&e->go); e->state = 0; e->boxes = 0; }
 
+static void count_back(void);
 static void clear(int same_level)
 {
     for (int i = 0; i < swap_n; i++) { void *m = il2_held(swaps[i].mat), *t = il2_held(swaps[i].old); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); il2_drop(swaps[i].mat); il2_drop(swaps[i].old); }
@@ -302,6 +344,7 @@ static void clear(int same_level)
     if (same_level) {
         for (int i = 0; i < stretch_n; i++) { void *t = il2_held(stretch[i].tr); if (il2_alive(t)) game_scale(t, stretch[i].was); }      // whoever stands outside is sent back by the game itself
         go_show(il2_held(cabin), 1);
+        count_back();
         for (int i = 0; i < refill_look_n; i++) go_show(il2_held(refill_looks[i]), 1);
         shown(il2_held(refill_go), 1);
         void *pm = game_player(), *old = il2_held(old_follow);
@@ -318,6 +361,7 @@ static void clear(int same_level)
     for (int i = 0; i < GUIDES; i++) forget(&guide[i].tr);
     for (int i = 0; i < TYPES; i++) { forget(&bark[i]); forget(&bark_mesh[i]); forget(&leaf_mesh[i]); }
     forget(&mats[0]); gone(&mats[2]);
+    forget(&counter[0]); forget(&counter[1]); delay_was = 0; outside_share = 0; next_count = 0;
     forget(&leaf_mat); forget(&grove_go); forget(&refill_go); forget(&cabin); forget(&old_follow);
     up = 0;
 }
@@ -423,6 +467,7 @@ static void far_trunks(int c)
     free(v); free(nr); free(uv); free(t);
 }
 
+/// How far away it is still there. The house of the giant can be seen from further.
 static float reach(int kind) { static const float r[KINDS] = { 420, 190, 230, 210 }; float f = quality() <= 0 ? .75f : quality() == 1 ? .85f : quality() <= Q_GOOD ? 1 : quality() == 4 ? 1.2f : 1.45f; return r[kind] * f; }
 
 static void stream(V3 me)
@@ -434,7 +479,7 @@ static void stream(V3 me)
     int lost = 0;
     for (int i = 0; i < ent_n; i++) {
         Ent *e = &ents[i];
-        float dx = e->at.x - me.x, dz = e->at.z - me.z, d = sqrtf(dx * dx + dz * dz), r = reach(e->kind);
+        float dx = e->at.x - me.x, dz = e->at.z - me.z, d = sqrtf(dx * dx + dz * dz), r = reach(e->kind) * (e->kind == E_HOUSE && e->what == giant_shape ? 1.6f : 1);
         if (e->state == 2) { if (d > r + 60 && lost < 2 && i) { lose(e); lost++; } }
         else if (d < r && d / r < near) { near = d / r; best = e; }
         if (e->kind == E_TREE && e->cell >= 0 && e->state == 2 && e->go) here[e->cell]++;
@@ -467,24 +512,106 @@ static V3 around(V3 p, V3 goal, float wide, float step)
 
 static void guides(float dt)
 {
+    V3 out[24];
+    int outs = 0;
+    for (int i = 0; i < head_n; i++) if (is_outside(heads[i])) out[outs++] = heads[i];
     for (int i = 0; i < GUIDES; i++) {
         void *tr = il2_held(guide[i].tr);
         if (!il2_alive(tr)) continue;
-        V3 to = { walk[guide[i].goal * 2], 0, walk[guide[i].goal * 2 + 1] }, d = vsub(to, guide[i].at);
-        if (vlen(d) < 8) {                                   // the next place: rather one near somebody who is out here
-            float best = 1e9f;
-            int from = guide[i].goal;
-            for (int k = 0; k < 4; k++) {
-                int w = rand() % walk_n;
-                float near = 500;
-                for (int j = 0; j < people_n; j++) if (people[j].seen) near = fminf(near, hypotf(people[j].head.x - walk[w * 2], people[j].head.z - walk[w * 2 + 1]));
-                if (w != from && near < best) { best = near; guide[i].goal = w; }
+        if (outs) {                                          // stay near those who are out here
+            const V3 *who = &out[i % outs];
+            if (flat(*who, guide[i].at.x, guide[i].at.z) > 380) {
+                int w = outer_place(who, 110, 300), g = outer_place(who, 60, 320);
+                if (w >= 0) { guide[i].at = (V3){ walk[w * 2], 0, walk[w * 2 + 1] }; guide[i].goal = g >= 0 ? g : w; }
             }
+        }
+        V3 to = { walk[guide[i].goal * 2], 0, walk[guide[i].goal * 2 + 1] }, d = vsub(to, guide[i].at);
+        if (vlen(d) < 8) {
+            int w = outs ? outer_place(&out[i % outs], 30, 300) : outer_place(0, 0, 0);
+            if (w >= 0) guide[i].goal = w;
             continue;
         }
         guide[i].at = around(vadd(guide[i].at, vmul(vunit(d), 2.6f * dt)), to, 4, 2.6f * dt);
         game_place(tr, guide[i].at, (Q4){ 0, 0, 0, 1 });
     }
+}
+
+// ---- more titans at once, and where the players are ----
+static const int limits[] = { 12, 16, 20, 24, 30 };
+int forest_limit(void) { int n = pr_option("set_forest_titans", 20); return n < 12 ? 12 : n > 40 ? 40 : n; }
+void forest_next_limit(void)
+{
+    int n = forest_limit(), next = limits[0];
+    for (int i = 4; i >= 0; i--) if (limits[i] > n) next = limits[i];
+    pr_put("set_forest_titans", next);
+    next_count = 0;
+    if (in_room && !am_host) note("The host decides how many titans there are in this server");
+}
+
+static void count_back(void)
+{
+    void *a = il2_held(counter[0]), *b = il2_held(counter[1]), *w = il2_alive(a) ? il2_ref(a, f_delay) : 0;
+    if (il2_alive(a)) il2_set(a, f_max, &max_was[0]);
+    if (w && delay_was > 0) il2_set(w, f_seconds, &delay_was);
+    if (il2_alive(b)) il2_set(b, f_max1, &max_was[1]);
+    forget(&counter[0]); forget(&counter[1]);
+    delay_was = 0;
+}
+static void count_tick(void)
+{
+    for (int k = 0; k < 2; k++) {
+        void *f = k ? f_max1 : f_max, *o = il2_held(counter[k]);
+        if (!f || !m_objects) continue;
+        if (!il2_alive(o)) {
+            void *a[] = { k ? t_scoring : t_spawner }, *all = a[0] ? il2_call(m_objects, 0, a) : 0;
+            o = il2_count(all) ? il2_items(all)[0] : 0;
+            if (!il2_alive(o)) continue;
+            forget(&counter[k]); counter[k] = il2_hold(o); max_was[k] = il2_int(o, f);
+        }
+        int want = forest_limit() > max_was[k] ? forest_limit() : max_was[k];
+        if (il2_int(o, f) != want) il2_set(o, f, &want);
+        void *w = !k && f_delay && f_seconds ? il2_ref(o, f_delay) : 0;
+        if (w && delay_was <= 0) { float quick = 2; il2_get(w, f_seconds, &delay_was); if (delay_was > quick) il2_set(w, f_seconds, &quick); }
+        if (k && !in_room && m_more1 && f_now1) {            // alone the game only makes a new one after a kill: keep it going
+            void *t[4];
+            if (il2_int(o, f_now1) < want && game_titans(t, 4)) il2_call(m_more1, o, 0);
+        }
+    }
+}
+
+/// The limit is full of titans that are nowhere near anybody. Those are brought to whoever has the fewest around them, out of sight.
+static void bring_titans(void)
+{
+    void *t[60];
+    int n = m_agent_set_on && !games_on() ? game_titans(t, 60) : 0, count[24] = { 0 }, far = -1, who = 0;
+    float most = 400;
+    if (!n || !head_n) return;
+    for (int i = 0; i < n; i++) {
+        V3 p = game_pos(game_transform(t[i]));
+        float near = nearest(p.x, p.z);
+        for (int k = 0; k < head_n; k++) count[k] += flat(heads[k], p.x, p.z) < 320;
+        if (near > most && !mountain_is(t[i])) { most = near; far = i; }
+    }
+    for (int k = 1; k < head_n; k++) if (count[k] < count[who]) who = k;
+    if (far < 0 && count[who] < 2) {                         // somebody has none, and all of them are around the others: one from the edge of those
+        most = 230;
+        for (int i = 0; i < n; i++) { V3 p = game_pos(game_transform(t[i])); float near = nearest(p.x, p.z); if (near > most && !mountain_is(t[i])) { most = near; far = i; } }
+    }
+    int want = forest_limit() * 7 / 10 / head_n;
+    if (far < 0 || count[who] >= (want < 3 ? 3 : want > 12 ? 12 : want)) return;
+    int w = outer_place(&heads[who], 110, 280);
+    void *k = il2_class_of(t[far]), *f = il2_field(k, "agent"), *agent = f ? il2_ref(t[far], f) : 0, *tr = game_transform(t[far]), *on = il2_alive(agent) ? il2_call(m_agent_on, agent, 0) : 0;
+    if (w < 0 || !tr || !on || !UNBOX(on, unsigned char)) return;
+    unsigned char no = 0, yes = 1;
+    void *a[] = { &no }, *b[] = { &yes }, *q = il2_call(m_turn, tr, 0);
+    if (!q) return;
+    Q4 turn = UNBOX(q, Q4);
+    il2_call(m_agent_set_on, agent, a);                      // the way the game itself puts a new one in its place
+    game_place(tr, (V3){ walk[w * 2], 0, walk[w * 2 + 1] }, turn);
+    il2_call(m_agent_set_on, agent, b);
+    int g = -1;                                              // and it walks on to something near there
+    for (int i = 0; i < GUIDES; i++) if (il2_alive(il2_held(guide[i].tr)) && flat(heads[who], guide[i].at.x, guide[i].at.z) < 380 && (g < 0 || rand() % 3 == 0)) g = i;
+    if (g >= 0) { void *path = il2_field(k, "path"), *to = il2_field(k, "target"), *gt = il2_held(guide[g].tr); if (path) il2_set(t[far], path, gt); if (to) il2_set(t[far], to, gt); }
 }
 
 static void lead_titans(void)
@@ -525,8 +652,15 @@ void forest_tick(float dt)
     V3 me;
     if (my_place(&me)) stream(me);
     if (am_host || !in_room) {
-        if (!old_follow && game_player()) titans_far(game_player());      // the host has left and now it is me
+        if (!old_follow && game_player()) { look_heads(); titans_far(game_player()); }      // the host has left and now it is me
+        look_heads();
+        int outs = 0;
+        for (int i = 0; i < head_n; i++) outs += is_outside(heads[i]);
+        int share = !outs ? 0 : outs == head_n ? 2 : 1;
+        if (share != outside_share) { outside_share = share; if (game_player()) titans_far(game_player()); }
         guides(dt);
+        if (now_s() >= next_count) { next_count = now_s() + 4; count_tick(); }
+        if (now_s() >= next_bring) { next_bring = now_s() + 1.2; bring_titans(); }
         if (now_s() >= next_push) { next_push = now_s() + .08; lead_titans(); }
     }
 }

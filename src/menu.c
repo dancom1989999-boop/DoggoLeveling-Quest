@@ -52,13 +52,13 @@
 #define BLUE "#6BC5FF"
 
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
-enum { HOME, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+enum { HOME, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, LEVELS, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Weapons", "Fight perks", "Reward perks",
+static const char *const titles[PAGES] = { "Home", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better levels", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
-#define GROUPS 6
-static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Shop", "Me", "Settings" };
-static const int first_of[GROUPS + 1] = { HOME, PLAYER_GAMES, BOSS, SHOP, QUEST_PAGE, SETTINGS, PAGES };
+#define GROUPS 7
+static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings" };
+static const int first_of[GROUPS + 1] = { HOME, PLAYER_GAMES, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, PAGES };
 static int group_of(int p) { int g = 0; while (g < GROUPS - 1 && p >= first_of[g + 1]) g++; return g; }
 static int on_bar;                                           // the cursor is on the line with the groups
 
@@ -68,7 +68,7 @@ static void *t_pc, *f_linear, *m_find, *f_eye, *t_cam;
 static uint32_t h_board, h_text, h_head, h_side, h_foot, h_back[PANELS], h_pc;
 static int open, page, row, ready, back_done[PANELS], was_linear, sure, mark_open;
 static double held_since[4], next_draw, note_until;
-static char note_text[160], shown[4000], shown_head[700], shown_side[900], shown_foot[400];
+static char note_text[160], shown[4000], shown_head[900], shown_side[900], shown_foot[400];
 
 int menu_open(void) { return open; }
 
@@ -634,8 +634,6 @@ static void gear_page(void)
 }
 static void arena_page(void)
 {
-    setting(forest_switch, "<b>Better Titan Forest</b>", forest_status());
-    put("<size=85%%><color=" GREY ">The Titan Forest goes on behind its old edge: new trees, houses, refill stations and titans\nout there. In a server the host switches it, and everyone with the mod sees it.</color></size>\n\n");
     put("%s\n\n", arena_status());
     if (arena_kind() && !inside()) action(arena_enter, "Go in");
     if (inside()) action(arena_leave, "Go back to the map");
@@ -650,6 +648,15 @@ static void arena_page(void)
     if (arena_kind() != A_LOBBY) action(open_lobby, "Open the <b>lobby</b>: shooting range and your trophies");
     put("\n<size=85%%><color=" GREY ">Shooting range: your best is %d. The sports hall, the graveyard and the castle open with their games.</color></size>", range_best());
     put("\n<size=85%%><color=" GREY ">They float high above the level. In a server the host opens them.\nGym: hold a grip button near a ball, let go to throw it.\nPaintball: right trigger shoots, right grip reloads. A hit knocks\nthe other player out for 3 seconds.\n%s</color></size>\n", arena_paints() ? paint_best() : "");
+}
+
+static void level_page(void)
+{
+    char s[24];
+    setting(forest_switch, "<b>Better Titan Forest</b>", forest_status());
+    snprintf(s, sizeof s, "%d", forest_limit());
+    setting(forest_next_limit, "Titans at once", s);
+    put("\n<size=85%%><color=" GREY ">The Titan Forest goes on far behind its old edge: new trees, a lodge instead of the cabin,\nvillages, mills, towers, ruins, refill stations, and one giant house of a lumberjack.\nTitans begin out there too, near the players. The game's own limit is 12 titans.\nIf it gets slow, choose fewer.\n\nIn a server the host switches it, and everyone with the mod sees it.</color></size>\n");
 }
 
 static void race_alone(void) { race_start(0); }
@@ -815,7 +822,7 @@ static void draw(void)
     int g = group_of(page), n = 0;
     // the strip at the top: what you have, and the groups
     n = snprintf(t, sizeof t, "<b><color=" GOLD ">DoggoLeveling</color></b>  <size=65%%><color=" GREY ">" MOD_VERSION "</color></size><pos=58%%>Level %d<pos=74%%><color=" GOLD ">%s coins</color>\n", pr_level(), num(pr_get("coins")));
-    n += snprintf(t + n, sizeof t - n, on_bar ? "<color=" BLUE "><b>> </b></color>" : "<color=#00000000>> </color>");
+    n += snprintf(t + n, sizeof t - n, on_bar ? "<size=86%%><color=" BLUE "><b>> </b></color>" : "<size=86%%><color=#00000000>> </color>");
     for (int i = 0; i < GROUPS && n < (int)sizeof t - 120; i++)
         n += snprintf(t + n, sizeof t - n, i != g ? "<color=" GREY "> %s </color>   " : on_bar ? "<mark=#6BC5FF40><b><color=" BLUE "> %s </color></b></mark>   " : "<mark=#FFC83D30><b><color=" GOLD "> %s </color></b></mark>   ", group_names[i]);
     show_text(h_head, shown_head, sizeof shown_head, t);
@@ -840,6 +847,7 @@ static void draw(void)
     else if (page == SPORTS) sport_page();
     else if (page == TITAN_GAMES) titan_page();
     else if (page == ARENAS) arena_page();
+    else if (page == LEVELS) level_page();
     else if (page == PAINTGUNS) gun_page();
     else if (page == DUNGEON) dungeon_page();
     else if (page == GEAR) gear_page();

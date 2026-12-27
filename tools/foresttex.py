@@ -91,7 +91,7 @@ def leaf_sheet(n=2048):
     b=(al[...,None]*rgb); w=al.copy(); acc=b.copy(); ww=w.copy()
     for s in(2,6,20,60): acc+=np.dstack([gaussian_filter(b[...,i],s) for i in range(3)])*.02; ww+=gaussian_filter(w,s)*.02
     fill=acc/np.maximum(ww,1e-5)[...,None]; out=np.where(al[...,None]>.5,rgb,np.where(ww[...,None]>1e-4,fill,col(0x2A3E1A)))
-    return out*.44,al*255
+    return out*.31,al*255
 c,a=leaf_sheet(); save('leaves.png',c,a)
 
 # ---- 16 building materials, 4 x 4 of 512 pixels, each repeats; a border of its own pixels keeps the neighbours out of the smaller copies ----

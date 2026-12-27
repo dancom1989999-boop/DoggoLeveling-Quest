@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.39.0 - test version
+# DoggoLeveling for Quest (standalone) 1.40.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,16 +17,27 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.39 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.40 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.39.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.40.0, test version)
+
+## New in 1.40
+**Better levels** has its own tab in the menu now, with the Better Titan Forest in it.
+- **More titans:** when the forest is on, there can be 20 at once instead of 12. The host can choose the number, from 12 to 30.
+- **Titans outside:** the limit used to be full of titans in the old part, so hardly any came outside. Now more of them begin outside when players are there, and titans that are far away from everyone are moved to somebody who has few around them.
+- **One giant house** of a lumberjack, far out in the forest: 52 metres high, with everything in it as big as he is. You can go in. He is not home.
+- **Eight new kinds of buildings:** small villages, windmills, sawmills, stone beacons with stairs around them, the bones of a giant, balloons of the scouts, rings of old stones, and pieces of an old water bridge.
+- **The lodge is bigger**, about one and a half times the floor.
+- **Darker leaves.**
+
+The forest is another one than in 1.39, so everyone in a server needs 1.40 to see the same houses.
 
 ## New in 1.39
-**Better Titan Forest: a switch.** Off = the map as it always was. In a server the host switches it, and everyone with the mod sees it, also players who join later. Menu: *Maps*. It also works alone, without a server.
+**Better Titan Forest: a switch.** Off = the map as it always was. In a server the host switches it, and everyone with the mod sees it, also players who join later. Menu: *Better levels*. It also works alone, without a server.
 - **The old edge is gone.** The forest goes on in every direction, more than twice as far from the middle as before, with about 650 new trees. They are the game's own trees, so you hook on to them the same way.
 - **Better pictures** on all trees: new bark with moss, and new leaves.
 - **Titans begin out there too** and walk around between the new trees. Near the cabin there are as many places as before.
