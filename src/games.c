@@ -1,0 +1,544 @@
+#include "games.h"
+#include "arena.h"
+#include "fair.h"
+#include "game.h"
+#include "help.h"
+#include "models.h"
+#include "net.h"
+#include "players.h"
+#include "progress.h"
+#include "sfx.h"
+#include "vec.h"
+#include "world.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT };
+const char *const game_names[GAMES] = { "Wave survival", "Horde", "Size rounds", "Boss rush", "Tag", "Hide and seek", "Capture the flag", "Blade fight", "Team blade fight", "Dodgeball", "Paintball" };
+const char *const game_texts[GAMES] = {
+    "Bigger and bigger waves of titans, with a boss every 5 waves.",
+    "A lot of titans, all the time.",
+    "All titans change size every round, from tiny to giant.",
+    "One boss after another.",
+    "Whoever is it must touch someone. Points for not being it.",
+    "One player seeks after 30 seconds. Whoever is found seeks too.",
+    "Two teams, in the flag arena. Bring their flag to your base while your own is home.\nIn your half you can knock them out by touching them.",
+    "Everyone against everyone with blades.",
+    "Two teams with blades.",
+    "In the gym. Hit the other team with a ball, or catch theirs.\nThe last team standing wins the round.",
+    "On the paintball map, with paint guns. A hit knocks them out."
+};
+
+static void *m_make, *m_rpc, *m_id, *m_find, *m_go, *k_obj, *m_destroy, *f_reset, *m_reset, *m_parent, *t_view;
+static int running = -1, waiting = -1, wave, left_, size_, it, seekers[24], seeker_n, score[24], score_of[24], caps[2], sized[80], sized_n, fight_max;
+static Teams team;
+static double next_slow, next, wave_ends, next_spawn, ends, seek_at, safe_until, wait_ends, next_round;
+static uint32_t mine[60], bosses[4];
+static const float sizes[] = { .5f, 1, 2.2f, 5, 9 };
+static const char *const size_names[] = { "Tiny", "Small", "Normal", "Big", "Giant" };
+
+void games_init(void)
+{
+    void *net = il2_class("Photon.Pun", "PhotonNetwork"), *view = il2_class("Photon.Pun", "PhotonView"), *comp = il2_class("UnityEngine", "Component");
+    m_make = il2_method(net, "Instantiate", 5, "String");
+    m_destroy = il2_method(net, "Destroy", 1, "GameObject");
+    m_rpc = il2_method(view, "RPC", 3, "String,RpcTarget");
+    m_id = il2_method(view, "get_ViewID", 0, 0);
+    m_find = il2_method(view, "Find", 1, 0);
+    m_go = il2_method(comp, "get_gameObject", 0, 0);
+    m_parent = il2_method(comp, "GetComponentInParent", 1, "Type");
+    t_view = il2_held(il2_hold(il2_type(view)));
+    k_obj = il2_class("System", "Object");
+    f_reset = il2_field(il2_class("", "PlayerManager"), "loadCurrentScene");
+    m_reset = il2_method(il2_class("", "LoadCurrentScene"), "ResetPlayer", 0, 0);
+}
+
+static void all(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void all(const char *fmt, ...)                        // for me and for everyone with a Doggo mod
+{
+    char s[200];
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(s, sizeof s, fmt, a);
+    va_end(a);
+    tell("%s", s);
+    if (am_host) net_say(s);
+}
+
+// ---- titans ----
+
+static void *view_of(void *component)
+{
+    void *a[] = { t_view }, *v = il2_alive(component) && m_parent ? il2_call(m_parent, component, a) : 0;
+    return il2_alive(v) ? v : 0;
+}
+int photon_id(void *component) { void *v = view_of(component), *r = v ? il2_call(m_id, v, 0) : 0; return r ? UNBOX(r, int32_t) : 0; }
+void *photon_find(int id) { void *a[] = { &id }, *v = m_find ? il2_call(m_find, 0, a) : 0; return il2_alive(v) ? il2_call(m_go, v, 0) : 0; }
+void photon_rpc(void *component, const char *what, int target, void **args, int n)
+{
+    void *v = view_of(component), *arr = v && m_rpc ? il2_array(k_obj, n) : 0;
+    if (!arr) return;
+    for (int i = 0; i < n; i++) il2_items(arr)[i] = args[i];
+    void *a[] = { il2_str(what), &target, arr };
+    il2_call(m_rpc, v, a);
+}
+
+static void *make(const char *prefab, V3 at)
+{
+    Q4 turn = qturn(0, rnd(0, 360), 0);
+    unsigned char group = 0;
+    void *a[] = { il2_str(prefab), &at, &turn, &group, 0 }, *go = am_host && m_make ? il2_call(m_make, 0, a) : 0;
+    return il2_alive(go) ? go : 0;
+}
+
+static struct { uint32_t go; float size; double at; } to_size[60];
+void *spawn_titan(const char *kind, float size)
+{
+    void *go = make(!strcmp(kind, "Crawler") ? "CrawlerTitanMulti" : "AbnormalTitan_Multi", (V3){ 0, 0, 0 });
+    if (go && size > 0) for (int i = 0; i < 60; i++) if (!to_size[i].go) { to_size[i].go = il2_hold(go); to_size[i].size = size; to_size[i].at = now_s() + 1; break; }
+    return go;
+}
+
+/// Everyone sees the size: it is the game's own message.
+void titan_size(void *titan, float size) { void *a[] = { net_v3((V3){ size, size, size }) }; photon_rpc(titan, "ChangeScale_RPC", 3, a, 1); }
+
+static void size_tick(void)
+{
+    for (int i = 0; i < 60; i++) {
+        if (!to_size[i].go || now_s() < to_size[i].at) continue;
+        void *go = il2_held(to_size[i].go);
+        if (il2_alive(go)) titan_size(go_transform(go), to_size[i].size);
+        il2_drop(to_size[i].go);
+        to_size[i].go = 0;
+    }
+}
+
+int spawn_boss(int kind)
+{
+    static const char *const prefab[] = { "networkArmouredTitan", "FemaleMulti", "WarhammerMulti" };
+    static void *f_at[3];
+    if (!f_at[0]) { void *pm = il2_class("", "PlayerManager"); f_at[0] = il2_field(pm, "armouredSpawn"); f_at[2] = il2_field(pm, "bossSpawn"); }
+    void *tr = f_at[kind] ? il2_ref(game_player(), f_at[kind]) : 0, *go = make(prefab[kind], il2_alive(tr) ? game_pos(tr) : (V3){ 0, 0, 0 });
+    if (!go) return 0;
+    for (int i = 0; i < 4; i++) if (!il2_alive(il2_held(bosses[i]))) { il2_drop(bosses[i]); bosses[i] = il2_hold(go); break; }
+    return 1;
+}
+static int boss_count(void) { int n = 0; for (int i = 0; i < 4; i++) n += bosses[i] && il2_alive(il2_held(bosses[i])); return n; }
+static void bosses_gone(void) { for (int i = 0; i < 4; i++) { void *go = il2_held(bosses[i]), *a[] = { go }; if (il2_alive(go) && am_host) il2_call(m_destroy, 0, a); il2_drop(bosses[i]); bosses[i] = 0; } }
+
+// ---- start and stop ----
+
+int games_on(void) { return running >= 0 || waiting >= 0; }
+static int arena_game(int g) { return g == G_FLAGS || g == G_BALL || g == G_PAINT; }
+static int arena_of(int g) { return g == G_FLAGS ? A_FLAGS : g == G_PAINT ? A_PAINT : A_GYM; }
+int games_use_gym(void) { return running >= 0 && arena_game(running); }
+static int players(int *out, int need)
+{
+    int n = 0;
+    for (int i = 0; i < people_n; i++) if (people[i].plays && (!need || people[i].version >= need) && n < 24) out[n++] = people[i].actor;
+    return n;
+}
+
+static void publish(void)                                    // blade fights need rules every player's machine can read
+{
+    char s[400] = "";
+    int n = 0;
+    if (running == G_TEAMS) for (int i = 0; i < team.n && n < 380; i++) n += snprintf(s + n, sizeof s - n, "%d:%d,", team.actor[i], team.side[i]);
+    room_put("dgxFight", net_int(running == G_FIGHT || running == G_TEAMS ? pr_option("set_fight_health", 3) : 0), "dgxTeams", il2_str(s));
+}
+
+static void reset(void)
+{
+    wave = left_ = seeker_n = sized_n = caps[0] = caps[1] = 0;
+    size_ = 2;
+    next = wave_ends = next_spawn = next_round = 0;
+    team.n = 0;
+    memset(score, 0, sizeof score);
+    memset(score_of, 0, sizeof score_of);
+    for (int i = 0; i < 60; i++) { il2_drop(mine[i]); mine[i] = 0; }
+}
+
+static void add(int actor, int n)
+{
+    for (int i = 0; i < 24; i++) if (score_of[i] == actor || !score_of[i]) { score_of[i] = actor; score[i] += n; return; }
+}
+
+static const char *scores(void)
+{
+    static char s[200];
+    if (running == G_FLAGS) return ctf_status();
+    if (running == G_BALL || running == G_PAINT) snprintf(s, sizeof s, "Red %d - Blue %d", caps[0], caps[1]);
+    else if (running == G_HIDE) snprintf(s, sizeof s, "%d seeker%s", seeker_n, seeker_n == 1 ? "" : "s");
+    else if (running == G_TEAMS) {
+        int t[2] = { 0, 0 };
+        for (int i = 0; i < 24; i++) { int k = score_of[i] ? side_of(&team, score_of[i]) : -1; if (k >= 0) t[k] += score[i]; }
+        snprintf(s, sizeof s, "Red %d - Blue %d", t[0], t[1]);
+    } else {
+        int used[24] = { 0 }, n = 0;
+        s[0] = 0;
+        for (int k = 0; k < 3; k++) {
+            int b = -1;
+            for (int i = 0; i < 24; i++) if (score_of[i] && !used[i] && (b < 0 || score[i] > score[b])) b = i;
+            if (b < 0) break;
+            used[b] = 1;
+            n += snprintf(s + n, sizeof s - n, "%s%s %d", k ? ", " : "", person_name(score_of[b]), score[b]);
+        }
+    }
+    return s;
+}
+
+const char *games_status(void)
+{
+    static char s[260];
+    if (!in_room) return "You are not in a server";
+    if (waiting >= 0) return "Opening the map...";
+    if (running < 0) return am_host ? "No game running" : "Only the host of a server can start a game";
+    if (running == G_WAVES) snprintf(s, sizeof s, "Wave %d, %d titans left", wave, left_);
+    else if (running == G_SIZES) snprintf(s, sizeof s, "%s titans", size_names[size_]);
+    else if (running == G_RUSH) snprintf(s, sizeof s, "Boss %d", wave);
+    else if (running == G_HORDE) return "Horde";
+    else if (running == G_FLAGS) snprintf(s, sizeof s, "Capture the flag. %s", scores());
+    else snprintf(s, sizeof s, "%s, %.0f s left. %s", game_names[running], ends > now_s() ? ends - now_s() : 0, scores());
+    return s;
+}
+
+static char over_text[200];
+void games_stop(const char *why)
+{
+    if (waiting >= 0 && running < 0) { waiting = -1; return; }
+    if (running < 0) return;
+    char s[300], last[200] = "";
+    int g = running;
+    if (g >= G_TAG && strcmp(why ? why : "", over_text)) snprintf(last, sizeof last, "%s", scores());
+    snprintf(s, sizeof s, "%s%s%s", why ? why : "", *last ? ". " : "", last);
+    running = -1;
+    if (am_host) { dodge_end(); paint_end(); ctf_end(); }
+    bosses_gone();
+    reset();
+    if (!am_host) return;
+    if (g >= G_TAG) publish();
+    if (why) all("%s", s);
+}
+
+void games_start(int g)
+{
+    int l[24], n = 0;
+    if (!am_host) { note("Only the host of a server can start games"); return; }
+    if (g >= G_TAG) {
+        int need = g == G_FLAGS ? 126 : g == G_PAINT ? 121 : g == G_BALL ? 119 : 0;
+        n = players(l, need);
+        if (n < 2) { if (need) note("Needs at least 2 players with DoggoLeveling 1.%d or newer", need - 100); else note("Needs at least 2 players who have the mod"); return; }
+        if (arena_game(g) && arena_kind() != arena_of(g)) { waiting = g; wait_ends = now_s() + 12; arena_open(arena_of(g)); return; }
+    }
+    waiting = -1;
+    if (running >= 0) games_stop(0);
+    reset();
+    running = g;
+    if (g < G_TAG) { next = now_s() + 5; all("%s starts in 5 seconds", game_names[g]); return; }
+    int minutes = pr_option("set_minutes", 5);
+    ends = now_s() + minutes * 60;
+    safe_until = now_s() + 5;
+    for (int i = n - 1; i > 0; i--) { int j = rand() % (i + 1), x = l[i]; l[i] = l[j]; l[j] = x; }
+    if (g == G_TAG) { it = l[0]; all("Tag! %s is it", person_name(it)); }
+    else if (g == G_HIDE) { seekers[seeker_n++] = l[0]; seek_at = now_s() + 30; all("Hide! %s seeks in 30 seconds", person_name(l[0])); }
+    else {
+        char names[2][90] = { "", "" };
+        team.n = n;
+        for (int i = 0; i < n; i++) {
+            team.actor[i] = l[i];
+            team.side[i] = i % 2;
+            int k = (int)strlen(names[i % 2]);
+            snprintf(names[i % 2] + k, sizeof names[0] - k, "%s%s", k ? ", " : "", person_name(l[i]));
+        }
+        int guns = pr_get("set_flag_guns");
+        if (arena_game(g)) { arena_score(0, 0); safe_until = now_s() + 6; }
+        if (g == G_FLAGS || g == G_PAINT) arena_spots(&team);
+        if (g == G_PAINT || (g == G_FLAGS && guns)) paint_begin(&team);
+        if (g == G_FLAGS) ctf_begin(&team, minutes, guns);
+        if (g == G_BALL) dodge_begin(&team);
+        if (g == G_FIGHT) all("Blade fight! Everyone for themselves"); else all("Red: %s | Blue: %s", names[0], names[1]);
+    }
+    publish();
+}
+
+/// Coins and XP for everyone on the team that won. Each player's own DoggoLeveling adds them.
+static void reward(int side)
+{
+    if (side < 0) return;
+    for (int i = 0; i < team.n; i++) {
+        if (team.side[i] != side) continue;
+        if (team.actor[i] == my_actor) pr_won_game(); else if (person_of(team.actor[i]) >= 0) net_msg(1, team.actor[i], "gamewon", "");
+    }
+}
+
+void games_paint_point(int side, int by, int hit)
+{
+    if (running != G_PAINT) return;
+    char a[40], b[40];
+    snprintf(a, sizeof a, "%s", person_name(by));
+    snprintf(b, sizeof b, "%s", person_name(hit));
+    caps[side]++;
+    arena_score(caps[0], caps[1]);
+    all("%s knocked out %s! Red %d - Blue %d", a, b, caps[0], caps[1]);
+    if (caps[side] < pr_option("set_paint_points", 25)) return;
+    reward(side);
+    games_stop(side ? "Blue wins" : "Red wins");
+}
+
+void games_flags_over(int side, const char *text)
+{
+    if (running != G_FLAGS) return;
+    reward(side);
+    snprintf(over_text, sizeof over_text, "%s", text);
+    games_stop(over_text);
+}
+
+// ---- upkeep, twice a second ----
+
+static int titan_lives(void *go)
+{
+    static void *type[2], *dead[2], *m;
+    static const char *const names[] = { "TitanAI_Multi", "CrawlerAIMulti" };
+    if (!m) {
+        for (int i = 0; i < 2; i++) { void *k = il2_class("", names[i]); type[i] = il2_held(il2_hold(il2_type(k))); dead[i] = il2_field(k, "titanKilled"); }
+        m = il2_method(il2_class("UnityEngine", "GameObject"), "GetComponentInChildren", 2, "Type");
+    }
+    unsigned char yes = 1;
+    for (int i = 0; i < 2; i++) { void *a[] = { type[i], &yes }, *t = type[i] && m ? il2_call(m, go, a) : 0; if (il2_alive(t)) return !il2_bool(t, dead[i]); }
+    return 0;
+}
+
+static int titans(void) { static void *l[80]; return game_titans(l, 80); }
+
+static void wave_tick(void)
+{
+    left_ = 0;
+    for (int i = 0; i < 60; i++) if (mine[i]) { if (il2_alive(il2_held(mine[i])) && titan_lives(il2_held(mine[i]))) left_++; else { il2_drop(mine[i]); mine[i] = 0; } }
+    if (wave > 0 && (left_ > 0 || boss_count()) && now_s() < wave_ends) return;
+    if (wave > 0 && wave_ends > 0) {
+        if (left_) all("Wave %d ran out of time", wave); else all("Wave %d cleared!", wave);
+        wave_ends = 0;
+        next = now_s() + 8;
+        return;
+    }
+    wave++;
+    wave_ends = now_s() + 360;
+    int count = 4 + wave * 2;
+    float grow = fminf(1.5f + wave * .15f, 5);
+    if (count > 24) count = 24;                              // the headset has to keep up
+    for (int i = 0; i < count; i++) {
+        float r = rnd(0, 1);
+        const char *kind = r < .1f + wave * .02f ? "Abnormal" : r > .88f ? "Crawler" : "Normal";
+        void *go = spawn_titan(kind, *kind == 'C' ? 0 : rnd(grow, grow + 1.5f));
+        if (go) for (int k = 0; k < 60; k++) if (!mine[k]) { mine[k] = il2_hold(go); left_++; break; }
+    }
+    if (wave % 5 == 0 && spawn_boss(rand() % 3)) all("Wave %d: %d titans and a boss", wave, left_); else all("Wave %d: %d titans", wave, left_);
+}
+
+static void sizes_tick(void)
+{
+    if (now_s() > wave_ends) {
+        wave_ends = now_s() + 90;
+        size_ = (size_ + 1 + rand() % 4) % 5;
+        sized_n = 0;
+        all("%s titans!", size_names[size_]);
+    }
+    void *l[60];
+    int n = game_titans(l, 60);
+    for (int i = 0; i < n; i++) {
+        int id = photon_id(l[i]), k = 0;
+        if (!id) continue;
+        while (k < sized_n && sized[k] != id) k++;
+        if (k < sized_n || sized_n == 80) continue;
+        sized[sized_n++] = id;
+        titan_size(l[i], sizes[size_]);
+    }
+}
+
+static void rush_tick(void)
+{
+    static const char *const names[] = { "Armored", "Female", "Warhammer" };
+    if (boss_count()) return;
+    if (left_) { left_ = 0; next = now_s() + 8; all("Boss %d is gone! Next one coming", wave); return; }
+    int kind = wave % 3;
+    if (!spawn_boss(kind)) { games_stop("Boss rush stopped"); return; }
+    wave++;
+    left_ = 1;
+    all("Boss %d: %s Titan", wave, names[kind]);
+}
+
+static int head_of(int actor, V3 *at) { int k = person_of(actor); if (k < 0 || !people[k].seen) return 0; *at = people[k].head; return 1; }
+
+static void tag_tick(void)
+{
+    int l[24], n = players(l, 0), here = 0;
+    V3 me, o;
+    if (n < 2) { games_stop("Not enough players"); return; }
+    for (int i = 0; i < n; i++) here |= l[i] == it;
+    if (!here) { it = l[0]; all("%s is it", person_name(it)); }
+    for (int i = 0; i < n; i++) if (l[i] != it) add(l[i], 1);
+    if (now_s() < safe_until || !head_of(it, &me)) return;
+    for (int i = 0; i < n; i++) {
+        if (l[i] == it || !head_of(l[i], &o) || vdist(me, o) > 2.5f) continue;
+        char old[40];
+        snprintf(old, sizeof old, "%s", person_name(it));
+        it = l[i];
+        safe_until = now_s() + 4;
+        all("%s tagged %s!", old, person_name(it));
+        return;
+    }
+}
+
+static void hide_tick(void)
+{
+    if (seek_at > 0) { if (now_s() < seek_at) return; seek_at = 0; all("Seekers go!"); }
+    int l[24], n = players(l, 0), hiding = 0, k = 0;
+    for (int i = 0; i < seeker_n; i++) if (person_of(seekers[i]) >= 0) seekers[k++] = seekers[i];
+    seeker_n = k;
+    if (!k) { games_stop("The seeker left"); return; }
+    for (int i = 0; i < n; i++) {
+        int found = 0, seeks = 0;
+        V3 a, b;
+        for (int s = 0; s < seeker_n; s++) seeks |= seekers[s] == l[i];
+        if (seeks) continue;
+        if (head_of(l[i], &a)) for (int s = 0; s < seeker_n; s++) if (head_of(seekers[s], &b) && vdist(a, b) <= 2.5f) found = 1;
+        if (!found || seeker_n == 24) { hiding++; continue; }
+        seekers[seeker_n++] = l[i];
+        all("%s was found and now seeks", person_name(l[i]));
+    }
+    if (!hiding) games_stop("Everyone was found. Seekers win");
+}
+
+static void ball_tick(void)
+{
+    if (arena_kind() != A_GYM) { games_stop("The gym was closed"); return; }
+    if (next_round > 0) { if (now_s() < next_round) return; next_round = 0; dodge_round(); all("Next round!"); return; }
+    int won = dodge_winner(), r = 0, b = 0;
+    if (won < 0) return;
+    for (int i = 0; i < team.n; i++) if (person_of(team.actor[i]) >= 0) { if (team.side[i]) b = 1; else r = 1; }
+    caps[won]++;
+    arena_score(caps[0], caps[1]);
+    if (caps[won] >= pr_option("set_dodge_rounds", 3)) { reward(won); games_stop(won ? "Blue wins" : "Red wins"); return; }
+    if (!r || !b) { games_stop("A whole team has left"); return; }
+    all("%s wins the round! Red %d - Blue %d", won ? "Blue" : "Red", caps[0], caps[1]);
+    next_round = now_s() + 5;
+}
+
+static int leader(void)
+{
+    int t[2] = { caps[0], caps[1] };
+    if (running == G_TEAMS) for (int i = 0; i < 24; i++) { int k = score_of[i] ? side_of(&team, score_of[i]) : -1; if (k >= 0) t[k] += score[i]; }
+    return t[0] == t[1] ? -1 : t[0] > t[1] ? 0 : 1;
+}
+
+static void slow(void)
+{
+    size_tick();
+    if (!am_host) { waiting = -1; if (running >= 0) { running = -1; reset(); } return; }
+    if (waiting >= 0) { if (arena_kind() == arena_of(waiting)) games_start(waiting); else if (now_s() > wait_ends) { waiting = -1; tell("The map could not be opened"); } }
+    if (running < 0 || now_s() < next) return;
+    if (running == G_WAVES) { wave_tick(); return; }
+    if (running == G_HORDE) { if (titans() < pr_option("set_horde", 20)) { float r = rnd(0, 1); spawn_titan(r < .2f ? "Abnormal" : r > .9f ? "Crawler" : "Normal", 0); } return; }
+    if (running == G_SIZES) { sizes_tick(); return; }
+    if (running == G_RUSH) { rush_tick(); return; }
+    if (running == G_FLAGS) {                                // it keeps its own time
+        if (arena_kind() != A_FLAGS) games_stop("The flag arena was closed");
+        else if (!ctf_enough()) games_stop("A whole team has left");
+        else if (pr_get("set_flag_guns")) paint_tick_host();
+        return;
+    }
+    if (now_s() > ends) { reward(leader()); games_stop("Time's up"); return; }
+    if (running == G_TAG) tag_tick();
+    else if (running == G_HIDE) hide_tick();
+    else if (running == G_BALL) ball_tick();
+    else if (running == G_PAINT) { if (arena_kind() != A_PAINT) games_stop("The paintball map was closed"); else if (!paint_tick_host()) games_stop("A whole team has left"); }
+}
+
+// ---- blade fights: every player's own game keeps their health ----
+
+static int hp;
+static double next_strike, next_hurt, next_rules;
+static char teams_text[400];
+
+static int side_in(int actor)
+{
+    char want[16];
+    int n = snprintf(want, sizeof want, "%d:", actor);
+    for (const char *p = teams_text; *p; p = strchr(p, ',') ? strchr(p, ',') + 1 : "") if (!strncmp(p, want, n)) return p[n] == '1';
+    return -1;
+}
+static int foes(int a, int b) { if (!*teams_text) return 1; int x = side_in(a), y = side_in(b); return x >= 0 && y >= 0 && x != y; }
+
+static void fight_tick(void)
+{
+    if (now_s() > next_rules) {
+        next_rules = now_s() + .5;
+        void *v = room_prop("dgxFight"), *t = room_prop("dgxTeams");
+        fight_max = il2_is(v, "Int32") ? UNBOX(v, int32_t) : 0;
+        if (fight_max > 100) fight_max = 100;
+        int n = 0;
+        if (il2_is(t, "String")) { const uint16_t *c = (const uint16_t *)((char *)t + 2 * sizeof(void *) + 4); for (; n < UNBOX(t, int32_t) && n < (int)sizeof teams_text - 1; n++) teams_text[n] = (char)c[n]; }
+        teams_text[n] = 0;
+        v = room_prop("dgxGas");
+        if (il2_is(v, "Boolean") && UNBOX(v, unsigned char)) add_gas(200);
+    }
+    if (fight_max <= 0) { hp = 0; return; }
+    if (!hp) { hp = fight_max; next_hurt = now_s() + 5; tell("Blade fight! Health %d", hp); }
+    if (now_s() < next_strike || dead_or_grabbed()) return;
+    for (int h = 0; h < 2; h++) {
+        V3 b;
+        if (blade_force(h) < 150 || !blade_at(h, &b)) continue;
+        for (int i = 0; i < people_n; i++) {
+            Person *p = &people[i];
+            if (p->mine || !p->seen || !p->plays || !foes(my_actor, p->actor)) continue;
+            if (vdist(b, vup(p->head, clampf(b.y - p->head.y, -1.6f, .2f))) >= 1) continue;
+            next_strike = now_s() + .7;
+            net_extras_to("pvp", p->actor);
+            return;
+        }
+    }
+}
+
+void fight_message(int from, void **d, int n)
+{
+    int k = person_of(from);
+    if (k < 0) return;
+    if (il2_text_is(d[0], "pvpdown")) {
+        if (n < 2 || !il2_is(d[1], "Int32")) return;
+        int by = UNBOX(d[1], int32_t);
+        if (running == G_FIGHT || running == G_TEAMS) add(by, 1);
+        if (by == my_actor) tell("You got %s!", person_name(from));
+    } else if (il2_text_is(d[0], "blades")) { if (net_allowed(from, NET_GAME, 2)) { for (int i = 0; i < 6; i++) repair_blades(); fair_helped(); } }
+    else if (il2_text_is(d[0], "gas")) { if (net_allowed(from, NET_GAME, 2)) { add_gas(200); fair_helped(); } }
+    else if (il2_text_is(d[0], "pvp")) {
+        V3 me;
+        if (fight_max <= 0 || hp <= 0 || now_s() < next_hurt || dead_or_grabbed() || !people[k].plays || !foes(from, my_actor) || !my_head(&me, 0) || !people[k].seen || vdist(me, people[k].head) > 8) return;
+        next_hurt = now_s() + 1;
+        buzz(0, 1, .2f);
+        buzz(1, 1, .2f);
+        if (--hp > 0) { tell("Hit by %s! Health %d", person_name(from), hp); return; }
+        hp = fight_max;
+        next_hurt = now_s() + 10;
+        tell("%s got you", person_name(from));
+        net_extras("pvpdown", from);
+        if (running == G_FIGHT || running == G_TEAMS) add(from, 1);
+        void *l = il2_ref(game_player(), f_reset);
+        if (il2_alive(l)) il2_call(m_reset, l, 0);
+    }
+}
+
+void games_tick(float dt)
+{
+    (void)dt;
+    if (now_s() > next_slow) { next_slow = now_s() + .5; slow(); }
+    if (in_room) fight_tick(); else hp = 0;
+}
+
+int games_message(int from, int host, void **d, int n)
+{
+    (void)n;
+    if (!il2_text_is(d[0], "gamewon")) return 0;
+    if (host && net_allowed(from, NET_WIN, 30)) pr_won_game();
+    return 1;
+}

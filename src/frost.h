@@ -1,0 +1,32 @@
+// The Frost Titan, and what the Mountain Titan (mountain.c) shares with it: places, effects and menu calls. The same fights as in the PC mod, over the same messages, so everyone with DoggoLeveling can join in.
+#pragma once
+#include "il2.h"
+#define BOSSES 2
+void  frost_init(void);
+void  frost_tick(float dt);
+void  frost_summon(int which);                               // host only
+void  frost_dismiss(void);
+void  frost_weaken(int percent);
+void  frost_go(void);                                        // takes me close to it, or to its place
+void  frost_set_place(int here);
+const char *frost_where(void);
+int   frost_here(void);
+int   frost_kind(void);
+const char *boss_name(int which);
+const char *frost_status(void);
+float frost_slow(void);                                      // its cold breath: my running speed
+int   frost_touches(V3 p);                                   // a spear explodes on it
+void  frost_thrown(V3 p, float reach, int amount);           // my boomerang or spear came by here
+int   frost_message(int from, int host, void **d, int n);    // 1 if it was one of its messages
+// for mountain.c
+void  frost_as_mountain(void);                               // from now on what flies around is earth, stone and roots
+float frost_crowd(void);
+void  frost_announce(const char *s);
+void  frost_puff(V3 p, float size, float time);
+void  frost_fog(V3 p, V3 way, float time, float size);
+void  frost_shards(V3 p, int n);
+void  frost_root(V3 p, double after);
+void  frost_boulder(V3 p, double after);
+void  frost_ring(V3 p);
+void  frost_hurt_me(void);
+uint32_t frost_bar(uint32_t *fill);

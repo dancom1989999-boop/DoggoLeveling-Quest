@@ -1,0 +1,223 @@
+#include "players.h"
+#include "game.h"
+#include "models.h"
+#include "progress.h"
+#include "vec.h"
+#include <stdio.h>
+#include <string.h>
+
+Person people[24];
+int people_n, my_actor = 1, am_host, in_room;
+static void *t_assign, *f_tag, *m_find, *m_view, *m_owner, *m_mine, *m_number, *m_props, *m_item, *m_in, *m_master, *m_local, *m_list, *m_ismaster, *m_nick;
+static void *k_bool, *m_room, *m_roomprops, *m_roomset, *k_hash, *m_hash, *m_put, *m_setprops, *k_int, *f_eye, *m_euler;
+static double next;
+
+void players_init(void)
+{
+    void *net = il2_class("Photon.Pun", "PhotonNetwork"), *view = il2_class("Photon.Pun", "PhotonView"), *pl = il2_class("Photon.Realtime", "Player");
+    void *as = il2_class("", "NetworkAssign");
+    t_assign = il2_held(il2_hold(il2_type(as)));
+    f_tag = il2_field(as, "nameTag");
+    m_find = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
+    m_view = il2_method(il2_class("Photon.Pun", "MonoBehaviourPun"), "get_photonView", 0, 0);
+    m_owner = il2_method(view, "get_Owner", 0, 0);
+    m_mine = il2_method(view, "get_IsMine", 0, 0);
+    m_number = il2_method(pl, "get_ActorNumber", 0, 0);
+    m_props = il2_method(pl, "get_CustomProperties", 0, 0);
+    m_ismaster = il2_method(pl, "get_IsMasterClient", 0, 0);
+    m_nick = il2_method(pl, "get_NickName", 0, 0);
+    m_setprops = il2_method(pl, "SetCustomProperties", 3, 0);
+    m_in = il2_method(net, "get_InRoom", 0, 0);
+    m_master = il2_method(net, "get_IsMasterClient", 0, 0);
+    m_local = il2_method(net, "get_LocalPlayer", 0, 0);
+    m_list = il2_method(net, "get_PlayerList", 0, 0);
+    k_hash = il2_class("ExitGames.Client.Photon", "Hashtable");
+    m_hash = il2_method(k_hash, ".ctor", 0, 0);
+    m_put = il2_method(k_hash, "set_Item", 2, "Object");
+    m_item = il2_method(k_hash, "get_Item", 1, "Object");
+    k_int = il2_class("System", "Int32");
+    k_bool = il2_class("System", "Boolean");
+    m_room = il2_method(net, "get_CurrentRoom", 0, 0);
+    m_roomprops = il2_method(il2_class("Photon.Realtime", "RoomInfo"), "get_CustomProperties", 0, 0);
+    m_roomset = il2_method(il2_class("Photon.Realtime", "Room"), "SetCustomProperties", 3, 0);
+    f_eye = il2_field(il2_class("", "PlayerManager"), "centerEyeAnchor");
+    m_euler = il2_method(il2_class("UnityEngine", "Transform"), "get_eulerAngles", 0, 0);
+}
+
+static int yes(void *r) { return r && UNBOX(r, unsigned char); }
+int person_of(int actor) { for (int i = 0; i < people_n; i++) if (people[i].actor == actor) return i; return -1; }
+
+int my_head(V3 *at, float *yaw)
+{
+    void *tr = go_transform(il2_ref(game_player(), f_eye));
+    if (!tr) return 0;
+    *at = game_pos(tr);
+    void *e = yaw ? il2_call(m_euler, tr, 0) : 0;
+    if (yaw) *yaw = e ? UNBOX(e, V3).y : yaw_of(game_forward(tr));
+    return 1;
+}
+
+static void text_of(void *s, char *out, int size)
+{
+    int n = 0;
+    if (il2_is(s, "String")) {
+        const uint16_t *c = (const uint16_t *)((char *)s + 2 * sizeof(void *) + 4);
+        for (int i = 0; i < UNBOX(s, int32_t) && n < size - 1; i++) if (c[i] >= 32 && c[i] < 127 && c[i] != '<' && c[i] != '>') out[n++] = (char)c[i];
+    }
+    out[n] = 0;
+}
+
+static void *prop(void *props, const char *key) { void *a[] = { il2_str(key) }; return props ? il2_call(m_item, props, a) : 0; }
+
+static void look(void)
+{
+    for (int i = 0; i < people_n; i++) { il2_drop(people[i].h_assign); il2_drop(people[i].h_player); il2_drop(people[i].h_tag); }
+    people_n = 0;
+    in_room = yes(il2_call(m_in, 0, 0));
+    am_host = in_room && yes(il2_call(m_master, 0, 0));
+    my_actor = 1;
+    if (!in_room) return;
+    void *me = il2_call(m_local, 0, 0), *n = me ? il2_call(m_number, me, 0) : 0;
+    if (n) my_actor = UNBOX(n, int32_t);
+    void *list = il2_call(m_list, 0, 0);
+    for (int i = 0; i < il2_count(list) && people_n < 24; i++) {
+        void *p = il2_items(list)[i], *number = p ? il2_call(m_number, p, 0) : 0;
+        if (!number) continue;
+        Person *q = &people[people_n++];
+        memset(q, 0, sizeof *q);
+        q->h_player = il2_hold(p);
+        q->actor = UNBOX(number, int32_t);
+        q->mine = q->actor == my_actor;
+        q->master = yes(il2_call(m_ismaster, p, 0));
+        void *props = il2_call(m_props, p, 0), *v;
+        q->has_mod = q->mine || prop(props, "dgLeveling") != 0;
+        text_of(prop(props, "dgPet"), q->pet, sizeof q->pet);
+        if (il2_is(v = prop(props, "dgHandle"), "Int32")) q->handle = UNBOX(v, int32_t);
+        if (il2_is(v = prop(props, "dgGrip"), "Int32")) q->grip = UNBOX(v, int32_t);
+        if (il2_is(v = prop(props, "dgBlade"), "Int32")) q->blade = UNBOX(v, int32_t);
+        if (il2_is(v = prop(props, "dgCape"), "Int32")) q->cape = UNBOX(v, int32_t);
+        q->plays = q->mine || (il2_is(v = prop(props, "dgxPlay"), "Boolean") && UNBOX(v, unsigned char));
+        q->left = il2_is(v = prop(props, "dgLeft"), "Boolean") && UNBOX(v, unsigned char);
+        char ver[16];
+        int big = 0, small = 0;
+        text_of(prop(props, "dgLeveling"), ver, sizeof ver);
+        if (q->mine) strcpy(ver, MOD_VERSION);
+        if (sscanf(ver, "%d.%d", &big, &small) == 2) q->version = big * 100 + small;
+    }
+    void *a[] = { t_assign }, *arr = t_assign ? il2_call(m_find, 0, a) : 0;
+    for (int i = 0; i < il2_count(arr); i++) {
+        void *as = il2_items(arr)[i], *view = il2_alive(as) ? il2_call(m_view, as, 0) : 0, *owner = il2_alive(view) ? il2_call(m_owner, view, 0) : 0;
+        void *number = owner ? il2_call(m_number, owner, 0) : 0;
+        int k = number ? person_of(UNBOX(number, int32_t)) : -1;
+        if (k < 0 || people[k].h_assign) continue;
+        people[k].h_assign = il2_hold(as);
+        people[k].h_tag = il2_hold(il2_ref(as, f_tag));
+    }
+}
+
+void players_tick(void)
+{
+    if (now_s() > next) { next = now_s() + .5; look(); if (in_room) { publish_text("dgLeveling", MOD_VERSION); publish_bool("dgxPlay", 1); } }
+    for (int i = 0; i < people_n; i++) {
+        Person *p = &people[i];
+        void *tag;
+        if (p->mine) p->seen = my_head(&p->head, 0);
+        else if (il2_alive(tag = il2_held(p->h_tag))) { p->head = vup(game_pos(go_transform(tag)), -.3f); p->seen = 1; }
+        else p->seen = 0;
+    }
+}
+
+const char *person_name(int actor)
+{
+    static char out[2][40];
+    static int at;
+    int i = person_of(actor);
+    char *o = out[at ^= 1];
+    void *p = i >= 0 ? il2_held(people[i].h_player) : 0;
+    text_of(p ? il2_call(m_nick, p, 0) : 0, o, 40);
+    if (!*o) strcpy(o, "?");
+    return o;
+}
+
+// ---- telling the others ----
+
+static void publish(const char *key, void *value)
+{
+    void *me = in_room ? il2_call(m_local, 0, 0) : 0, *h = me ? il2_new(k_hash) : 0;
+    if (!h) return;
+    il2_call(m_hash, h, 0);
+    void *a[] = { il2_str(key), value }, *b[] = { h, 0, 0 };
+    il2_call(m_put, h, a);
+    il2_call(m_setprops, me, b);
+}
+
+void publish_int(const char *key, int v)
+{
+    void *me = in_room ? il2_call(m_local, 0, 0) : 0, *old = me ? prop(il2_call(m_props, me, 0), key) : 0;
+    if (me && (!il2_is(old, "Int32") || UNBOX(old, int32_t) != v)) publish(key, il2_box(k_int, &v));
+}
+
+void publish_text(const char *key, const char *v)
+{
+    void *me = in_room ? il2_call(m_local, 0, 0) : 0, *old = me ? prop(il2_call(m_props, me, 0), key) : 0;
+    if (me && !(il2_is(old, "String") && il2_text_is(old, v))) publish(key, il2_str(v));
+}
+
+void publish_bool(const char *key, int v)
+{
+    void *me = in_room ? il2_call(m_local, 0, 0) : 0, *old = me ? prop(il2_call(m_props, me, 0), key) : 0;
+    unsigned char b = v != 0;
+    if (me && (!il2_is(old, "Boolean") || UNBOX(old, unsigned char) != b)) publish(key, il2_box(k_bool, &b));
+}
+
+// ---- the room ----
+
+void *room_prop(const char *key)
+{
+    void *r = in_room ? il2_call(m_room, 0, 0) : 0;
+    return r ? prop(il2_call(m_roomprops, r, 0), key) : 0;
+}
+
+void room_put(const char *key, void *value, const char *key2, void *value2)
+{
+    void *r = am_host ? il2_call(m_room, 0, 0) : 0, *h = r ? il2_new(k_hash) : 0;
+    if (!h) return;
+    il2_call(m_hash, h, 0);
+    void *a[] = { il2_str(key), value }, *b[] = { key2 ? il2_str(key2) : 0, value2 }, *c[] = { h, 0, 0 };
+    il2_call(m_put, h, a);
+    if (key2) il2_call(m_put, h, b);
+    il2_call(m_roomset, r, c);
+}
+
+/// Their handles are on their avatar. The blade points along -z.
+int person_hand(int i, int right, V3 *at, Q4 *turn)
+{
+    static void *t_look, *f_handle[2], *m_rot;
+    static uint32_t hold[24];
+    static int who[24];
+    static double next_look;
+    if (!t_look) {
+        void *k = il2_class("", "NetworkCosmetics");
+        t_look = il2_held(il2_hold(il2_type(k)));
+        f_handle[0] = il2_field(k, "leftHandle"); f_handle[1] = il2_field(k, "rightHandle");
+        m_rot = il2_method(il2_class("UnityEngine", "Transform"), "get_rotation", 0, 0);
+    }
+    if (now_s() > next_look) {
+        next_look = now_s() + 1;
+        for (int k = 0; k < 24; k++) { il2_drop(hold[k]); hold[k] = 0; who[k] = 0; }
+        void *a[] = { t_look }, *arr = t_look ? il2_call(m_find, 0, a) : 0;
+        for (int k = 0, n = 0; k < il2_count(arr) && n < 24; k++) {
+            void *c = il2_items(arr)[k], *view = il2_alive(c) ? il2_call(m_view, c, 0) : 0, *owner = il2_alive(view) ? il2_call(m_owner, view, 0) : 0, *num_ = owner ? il2_call(m_number, owner, 0) : 0;
+            if (num_) { who[n] = UNBOX(num_, int32_t); hold[n++] = il2_hold(c); }
+        }
+    }
+    for (int k = 0; k < 24; k++) {
+        if (!hold[k] || who[k] != people[i].actor) continue;
+        void *h = il2_ref(il2_held(hold[k]), f_handle[right]), *tr = il2_alive(h) ? game_transform(h) : 0, *r = tr ? il2_call(m_rot, tr, 0) : 0;
+        if (!r) return 0;
+        *at = game_pos(tr);
+        *turn = qmul(UNBOX(r, Q4), qturn(0, 180, 0));
+        return 1;
+    }
+    return 0;
+}

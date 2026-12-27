@@ -1,0 +1,100 @@
+# How the big bosses move. Both versions of the mod read this file (Moves.cs, moves.c).
+# move <name> <seconds> <all or up>   up = only the upper body, the legs keep walking
+# k <second> <s soft, i speeds up, o slows down> then what changes, the rest is standing or walking:
+#   dip lower the hips (metres), sink the whole body into the ground, lean twist roll of the body, head turn of the head,
+#   ar sr er right arm: forward/back, out, elbow; al sl el left arm; arm out elb = both; rz ry lz ly feet: forward, up (metres)
+# Minus is forward or up for arms and head.
+
+move stomp 1.9 all
+k 0.55 s dip .5 lean -10 twist 8 roll -6 head -8 ar -30 sr 38 er -50 al 25 sl 42 el -40 rz 3.2 ry 5.4 lz -.4
+k 0.88 s dip .35 lean -15 twist 10 roll -8 head -4 ar -52 sr 54 er -44 al 30 sl 56 el -34 rz 3.6 ry 6.6 lz -.6
+k 1.03 i dip 2 lean 22 twist -5 roll 3 head 12 ar 30 sr 30 er -30 al 36 sl 34 el -26 rz 3.4 ry 0 lz -1.4
+k 1.18 o dip 2.5 lean 27 twist -7 roll 3 head 14 ar 38 sr 36 er -34 al 42 sl 38 el -30 rz 3.4 ry 0 lz -1.4
+k 1.45 s dip 1.9 lean 18 twist -4 head 4 ar 20 sr 24 er -30 al 24 sl 24 el -28 rz 3.4 ry 0 lz -1.2
+k 1.9 s
+
+move throw 2 up
+k 0.45 s dip .5 lean -4 twist 30 head 2 ar 62 sr 30 er -62 al -50 sl 12 el -20
+k 0.88 s dip .9 lean -13 twist 44 roll 5 head 4 ar -160 sr 30 er -98 al -78 sl 8 el -8
+k 1.12 i dip 1.2 lean 18 twist -26 roll -4 ar -80 sr 6 er -6 al 30 sl 20 el -52
+k 1.4 o dip 1.5 lean 29 twist -46 roll -5 head -4 ar -8 sr -6 er -20 al 46 sl 25 el -62
+k 2 s
+
+move breath 4.4 all
+k 0.5 s dip .3 lean -14 head -22 arm 20 out 30 elb -30
+k 0.95 s dip .25 lean -21 head -31 arm 40 out 46 elb -44
+k 1.15 i dip 1.6 lean 25 head 8 arm 30 out 28 elb -56 rz 1.6 lz -1.4
+k 2.6 s dip 1.9 lean 29 head 12 arm 34 out 32 elb -60 rz 1.6 lz -1.4
+k 4 s dip 1.6 lean 26 head 10 arm 30 out 28 elb -54 rz 1.6 lz -1.4
+k 4.4 s
+
+move leap 2.3 all
+k 0.42 s dip 3.3 lean 35 head -14 arm 62 out 14 elb -30 rz .5 lz -.5
+k 0.58 i dip .1 lean -6 head -10 arm -150 out 22 elb -12 rz -1.6 ry .9 lz -2.4 ly 1.4
+k 1 s dip 1 lean 18 head -6 arm -162 out 26 elb -42 rz 2.4 ry 3.6 lz -1 ly 2.6
+k 1.42 s dip .2 lean 6 head 8 arm -172 out 22 elb -20 rz 1.4 ry .3 lz -.6 ly .4
+k 1.58 i dip 3.6 lean 41 head -20 arm -30 out 26 elb -24 rz 1.2 ry 0 lz -1 ly 0
+k 1.75 o dip 4 lean 46 head -24 arm -26 out 28 elb -20 rz 1.2 ry 0 lz -1 ly 0
+k 2.3 s
+
+move rain 3.4 up
+k 0.35 s dip .8 lean 15 head 12 arm 35 out 20 elb -72
+k 0.64 o dip .1 lean -12 head -34 arm -168 out 24 elb -16
+k 1.8 s dip .2 lean -15 head -38 arm -174 out 34 elb -8
+k 3 s dip .1 lean -13 head -34 arm -170 out 28 elb -14
+k 3.4 s
+
+move beam 4 up
+k 0.4 s dip .8 lean 13 head 16 arm 26 out 30 elb -62
+k 0.85 s dip .2 lean -9 head -6 arm 48 out 42 elb -52
+k 1 i dip .9 lean 16 head -2 arm 54 out 48 elb -36
+k 2.4 s dip 1.1 lean 19 head -3 arm 58 out 54 elb -30
+k 3.65 s dip .8 lean 14 head -2 arm 50 out 44 elb -38
+k 4 s
+
+move swipe 1.7 all
+k 0.3 s dip .8 lean 4 twist 40 roll 3 ar 10 sr 70 er -52 al -20 sl 20 el -40 rz -1.6 lz 1.6
+k 0.52 s dip 1.3 lean 6 twist 66 roll 6 head 2 ar 22 sr 94 er -36 al -34 sl 26 el -50 rz -2 lz 2
+k 0.95 s dip 2 lean 22 twist -74 roll -4 ar -22 sr 72 er -8 al 36 sl 34 el -60 rz 1.6 lz -1.8
+k 1.15 o dip 1.9 lean 20 twist -90 roll -5 ar -32 sr 42 er -34 al 46 sl 36 el -64 rz 1.6 lz -1.8
+k 1.7 s
+
+move burst 2.1 all
+k 0.5 s dip 1.6 lean 26 head 22 arm -50 out -10 elb -96 rz .6 lz -.6
+k 0.98 s dip 2.9 lean 43 head 30 arm -62 out -20 elb -118 rz .8 lz -.8
+k 1.08 i dip .1 lean -18 head -34 arm 12 out 84 elb -8 rz .8 lz -.8
+k 1.45 o dip .4 lean -21 head -36 arm 18 out 88 elb -12 rz .8 lz -.8
+k 2.1 s
+
+# it comes out of the ground and roars
+move rise 3.9 all
+k 0 s sink 27 dip 4 lean 46 head 30 arm -44 out 0 elb -104 rz .8 lz -.8
+k 1.7 o sink 0 dip 3.8 lean 44 head 26 arm -40 out 6 elb -98 rz .8 lz -.8
+k 2.2 s sink 0 dip .2 lean -16 head -24 arm 34 out 52 elb -46 rz .8 lz -.8
+k 2.42 i dip 1.4 lean 14 head -20 arm 52 out 62 elb -34 rz 1.8 lz -1.6
+k 3.3 s dip 1.6 lean 17 head -24 arm 58 out 68 elb -30 rz 1.8 lz -1.6
+k 3.9 s
+
+# furious
+move roar 1.9 all
+k 0.35 s dip .2 lean -20 head -20 arm 26 out 40 elb -60
+k 0.55 i dip 1.5 lean 16 head -22 arm 54 out 64 elb -32 rz 1.8 lz -1.6
+k 1.4 s dip 1.7 lean 19 head -26 arm 60 out 70 elb -28 rz 1.8 lz -1.6
+k 1.9 s
+
+# something broke off
+move hurt 1 all
+k 0.12 o dip .7 lean -18 twist 16 roll 6 head -20 ar -30 sr 60 er -40 al 20 sl 46 el -60 rz -1.8 lz .6
+k 0.4 s dip 1.2 lean 10 twist 10 roll 4 head 6 ar -20 sr 40 er -60 al 10 sl 26 el -40 rz -1.8 lz .6
+k 1 s
+
+# beaten: it reels, goes down on its knees, looks up once and falls on its face
+move die 4 all
+k 0.3 o dip .5 lean -24 head -32 arm 30 out 62 elb -30 rz -1 lz .8
+k 1.05 s dip 1.4 lean 14 twist 8 roll 5 head 16 ar -62 sr 4 er -96 al 6 sl 14 el -30 rz -1.4 lz 1
+k 1.75 i dip 5.2 lean 20 head 24 arm 8 out 14 elb -24 rz -4.3 lz -4
+k 1.95 o dip 5.35 lean 24 head 28 arm 14 out 16 elb -20 rz -4.3 lz -4
+k 2.65 s dip 5.1 lean -4 head -30 arm 10 out 16 elb -16 rz -4.3 lz -4
+k 3.3 i dip 8.3 lean 87 head -10 arm -150 out 34 elb -30 rz -8.6 lz -8.2
+k 3.45 o dip 8 lean 84 head -14 arm -146 out 36 elb -34 rz -8.6 lz -8.2
+k 3.6 s dip 8.3 lean 87 head -10 arm -150 out 34 elb -30 rz -8.6 lz -8.2

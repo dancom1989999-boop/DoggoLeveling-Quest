@@ -1,0 +1,611 @@
+#include "menu.h"
+#include "admin.h"
+#include "arena.h"
+#include "config.h"
+#include "fair.h"
+#include "frost.h"
+#include "game.h"
+#include "games.h"
+#include "il2.h"
+#include "models.h"
+#include "pets.h"
+#include "players.h"
+#include "progress.h"
+#include "races.h"
+#include "skins.h"
+#include "weapons.h"
+#include "wear.h"
+#include "world.h"
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#define X_BUTTON 0x4                     // OVRInput.Button.Three: X, whichever controllers are active
+#define Y_BUTTON 0x8
+#define STICK 0x8000                     // the left stick, pressed in
+#define RSTICK 0x800000
+#define UP 0x10000                       // the left stick, pushed
+#define DOWN 0x20000
+#define LEFT 0x40000
+#define RIGHT 0x80000
+#define HOLD .6                          // seconds
+
+#define WIDE 1.5f                        // metres
+#define HIGH 1.15f
+#define AWAY 1.7f
+
+#define GOLD "#FFC83D"
+#define GREEN "#7CE38B"
+#define GREY "#9AA4B2"
+#define BLUE "#6BC5FF"
+
+enum { HOME, GAMES_PAGE, ARENAS, BOSS, RACES, SHOP, BLADES, CAPES, PET_PAGE, HANDLES, GRIPS, FIGHT_PERKS, REWARD_PERKS, AWARDS, STATS, SETTINGS, PAGES };
+static const char *const titles[PAGES] = { "Home", "Games", "Gym and maps", "Bosses", "Races", "Weapons", "Blades", "Capes", "Pets", "Handles", "Grips", "Fight perks", "Reward perks", "Awards", "Stats", "Settings" };
+
+static void *k_go, *m_go, *m_add, *t_tmp, *m_tr_go, *m_tr, *m_parent, *m_set_parent, *m_pos, *m_set_pos, *m_forward, *m_set_rot;
+static void *m_set_lpos, *m_set_scale, *m_cam, *m_text, *m_size, *m_align, *m_wrap, *m_colour, *m_rect, *m_bounds, *m_order, *m_destroy;
+static void *t_pc, *f_linear, *m_find, *f_eye, *t_cam;
+static uint32_t h_board, h_text, h_back, h_pc;
+static int open, page, row, ready, back_done, was_linear, sure;
+static double held_since[4], next_draw, note_until;
+static char note_text[160], shown[4000];
+
+int menu_open(void) { return open; }
+
+void note(const char *fmt, ...)
+{
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(note_text, sizeof note_text, fmt, a);
+    va_end(a);
+    note_until = now_s() + 5;
+    next_draw = 0;
+}
+
+void menu_init(void)
+{
+    void *tr = il2_class("UnityEngine", "Transform"), *tmp = il2_class("TMPro", "TextMeshPro"), *object = il2_class("UnityEngine", "Object");
+    void *pc = il2_class("", "OVRPlayerController");
+    k_go = il2_class("UnityEngine", "GameObject");
+    m_go = il2_method(k_go, ".ctor", 1, "String");
+    m_add = il2_method(k_go, "AddComponent", 1, "Type");
+    m_tr_go = il2_method(k_go, "get_transform", 0, 0);
+    m_tr = il2_method(il2_class("UnityEngine", "Component"), "get_transform", 0, 0);
+    m_parent = il2_method(tr, "get_parent", 0, 0);
+    m_set_parent = il2_method(tr, "SetParent", 2, "Transform");
+    m_pos = il2_method(tr, "get_position", 0, 0);
+    m_set_pos = il2_method(tr, "set_position", 1, 0);
+    m_forward = il2_method(tr, "get_forward", 0, 0);
+    m_set_rot = il2_method(tr, "set_rotation", 1, 0);
+    m_set_lpos = il2_method(tr, "set_localPosition", 1, 0);
+    m_set_scale = il2_method(tr, "set_localScale", 1, 0);
+    m_cam = il2_method(il2_class("UnityEngine", "Camera"), "get_main", 0, 0);
+    t_cam = il2_held(il2_hold(il2_type(il2_class("UnityEngine", "Camera"))));
+    f_eye = il2_field(il2_class("", "PlayerManager"), "centerEyeAnchor");
+    m_text = il2_method(tmp, "set_text", 1, "String");
+    m_size = il2_method(tmp, "set_fontSize", 1, 0);
+    m_align = il2_method(tmp, "set_alignment", 1, 0);
+    m_wrap = il2_method(tmp, "set_enableWordWrapping", 1, 0);
+    m_colour = il2_method(tmp, "set_color", 1, 0);
+    m_bounds = il2_method(tmp, "get_textBounds", 0, 0);
+    m_order = il2_method(tmp, "set_sortingOrder", 1, 0);
+    m_rect = il2_method(il2_class("UnityEngine", "RectTransform"), "set_sizeDelta", 1, 0);
+    m_destroy = il2_method(object, "Destroy", 1, "Object");
+    m_find = il2_method(object, "FindObjectsOfType", 1, "Type");
+    t_tmp = il2_held(il2_hold(il2_type(tmp)));
+    t_pc = il2_held(il2_hold(il2_type(pc)));
+    f_linear = il2_field(pc, "EnableLinearMovement");
+    ready = k_go && m_go && m_add && m_tr_go && m_tr && m_parent && m_set_parent && m_pos && m_set_pos && m_forward && m_set_rot && m_set_lpos
+        && m_cam && m_text && m_size && m_rect && t_tmp;
+    if (!ready) say("the menu can't be shown: something of the game is missing, see above");
+}
+
+#define button game_button
+
+// ---- the board ----
+
+static void *new_object(const char *name)
+{
+    void *go = il2_new(k_go);
+    if (!go) return 0;
+    void *a[] = { il2_str(name) };
+    il2_call(m_go, go, a);
+    return il2_alive(go) ? go : 0;
+}
+
+/// A text on the board, with its top left corner at x, y.
+static void *new_text(const char *name, void *board, float size, float w, float h, float z)
+{
+    void *go = new_object(name);
+    if (!go) return 0;
+    void *add[] = { t_tmp }, *text = il2_call(m_add, go, add);
+    if (!il2_alive(text)) return 0;
+    void *tr = il2_call(m_tr, text, 0);
+    unsigned char no = 0;
+    void *p[] = { board, &no };
+    il2_call(m_set_parent, tr, p);
+    V3 at = { 0, 0, z };
+    struct { float x, y; } box = { w, h };
+    int left = 257;
+    void *a1[] = { &at }, *a2[] = { &box }, *a3[] = { &size }, *a4[] = { &left }, *a5[] = { &no };
+    il2_call(m_set_lpos, tr, a1);
+    il2_call(m_rect, tr, a2);
+    il2_call(m_size, text, a3);
+    il2_call(m_align, text, a4);
+    il2_call(m_wrap, text, a5);
+    return text;
+}
+
+static void hold_still(int on)
+{
+    if (on) {
+        void *a[] = { t_pc }, *arr = t_pc ? il2_call(m_find, 0, a) : 0;
+        void *pc = arr && *(uint32_t *)((char *)arr + 3 * sizeof(void *)) > 0 ? *(void **)((char *)arr + 4 * sizeof(void *)) : 0;
+        if (!il2_alive(pc) || !f_linear) return;
+        h_pc = il2_hold(pc);
+        was_linear = il2_bool(pc, f_linear);
+        il2_set_bool(pc, f_linear, 0);
+        return;
+    }
+    void *pc = il2_held(h_pc);
+    if (il2_alive(pc) && was_linear) il2_set_bool(pc, f_linear, 1);
+    il2_drop(h_pc);
+    h_pc = 0;
+}
+
+static void close_menu(void)
+{
+    void *board = il2_held(h_board), *a[] = { board };
+    if (il2_alive(board)) il2_call(m_destroy, 0, a);
+    il2_drop(h_board); il2_drop(h_text); il2_drop(h_back);
+    h_board = h_text = h_back = 0;
+    hold_still(0);
+    open = 0;
+    pr_save(1);
+}
+
+/// Where your eyes are: the game's main camera, or else the player's own, or else any camera there is.
+static void *eyes(void)
+{
+    void *cam = il2_call(m_cam, 0, 0), *go;
+    if (il2_alive(cam)) return il2_call(m_tr, cam, 0);
+    go = il2_ref(game_player(), f_eye);
+    if (il2_alive(go)) return il2_call(m_tr_go, go, 0);
+    void *a[] = { t_cam }, *all = t_cam ? il2_call(m_find, 0, a) : 0;
+    for (int i = 0; i < il2_count(all); i++) if (il2_alive(il2_items(all)[i])) return il2_call(m_tr, il2_items(all)[i], 0);
+    return 0;
+}
+
+static void open_menu(void)
+{
+    void *eye = eyes();
+    void *p = eye ? il2_call(m_pos, eye, 0) : 0, *f = eye ? il2_call(m_forward, eye, 0) : 0;
+    void *go = p && f ? new_object("DoggoLeveling") : 0;
+    if (!go) { say("the menu could not be opened (camera %d, position %d)", eye != 0, p != 0); return; }
+    h_board = il2_hold(go);
+    open = 1;                                                    // from here on close_menu cleans up
+    V3 at = UNBOX(p, V3), to = UNBOX(f, V3);
+    float l = sqrtf(to.x * to.x + to.z * to.z);
+    if (l < .01f) { to.x = 0; to.z = 1; l = 1; }
+    to.x /= l; to.z /= l;
+    float turn = atan2f(to.x, to.z) / 2;
+    Q4 rot = { 0, sinf(turn), 0, cosf(turn) };
+    at.x += to.x * AWAY; at.z += to.z * AWAY; at.y -= .05f;
+    void *tr = il2_call(m_tr_go, go, 0), *space = il2_call(m_parent, eye, 0);
+    unsigned char yes = 1;
+    void *a1[] = { &at }, *a2[] = { &rot }, *a3[] = { space, &yes };
+    il2_call(m_set_pos, tr, a1);
+    il2_call(m_set_rot, tr, a2);
+    if (il2_alive(space)) il2_call(m_set_parent, tr, a3);        // it moves along with you
+    void *text = new_text("Text", tr, .4f, WIDE - .1f, HIGH - .08f, 0);
+    if (!text) { say("the menu's text could not be made"); close_menu(); return; }
+    h_text = il2_hold(text);
+
+    // The dark board is one very wide "|", because the game's own text always shows right in both eyes.
+    void *back = new_text("Back", tr, 1, 1, 1, .03f);
+    if (back) {
+        struct { float r, g, b, a; } dark = { .05f, .07f, .11f, .93f };
+        int behind = -1;
+        void *b1[] = { il2_str("|") }, *b2[] = { &dark }, *b3[] = { &behind };
+        il2_call(m_text, back, b1);
+        il2_call(m_colour, back, b2);
+        if (m_order) il2_call(m_order, back, b3);
+        h_back = il2_hold(back);
+    }
+    back_done = 0;
+    shown[0] = 0;
+    sure = 0;
+    next_draw = 0;
+    note_until = 0;
+    hold_still(1);
+    static int times;
+    if (!times++) say("the menu is open");
+}
+
+/// Once the game has made the "|": stretch it to the size of the board.
+static void size_back(void)
+{
+    void *back = il2_held(h_back);
+    if (back_done || !il2_alive(back) || !m_bounds || !m_set_scale) return;
+    void *b = il2_call(m_bounds, back, 0);
+    if (!b) return;
+    struct { V3 mid, half; } s = UNBOX(b, __typeof__(s));
+    if (!(s.half.x > .0001f && s.half.y > .0001f && s.half.x < 10 && s.half.y < 10)) return;
+    V3 scale = { WIDE / 2 / s.half.x, HIGH / 2 / s.half.y, 1 }, at = { -s.mid.x * scale.x, -s.mid.y * scale.y, .03f };
+    void *tr = il2_call(m_tr, back, 0), *a1[] = { &scale }, *a2[] = { &at };
+    il2_call(m_set_scale, tr, a1);
+    il2_call(m_set_lpos, tr, a2);
+    back_done = 1;
+}
+
+// ---- what is on it ----
+
+static char out[4000];
+static int len, rows;
+
+static void put(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void put(const char *fmt, ...)
+{
+    if (len >= (int)sizeof out - 1) return;
+    va_list a;
+    va_start(a, fmt);
+    int n = vsnprintf(out + len, sizeof out - len, fmt, a);
+    va_end(a);
+    len += n;
+    if (len > (int)sizeof out - 1) len = sizeof out - 1;
+}
+
+/// A bar of 40 strokes.
+static void bar(float part, const char *colour)
+{
+    int n = (int)(part * 40 + .5f);
+    if (n < 0) n = 0;
+    if (n > 40) n = 40;
+    put("<color=%s>%.*s</color><color=#3A4558>%.*s</color>", colour, n, "||||||||||||||||||||||||||||||||||||||||", 40 - n, "||||||||||||||||||||||||||||||||||||||||");
+}
+
+/// Starts a line you can choose. Returns if you are on it.
+static int choice(void)
+{
+    int me = rows++ == row;
+    put(me ? "<color=" BLUE "><b>> </b></color>" : "<color=#00000000>> </color>");
+    return me;
+}
+
+/// A line that does something when you choose it.
+static void (*todo[90])(void);
+static void action(void (*what)(void), const char *text)
+{
+    choice();
+    if (rows <= 90) todo[rows - 1] = what;
+    put("%s\n", text);
+}
+
+static void home(void)
+{
+    if (admin_asking() || admin_active()) {
+        put("<color=" GOLD ">%s %s</color>\n", admin_name(), admin_asking() ? "asks to be your admin. They could change your\ncoins, level, stats and awards until one of you leaves." : "is your admin and can change your levels.");
+        if (admin_asking()) { action(admin_allow, "Yes, allow it"); action(admin_deny, "No"); } else action(admin_stop, "Stop that");
+        put("\n");
+    }
+    int l = pr_level(), from = pr_from(l), to = pr_from(l + 1), xp = pr_get("xp");
+    put("<size=140%%><b>Level %d</b></size>  <color=" GREY ">%s</color>\n", l, pr_title());
+    bar((xp - from) / (float)(to - from), BLUE);
+    put("  %s / %s XP\n\n", num(xp - from), num(to - from));
+    char left[24], text[100];
+    pr_time_left(left, sizeof left);
+    put("<b>Challenges</b>  <color=" GREY ">+200 XP and +%d coins each, new ones in %s</color>\n", pr_task_coins(), left);
+    for (int i = 0; i < 3; i++) {
+        int have, goal, done;
+        pr_task(i, text, sizeof text, &have, &goal, &done);
+        put("%s\n", text);
+        bar(have / (float)goal, done ? GREEN : GOLD);
+        if (done) put("  <color=" GREEN ">Done</color>\n"); else put("  %s / %s\n", num(have), num(goal));
+    }
+    put("\n");
+    char s[70];
+    snprintf(s, sizeof s, "New challenges now  <color=" GOLD ">%d coins</color>", pr_refresh_cost());
+    action(pr_refresh, s);
+}
+
+static void shop(void)
+{
+    static const struct { const char *key, *name, *text; } w[] = {
+        { "own_boomerang", "Boomerang", "Flies out, cuts napes on the way and comes back to your hand." },
+        { "own_spear", "Thunder spears", "Explodes when it hits a titan and kills every titan close by.\nAlso hurts the Armoured and the Warhammer Titan." }
+    };
+    for (int i = 0; i < 2; i++) {
+        choice();
+        put("<b>%s</b><pos=55%%>", w[i].name);
+        if (pr_get(w[i].key) == 1) put("<color=" GREEN ">Yours</color>\n"); else put("<color=" GOLD ">%s coins</color>\n", num(WEAPON_COST));
+        put("<size=85%%>%s</size>\n<size=85%%><color=" GREY ">Fire: ", w[i].text);
+        if (weapon_button(i, 1)[0] != 'N') put("hold %s and press ", weapon_button(i, 1));
+        put("%s</color></size>\n\n", weapon_button(i, 0));
+    }
+    put("<color=#FF9F45>Kills with these don't count for the leaderboard.</color>\n");
+    if (!fair_ready()) put("<color=#FF7A6B>They are off: %s</color>\n", fair_why());
+}
+
+static void perk_page(int from, int to)
+{
+    if (from) put("<color=" GREY ">These don't change anything for the leaderboard.</color>\n");
+    else put("<color=#FF9F45>While these are on, your kills don't count for the leaderboard.</color>\n");
+    int on = -1;
+    for (int i = from; i < to; i++) {
+        int have = pr_owned(i);
+        if (choice()) on = i;
+        put("%s<pos=45%%>%d / %d<pos=65%%>", perks[i].name, have, MAXPERK);
+        if (have >= MAXPERK) put("<color=" GREEN ">Top level</color>\n"); else put("<color=" GOLD ">%d coins</color>\n", pr_cost(have + 1));
+    }
+    choice();
+    put("Remove all perks<pos=45%%><color=" GREY ">you get the coins back</color>\n");
+    if (on >= 0) put("%s", perks[on].text);
+}
+
+// ---- long lists: only the lines around where you are ----
+
+#define SHOW 13
+static int list_n, list_first;
+static void list(int n) { list_n = n; list_first = row - SHOW / 2; if (list_first > n - SHOW) list_first = n - SHOW; if (list_first < 0) list_first = 0; }
+
+static void pet_page(void)
+{
+    put("<color=" GREY ">They follow you. Players with this mod see each other's pets.</color>\n\n");
+    list(PETS);
+    for (int i = 0; i < PETS; i++) {
+        const Model *m = &models[i];
+        if (i < list_first || i >= list_first + SHOW) { rows++; continue; }
+        choice();
+        put("%s<pos=45%%>", m->name);
+        if (pet_worn() == i) put("<color=" GREEN ">With you</color>\n");
+        else if (pet_have(i)) put("Yours\n");
+        else if (m->need) put("<color=" GREY ">for %d awards</color>\n", m->need);
+        else put("<color=" GOLD ">%s coins</color>\n", num(m->price));
+    }
+}
+
+static int skin_at(int grips, int k)                         // the k-th handle or grip
+{
+    for (int i = 0; i < skin_count; i++) if (skins[i].grip == grips && !k--) return i;
+    return -1;
+}
+
+static void skin_page(int grips)
+{
+    put("<color=" GREY ">%s</color>\n\n", grips ? "For the grip of your blades. Named handles cover the grip too." : "250 coins each. The last one that you chose is on your blades.");
+    int n = 0;
+    for (int i = 0; i < skin_count; i++) n += skins[i].grip == grips;
+    list(n);
+    for (int k = 0; k < n; k++) {
+        if (k < list_first || k >= list_first + SHOW) { rows++; continue; }
+        int i = skin_at(grips, k);
+        char hex[8];
+        snprintf(hex, sizeof hex, "#%06X", skins[i].colour ? skins[i].colour : 0xFFFFFF);
+        choice();
+        put("<color=%s>%s</color><pos=50%%>%s\n", hex, skins[i].name, skin_worn(i) ? "<color=" GREEN ">On</color>" : skin_have(i) ? "Yours" : "<color=" GOLD ">250 coins</color>");
+    }
+}
+
+static void wear_page(int capes)
+{
+    put("<color=" GREY ">%s</color>\n\n", capes ? "Players with this mod see each other's capes." : "For your blades, and the spare ones at your hips. Players with this mod see them.");
+    for (int i = 0; i < wear_count; i++) {
+        if (wears[i].cape != capes) continue;
+        choice();
+        put("<color=#%06X>%s</color><pos=50%%>", wears[i].colour, wears[i].name);
+        if (wear_worn(i)) put("<color=" GREEN ">On</color>\n"); else if (wear_have(i)) put("Yours\n"); else put("<color=" GOLD ">%s coins</color>\n", num(wears[i].price));
+    }
+}
+
+static void summon_frost(void) { frost_summon(0); }
+static void summon_mountain(void) { frost_summon(1); }
+static void place_here(void) { frost_set_place(1); }
+static void place_back(void) { frost_set_place(0); }
+static void boss_page(void)
+{
+    put("%s\n\n", frost_status());
+    if (frost_here()) action(frost_dismiss, "Send it away");
+    else {
+        action(summon_mountain, "Summon the <b>Mountain Titan</b>");
+        if (rows - 1 == row) put("<size=85%%><color=" GREY ">One of the game's own titans, 60 metres tall, with a forest on its back.\nCut the 4 knots of roots on its elbows and knees, then its nape.\nLet go of it when the sap lights up!</color></size>\n");
+        action(summon_frost, "Summon the <b>Frost Titan</b>");
+        if (rows - 1 == row) put("<size=85%%><color=" GREY ">Break its 7 ice plates, then cut the glowing core in its nape.</color></size>\n");
+    }
+    action(frost_go, "Take me there");
+    put("\n<b>Where it appears</b>\n<size=85%%>%s</size>\n", frost_where());
+    action(place_here, "Make it the place where I stand");
+    action(place_back, "Back to the game's own place");
+    put("\n<size=85%%><color=" GREY ">Only the host can summon one. One hit from it and you are dead.\nHarder cuts do more damage. 75%% more health for each other player\nwith this mod. 2,000 coins and 3,000 XP for everyone who hurt it.</color></size>\n");
+}
+
+static void stop_game(void) { games_stop("Game stopped"); }
+static void start_game(void) { games_start(row); }
+static void next_minutes(void) { int m = pr_option("set_minutes", 5); pr_put("set_minutes", m >= 20 ? 3 : m >= 10 ? m + 5 : m >= 5 ? 10 : 5); }
+static void flag_guns(void) { pr_put("set_flag_guns", !pr_get("set_flag_guns")); }
+static void games_page(void)
+{
+    char s[80];
+    put("<b>%s</b>\n\n", games_status());
+    int on = row;
+    for (int i = 0; i < GAMES; i++) action(start_game, game_names[i]);
+    snprintf(s, sizeof s, "Length of a game<pos=55%%>%d minutes", pr_option("set_minutes", 5));
+    action(next_minutes, s);
+    snprintf(s, sizeof s, "Paint guns in capture the flag<pos=55%%>%s", pr_get("set_flag_guns") ? "Yes" : "No");
+    action(flag_guns, s);
+    if (games_on()) action(stop_game, "<color=#FF7A6B>Stop the game</color>");
+    if (on < GAMES) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[on]);
+}
+
+static void open_gym(void) { arena_open(A_GYM); }
+static void open_paint(void) { arena_open(A_PAINT); }
+static void open_flags(void) { arena_open(A_FLAGS); }
+static void arena_page(void)
+{
+    put("%s\n\n", arena_status());
+    if (arena_kind() && !inside()) action(arena_enter, "Go in");
+    if (inside()) action(arena_leave, "Go back to the map");
+    if (arena_kind() && in_room) action(arena_bring, "Bring everyone in");
+    if (arena_kind()) action(arena_close, "Close it");
+    if (arena_kind() != A_GYM) action(open_gym, "Open the <b>gym</b>: basketball");
+    if (arena_kind() != A_PAINT) action(open_paint, "Open the <b>paintball map</b>");
+    if (arena_kind() != A_FLAGS) action(open_flags, "Open the <b>flag arena</b>");
+    put("\n<size=85%%><color=" GREY ">They float high above the level. In a server the host opens them.\nGym: hold a grip button near a ball, let go to throw it.\nPaintball: right trigger shoots, right grip reloads. A hit knocks\nthe other player out for 3 seconds.\n%s</color></size>\n", arena_kind() == A_PAINT ? paint_best() : "");
+}
+
+static void race_alone(void) { race_start(0); }
+static void race_all(void) { race_start(1); }
+static void race_page(void)
+{
+    put("%s\nYour course on this map: %s\n\n", race_status(), race_course());
+    if (race_on()) action(race_leave, "Leave the race");
+    if (race_can_end()) action(race_end_all, "End the race for everyone");
+    action(race_add, "Add a checkpoint where I stand");
+    action(race_remove, "Remove the last checkpoint");
+    action(race_show, race_shown() ? "Hide my checkpoints" : "Show my checkpoints");
+    action(race_alone, "Race alone");
+    action(race_all, "Start a race for everyone");
+    action(race_delete, "Delete the course");
+    put("\n<size=85%%><color=" GREY ">Players with DoggoLeveling see each other's checkpoints and times.\nGreen is the next one.</color></size>\n");
+}
+
+#define PER 9
+static void award_page(void)
+{
+    rows = (award_count + PER - 1) / PER;                        // here a "row" is a page of awards
+    int start = row * PER;
+    put("%d of %d unlocked   <color=" GREY ">page %d of %d, stick up and down</color>\n", pr_awards_got(), award_count, row + 1, rows);
+    int group = -1;
+    for (int i = start; i < start + PER && i < award_count; i++) {
+        const Award *a = &awards[i];
+        if (a->group != group) put("<color=" BLUE "><b>%s</b></color>\n", groups[group = a->group]);
+        int got = pr_award_got(a), v = pr_award_value(a), g = pr_award_goal(a);
+        put("<color=%s>%s</color><pos=36%%><size=70%%>%s</size><pos=84%%>", got ? GREEN : "#FFFFFF", a->name, a->how);
+        if (got) put("<color=" GREEN ">Done</color>\n");
+        else if (g > 1) put("<size=80%%>%s / %s</size>\n", num(v < g ? v : g), num(g));
+        else put("<color=" GOLD "><size=80%%>+%s</size></color>\n", num(a->coins));
+    }
+}
+
+static void stat_page(void)
+{
+    static const struct { const char *name, *key; } s[] = {
+        { "Titans killed", "kills" }, { "Normal titans", "normals" }, { "Abnormals", "abnormals" }, { "Crawlers", "crawlers" },
+        { "Bosses", "bosses" }, { "Solo kills", "solo" }, { "Multiplayer kills", "online" }, { "Best force", "best_force" },
+        { "Most kills in one life", "best_life" }, { "Best combo", "best_combo" }, { "Most kills in 2 minutes", "best_rush" },
+        { "Most kills in one day", "best_day" }, { "Challenges done", "challenges" }, { "Coins earned", "earned" }, { "Coins spent", "spent" }
+    };
+    for (unsigned i = 0; i < sizeof s / sizeof *s; i++) put("%s<pos=55%%><b>%s</b>\n", s[i].name, num(pr_get(s[i].key)));
+}
+
+static void settings(void)
+{
+    choice();
+    put("Messages while you play<pos=55%%>%s\n", pr_messages() ? "<color=" GREEN ">On</color>" : "<color=" GREY ">Off</color>");
+    choice();
+    put("Use my fighting perks<pos=55%%>%s\n", !fair_ready() ? "<color=#FF7A6B>Not possible</color>" : pr_fight_on() ? "<color=" GREEN ">On</color>" : "<color=" GREY ">Off</color>");
+    static const char *const what[] = { "Boomerang: press", "Boomerang: hold", "Spears: press", "Spears: hold" };
+    for (int i = 0; i < 4; i++) { choice(); put("%s<pos=55%%>%s\n", what[i], weapon_button(i / 2, i % 2)); }
+    choice();
+    put(sure ? "<color=#FF7A6B>Choose this again to reset everything</color>\n" : "Reset everything\n");
+    put("\nLeaderboard: %s\n", fair_ready() ? fair_status() : "your kills count");
+    put("\n<color=" GREY ">Your save is in DCIM/AoQMods/DoggoLeveling.\nIt has the same format as the one of the PC mod.</color>\n");
+}
+
+static void draw(void)
+{
+    len = rows = 0;
+    memset(todo, 0, sizeof todo);
+    put("<b><color=" GOLD ">DoggoLeveling</color></b><pos=70%%><color=" GOLD ">%s coins</color>\n", num(pr_get("coins")));
+    put("<color=" GREY ">< %s</color>     <b><u>%s</u></b>     <color=" GREY ">%s ></color>   <size=70%%><color=#5A6472>%d of %d</color></size>",
+        titles[(page + PAGES - 1) % PAGES], titles[page], titles[(page + 1) % PAGES], page + 1, PAGES);
+    put("\n\n");
+    if (page == HOME) home();
+    else if (page == GAMES_PAGE) games_page();
+    else if (page == ARENAS) arena_page();
+    else if (page == RACES) race_page();
+    else if (page == BLADES || page == CAPES) wear_page(page == CAPES);
+    else if (page == SHOP) shop();
+    else if (page == PET_PAGE) pet_page();
+    else if (page == HANDLES || page == GRIPS) skin_page(page == GRIPS);
+    else if (page == BOSS) boss_page();
+    else if (page == FIGHT_PERKS) perk_page(0, FIGHT);
+    else if (page == REWARD_PERKS) perk_page(FIGHT, PERKS);
+    else if (page == AWARDS) award_page();
+    else if (page == STATS) stat_page();
+    else settings();
+    if (now_s() < note_until) put("\n<color=" GOLD ">%s</color>", note_text);
+    else put("\n<size=80%%><color=" GREY ">Left stick: move   Tap X: choose   Hold %s: close</color></size>", config_buttons() == 2 ? "Y" : config_buttons() == 3 ? "both sticks" : "X");
+    if (!strcmp(out, shown)) return;
+    strcpy(shown, out);
+    void *text = il2_held(h_text), *a[] = { il2_str(out) };
+    il2_call(m_text, text, a);
+}
+
+static void choose(void)
+{
+    int was = sure;
+    sure = 0;
+    if (row < 90 && todo[row]) { todo[row](); return; }
+    if (page == SHOP) {
+        if (pr_get(row ? "own_spear" : "own_boomerang") == 1) note("You own it already");
+        else if (row) pr_buy_weapon("own_spear", "The thunder spears are", "Fire them with the buttons shown here");
+        else pr_buy_weapon("own_boomerang", "The boomerang is", "Throw it with the buttons shown here");
+    }
+    else if (page == PET_PAGE) pet_use(row);
+    else if (page == HANDLES || page == GRIPS) skin_use(skin_at(page == GRIPS, row));
+    else if (page == BLADES || page == CAPES) { int k = row; for (int i = 0; i < wear_count; i++) if (wears[i].cape == (page == CAPES) && !k--) { wear_use(i); break; } }
+    else if (page == FIGHT_PERKS) { if (row < FIGHT) pr_buy(row); else pr_remove_perks(); }
+    else if (page == REWARD_PERKS) { if (FIGHT + row < PERKS) pr_buy(FIGHT + row); else pr_remove_perks(); }
+    else if (page == SETTINGS && row == 0) pr_set_messages(!pr_messages());
+    else if (page == SETTINGS && row == 1) {
+        if (!fair_ready()) note("Not possible: %s", fair_why());
+        else pr_set_fight(!pr_fight_on());
+    }
+    else if (page == SETTINGS && row < 6) weapon_next_button((row - 2) / 2, (row - 2) % 2);
+    else if (page == SETTINGS) { if (was) pr_reset(); else sure = 1; }
+}
+
+/// Pushing the stick counts once, and again and again while you keep it there.
+static int pushed(int i, int b, double now)
+{
+    if (!button(b)) { held_since[i] = 0; return 0; }
+    if (held_since[i] == 0) { held_since[i] = now + .45; return 1; }
+    if (now < held_since[i]) return 0;
+    held_since[i] = now + .15;
+    return 1;
+}
+
+void menu_tick(void)
+{
+    if (!ready) return;
+    double now = now_s();
+    static int with_stick, x_was, seen;                          // left stick click + X fires a spear, so that is not for the menu
+    static double held;
+    int how = config_buttons(), x = button(X_BUTTON), tap = 0, sticks = how != 1 && how != 2 && button(STICK) && button(RSTICK);
+    int want = sticks || (how == 2 ? button(Y_BUTTON) : how != 3 && x);
+    if (x && !seen) { seen = 1; say("the X button works"); }
+    if (x && !open && button(STICK) && !sticks) with_stick = 1;
+    if (!x) with_stick = 0;
+    if (with_stick) held = -1;
+    else if (!want) { if (x_was && !x && held >= 0 && held < 1e17) tap = 1; held = 0; }
+    else if (held == 0) held = now;
+    else if (held > 0 && held < 1e17 && now - held >= HOLD) {
+        held = 1e18;                                             // done with this press
+        if (open) close_menu(); else open_menu();
+    }
+    if ((how == 2 || how == 3) && x_was && !x) tap = 1;
+    x_was = x;
+    if (config_open) { config_open = 0; if (!open) open_menu(); }   // from the loader's own menu
+    if (!open) return;
+    if (!il2_alive(il2_held(h_board)) || !il2_alive(il2_held(h_text))) { close_menu(); return; }      // another level was loaded
+
+    int go = pushed(1, RIGHT, now) - pushed(0, LEFT, now), step = pushed(3, DOWN, now) - pushed(2, UP, now);
+    if (go) { page = (page + go + PAGES) % PAGES; row = 0; sure = 0; next_draw = 0; }
+    else if (step && rows > 0) { row = (row + step + rows) % rows; sure = 0; next_draw = 0; }
+    if (tap) { choose(); next_draw = 0; }
+    size_back();
+    if (now < next_draw) return;
+    draw();
+    next_draw = now + .5;
+}

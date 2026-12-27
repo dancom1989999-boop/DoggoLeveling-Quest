@@ -1,0 +1,37 @@
+// 3D shapes and pictures made by this mod, on the game's own plain handle material.
+#pragma once
+#include "il2.h"
+#include "models_list.h"
+#include "pictures.h"
+typedef struct { char shape, group; float v[9]; int colour; } Part;                  // place, size, turn
+typedef struct { char g; V3 at; } Pivot;
+typedef struct { const char *id, *name; char moves; int price, need; const Part *parts; int count; const uint32_t *colours; int colour_count; const Pivot *pivots; int skin; } Model;
+extern const Model models[];
+
+void  models_init(void);
+void *cosmetics(void);                                       // the game's Cosmetics, 0 if there is none
+void *mesh_of(int model, char group);
+void *paint_of(int model);                                   // 0 = not ready yet
+void *picture(int id);
+void *texture_raw(const unsigned char *rgba, int w, int h, int repeat);
+void *material_like(void *material);
+void  material_picture(void *material, void *texture, void *glow, float repeat);
+V3    pivot_of(int model, char group);
+/// A new object with this look. parent 0 = in the world.
+void *thing(const char *name, void *parent, V3 at, void *mesh, void *material);
+void *simple_thing(int model);
+int   flesh_of(char group, void **mesh, void **material);    // the Frost Titan's smooth body
+void *go_transform(void *go);
+void  go_show(void *go, int on);
+void  tr_local(void *tr, V3 at);
+void  tr_turn(void *tr, Q4 turn);
+V3    tr_point(void *tr, V3 local);
+// The arenas: many boxes in one shape.
+void  mesh_start(void);
+void  mesh_box(V3 at, V3 half, Q4 turn, int stripe, int stripes);
+void *mesh_done(void);
+void *material_of(const uint32_t *colours, int n, int picture);
+int   models_ready(void);
+void *glow_picture(int id, float glow, float from);
+/// The floor below this point that is closest to this height.
+int   ground(V3 from, float down, float near, float *y);

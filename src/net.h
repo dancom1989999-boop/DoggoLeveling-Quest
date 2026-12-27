@@ -1,0 +1,24 @@
+// So players with DoggoLeveling see each other's boomerangs and spears, on Quest and on PC.
+#pragma once
+#include "il2.h"
+void net_init(void);
+int  net_start(void);
+void net_throw(V3 from, V3 dir);
+void net_spear(V3 at, V3 speed);
+void net_spear_stuck(V3 at);
+void net_spear_hit(V3 at, float size);
+enum { NET_THROW, NET_SPEAR, NET_BLAST, NET_HIT, NET_WIN, NET_SAY, NET_SHOT, NET_KO, NET_RACE, NET_DONE, NET_ADMIN, NET_BRING, NET_IN, NET_GO, NET_GAME, NET_KINDS };
+int   net_allowed(int actor, int what, double wait);        // not more often than this from one player
+void *net_v3(V3 v);
+void *net_float(float v);
+void *net_int(int v);
+void *net_bool(int v);
+void *net_ints(const int *v, int n);
+void  net_send(void **what, int n, int sure, int to);
+void *net_floats(const float *v, int n);
+/// The same in one go. what = its name; format: i int, f number, v V3, b yes or no, s text, 0 nothing, I and F: a list, then how many
+void  net_msg(int sure, int to, const char *what, const char *format, ...);
+void  net_say(const char *s);
+void  net_show(void *text);                                  // a line of text that came in
+void  net_extras_to(const char *what, int to);
+void  net_extras(const char *what, int number);                  // a message of Doggo Extras without anything else in it

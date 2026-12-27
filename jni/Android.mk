@@ -1,0 +1,7 @@
+LOCAL_PATH := $(call my-dir)
+include $(CLEAR_VARS)
+LOCAL_MODULE    := doggoleveling
+LOCAL_LDLIBS    := -llog -lm -ldl
+LOCAL_CFLAGS    := -O2 -fvisibility=hidden -funwind-tables -DSRC=\"$(LOCAL_PATH)/../src\"
+LOCAL_SRC_FILES := $(addprefix ../src/,main.c il2.c menu.c progress.c fair.c help.c weapons.c net.c models.c players.c pets.c skins.c frost.c mountain.c moves.c sfx.c config.c world.c arena.c paint.c ctf.c ball.c games.c races.c admin.c wear.c inlineHook.c relocate.c)
+include $(BUILD_SHARED_LIBRARY)

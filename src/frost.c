@@ -1,0 +1,880 @@
+#include "frost.h"
+#include "game.h"
+#include "mountain.h"
+#include "models.h"
+#include "moves.h"
+#include "net.h"
+#include "players.h"
+#include "progress.h"
+#include "sfx.h"
+#include "vec.h"
+#include "world.h"
+#include <stdio.h>
+#include <string.h>
+
+enum { STOMP, SNOWBALL, BREATH, LEAP, RAIN, BEAM, SWIPE, BURST, KINDS };
+static const float length[KINDS] = { 1.9f, 2, 4.4f, 2.3f, 3.4f, 4, 1.7f, 2.1f };
+#define NAPE 7
+static const char order[] = "b12huvfg34ABCDEFGNK", up_of[] = ".bbbbbuv12uvfg34bbb";      // each joint and what it hangs on
+#define BONES 19
+static const char plates[] = "ABCDEFG";
+
+static uint32_t root, bone[BONES], bar, fill, beam;
+static int on, walking, health[8], helped[24], helped_n, target = -1, regrown, attack = -1, attack_on = -1, last_kind = -1, released, crowded;
+static V3 pos, at, aim, attack_to, attack_from, beam_to;
+static float yaw, strength = 1, facing, rate = 1, floor_y, turned;
+
+// The Frost Titan, and what the Mountain Titan (mountain.c) throws and says: it is one of the game's own titans, so the rest is not needed.
+typedef struct { char g; float x, y, z, wide, high; } Blob;                          // what hooks and spears can hit
+typedef struct {
+    const char *name, *stat, *arrives, *core, *open, *furious, *got;
+    int model, flesh, spike, ball, falling, shard, fog, beam, mark, fill;
+    Legs legs;
+    V3 eyes, mouth, hand, foot;
+    float middle, top, pitch, foot_wide, pace;
+    Blob body[11];
+} Style;
+static const Style styles[BOSSES] = {
+    { "Frost Titan", "frost", "The Frost Titan is coming! Break its ice plates", "Ice hit!", "The core in its nape is open! Cut it!", "It is furious! Three ice plates grew back", "The Frost Titan got you",
+      M_FROST, 1, M_SPIKE, M_SNOWBALL, M_ICICLE, M_SHARD, M_FOG, M_BEAM, M_MARK, M_BARFILL,
+      { 10, 5.5f, .9f, 1.9f, .8f }, { 0, 2.3f, 1.7f }, { 0, 1.1f, 1.8f }, { .6f, -5, 1 }, { 0, -4.7f, .8f }, 13, 26.5f, 1, 2.4f, 1,
+      { { 'b', 0, 4.6f, 0, 2.6f, 7.5f }, { 'b', 0, .8f, 0, 1.8f, 4 }, { 'h', 0, 1.9f, .3f, 1.3f, 3.6f }, { 'u', .7f, -1.6f, 0, 1, 4.6f }, { 'v', -.7f, -1.6f, 0, 1, 4.6f },
+        { 'f', .4f, -2.4f, 0, .95f, 5 }, { 'g', -.4f, -2.4f, 0, .95f, 5 }, { '1', .1f, -2.2f, 0, 1.25f, 5 }, { '2', -.1f, -2.2f, 0, 1.25f, 5 }, { '3', 0, -2.6f, 0, 1, 5.4f }, { '4', 0, -2.6f, 0, 1, 5.4f } } },
+    { .name = "Mountain Titan", .stat = "mountain", .got = "The Mountain Titan got you", .spike = M_ROOT, .falling = M_BOULDER, .shard = M_BARK, .fog = M_DUST, .mark = M_SAPMARK, .fill = M_GREENFILL, .pitch = .62f }
+};
+static int kind;                                             // which one is here, or was here last
+#define S (&styles[kind])
+static Walk walk;
+static int act = -1, act_cues, cues, had[8], was_rage, voice = -1, wide_shown;
+static const char *voice_name;
+static double act_at, born;
+static double next_attack, next_send, next_full, next_target, heard, dying, quiet, attack_at, next_floor, safe_until, slow_until, next_cut[2], next_thrown, next_fog, next_drop;
+static void *f_lblade, *f_rblade, *f_scene, *m_reset, *m_active, *m_child, *t_renderer, *m_bounds, *s_lforce, *s_rforce, *s_killed, *s_grabbed;
+static void *t_capsule, *m_layer, *t_body, *m_kinematic, *t_hooks, *f_hookable, *m_find;
+static void *f_bossplace, *f_otherplace;
+
+void frost_init(void)
+{
+    void *pm = il2_class("", "PlayerManager"), *go = il2_class("UnityEngine", "GameObject"), *v = il2_class("", "StaticVariables"), *hooks = il2_class("", "GrapplingHook");
+    void *cap = il2_class("UnityEngine", "CapsuleCollider"), *rb = il2_class("UnityEngine", "Rigidbody");
+    f_lblade = il2_field(pm, "leftBlade"); f_rblade = il2_field(pm, "rightBlade"); f_scene = il2_field(pm, "loadCurrentScene");
+    m_reset = il2_method(il2_class("", "LoadCurrentScene"), "ResetPlayer", 0, 0);
+    m_active = il2_method(go, "get_activeInHierarchy", 0, 0);
+    m_child = il2_method(go, "GetComponentInChildren", 2, "Type");
+    m_layer = il2_method(go, "set_layer", 1, 0);
+    t_renderer = il2_held(il2_hold(il2_type(il2_class("UnityEngine", "MeshRenderer"))));
+    m_bounds = il2_method(il2_class("UnityEngine", "Renderer"), "get_bounds", 0, 0);
+    s_lforce = il2_field(v, "leftForce"); s_rforce = il2_field(v, "rightForce"); s_killed = il2_field(v, "killed"); s_grabbed = il2_field(v, "grabbed");
+    t_capsule = il2_held(il2_hold(il2_type(cap)));
+    f_bossplace = il2_field(pm, "bossSpawn"); f_otherplace = il2_field(pm, "armouredSpawn");
+    moves_init();
+    t_body = il2_held(il2_hold(il2_type(rb)));
+    m_kinematic = il2_method(rb, "set_isKinematic", 1, 0);
+    t_hooks = il2_held(il2_hold(il2_type(hooks)));
+    f_hookable = il2_field(hooks, "hookable");
+    m_find = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
+}
+
+static float t_now(void) { return fmodf((float)now_s(), 10000); }
+static int most(int i) { return (int)((i == NAPE ? 10000 : 1500) * strength + .5f); }
+static int rage(void) { return health[NAPE] < most(NAPE) / 2; }
+static int plates_left(void) { int n = 0; for (int i = 0; i < NAPE; i++) n += health[i] > 0; return n; }
+static float since(void) { return (float)(now_s() - attack_at) * rate; }
+static void *joint(char g) { const char *p = strchr(order, g); return go_transform(il2_held(bone[p - order])); }
+static V3 on_joint(char g, float x, float y, float z) { return tr_point(joint(g), (V3){ x, y, z }); }
+static int here_(void) { return on && il2_alive(il2_held(root)); }
+int frost_here(void) { return here_() || mountain_here(); }
+float frost_slow(void) { return now_s() < slow_until ? .45f : 1; }
+static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
+
+int frost_kind(void) { return kind; }
+void frost_as_mountain(void) { kind = 1; }
+const char *boss_name(int which) { return styles[which].name; }
+
+const char *frost_status(void)
+{
+    static char s[140];
+    if (!in_room) return "Host a server first. It can be a private one.";
+    if (mountain_here()) return mountain_status();
+    if (!on) return "It is not here.";
+    int n = plates_left();
+    if (n) snprintf(s, sizeof s, "%s: %d of 7 plates left.", S->name, n);
+    else snprintf(s, sizeof s, "%s: the core is open! %d%% health left.", S->name, (int)(health[NAPE] * 100ll / most(NAPE)));
+    return s;
+}
+
+void frost_announce(const char *s) { tell("%s", s); if (am_host) net_say(s); }
+
+/// +75% health for every other player here who can fight it.
+float frost_crowd(void) { int n = 0; for (int i = 0; i < people_n; i++) n += people[i].has_mod; return 1 + .75f * (n > 1 ? n - 1 : 0); }
+
+static void send_state(int sure)
+{
+    next_send = now_s() + .2;
+    if (now_s() > next_full) { next_full = now_s() + 3; sure = 1; }
+    heard = now_s();
+    void *d[] = { il2_str("frost"), net_v3(pos), net_float(yaw), net_bool(walking), net_ints(health, 8), net_float(strength), net_int(0), net_float((float)(now_s() - born)) };
+    net_send(d, 8, sure, 0);
+}
+static void send_word(const char *w, int to) { void *d[] = { il2_str(w) }; net_send(d, 1, 1, to); }
+static void speak(const char *what, float loud);
+
+static void remove_it(void)
+{
+    sfx_stop(voice, voice_name);
+    on = 0;
+    attack = act = -1;
+    dying = 0;
+    quiet = now_s() + 3;                                     // late messages must not bring it back
+    for (int i = 0; i < BONES; i++) { il2_drop(bone[i]); bone[i] = 0; }
+    drop(&root); drop(&bar); drop(&beam);
+    il2_drop(fill);
+    fill = 0;
+}
+
+// ---- where it comes from: the game's own place for bosses, or one that the host picked for this map ----
+
+static int place_of(V3 *p, int *own)
+{
+    char k[24];
+    unsigned h = 5381;
+    for (const char *c = map_name(); *c; c++) h = h * 33 + (unsigned char)*c;
+    static const char axis[] = "xyz";
+    int v[3], any = 0;
+    for (int i = 0; i < 3; i++) { snprintf(k, sizeof k, "at_%08x%c", h, axis[i]); v[i] = pr_get(k); any |= v[i]; }
+    if (own) *own = any != 0;
+    if (any) { *p = (V3){ v[0] / 10.f, v[1] / 10.f, v[2] / 10.f }; return 1; }
+    void *pm = game_player(), *tr = pm ? il2_ref(pm, f_bossplace) : 0;
+    if (!pm) return 0;
+    if (!il2_alive(tr)) tr = il2_ref(pm, f_otherplace);
+    *p = il2_alive(tr) ? game_pos(tr) : (V3){ 0, 0, 0 };
+    float y;
+    if (ground(vup(*p, 30), 90, p->y, &y)) p->y = y;
+    return 1;
+}
+
+const char *frost_where(void)
+{
+    static char s[100];
+    V3 p, me;
+    int own;
+    if (!my_head(&me, 0) || !place_of(&p, &own)) return "Go into a level to see its place.";
+    snprintf(s, sizeof s, "%s, %d m from you", own ? "Your own place on this map" : "The game's place for bosses", (int)vdist(p, me));
+    return s;
+}
+
+void frost_set_place(int here)
+{
+    V3 me;
+    if (!my_head(&me, 0) || inside()) { note("Go to the normal map first"); return; }
+    float y;
+    me.y -= 1.6f;
+    if (ground(vup(me, 1), 40, me.y, &y)) me.y = y;
+    unsigned h = 5381;
+    for (const char *c = map_name(); *c; c++) h = h * 33 + (unsigned char)*c;
+    char k[24];
+    float v[3] = { me.x, me.y, me.z };
+    for (int i = 0; i < 3; i++) { snprintf(k, sizeof k, "at_%08x%c", h, "xyz"[i]); pr_put(k, here ? (int)lroundf(v[i] * 10) + (i == 1 && fabsf(v[i]) < .05f) : 0); }
+    note(here ? "Bosses come out of the ground here now" : "Back to the game's place for bosses");
+}
+
+void frost_go(void)
+{
+    V3 p;
+    if (!place_of(&p, 0) || inside()) { note("Go to the normal map first"); return; }
+    if (mountain_here()) p = mountain_at(); else if (here_()) p = pos;
+    V3 way = { -p.x, 0, -p.z };
+    p = vadd(p, vmul(vlen(way) > 45 ? vunit(way) : (V3){ 0, 0, 1 }, mountain_here() ? 75 : 42));
+    float y;
+    if (ground(vup(p, 30), 90, p.y, &y)) p.y = y;
+    if (!teleport(p, 1)) note("Not now: you are dead or grabbed");
+}
+
+/// It shows up here: out of the ground if it is new.
+static void arrive(V3 where, float turn, float age)
+{
+    at = where;
+    facing = yaw = turn;
+    attack = -1;
+    memset(&walk, 0, sizeof walk);
+    was_rage = 0;
+    for (int i = 0; i < 8; i++) had[i] = 1;
+    act = age > move_time(MV_RISE) ? -1 : MV_RISE;
+    act_at = now_s() - age;
+    act_cues = 0;
+}
+
+void frost_summon(int which)
+{
+    V3 head;
+    if (!am_host) { note("Only the host of a server can summon it"); return; }
+    if (on || mountain_here()) { note("There is a boss here already"); return; }
+    if (now_s() < quiet || inside() || !my_head(&head, 0) || !paint_of(which ? M_MOUNTAIN : M_FROST) || !place_of(&pos, 0)) { note("Not now. Go to the normal map and try again"); return; }
+    kind = which;
+    yaw = yaw_of(vsub(head, pos));
+    if (which == 1) { mountain_summon(pos, yaw); return; }
+    strength = frost_crowd();
+    regrown = helped_n = 0;
+    last_kind = target = attack = -1;
+    for (int i = 0; i < 8; i++) health[i] = most(i);
+    on = 1;
+    born = now_s();
+    next_attack = born + move_time(MV_RISE) + .4;
+    floor_y = pos.y;
+    arrive(pos, yaw, 0);
+    send_state(1);
+    frost_announce(S->arrives);
+}
+
+void frost_weaken(int percent)
+{
+    if (mountain_here()) { mountain_weaken(percent); return; }
+    if (!am_host || !on) return;
+    for (int i = 0; i < 8; i++) if (health[i] > 0) { health[i] = (int)(health[i] * (100ll - percent) / 100); if (health[i] < 1) health[i] = 1; }
+    send_state(1);
+}
+
+void frost_dismiss(void) { if (mountain_here()) { mountain_dismiss(); return; } if (am_host && on) { send_word("frostgone", 0); remove_it(); } }
+
+// ---- building it ----
+
+/// A capsule. The Quest game has no function to set how wide one is, so the object itself is stretched: normally it is 1 wide and 2 high.
+static void body(const Blob *o, int layer)
+{
+    void *go = thing("body", joint(o->g), (V3){ o->x, o->y, o->z }, 0, 0), *c = go ? game_add(go, t_capsule) : 0, *a[] = { &layer };
+    if (!il2_alive(c)) return;
+    il2_call(m_layer, go, a);
+    game_scale(go_transform(go), (V3){ o->wide * 2, o->high / 2, o->wide * 2 });
+}
+
+/// A health bar that hangs in the air.
+uint32_t frost_bar(uint32_t *part)
+{
+    void *b = simple_thing(M_BARBACK), *f = b ? thing("fill", go_transform(b), (V3){ -5, 0, -.08f }, mesh_of(S->fill, 'b'), paint_of(S->fill)) : 0;
+    *part = f ? il2_hold(f) : 0;
+    return b ? il2_hold(b) : 0;
+}
+
+static int build(void)
+{
+    void *mat = paint_of(S->model), *go = mat ? thing("DoggoLeveling_Boss", 0, at, 0, 0) : 0;
+    if (!go) return 0;
+    root = il2_hold(go);
+    unsigned char yes = 1;
+    void *rb = game_add(go, t_body), *k[] = { &yes };
+    if (il2_alive(rb)) il2_call(m_kinematic, rb, k);
+    for (int i = 0; i < BONES; i++) {
+        char g = order[i], up = up_of[i];
+        V3 p = pivot_of(S->model, g);
+        if (up != '.') p = vsub(p, pivot_of(S->model, up));
+        void *o = thing("joint", up == '.' ? go_transform(go) : joint(up), p, mesh_of(S->model, g), mat), *mesh, *skin;
+        if (!o) { remove_it(); return 0; }
+        bone[i] = il2_hold(o);
+        if (S->flesh && strchr("bhuvfg1234", g) && flesh_of(g, &mesh, &skin)) thing("flesh", go_transform(o), (V3){ 0, 0, 0 }, mesh, skin);
+    }
+    int layer = 0;                                           // something for the hooks to hold on to
+    void *a[] = { t_hooks }, *arr = t_hooks ? il2_call(m_find, 0, a) : 0;
+    if (il2_count(arr)) { int mask = il2_int(il2_items(arr)[0], f_hookable); if (mask && !(mask & 1)) while (!(mask >> layer & 1)) layer++; }
+    for (int i = 0; i < 11; i++) body(&S->body[i], layer);
+    bar = frost_bar(&fill);
+    return 1;
+}
+
+// ---- ice, snow and fog ----
+
+typedef struct { uint32_t go; V3 at, way; double born, ends; float size, grow, spin; int falls; } Bit;
+typedef struct { uint32_t go; V3 at; double from; int done; } Spike;
+typedef struct { uint32_t go, mark; V3 at; double from; int used; } Drop;
+typedef struct { uint32_t go; V3 from, to; double start; float takes; int used; } Shot;
+static Bit bits[64];
+static Spike spikes[64];
+static Drop drops[24];
+static Shot shots[8];
+static struct { V3 at; double from; } waves[3];
+static int spike_used[64];
+
+static void bit(int model, V3 where, V3 way, float time, float size, float grow, int falls)
+{
+    for (int i = 0; i < 64; i++) {
+        if (bits[i].go) continue;
+        void *go = simple_thing(model);
+        if (!go) return;
+        bits[i] = (Bit){ il2_hold(go), where, way, now_s(), now_s() + time, size, grow, rnd(0, 360), falls };
+        game_place(go_transform(go), where, qturn(rnd(0, 360), rnd(0, 360), 0));
+        game_scale(go_transform(go), (V3){ size, size, size });
+        return;
+    }
+}
+void frost_puff(V3 p, float size, float time) { bit(S->fog, p, (V3){ 0, .5f, 0 }, time, size * .4f, size * .05f, 0); }
+void frost_fog(V3 p, V3 way, float time, float size) { bit(S->fog, p, way, time, size * .25f, size, 0); }
+void frost_shards(V3 p, int n)
+{
+    for (int i = 0; i < n; i++) bit(S->shard, vadd(p, rball()), vup(vmul(rball(), 9), 5), 1.8f, rnd(.3f, .9f), .02f, 1);
+}
+#define puff frost_puff
+#define fog frost_fog
+#define shards frost_shards
+#define hurt_me frost_hurt_me
+static void add_spike(V3 p, double from) { for (int i = 0; i < 64; i++) if (!spike_used[i]) { spike_used[i] = 1; spikes[i] = (Spike){ 0, p, from, 0 }; return; } }
+
+void frost_root(V3 p, double after) { add_spike(p, now_s() + after); }
+void frost_boulder(V3 p, double after) { for (int i = 0; i < 24; i++) if (!drops[i].used) { drops[i] = (Drop){ 0, 0, p, now_s() + after, 1 }; break; } }
+void frost_ring(V3 p)
+{
+    for (int i = 0; i < 3; i++) if (!waves[i].from) { waves[i].at = p; waves[i].from = now_s(); break; }
+    for (int i = 0; i < 18; i++) fog(vup(p, 1), vmul(qrot(qturn(0, i * 20, 0), (V3){ 0, 0, 1 }), 27), 1.1f, 3);
+}
+
+void hurt_me(void)
+{
+    void *pm = game_player(), *scene = il2_ref(pm, f_scene);
+    if (now_s() < safe_until || !frost_here() || !il2_alive(scene) || il2_sbool(s_killed) || il2_sbool(s_grabbed)) return;
+    safe_until = now_s() + 8;
+    tell("%s", S->got);
+    il2_call(m_reset, scene, 0);
+}
+
+static void effects(float dt)
+{
+    V3 head = { 0, 0, 0 };
+    int here = my_head(&head, 0);
+    double now = now_s();
+    for (int i = 0; i < 64; i++) {
+        Bit *b = &bits[i];
+        if (!b->go) continue;
+        void *tr = go_transform(il2_held(b->go));
+        if (!tr || now > b->ends) { drop(&b->go); continue; }
+        if (b->falls) b->way.y -= 14 * dt;
+        b->at = vadd(b->at, vmul(b->way, dt));
+        b->spin += 160 * dt;
+        float s = lerpf(b->size, b->grow, (float)((now - b->born) / (b->ends - b->born)));
+        game_place(tr, b->at, qturn(b->spin, b->spin * .7f, 0));
+        game_scale(tr, (V3){ s, s, s });
+    }
+    for (int i = 0; i < 64; i++) {
+        Spike *s = &spikes[i];
+        if (!spike_used[i] || now < s->from) continue;
+        float t = (float)(now - s->from), y;
+        if (!s->done) {
+            s->done = 1;
+            if (ground(vup(s->at, 12), 40, s->at.y, &y)) s->at.y = y;
+            void *go = simple_thing(S->spike);
+            s->go = il2_hold(go);
+            if (go) game_place(go_transform(go), s->at, qturn(0, rnd(0, 360), 0));
+            if (here && hypotf(head.x - s->at.x, head.z - s->at.z) < 2.4f && head.y > s->at.y - 1 && head.y < s->at.y + 5.5f) hurt_me();
+        }
+        if (t > 2.6f || !il2_alive(il2_held(s->go))) { drop(&s->go); spike_used[i] = 0; continue; }
+        game_scale(go_transform(il2_held(s->go)), (V3){ 1, fmaxf(.02f, t < .15f ? t / .15f : clamp01((2.6f - t) / .5f)), 1 });
+    }
+    for (int i = 0; i < 24; i++) {                           // icicles: first the mark on the floor, then they come down
+        Drop *d = &drops[i];
+        if (!d->used) continue;
+        float left = (float)(d->from - now);
+        if (!d->mark) {
+            void *m = simple_thing(S->mark), *go = simple_thing(S->falling);
+            if (!m || !go) { if (m) game_destroy(m); if (go) game_destroy(go); d->used = 0; continue; }
+            d->mark = il2_hold(m);
+            d->go = il2_hold(go);
+            game_place(go_transform(m), vup(d->at, .06f), qturn(0, 0, 0));
+        }
+        V3 p = vup(d->at, fmaxf(0, left) * 65);
+        void *tr = go_transform(il2_held(d->go));
+        if (tr) game_place(tr, vup(p, 2.4f), qturn(180, 0, 0));
+        if (here && hypotf(head.x - d->at.x, head.z - d->at.z) < (kind ? 2.7f : 1.7f) && fabsf(head.y - p.y) < (kind ? 3.2f : 2.2f)) { hurt_me(); left = 0; }
+        if (left > 0 && tr) continue;
+        puff(p, 3, .45f);
+        if (kind) { sfx("step", p, .7f, 9, rnd(.9f, 1.25f)); shards(p, 1); } else sfx("tink", p, .8f, 5, rnd(.85f, 1.2f));
+        drop(&d->go);
+        drop(&d->mark);
+        d->used = 0;
+    }
+    for (int i = 0; i < 3; i++) {                            // the ring after its jump: be off the ground
+        if (!waves[i].from) continue;
+        float r = (float)(now - waves[i].from) * 27;
+        V3 off = vsub(head, waves[i].at);
+        if (here && fabsf(hypotf(off.x, off.z) - r) < 1.6f && off.y < 3.4f && off.y > -3) hurt_me();
+        if (r > 27 * 1.15f) waves[i].from = 0;
+    }
+    for (int i = 0; i < 8; i++) {
+        Shot *s = &shots[i];
+        if (!s->used || now < s->start) continue;
+        if (!s->go) s->go = il2_hold(simple_thing(S->ball));
+        float k = (float)(now - s->start) / s->takes;
+        void *tr = go_transform(il2_held(s->go));
+        if (!tr) { drop(&s->go); s->used = 0; continue; }
+        V3 p = vup(vadd(s->from, vmul(vsub(s->to, s->from), k)), 20 * k * (1 - k));
+        game_place(tr, p, qturn(k * 400, 0, 0));
+        float far = here ? vdist(p, head) : 1e9f;
+        if (k < 1 && far >= 3) continue;
+        if (far < 5) hurt_me();
+        sfx("burst", p, .8f, 12, S->pitch * rnd(1.05f, 1.3f));
+        for (int j = 0; j < 4; j++) fog(vadd(p, vmul(rball(), 2)), vmul(rball(), 5), .7f, 2.5f);
+        drop(&s->go);
+        s->used = 0;
+    }
+}
+
+// ---- the host ----
+
+static void begin(int what, V3 to, int who)
+{
+    cues = 0;
+    act = -1;
+    attack_from = at;
+    attack_on = who;
+    beam_to = attack_to = to;
+    rate = rage() ? 1.75f : 1.35f;
+    attack = what;
+    attack_at = now_s();
+    released = 0;
+}
+
+static int choose(float far, float high)
+{
+    static const int close_high[] = { SWIPE, BURST, BEAM, RAIN, SNOWBALL }, close_low[] = { SWIPE, STOMP, BREATH, BURST, LEAP, RAIN },
+        middle[] = { STOMP, SNOWBALL, BEAM, RAIN, LEAP, BREATH }, away[] = { LEAP, LEAP, SNOWBALL, BEAM, RAIN };
+    if (crowded && last_kind != BURST && rnd(0, 1) < .4f) return BURST;
+    const int *can = far < 17 ? high > 7 ? close_high : close_low : far < 55 ? middle : away;
+    int n = can == close_high || can == away ? 5 : 6, pick;
+    do pick = can[rand() % n]; while (pick == last_kind);
+    return pick;
+}
+
+static void lead(float dt)
+{
+    double now = now_s();
+    if (now - born < move_time(MV_RISE)) { walking = 0; if (now > next_send) send_state(0); return; }       // still coming out
+    if (now > next_target) {
+        next_target = now + .4;
+        target = -1;
+        crowded = 0;
+        float size = frost_crowd(), near = 1500;
+        if (fabsf(size - strength) > .01f) {                 // someone came or left
+            for (int i = 0; i < 8; i++) if (health[i] > 0) { int h = (int)(health[i] * size / strength + .5f); health[i] = h > 1 ? h : 1; }
+            strength = size;
+        }
+        for (int i = 0; i < people_n; i++) {
+            Person *p = &people[i];
+            if (!p->has_mod || !p->seen) continue;
+            if (vdist(p->head, vup(pos, S->middle)) < 13) crowded = 1;
+            float d = vdist(p->head, pos);
+            if (d < near && !in_arena(p->head) && p->head.y < pos.y + 90) { near = d; target = p->actor; aim = p->head; }
+        }
+    }
+    walking = 0;
+    if (target >= 0) {
+        V3 way = vsub(aim, pos);
+        way.y = 0;
+        float far = vlen(way);
+        int busy = attack >= 0, slowly = attack == SNOWBALL || attack == RAIN || attack == BEAM;
+        if (far > 1 && attack != LEAP) { float d = angle_to(yaw, yaw_of(way)), step = (busy ? 70 : rage() ? 190 : 130) * dt; yaw += clampf(d, -step, step); }
+        if ((!busy || slowly) && far > 9) { walking = 1; pos = vadd(pos, vmul(qrot(qturn(0, yaw, 0), (V3){ 0, 0, 1 }), (rage() ? 21 : far > 90 ? 19 : 14) * S->pace * (slowly ? .5f : act == MV_ROAR || act == MV_HURT ? .2f : 1) * dt)); }
+        if (!busy && now > next_attack) {
+            int what = choose(far, aim.y - pos.y);
+            float y;
+            V3 to = aim;
+            last_kind = what;
+            if (what == LEAP) {
+                to = vsub(aim, vmul(vunit(way), 3));
+                to.y = pos.y;
+                if (ground(vup(to, 40), 120, pos.y, &y)) to.y = y;
+            }
+            void *d[] = { il2_str("frostatk"), net_int(what), net_v3(to), net_int(target) };
+            net_send(d, 4, 1, 0);
+            begin(what, to, target);
+            if (what == LEAP) { pos = to; floor_y = to.y; }
+            next_attack = now + length[what] / rate + (rage() ? .25 : .8);
+        }
+    }
+    if (now > next_floor) { float y; next_floor = now + .2; if (ground(vup(pos, 30), 90, pos.y, &y)) floor_y = y; }
+    pos.y += (floor_y - pos.y) * (1 - expf(-4 * dt));
+    if (now > next_send) send_state(0);
+}
+
+static void die(void) { sfx_stop(voice, voice_name); on = 0; attack = act = -1; quiet = now_s() + 7.5; dying = now_s(); released = cues = 0; }
+
+static void damage(int spot, int amount, int by)
+{
+    if (!on || spot < 0 || spot > NAPE || health[spot] <= 0 || (spot == NAPE && plates_left())) return;
+    int known = 0;
+    for (int i = 0; i < helped_n; i++) known |= helped[i] == by;
+    if (!known && helped_n < 24) helped[helped_n++] = by;
+    if (amount < 1) amount = 1;
+    health[spot] = amount >= health[spot] ? 0 : health[spot] - amount;
+    if (spot == NAPE && !regrown && health[NAPE] < most(NAPE) / 2) {
+        regrown = 1;                                         // once: some of its ice grows back
+        if (health[NAPE] < most(NAPE) * 2 / 5) health[NAPE] = most(NAPE) * 2 / 5;
+        health[0] = health[1] = health[6] = most(0) * 3 / 4;
+        next_attack = now_s() + 1.7;                         // it roars first
+        send_state(1);
+        frost_announce(S->furious);
+        return;
+    }
+    if (health[spot] > 0) { if (spot == NAPE) send_state(0); return; }
+    send_state(1);
+    if (spot < NAPE) {
+        char s[50];
+        int left = plates_left();
+        snprintf(s, sizeof s, "A plate broke! %d left", left);
+        frost_announce(left ? s : S->open);
+        return;
+    }
+    char won[60];
+    snprintf(won, sizeof won, "The %s is beaten!", S->name);
+    frost_announce(won);
+    send_word("frostdead", 0);
+    for (int i = 0; i < helped_n; i++) if (helped[i] == my_actor) pr_won_boss(S->stat, S->name); else send_word("frostwin", helped[i]);
+    die();
+}
+
+// ---- how it moves ----
+
+static void turn(char g, float x, float y, float z) { tr_turn(joint(g), qturn(x, y, z)); }
+
+static void set_pose(const Pose *p)
+{
+    game_place(go_transform(il2_held(root)), vup(at, -p->dip), qturn(0, facing, 0));
+    turn('b', p->body[0], p->body[1], p->body[2]); turn('h', p->head[0], p->head[1], p->head[2]);
+    turn('u', p->ur[0], p->ur[1], p->ur[2]); turn('v', p->ul[0], p->ul[1], p->ul[2]); turn('f', p->fr, 0, 0); turn('g', p->fl, 0, 0);
+    turn('1', p->tr, 0, 0); turn('2', p->tl, 0, 0); turn('3', p->sr, 0, 0); turn('4', p->sl, 0, 0);
+}
+
+static V3 mouth_at(void) { return il2_alive(il2_held(root)) ? on_joint('h', S->mouth.x, S->mouth.y, S->mouth.z) : vup(at, S->middle); }
+
+/// A sound from its mouth. One at a time.
+static void speak(const char *what, float loud)
+{
+    sfx_stop(voice, voice_name);
+    voice_name = what;
+    voice = sfx(what, mouth_at(), loud, 24, S->pitch * rnd(.95f, 1.05f));
+}
+
+/// True once, as soon as its attack has come this far.
+static int cue(int number, float when) { if (since() < when || cues & 1 << number) return 0; cues |= 1 << number; return 1; }
+
+static V3 where(int actor, V3 otherwise);
+static void pose(float dt, float speed, V3 me)
+{
+    V3 to = me;
+    float near = vdist(me, at);
+    if (attack == BEAM) to = beam_to;
+    else if (attack >= 0) to = where(attack_on, attack_to);
+    else for (int i = 0; i < people_n; i++) { float d = vdist(people[i].head, at); if (people[i].seen && d < near && !in_arena(people[i].head)) { near = d; to = people[i].head; } }
+    V3 way = vsub(to, on_joint('h', S->eyes.x, S->eyes.y, S->eyes.z));
+    float looky = angle_to(facing, yaw_of(way)), lookx = -atan2f(way.y, hypotf(way.x, way.z)) * 180 / PI;
+    if (fabsf(looky) > 115) lookx = looky = 0;               // it can't look behind itself
+    float when = attack >= 0 ? since() : (float)(now_s() - act_at);
+    float rough = act == MV_ROAR || (act == MV_RISE && when > 2.3f) ? 1.2f : attack == RAIN || attack == BEAM || (attack == BURST && when < 1) ? .8f : rage() ? .25f : 0;
+    Pose p;
+    move_pose(&walk, &S->legs, attack >= 0 ? attack : act, when, dt, t_now(), speed, turned, lookx, looky, rough, &p);
+    set_pose(&p);
+}
+
+/// What you hear and see while it comes out of the ground or roars.
+static void acting(void)
+{
+    if (act < 0) return;
+    double now = now_s();
+    float s = (float)(now - act_at);
+    if (act == MV_RISE) {
+        if (!(act_cues & 1)) { act_cues |= 1; sfx("rumble", at, 1, 30, S->pitch); }
+        if (s < 1.7f && now > next_fog) { next_fog = now + .08; V3 off = vmul(qrot(qturn(0, rnd(0, 360), 0), (V3){ 0, 0, 1 }), rnd(1, 6)); fog(vadd(at, off), vup(off, 5), .9f, 3.5f); if (rnd(0, 1) < .3f) shards(vadd(at, off), 1); }
+        if (s > 1.6f && !(act_cues & 2)) { act_cues |= 2; sfx("break", vup(at, 5), 1, 22, S->pitch); shards(vup(at, 6), 12); }
+        if (s > 2.3f && !(act_cues & 4)) { act_cues |= 4; speak("roar", 1); }
+    }
+    if (s > move_time(act)) act = -1;
+}
+
+/// Beaten: it reels, goes down on its knees and falls on its face.
+static void fall(float dt)
+{
+    float s = (float)(now_s() - dying);
+    if (!il2_alive(il2_held(root)) || s > 7) { remove_it(); return; }
+    drop(&bar);
+    drop(&beam);
+    V3 ahead = qrot(qturn(0, facing, 0), (V3){ 0, 0, 1 });
+    if (!(cues & 1)) { cues |= 1; speak("death", 1); shards(mouth_at(), 8); }
+    if (s > 1.75f && !(cues & 2)) { cues |= 2; sfx("step", at, 1, 24, S->pitch * .75f); for (int i = 0; i < 5; i++) puff(vadd(at, vmul(rball(), 4)), 4, .9f); }
+    if (s > 3.3f && !(cues & 4)) {
+        cues |= 4;
+        sfx("slam", at, 1, 30, S->pitch * .85f);
+        sfx("break", at, .9f, 20, S->pitch * .8f);
+        for (int i = 0; i < 6; i++) shards(vup(vadd(at, vmul(ahead, i * S->top / 6)), 1.5f), 5);
+    }
+    Pose p;
+    move_pose(&walk, &S->legs, MV_DIE, s, dt, t_now(), 0, 0, 0, 0, s < 1 ? 1.5f : 0, &p);
+    if (s > 4.4f) { float k = clamp01((s - 4.4f) / 2.4f); p.dip += k * k * 6; }            // it sinks away
+    set_pose(&p);
+}
+
+// ---- hurting it ----
+
+static int shown[8];
+static int spot_at(V3 p, float reach)
+{
+    if (!frost_here() || (act == MV_RISE && now_s() - act_at < 1.7)) return -1;
+    int best = -1, open = plates_left() == 0;
+    for (int i = 0; i <= NAPE; i++) {
+        if (health[i] <= 0 || (i == NAPE) != open) continue;
+        float d = vdist(p, on_joint(i == NAPE ? 'K' : plates[i], 0, 0, 0)) - (i == NAPE ? 1.7f : 2);
+        if (d < reach) { reach = d; best = i; }
+    }
+    return best;
+}
+
+static void hurt(int spot, int amount)
+{
+    puff(on_joint(spot == NAPE ? 'K' : plates[spot], 0, 0, 0), 2.5f, .35f);
+    tell("%s %d", spot == NAPE ? "Core hit!" : S->core, amount);
+    sfx("tink", on_joint(spot == NAPE ? 'K' : plates[spot], 0, 0, 0), 1, 6, S->pitch * rnd(.9f, 1.15f));
+    walk.shake_v += spot == NAPE ? 130 : 70;
+    if (am_host) { damage(spot, amount, my_actor); return; }
+    void *d[] = { il2_str("frosthit"), net_int(spot), net_int(amount) };
+    net_send(d, 3, 1, 0);
+}
+
+static void cut(void)
+{
+    void *pm = game_player();
+    for (int h = 0; h < 2; h++) {
+        float force = il2_sfloat(h ? s_rforce : s_lforce);
+        void *blade = il2_ref(pm, h ? f_rblade : f_lblade);
+        if (!(force >= 150) || now_s() < next_cut[h] || !il2_alive(blade) || il2_sbool(s_killed)) continue;
+        void *active = il2_call(m_active, blade, 0);
+        if (!active || !UNBOX(active, unsigned char)) continue;
+        unsigned char no = 0;
+        void *a[] = { t_renderer, &no }, *r = il2_call(m_child, blade, a), *b = il2_alive(r) ? il2_call(m_bounds, r, 0) : 0;
+        int spot = spot_at(b ? UNBOX(b, V3) : game_pos(go_transform(blade)), .7f);
+        if (spot < 0) continue;
+        next_cut[h] = now_s() + .5;
+        hurt(spot, (int)fminf(force, 1000000));
+    }
+}
+
+void frost_thrown(V3 p, float reach, int amount)
+{
+    if (mountain_here()) { mountain_thrown(p, reach, amount); return; }
+    if (!here_() || now_s() < next_thrown) return;
+    int spot = spot_at(p, reach);
+    if (spot < 0) return;
+    next_thrown = now_s() + .4;
+    hurt(spot, amount);
+}
+
+int frost_touches(V3 p)
+{
+    if (mountain_here()) return mountain_touches(p);
+    if (!here_()) return 0;
+    float y = clampf(p.y, at.y, at.y + 23);
+    return vdist(p, (V3){ at.x, y, at.z }) < (p.y > at.y + 10 ? 3.6f : 2.6f);
+}
+
+// ---- its attacks ----
+
+static float line(V3 from, V3 to, V3 p)                      // how far a point, or the chest below it, is from a line
+{
+    V3 way = vsub(to, from);
+    V3 q = vadd(from, vmul(way, clamp01(vdot(vsub(p, from), way) / fmaxf(.01f, vdot(way, way)))));
+    return fminf(vdist(q, p), vdist(q, vup(p, -.5f)));
+}
+
+static V3 where(int actor, V3 otherwise) { int i = person_of(actor); return i >= 0 && people[i].seen ? people[i].head : otherwise; }
+
+static void ray(V3 from, V3 to, float wide)
+{
+    if (wide <= 0) { drop(&beam); return; }
+    if (!beam) beam = il2_hold(simple_thing(S->beam));
+    void *tr = go_transform(il2_held(beam));
+    if (!tr) return;
+    game_place(tr, from, qlook(vsub(to, from)));
+    game_scale(tr, (V3){ wide * 2, wide * 2, vdist(from, to) });
+}
+
+static void attacking(V3 head, float dt)
+{
+    if (attack < 0) return;
+    float s = since();
+    double now = now_s();
+    V3 ahead = qrot(qturn(0, facing, 0), (V3){ 0, 0, 1 });
+    // What you hear.
+    if (attack == STOMP) { if (cue(0, .25f)) speak("growl", .9f); if (cue(1, 1.05f)) { sfx("slam", at, 1, 22, S->pitch); sfx("spikes", attack_to, .9f, 14, S->pitch); } }
+    else if (attack == SNOWBALL) { if (cue(0, .92f)) sfx("throw", on_joint('f', 0, 0, 0), 1, 18, S->pitch); }
+    else if (attack == LEAP) { if (cue(0, .05f)) speak("growl", 1); if (cue(1, .5f)) sfx("launch", at, 1, 22, S->pitch); if (cue(2, 1.55f)) sfx("slam", attack_to, 1, 30, S->pitch); }
+    else if (attack == RAIN) { if (cue(0, .45f)) speak("roar", 1); }
+    else if (attack == BEAM) { if (cue(0, .02f)) speak("charge", .9f); if (cue(1, .9f)) speak("beam", .9f); if (cue(2, 3.7f)) sfx_stop(voice, voice_name); }
+    else if (attack == SWIPE) { if (cue(0, .1f)) speak("growl", .8f); if (cue(1, .45f)) sfx("throw", on_joint('f', 0, 0, 0), 1, 20, S->pitch * .75f); }
+    else if (attack == BURST) { if (cue(0, .05f)) speak("charge", 1); if (cue(1, 1)) sfx("burst", vup(at, S->middle), 1, 28, S->pitch); }
+    else if (attack == BREATH) { if (cue(0, .1f)) speak("growl", .8f); if (cue(1, 1)) speak("breath", 1); }
+    if (attack == STOMP && !released && s > 1.05f) {
+        released = 1;
+        V3 way = vsub(attack_to, at);
+        way.y = 0;
+        way = vdot(way, way) > 1 ? vunit(way) : ahead;
+        for (int l = -2; l <= 2; l++) {                      // three lines at once, five when it is furious
+            if (!rage() && abs(l) == 2) continue;
+            V3 side = qrot(qturn(0, l * 17, 0), way);
+            for (int i = 0; i < 12; i++) add_spike(vadd(vadd(at, vmul(side, 4 + 4.6f * i)), vmul(rball(), .7f)), now + .055 * i);
+        }
+        for (int i = 0; i < 4; i++) puff(vadd(at, vmul(rball(), 3)), 3, .8f);
+    } else if (attack == SNOWBALL && !released && s > 1.12f) {
+        released = 1;
+        V3 from = on_joint('f', S->hand.x, S->hand.y, S->hand.z), to = vup(where(attack_on, attack_to), -1), across = vunit(vcross((V3){ 0, 1, 0 }, vsub(to, from)));
+        float takes = clampf(vdist(from, to) / 48, .55f, 1.8f);
+        int more = rage() ? 2 : 1, k = 0;
+        for (int i = -more; i <= more; i++) {
+            while (k < 8 && shots[k].used) k++;
+            if (k < 8) shots[k] = (Shot){ 0, from, vadd(to, vmul(across, i * 7)), now + .08 * abs(i), takes, 1 };
+        }
+    } else if (attack == LEAP && !released && s > 1.55f) {
+        released = 1;
+        for (int i = 0; i < 3; i++) if (!waves[i].from) { waves[i].at = attack_to; waves[i].from = now; break; }
+        for (int i = 0; i < 18; i++) fog(vup(attack_to, 1), vmul(qrot(qturn(0, i * 20, 0), (V3){ 0, 0, 1 }), 27), 1.1f, 3);
+        if (rage()) for (int i = 0; i < 10; i++) add_spike(vadd(attack_to, vmul(qrot(qturn(0, i * 36, 0), (V3){ 0, 0, 1 }), 9)), now + .25);
+    } else if (attack == RAIN && s > .6f && s < 3.1f && now > next_drop) {
+        next_drop = now + (rage() ? .1 : .16);
+        // Around me, and now and then right where I am. The others see their own around them.
+        V3 off = rball(), p = head;
+        if (rnd(0, 1) >= .3f) { p.x += off.x * 13; p.z += off.z * 13; }
+        float y;
+        p.y = at.y;
+        if (ground(vup(p, 30), 90, at.y, &y)) p.y = y;
+        for (int i = 0; i < 24; i++) if (!drops[i].used) { drops[i] = (Drop){ 0, 0, p, now + .75, 1 }; break; }
+    } else if (attack == BEAM) {
+        V3 eyes = on_joint('h', S->eyes.x, S->eyes.y, S->eyes.z), want = vsub(vup(where(attack_on, beam_to), -.4f), beam_to);
+        float step = (rage() ? 19 : 14) * dt, l = vlen(want);
+        beam_to = l > step ? vadd(beam_to, vmul(want, step / l)) : vadd(beam_to, want);
+        int hot = s > .9f && s < 3.7f;
+        V3 end = vadd(eyes, vmul(vunit(vsub(beam_to, eyes)), 140));
+        ray(eyes, end, s < .9f ? .06f : hot ? .5f : 0);
+        if (hot) {
+            if (now > next_fog) { next_fog = now + .1; puff(beam_to, 2.5f, .4f); }
+            if (line(eyes, end, head) < 1.25f) hurt_me();
+        }
+    } else if (attack == SWIPE && s > .55f && s < .95f) {
+        V3 shoulder = on_joint('u', 0, 0, 0), hand = on_joint('f', S->hand.x, S->hand.y, S->hand.z);
+        if (now > next_fog) { next_fog = now + .04; puff(hand, 3.5f, .35f); }
+        if (line(shoulder, vadd(hand, vmul(vunit(vsub(hand, shoulder)), 5)), head) < 3.2f) hurt_me();
+    } else if (attack == BURST) {
+        V3 middle = vup(at, S->middle);
+        if (s < 1 && now > next_fog) { next_fog = now + .06; V3 off = vmul(vunit(rball()), 15); fog(vadd(middle, off), vmul(off, -2), .45f, 1.5f); }
+        if (!released && s > 1.02f) {
+            released = 1;
+            for (int i = 0; i < 24; i++) fog(middle, vmul(vunit(rball()), 32), .5f, 4);
+            if (vdist(head, middle) < 16) hurt_me();
+        }
+    } else if (attack == BREATH && s > 1 && s < 4) {
+        V3 mouth = mouth_at(), way = vunit(vsub(attack_to, mouth)), me = vsub(head, mouth);
+        float a = acosf(clampf(vdot(way, ahead), -1, 1)) * 180 / PI;       // only forward, and a little to the sides
+        if (a > 50) way = vunit(vlerp(ahead, way, 50 / a));
+        if (now > next_fog) { next_fog = now + .07; fog(mouth, vmul(vadd(way, vmul(rball(), .28f)), 22), 1.3f, 3.5f); }
+        if (vlen(me) < 36 && vdot(vunit(me), way) > .9135f) {
+            if (now > slow_until) tell("So cold! You are slow");
+            slow_until = now + 2.5;
+        }
+    }
+    if (s > length[attack]) { if (attack == BEAM) ray(at, at, 0); attack = -1; }
+}
+
+// ---- every frame ----
+
+void frost_tick(float dt)
+{
+    effects(dt);
+    mountain_tick(dt);
+    if (!in_room) { if (on || root) remove_it(); return; }
+    if (dying) { fall(dt); return; }
+    if (!on) return;
+    if (am_host) lead(dt); else if (now_s() - heard > 12) { remove_it(); return; }
+    if (!il2_alive(il2_held(root))) {
+        for (int i = 0; i < BONES; i++) { il2_drop(bone[i]); bone[i] = 0; }
+        il2_drop(root); il2_drop(bar); il2_drop(fill);
+        root = bar = fill = 0;
+        wide_shown = 1;
+        for (int i = 0; i < 8; i++) shown[i] = 1;
+        if (!build()) return;
+    }
+    V3 before = at, head;
+    float faced = facing;
+    if (attack == LEAP) { float k = clamp01((since() - .55f) / 1); at = vup(vlerp(attack_from, attack_to, k), 68 * k * (1 - k)); }
+    else at = vdist(at, pos) > 50 ? pos : vlerp(at, pos, 1 - expf(-8 * dt));
+    facing += angle_to(facing, yaw) * (1 - expf(-9 * dt));
+    float speed = attack == LEAP ? 0 : clampf(vdot(vsub(at, before), qrot(qturn(0, facing, 0), (V3){ 0, 0, 1 })) / dt, 0, 30);
+    turned = angle_to(faced, facing) / dt;
+    for (int i = 0; i < 8; i++) {
+        int want = i < NAPE ? health[i] > 0 : plates_left() > 0;
+        char g = i < NAPE ? plates[i] : 'N';
+        if (want == shown[i]) continue;
+        shown[i] = want;
+        V3 p = on_joint(g, 0, 0, 0);
+        go_show(il2_held(bone[strchr(order, g) - order]), want);
+        if (!want) shards(p, i == NAPE ? 12 : 8);
+    }
+    for (int i = 0; i < NAPE; i++) {                         // something broke off: it flinches
+        int is = health[i] > 0;
+        if (had[i] && !is) { sfx("break", on_joint(plates[i], 0, 0, 0), 1, 16, S->pitch); if (act != MV_RISE) { act = MV_HURT; act_at = now_s(); speak("pain", 1); } }
+        had[i] = is;
+    }
+    if (rage() && !was_rage && health[NAPE] > 0) { act = MV_ROAR; act_at = now_s(); speak("roar", 1); }
+    was_rage = rage();
+    if (!my_head(&head, 0)) return;
+    pose(dt, speed, head);
+    sfx_follow(voice, voice_name, mouth_at());
+    if (walk.step) {                                         // a foot comes down
+        V3 foot = on_joint(walk.step == 1 ? '3' : '4', S->foot.x, S->foot.y, S->foot.z);
+        foot.y = at.y;
+        sfx("step", foot, clamp01(.45f + speed * .03f), 14, S->pitch * rnd(.9f, 1.08f));
+        puff(foot, 2.6f, .6f);
+    }
+    acting();
+    float now = 0, all = 0;
+    for (int i = 0; i < 8; i++) { now += health[i]; all += most(i); }
+    void *tr = go_transform(il2_held(bar)), *f = go_transform(il2_held(fill));
+    if (tr) game_place(tr, vup(at, S->top), qlook(vsub(vup(at, S->top), head)));
+    int risen = act != MV_RISE;
+    if (tr && risen != wide_shown) { wide_shown = risen; game_scale(tr, risen ? (V3){ 1, 1, 1 } : (V3){ .001f, .001f, .001f }); }
+    if (f) game_scale(f, (V3){ clampf(now / all, .001f, 1), 1, 1 });
+    cut();
+    attacking(head, dt);
+    if (walking && attack != LEAP && head.y < at.y + 4.5f)   // its feet
+        for (int i = 0; i < 2; i++) { V3 p = on_joint("34"[i], S->foot.x, S->foot.y, S->foot.z); if (hypotf(p.x - head.x, p.z - head.z) < S->foot_wide) hurt_me(); }
+}
+
+// ---- messages ----
+
+int frost_message(int from, int host, void **d, int n)
+{
+    if (mountain_message(from, host, d, n)) return 1;
+    if (il2_text_is(d[0], "frost")) {
+        if (!host || am_host || now_s() < quiet || n < 6 || !il2_is(d[1], "Vector3") || !il2_is(d[2], "Single") || !il2_is(d[3], "Boolean") || !il2_is(d[4], "Int32[]") || !il2_is(d[5], "Single")) return 1;
+        V3 p = UNBOX(d[1], V3);
+        float y = UNBOX(d[2], float), s = UNBOX(d[5], float);
+        if (il2_count(d[4]) != 8 || !vfine(p) || !isfinite(y) || !isfinite(s)) return 1;
+        int first = !on;
+        kind = 0;
+        if (first) arrive(p, fmodf(y, 360), n > 7 && il2_is(d[7], "Single") && UNBOX(d[7], float) >= 0 ? UNBOX(d[7], float) : 99);
+        on = 1;
+        heard = now_s();
+        pos = p;
+        yaw = fmodf(y, 360);
+        walking = UNBOX(d[3], unsigned char) != 0;
+        strength = clampf(s, .5f, 20);
+        memcpy(health, il2_items(d[4]), sizeof health);
+        if (first) { was_rage = rage(); for (int i = 0; i < 8; i++) had[i] = health[i] > 0; }
+        return 1;
+    }
+    if (il2_text_is(d[0], "frostatk")) {
+        if (!host || !here_() || n < 3 || !il2_is(d[1], "Int32") || !il2_is(d[2], "Vector3")) return 1;
+        int k = UNBOX(d[1], int32_t);
+        V3 to = UNBOX(d[2], V3);
+        if (k >= 0 && k < KINDS && vfine(to)) begin(k, to, n > 3 && il2_is(d[3], "Int32") ? UNBOX(d[3], int32_t) : -1);
+        return 1;
+    }
+    if (il2_text_is(d[0], "frosthit")) {
+        if (am_host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Int32") && net_allowed(from, NET_HIT, .1)) damage(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t), from);
+        return 1;
+    }
+    if (il2_text_is(d[0], "frostdead")) { if (host && on) die(); return 1; }
+    if (il2_text_is(d[0], "frostgone")) { if (host) remove_it(); return 1; }
+    if (il2_text_is(d[0], "frostwin")) { if (host && net_allowed(from, NET_WIN, 60)) pr_won_boss("frost", "Frost Titan"); return 1; }
+    return 0;
+}
