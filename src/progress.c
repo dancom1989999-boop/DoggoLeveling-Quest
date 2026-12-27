@@ -45,10 +45,10 @@ const PerkInfo perks[PERKS] = {
     { "boomwide", "Wide Blade", "+10% wider boomerang cut per level" },
     { "xp", "Fast Learner", "+10% XP per level" },
     { "coins", "Greedy", "+20% coins per level" },
-    { "lucky", "Lucky Cut", "5% chance per level of 5 extra coins from a kill" },
+    { "lucky", "Lucky Cut", "5% chance per level of 25 extra coins from a kill" },
     { "bounty", "Bounty", "+20% XP and coins per level from bosses" },
-    { "tasks", "Go-Getter", "+10 coins per level from each challenge" },
-    { "cheap", "Haggler", "New challenges cost 5 coins less per level" },
+    { "tasks", "Go-Getter", "+40 coins per level from each challenge" },
+    { "cheap", "Haggler", "New challenges cost 15 coins less per level" },
     { "combo", "Combo Keeper", "+2 seconds per level to keep a combo going" },
 };
 
@@ -115,7 +115,7 @@ void pr_put(const char *k, int v) { set(k, v); }
 int pr_owned(int p) { return perk(perks[p].id); }
 static int perk_levels(void) { int c = 0; for (int i = 0; i < PERKS; i++) c += pr_owned(i); return c; }
 static int perks_at(int level) { int c = 0; for (int i = 0; i < PERKS; i++) c += pr_owned(i) >= level; return c; }
-int pr_cost(int level) { return 25 * level; }
+int pr_cost(int level) { return 100 * level; }
 
 int pr_messages(void) { return !pr_get("off_messages"); }
 void pr_set_messages(int on) { set("off_messages", !on); }
@@ -134,8 +134,8 @@ static void earn(int xp, int coins)
     pay(pr_get("cents") / 100);
     set("cents", pr_get("cents") % 100);
     if (pr_level() <= before) return;
-    pay(10);
-    TELL("Level %d! +10 coins", pr_level());
+    pay(LEVEL_COINS);
+    TELL("Level %d! +%d coins", pr_level(), LEVEL_COINS);
 }
 
 int pr_spend(int cost)
@@ -248,8 +248,8 @@ static void fresh(void)
     set("period", period());
 }
 
-int pr_refresh_cost(void) { return 50 - 5 * perk("cheap"); }
-int pr_task_coins(void) { return 100 + 10 * perk("tasks"); }
+int pr_refresh_cost(void) { return 150 - 15 * perk("cheap"); }
+int pr_task_coins(void) { return 400 + 40 * perk("tasks"); }
 
 void pr_refresh(void)
 {
@@ -349,7 +349,8 @@ void pr_kill(const KillInfo *k)
 
     int xp = k->crawler ? 12 : k->abnormal ? 15 : 10;
     task("xp", xp);
-    earn(xp, 1);
+    // Coins: 10 for a titan, 12 for a crawler, 15 for an abnormal; 5 more for a hard cut, and 1 more for each kill in a row, up to 10.
+    earn(xp, xp + (k->force >= 600 && k->force < 50000 ? HARD_COINS : 0) + imin(combo - 1, COMBO_COINS));
 
     if (k->hooked) add("hooked", 1);
     if (k->dry) add("dry", 1);
@@ -368,9 +369,9 @@ void pr_kill(const KillInfo *k)
     best("best_day", pr_get("day_kills"));
 
     if (random_below(100) < 5 * perk("lucky")) {
-        pay(5);
+        pay(LUCKY_COINS);
         add("lucky", 1);
-        TELL("Lucky! +5 coins");
+        TELL("Lucky! +%d coins", LUCKY_COINS);
     }
     pets_cheer();
     if (pr_perk("rush")) rush_ends = now + 8;
@@ -395,7 +396,7 @@ void pr_boss(void)
 {
     add("bosses", 1);
     task("boss", 1);
-    earn(150 + 30 * perk("bounty"), 20 + 4 * perk("bounty"));
+    earn(150 + 30 * perk("bounty"), BOSS_COINS + BOSS_COINS / 5 * perk("bounty"));
     check_awards(1);
 }
 
@@ -408,12 +409,15 @@ void pr_won_boss(const char *stat, const char *name)
     next = now_s() + 120;
     add(stat, 1);
     int coins = pr_get("coins"), xp = pr_get("xp");
-    earn(3000, 2000);
+    earn(3000, WIN_BOSS_COINS);
     tell("%s beaten! +%s coins, +%s XP", name, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
     check_awards(1);
 }
 
 /// A room of the dungeon is cleared and I was in it.
+/// Coins for a room of the dungeon: 80 for the first, 20 more for each next one, up to 460. Three times that with a mini boss.
+int pr_room_coins(int room) { return 60 + 20 * (room > 20 ? 20 : room < 1 ? 1 : room); }
+
 void pr_dungeon(int room, int boss)
 {
     static double next;
@@ -423,7 +427,7 @@ void pr_dungeon(int room, int boss)
     add("dungeon_rooms", 1);
     best("dungeon_best", room);
     if (boss) add("minibosses", 1);
-    earn((60 + 20 * (room > 20 ? 20 : room)) * k, (40 + 15 * (room > 24 ? 24 : room)) * k);
+    earn((60 + 20 * (room > 20 ? 20 : room)) * k, pr_room_coins(room) * k);
     tell("Room %d cleared! +%s coins, +%s XP", room, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
     check_awards(1);
 }
@@ -435,7 +439,7 @@ void pr_won_game(void)
     next = now_s() + 60;
     add("wins", 1);
     int coins = pr_get("coins"), xp = pr_get("xp");
-    earn(300, 200);
+    earn(300, WIN_GAME_COINS);
     tell("Your team won! +%s coins, +%s XP", num(pr_get("coins") - coins), num(pr_get("xp") - xp));
     check_awards(1);
 }

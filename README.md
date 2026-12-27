@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.28.0 - test version
+# DoggoLeveling for Quest (standalone) 1.29.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -13,13 +13,22 @@ For Attack on Quest 0.5.0 on the headset itself:
 - Races with your own checkpoints
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.28.0 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.29.0 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.28.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.29.0, test version)
+
+## New in 1.29: the coins redone
+What you earn now fits what things cost.
+- **Kills:** 10 coins for a titan, 12 for a crawler, 15 for an abnormal (it was 1). 5 more for a hard cut, and 1 more for each kill in a row, up to 10.
+- **Bosses pay everyone:** 2,000 coins and 3,000 XP for every player in the server who has the mod, also those who did not get a cut in.
+- **The dungeon pays everyone in it:** 80 coins for the first room, 20 more for each next one, three times as much with a mini boss.
+- A challenge 400, a new level 100, winning a game 500, the game's own bosses 150, awards 100 to 5,000.
+- **Prices:** a perk level 100 to 500, boomerang and thunder spears 6,000 each (it was 10,000), paint guns 1,000 to 5,000. Handles, blades, capes and pets cost what they did.
+  Coins and things you already have stay as they are.
 
 ## New in 1.28
 The four bosses of 1.27 were redone. Every player needs 1.28 for them.
@@ -40,7 +49,7 @@ The four bosses of 1.27 were redone. Every player needs 1.28 for them.
 **Dungeon** (menu: *Games*, *Dungeon*). On foot, with blades. Cut every monster in the room and the next door opens. A hit sends you back to the door
 and costs the team a heart. Every room pays coins and XP.
 
-**Paint guns** (menu: *Paint guns*). Everyone has the Marker. Pistol 1,500 coins, Shotgun 4,000, Rifle 6,000, Sniper 8,000.
+**Paint guns** (menu: *Paint guns*). Everyone has the Marker. Pistol 1,000 coins, Shotgun 2,500, Rifle 3,500, Sniper 5,000.
 The host of a game can decide that everyone uses the Marker, and which of the two maps is played.
 
 **More games:** king of the hill (in the colosseum), hot potato, kill race and floor is lava. Every player needs 1.27 for the new games and bosses.

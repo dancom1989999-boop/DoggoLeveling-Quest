@@ -261,7 +261,8 @@ static void damage(int spot, int amount, int by)
     net_msg(1, 0, "mountdead", "");
     die();
     photon_rpc(titan(), "TitanKilled_RPC", 0, 0, 0);         // falls, and is gone ten seconds later: all the game's own
-    for (int i = 0; i < helped_n; i++) if (helped[i] == my_actor) pr_won_boss("mountain", "Mountain Titan"); else if (person_of(helped[i]) >= 0) net_msg(1, helped[i], "mountwin", "");
+    pr_won_boss("mountain", "Mountain Titan");               // the reward is for every player in the server, also those who never got a cut in
+    net_msg(1, 0, "mountwin", "");
 }
 
 int mountain_message(int from, int host, void **d, int n)

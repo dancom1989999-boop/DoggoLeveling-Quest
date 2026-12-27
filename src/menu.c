@@ -307,6 +307,10 @@ static void home(void)
     char s[70];
     snprintf(s, sizeof s, "New challenges now  <color=" GOLD ">%d coins</color>", pr_refresh_cost());
     action(pr_refresh, s);
+    put("\n<size=80%%><color=" GREY "><b>Coins:</b> a titan %d, crawler 12, abnormal 15, +%d for a hard cut, +1 for each kill in a row (up to %d).\n"
+        "A boss: %s for every player in the server. Dungeon: %d to %d a room for everyone in it, three times that\nwith a mini boss. "
+        "Winning a game %d, a new level %d, awards 100 to 5,000.</color></size>\n",
+        KILL_COINS, HARD_COINS, COMBO_COINS, num(WIN_BOSS_COINS), pr_room_coins(1), pr_room_coins(20), WIN_GAME_COINS, LEVEL_COINS);
 }
 
 static void shop(void)
@@ -429,7 +433,7 @@ static void boss_page(void)
     put("\n<b>Where it appears</b>\n<size=85%%>%s</size>\n", frost_where());
     action(place_here, "Make it the place where I stand");
     action(place_back, "Back to the game's own place");
-    put("\n<size=85%%><color=" GREY ">Only the host can summon one, and one at a time. One hit from it and you are dead.\nHarder cuts do more damage. 75%% more health for each other player\nwith this mod. 2,000 coins and 3,000 XP for everyone who hurt it.</color></size>\n");
+    put("\n<size=85%%><color=" GREY ">Only the host can summon one, and one at a time. One hit from it and you are dead.\nHarder cuts do more damage. 75%% more health for each other player\nwith this mod. 2,000 coins and 3,000 XP for every player\nin the server with this mod, also those who did not get a cut in.</color></size>\n");
 }
 
 static void stop_game(void) { games_stop("Game stopped"); }

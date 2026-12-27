@@ -4,10 +4,20 @@ enum { V_STAT, V_LEVEL, V_PERKLEVELS, V_PERKSAT1, V_PERKSAT5, V_GOT, V_PETS, V_S
 typedef struct { const char *id; int group, goal, coins, what; const char *stat, *name, *how; } Award;
 typedef struct { const char *id, *name, *text; } PerkInfo;
 
-#define MOD_VERSION "1.28.0"           // the same number as the PC mod with the same games, because players check it
+#define MOD_VERSION "1.29.0"           // the same number as the PC mod with the same games, because players check it
 #define PERKS 20
 #define FIGHT 13                         // the first 13 help you fight
-#define WEAPON_COST 10000
+#define WEAPON_COST 6000
+// what things pay: the same as on PC
+#define KILL_COINS 10
+#define HARD_COINS 5
+#define COMBO_COINS 10
+#define LUCKY_COINS 25
+#define LEVEL_COINS 100
+#define BOSS_COINS 150
+#define WIN_GAME_COINS 500
+#define WIN_BOSS_COINS 2000
+int pr_room_coins(int room);
 #define MAXPERK 5
 #define TOPFORCE 1400
 extern const Award awards[];

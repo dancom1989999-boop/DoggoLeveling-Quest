@@ -1,7 +1,7 @@
 # Turns the PC mod's awards and challenges (Goals.cs) into C.   python3 awards.py <folder with the .cs files>
 import re,sys,os
 s=open(sys.argv[1]+'/Goals.cs',encoding='utf8').read(); OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src')
-steps=[50,100,250,500,750,1000,1500,2000,3000,5000]
+steps=[100,200,400,600,800,1000,1500,2000,3000,5000]
 body=s[s.index('var v = S("kills")'):s.index('return l;')]
 const={'Progress.TopForce':'1400','Progress.PerkIds.Length':'PERKS','l.Count':'0'}
 def val(e):

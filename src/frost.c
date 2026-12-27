@@ -560,7 +560,8 @@ static void damage(int spot, int amount, int by)
     snprintf(won, sizeof won, "The %s is beaten!", S->name);
     frost_announce(won);
     send_word("frostdead", 0);
-    for (int i = 0; i < helped_n; i++) if (helped[i] == my_actor) pr_won_boss(S->stat, S->name); else send_word("frostwin", helped[i]);
+    pr_won_boss(S->stat, S->name);                           // the reward is for every player in the server, also those who never got a cut in
+    send_word("frostwin", 0);
     die();
 }
 

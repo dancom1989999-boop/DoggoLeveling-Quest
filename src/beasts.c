@@ -413,7 +413,8 @@ static void damage(int spot, int amount, int by)
     frost_announce(s);
     net_msg(1, 0, "beastdead", "");
     die();
-    for (int i = 0; i < helped_n; i++) if (helped[i] == my_actor) pr_won_boss(K->stat, K->name); else if (person_of(helped[i]) >= 0) net_msg(1, helped[i], "beastwin", "i", kind);
+    pr_won_boss(K->stat, K->name);                           // the reward is for every player in the server, also those who never got a cut in
+    net_msg(1, 0, "beastwin", "i", kind);
 }
 
 /// Three of his trees to swing through: the one closest to him, one on the way, and the one closest to you. 0 = not enough trees.
