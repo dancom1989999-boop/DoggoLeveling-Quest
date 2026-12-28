@@ -107,7 +107,7 @@ void air_trail(int which, V3 a, V3 b, unsigned *dice)
     if (l < .05f || l > 30) return;
     int n = (int)(l / step) + 1;
     if (n > (quality() < 2 ? 7 : quality() == 5 ? 20 : 14)) n = quality() < 2 ? 7 : quality() == 5 ? 20 : 14;
-    V3 drag = vmul(vunit(d), 1.2f);
+    V3 drag = vmul(vunit(d), 1.2f), bolt = a;
     for (int i = 0; i < n; i++) {
         V3 p = vadd(vlerp(a, b, (i + .5f) / n), vmul(rball(), .07f));
         unsigned k = (*dice)++;
@@ -137,6 +137,23 @@ void air_trail(int which, V3 a, V3 b, unsigned *dice)
             if (k % 3 == 0) { unsigned c = hue(k * .137f); air_add(&(Air){ AIR_GEM, 0, p, vadd(drag, vup(vmul(rball(), 1.4f), .8f)), rnd(1, 1.6f), rnd(.2f, .34f), .08f, rnd(-5, 5), .8f, 5, c }); air_add(&(Air){ AIR_GLOW, 1, p, drag, .6f, .4f, .05f, 0, 1, 1, (c & 0xFFFFFF00) | 0x70 }); }
             if (k % 4 == 1) air_add(&(Air){ AIR_STAR, 1, p, vmul(rball(), .6f), .5f, .65f, .04f, 3, 1, 0, 0xFFFFFFFF });
             break;
+        case 8: {                                            // lightning: a bolt that jumps from side to side, with branches and flashes
+            V3 next = vadd(vlerp(a, b, fminf((i + 1.5f) / n, 1)), vmul(rball(), .42f));
+            if (!i) bolt = p;
+            for (int q = 0; q < 3; q++) {
+                V3 at = vadd(vlerp(bolt, next, q / 3.f), vmul(rball(), .03f));
+                if (!q || (q == 1 && quality() > 1)) air_add(&(Air){ AIR_GLOW, 1, at, { 0, 0, 0 }, rnd(.22f, .4f), .46f, .2f, 0, 0, 0, 0x5C9CFFC0 });
+                air_add(&(Air){ AIR_GLOW, 1, at, { 0, 0, 0 }, rnd(.16f, .3f), .18f, .06f, 0, 0, 0, 0xF4FAFFFF });
+            }
+            bolt = next;
+            if (k % 6 == 0 && quality()) {                   // a branch
+                V3 w = next, go_ = vup(vmul(rball(), .34f), -.12f);
+                for (int q = 0, many_ = quality() < Q_GOOD ? 3 : 5; q < many_; q++) { w = vadd(w, vadd(go_, vmul(rball(), .13f))); air_add(&(Air){ AIR_GLOW, 1, w, { 0, 0, 0 }, rnd(.12f, .26f), .24f - q * .025f, .05f, 0, 0, 0, 0x9CC8FFE0 }); }
+            }
+            if (k % 9 == 0) air_add(&(Air){ AIR_GLOW, 1, next, { 0, 0, 0 }, .14f, 3.4f, 2.2f, 0, 0, 0, 0x4C86FF48 });
+            if (k % 4 == 0) air_add(&(Air){ AIR_STAR, 1, next, vmul(rball(), 3.5f), rnd(.3f, .7f), .4f, .05f, rnd(-9, 9), .5f, 5, 0xC8E2FFFF });
+            break;
+        }
         }
     }
 }

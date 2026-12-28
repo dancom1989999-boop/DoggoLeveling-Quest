@@ -610,7 +610,7 @@ static void lead(float dt)
         way.y = 0;
         float far = vlen(way);
         int busy = attack >= 0, slowly = attack == SNOWBALL || attack == RAIN || attack == BEAM;
-        if (far > 1 && attack != LEAP) { float d = angle_to(yaw, yaw_of(way)), step = (busy ? 70 : rage() ? 190 : 130) * dt; yaw += clampf(d, -step, step); }
+        if (far > 1 && attack != LEAP) { float d = angle_to(yaw, yaw_of(way)), step = (busy ? 34 : rage() ? 80 : 55) * dt; yaw += clampf(d, -step, step); }
         if ((!busy || slowly) && far > 9) { walking = 1; pos = vadd(pos, vmul(qrot(qturn(0, yaw, 0), (V3){ 0, 0, 1 }), (rage() ? 21 : far > 90 ? 19 : 14) * S->pace * (slowly ? .5f : act == MV_ROAR || act == MV_HURT ? .2f : 1) * dt)); }
         if (!busy && now > next_attack) {
             int what = choose(far, aim.y - pos.y);

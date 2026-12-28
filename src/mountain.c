@@ -210,7 +210,7 @@ static void lead(void)
         if (fabsf(s - strength) > .01f) { for (int i = 0; i < 5; i++) if (health[i] > 0) health[i] = (int)fmaxf(1, health[i] * s / strength); strength = s; }
         if (placed && il2_alive(agent)) {
             // Long legs, slow steps: the speed that belongs to its size and to how fast it moves its legs.
-            float v = 5.5f * pace() * size / 2.25f, turn = 42;
+            float v = 5.5f * pace() * size / 2.25f, turn = 26;
             void *is = il2_call(m_get_speed, agent, 0), *a[] = { &v }, *b[] = { &turn };
             il2_set(t, f_walk, &v); il2_set(t, f_run, &v); il2_set(t, f_turn, &turn);
             if (is && UNBOX(is, float) > 1.5f) { il2_call(m_speed, agent, a); il2_call(m_angular, agent, b); }      // 0 or 1 = it kneels, eats, or can't see

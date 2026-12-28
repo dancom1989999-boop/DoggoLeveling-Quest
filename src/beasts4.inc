@@ -328,7 +328,7 @@ static int jk_to_tree(int what)
     jk_tree = forest_tree_near(pos, 0, 170);
     if (jk_tree < 0) return 0;
     jk_goal = what;
-    jk_goal_until = now_s() + 11;
+    jk_goal_until = now_s() + 15;
     return 1;
 }
 

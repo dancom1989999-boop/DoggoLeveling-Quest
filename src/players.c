@@ -101,7 +101,7 @@ static void look(void)
         q->left = il2_is(v = prop(props, "dgLeft"), "Boolean") && UNBOX(v, unsigned char);
         q->arm = il2_is(v = prop(props, "dgArm"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 18 ? UNBOX(v, int32_t) : 0;
         q->gun = il2_is(v = prop(props, "dgGun"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 5 ? UNBOX(v, int32_t) : 0;
-        q->look = il2_is(v = prop(props, "dgLook"), "Int32") ? UNBOX(v, int32_t) & 0xfffff : 0;
+        q->look = il2_is(v = prop(props, "dgLook"), "Int32") ? UNBOX(v, int32_t) & 0x1fffff : 0;
         q->prop = il2_is(v = prop(props, "dgProp"), "Int32") ? UNBOX(v, int32_t) : 1;
         char clan[40];
         text_of(prop(props, "dgClan"), clan, sizeof clan);

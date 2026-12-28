@@ -671,7 +671,7 @@ static void forest_page(void)
     snprintf(s, sizeof s, "%d", forest_limit());
     setting(forest_next_limit, MINE("Titans at once"), mine ? s : "The host decides");
     setting(sky_next, MINE("Day and night"), sky_status());
-    put("\n<size=85%%><color=" GREY ">The forest goes on far behind its old edge: villages, mills, towers, ruins, one giant house,\nrefill stations, birds, crickets, and nights with lamps and fireflies. A day takes 14 minutes.\nTitans begin out there too, near the players. If it gets slow, choose fewer of them.\n\n%s\n\"Only the better look\" changes just the trees, the leaves and the floor, and only you see it.\nIt works on every server, also when the host does not have the mod.</color></size>\n", mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch the forest, its titans and its nights.");
+    put("\n<size=85%%><color=" GREY ">The forest goes on far behind its old edge: villages, mills, towers, ruins, one giant house,\nrefill stations, birds, crickets, and nights with lamps and fireflies. A day takes 14 minutes.\nTitans walk around in all of it. If it gets slow, choose fewer of them.\n\n%s\n\"Only the better look\" changes just the trees, the leaves and the floor, and only you see it.\nIt works on every server, also when the host does not have the mod.</color></size>\n", mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch the forest, its titans and its nights.");
 }
 
 static void race_alone(void) { race_start(0); }

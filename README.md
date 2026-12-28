@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.44.0 - test version
+# DoggoLeveling for Quest (standalone) 1.45.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,31 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.44 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.45 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.44.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.45.0, test version)
+
+## New in 1.45
+**The game's own titans**
+- **They work the way the game made them again.** They are not moved to players any more. Only the new trunks and houses of the Better Titan Forest stay solid for them.
+- **They have to see you.** Behind a wall, in a house or behind a trunk they don't notice you. If one is already after you it does not stop straight away: it goes on for about 7 seconds without seeing you, and then it gives up. When it sees you again, it comes again.
+- **No new titans while there is a boss.** The ones that are there stay. When the boss is gone, new ones come again. Bosses that call helpers (Widow Queen, Mountain Titan, Wall Ripper) still do.
+- **The Super Abnormal:** about one titan in nine has gone mad. Red skin, glowing eyes, a giggle, much faster. It runs backwards or sideways, spins, stops dead and shivers, swerves and jumps for no reason. Sometimes it **dances** when it has killed a player.
+
+**Better Titan Forest**
+- **The whole map is loaded:** all houses and refill stations, and trees everywhere. Trees far away are plainer than those near you. If it gets slow, choose a lower graphics level and fewer titans. Titans walk around in all of it, not only near players.
+
+**Bosses**
+- **They turn much slower**, so you can get to their sides and their back. They have to turn before they run at full speed, too.
+
+**Also**
+- **A new trail: Lightning** (8,000 coins).
+
+Everyone in a server needs 1.45, or they don't see the Super Abnormals and the lightning.
 
 ## New in 1.44
 **A new boss: the Giant Lumberjack.** He lives in the giant house of the Better Titan Forest and only comes there. The host summons him (menu: *Bosses*); then press *Take me there*, and you stand in front of his door while he wakes up, takes his axe from the wall and comes out to fell a tree.

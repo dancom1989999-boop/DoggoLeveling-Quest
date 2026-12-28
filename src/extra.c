@@ -109,7 +109,7 @@ void skill_reset(void) { for (int t = 0; t < TREES; t++) pr_put(key("skill_", t)
 
 static const Look hats[] = { { "", "No hat", 0, 0, 0, 0 }, { "crown", "Crown", 6000, M_H_CROWN, 0, 0 }, { "top", "Top hat", 2000, M_H_TOP, 0, 0 }, { "wizard", "Wizard hat", 3000, M_H_WIZARD, 0, 0 }, { "viking", "Viking helmet", 3500, M_H_VIKING, 0, 0 },
     { "horns", "Demon horns", 4000, M_H_HORNS, 0, 0 }, { "halo", "Halo", 5000, M_H_HALO, 0, 0 }, { "party", "Party hat", 1000, M_H_PARTY, 0, 0 }, { "cowboy", "Cowboy hat", 2500, M_H_COWBOY, 0, 0 }, { "banana", "Banana crown", 4500, M_H_BANANA, 0, 0 }, { "dragon", "Dragon crest", 8000, M_H_DRAGON, 0, 0 } };
-static const Look trails[] = { { "", "No trail", 0, 0, 0, 0 }, { "spark", "Sparks", 1500, M_BSPARK, 0, 0 }, { "leaf", "Leaves", 1500, M_BLEAF, 0, 0 }, { "fluff", "Clouds", 2000, M_BFLUFF, 0, 0 }, { "goo", "Slime", 2000, M_BGOO, 0, 0 }, { "fire", "Fire", 5000, M_BURST, 0, 0 }, { "ice", "Ice", 4000, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 7000, M_GEMBIT, 0, 0 } };
+static const Look trails[] = { { "", "No trail", 0, 0, 0, 0 }, { "spark", "Sparks", 1500, M_BSPARK, 0, 0 }, { "leaf", "Leaves", 1500, M_BLEAF, 0, 0 }, { "fluff", "Clouds", 2000, M_BFLUFF, 0, 0 }, { "goo", "Slime", 2000, M_BGOO, 0, 0 }, { "fire", "Fire", 5000, M_BURST, 0, 0 }, { "ice", "Ice", 4000, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 7000, M_GEMBIT, 0, 0 }, { "volt", "Lightning", 8000, M_BSPARK, 0, 0 } };
 static const Look effects[] = { { "", "No effect", 0, 0, 0, 0 }, { "ring", "Golden pieces", 2500, M_RINGBIT, 0, 0 }, { "feather", "Feathers", 2000, M_FEATHER, 0, 0 }, { "fire", "Explosion", 4000, M_BURST, 0, 0 }, { "ice", "Ice", 3500, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 6000, M_GEMBIT, 0, 0 }, { "bone", "Bones", 3000, M_BBONE, 0, 0 } };
 static const Look titles[] = { { "", "No title", 0, 0, 0, 0 }, { "slayer", "Titan Slayer", 0, 0, "kills", 250 }, { "crawl", "Crawler Crusher", 0, 0, "crawlers", 100 }, { "diver", "Dungeon Diver", 0, 0, "dungeon_best", 10 }, { "dragon", "Dragonslayer", 0, 0, "dragons", 1 }, { "king", "King Breaker", 0, 0, "monkey", 3 },
     { "ghost", "Ghost Hunter", 0, 0, "samurai", 1 }, { "hunter", "Boss Hunter", 0, 0, "all_bosses", 25 }, { "night", "Nightmare Walker", 0, 0, "dg_best_nightmare", 10 }, { "champ", "Champion", 0, 0, "wins", 25 }, { "rich", "Golden Hands", 0, 0, "best_coins", 50000 }, { "fast", "Speedrunner", 0, 0, "rush_best", 1 }, { "star", "Prestige", 0, 0, "prestige", 1 } };
@@ -162,7 +162,7 @@ static void look_at(Person *p, V3 me, double now)
     for (int i = 0; i < 24; i++) if (seen[i].actor == p->actor) s = &seen[i];
     for (int i = 0; i < 24 && !s; i++) if (!seen[i].actor) { s = &seen[i]; memset(s, 0, sizeof *s); s->actor = p->actor; s->last = p->head; s->hat = -1; s->title = -1; }
     if (!s) return;
-    int hat = p->look & 15, trail = p->look >> 4 & 7, title = p->look >> 10 & 31, stars = p->look >> 15 & 31;
+    int hat = p->look & 15, trail = (p->look >> 4 & 7) | (p->look >> 20 & 1) << 3, title = p->look >> 10 & 31, stars = p->look >> 15 & 31;
     if (hat >= N(hats)) hat = 0;
     if (title >= N(titles)) title = 0;
     if (hat != s->hat) { drop(&s->go); s->hat = hat; }
@@ -270,7 +270,7 @@ void extra_tick(float dt)
             char c[40] = "";
             if (*clan_tag()) snprintf(c, sizeof c, "%s:%d:%d", clan_tag(), week_now(), pr_get("clan_mine"));
             publish_text("dgClan", c);
-            publish_int("dgLook", look_worn(L_HAT) | look_worn(L_TRAIL) << 4 | look_worn(L_EFFECT) << 7 | look_worn(L_TITLE) << 10 | prestige() << 15);
+            publish_int("dgLook", look_worn(L_HAT) | (look_worn(L_TRAIL) & 7) << 4 | look_worn(L_TRAIL) >> 3 << 20 | look_worn(L_EFFECT) << 7 | look_worn(L_TITLE) << 10 | prestige() << 15);
             for (int i = 0; i < people_n; i++) if (!people[i].mine && people[i].clan[0] && *clan_tag() && !strcmp(people[i].clan, clan_tag()) && people[i].clan_week == week_now()) clan_meet(person_name(people[i].actor), people[i].clan_kills);
         }
     }

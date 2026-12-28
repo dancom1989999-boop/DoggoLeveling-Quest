@@ -22,6 +22,7 @@
 #include "players.h"
 #include "races.h"
 #include "sfx.h"
+#include "titans.h"
 #include "skins.h"
 #include "weapons.h"
 #include "wear.h"
@@ -254,6 +255,7 @@ static void killed(const Kind *k, void *t)
     static void (*old_titan##n)(void *, int, void *); \
     static void on_titan##n(void *self, int what, void *m) \
     { \
+        if (awake && !titans_notice(self, what)) return; \
         int was = what != DYING || !awake || dead(&kinds[n], self); \
         old_titan##n(self, what, m); \
         if (!was && dead(&kinds[n], self)) killed(&kinds[n], self); \
@@ -293,6 +295,7 @@ static void on_frame(void *self, void *m)
         pets_tick(dt);
         skins_tick();
         wear_tick();
+        titans_tick(dt);
         frost_tick(dt);
         arena_tick(dt);
         games_tick(dt);
@@ -377,6 +380,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     frost_init();
     beasts_init();
     mountain_init();
+    titans_init();
     menu_init();
     pr_load(DATA);
     config_start();
@@ -390,7 +394,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     n += hook(scene, "ResetPlayer", 0, on_reset, &old_reset);
     n += hook(scene, "LoadCurrent", 0, on_load, &old_load);
     n += hook(il2_class("", "OVRManager"), "Update", 0, on_frame, &old_frame);
-    n += help_start() + net_start() + mountain_start();
-    say("%d of 18 hooks are in", n);
+    n += help_start() + net_start() + mountain_start() + titans_start();
+    say("%d of 19 hooks are in", n);
     say("menu: %s, or Mods, Configure Mods, DoggoLeveling, OpenMenu in the loader's menu", config_buttons() == 2 ? "hold Y" : config_buttons() == 3 ? "press both sticks" : "hold X or press both sticks");
 }

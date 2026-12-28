@@ -1,4 +1,5 @@
 #include "weapons.h"
+#include "titans.h"
 #include "dungeon.h"
 #include "fair.h"
 #include "frost.h"
@@ -195,6 +196,8 @@ static V3 nape_pos(void *titan, void *nape, float *tall)
     if (tall) *tall = at.y - feet.y;
     return at;
 }
+
+V3 titan_nape(void *titan, float *tall) { return nape_pos(titan, nape_of(titan), tall); }
 
 /// How far the point is from the titan's middle line, feet to nape.
 static float from_body(V3 p, V3 feet, V3 nape)

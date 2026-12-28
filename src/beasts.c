@@ -530,8 +530,9 @@ static void walk_to(V3 to, float speed, float dt)
     float d = vlen(way);
     if (d < .5f) return;
     way = vmul(way, 1 / d);
-    pos = vadd(pos, vmul(way, fminf(speed * dt, d)));
     yaw = yaw_of(way);
+    if (!(kind == B_JACK && act == A_3)) speed *= clampf(1.25f - fabsf(angle_to(facing, yaw)) / 80, .12f, 1);      // first it has to turn around
+    pos = vadd(pos, vmul(way, fminf(speed * dt, d)));
     flat = way;
 }
 
@@ -1045,10 +1046,15 @@ void beasts_tick(float dt)
         if (!build()) return;
     }
     V3 before = shown;
+    if (kind == B_SAMURAI && vdist(shown, pos) > 5 && (act == A_3 || act == A_5)) facing = yaw;      // he stands somewhere else all at once
     shown = vdist(shown, pos) > (kind == B_KRAKEN ? 8 : kind == B_SAMURAI && (act == A_3 || act == A_5) ? 5 : 60) ? pos : vlerp(shown, pos, 1 - expf(-10 * dt));
     float since = act >= 0 ? (float)(now_s() - act_at) : 0;     // while it whirls around, nothing turns it back
     int whirls = kind == B_MONKEY ? act == A_4 && since > .4f && since < 1.4f : kind == B_KRAKEN ? act == A_4 && since > .9f && since < 1.8f : kind == B_JACK && act == A_3 && since > .8f && since < 3.7f;
-    if (!whirls) facing += angle_to(facing, yaw) * (1 - expf(-8 * dt));
+    if (!whirls) {                                              // slowly, so you can get to its side and its back. When it begins an attack it turns a bit faster
+        int flies = LIKE == B_ROC, loose = act == A_ARRIVE || kind == B_WYRM || (kind == B_JACK && (act == J_FELLED || act == J_BURN)), runs = moved > 14, begins = act >= 0 && since < (kind == B_JACK ? 2.6f : .8f);
+        float most = (loose ? 400 : flies ? 170 : kind == B_RIPPER ? (runs && act >= 0 ? 80 : begins ? 45 : 20) : runs ? 105 : begins ? 90 : 38) * (bosses_hard() ? 1.25f : 1) * dt;
+        facing += clampf(angle_to(facing, yaw) * (1 - expf(-8 * dt)), -most, most);
+    }
     moved = lerpf(moved, vdist(shown, before) / fmaxf(dt, .001f), 6 * dt);
     static double next_crash;
     if (moved > 12 && wide[kind] > 0 && now_s() > next_crash && forest_shown() == 2 && forest_touch(shown, wide[kind] + .8f)) {      // it runs into something: bark and stones fly

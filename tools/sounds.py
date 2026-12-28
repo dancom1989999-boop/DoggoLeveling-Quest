@@ -148,7 +148,32 @@ S['woodfire']=loop(norm(band(noise(4.2),40,420)*(1+.5*band(noise(4.2),.5,6)*6))*
 S['ignite']=room(norm(band(noise(1.9),50,1500))*env(T(1.9),(0,.1),(.1,1),(.5,.7),(1.9,0))+boom(1.9,95,26,.8)*.9,1.2,.32,.6)
 S['sparks']=norm(ice(.9,90,2300,8000,.4))+norm(band(noise(.9)*np.sign(np.sin(sweep(np.full(int(R*.9),190.)))),1500,8000))*env(T(.9),(0,1),(.4,.7),(.9,0))*.8
 for k,a in(('chop',3.2),('treecrack',2.6),('treecrash',3.4),('treerush',2),('ignite',2.4),('jackyell',1.4)): S[k]=drive(norm(S[k],1),a)      # loud: squeezed together like in a film
-LOUD={'jackhuh':.8,'snore':.8,'sawidle':.75,'sparks':.7,'axespin':.85,'crickets':.42,'bird1':.5,'bird2':.5,'bird3':.42,'crow':.6,'owl':.6,'wings':.5,'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85}
+# ---- the Super Abnormal: a huge throat that giggles like a mad child, and the tune it dances to (one beat = .44 s, 16 of them) ----
+IH=((190,.5,0),(420,1,0),(1950,.95,1),(2750,.6,1),(3700,.25,1))
+g=np.zeros(int(R*1.42)); a=.01
+for k,(q,l) in enumerate(((1,.1),(1.16,.1),(1.05,.09),(1.32,.1),(1.2,.085),(1.5,.09),(1.38,.08),(1.72,.09),(1.3,.3))):      # hi-hi-hi-hi, higher and higher, and then it breaks
+    x=shout(l+.05,235*q,((0,1.12),(l*.4,1.22),(l+.05,.86)) if l<.2 else ((0,1.1),(.1,1.45),(.2,1.05),(.35,.6)),IH,31,.5,.16)*env(T(l+.05),(0,0),(.018,1),(l*.6,.8),(l+.05,0)); h=norm(band(noise(.05),1200,6500))*env(T(.05),(0,0),(.02,1),(.05,0))*.35
+    i=int(a*R); g[i:i+len(x)]+=x*(.8+.2*(k%2)); g[max(0,i-400):max(0,i-400)+len(h)]+=h; a+=l+.04
+S['giggle']=room(g*(1+.25*np.sin(2*np.pi*11*T(1.42))),.6,.2,.16)
+def hz(n): return 440*2**((n-69)/12)
+def kazoo(n,l,slip=-1.2):                                       # it slides up into every note, and never quite gets there
+    t=T(l); f=hz(n+.22+slip*np.exp(-t*32)+.28*np.sin(2*np.pi*6.3*t+n)*np.minimum(1,t*7)); p=sweep(f); x=sum(np.sin(p*k)/k**.55 for k in range(1,12) if hz(n)*k<9500)
+    x=norm(x)*.8+norm(band(x,900,2600))*.7+norm(band(noise(l)*np.sign(np.sin(p)),1500,6000))*.18; return drive(norm(x,1),1.8)*env(t,(0,0),(.012,1),(l*.7,.75),(l,0))
+def tuba(n,l=.2): t=T(l); p=sweep(hz(n+.1-1.5*np.exp(-t*40))); return drive(sum(np.sin(p*k)*g for k,g in((1,1),(2,.8),(3,.5),(4,.3),(5,.18))),1.5)*env(t,(0,0),(.012,1),(l*.6,.7),(l,0))
+def pluck(n,l=.24): t=T(l); return sum(np.sin(2*np.pi*hz(n-.12)*k*t)*np.exp(-t*(9+5*k))/k**.8 for k in range(1,7))*np.minimum(1,t/.003)
+def clap(): return norm(seq(*[(d,norm(band(noise(.09),700,4200))*np.exp(-T(.09)*w)) for d,w in((0,120),(.011,120),(.023,38))]))
+TUNE=((72,1),(76,1),(75,1),(76,1),(79,2),(81,1),(79,1), (78,1),(79,1),(76,2),(73,1),(76,1),(69,2), (74,1),(78,1),(77,1),(78,1),(81,2),(80,1),(78,1), (79,1),(77,1),(74,1),(71,1),(72,2),(84,2))      # (note, half beats)
+p=[]; a=0
+for n,l in TUNE: p+=[(a*.22,kazoo(n,l*.22*.9,-1.2 if l<2 else -3)*.62),(a*.22,pluck(n-12)*.42)]; a+=l
+for b in range(16):
+    root,other,ch=((48,43,(60,64,67)),(45,40,(61,64,67)),(50,45,(60,62,66)),(43,47,(59,62,65)))[b//4]
+    if b>13: root,other,ch=48,48,(60,64,67)
+    p.append((b*.44,tuba(root-12 if b%2==0 else other-12)*.75+pad(boom(.2,130,48,.3)*.45,.2)))
+    if b<15: p.append((b*.44+.22,sum(pluck(c,.17)+.35*kazoo(c,.17) for c in ch)*.2))
+    if b%2: p.append((b*.44,clap()*.6))
+for d in(.22,.33): p.append((13*.44+d,clap()*.5))
+S['jig']=pad(drive(norm(room(seq(*p),.35,.12,.05),1),2.2),7.04)      # loud
+LOUD={'jackhuh':.8,'snore':.8,'sawidle':.75,'sparks':.7,'axespin':.85,'crickets':.42,'bird1':.5,'bird2':.5,'bird3':.42,'crow':.6,'owl':.6,'wings':.5,'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85,'giggle':.9}
 out=struct.pack('<i',len(S)); total=0
 for k,x in S.items():
     x=fade(norm(x-np.mean(x),LOUD.get(k,.92))); u=np.sign(x)*np.log1p(255*np.abs(x))/np.log(256); u=np.round((u+1)/2*255).astype('u1')
