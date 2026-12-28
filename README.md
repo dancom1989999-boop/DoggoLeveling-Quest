@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.45.0 - test version
+# DoggoLeveling for Quest (standalone) 1.46.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,23 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.45 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.46 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.45.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.46.0, test version)
+
+## New in 1.46
+
+- **The Super Abnormal, made again.** It has ten moves of its own now, and none of the game's: it flails, sprints with its arms behind it, stops dead and shivers, spins, runs backwards or sideways, holds its head, staggers, gallops on all fours, and hangs like a puppet. Every few seconds it changes its mind.
+- **It isn't red any more**, and its eyes don't glow. It looks like any other titan until it moves.
+- **No more song** when it dances. The dance is new too.
+- Close to you, it uses its arms like other titans, so it can still grab you.
+- **Bosses turn as fast as a normal titan.** Only on hard they are faster (a bit more than double).
+
+Everyone in a server needs 1.46, or you don't see the same moves.
 
 ## New in 1.45
 **The game's own titans**
