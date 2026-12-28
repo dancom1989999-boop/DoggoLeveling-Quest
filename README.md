@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.57.0 - test version
+# DoggoLeveling for Quest (standalone) 1.58.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,17 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.57 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.58 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.57.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.58.0, test version)
+
+## New in 1.58
+
+* **Titan Forest, things in the air:** the roofs of the watch towers, beacons, huts, mills and the tree house stand on their posts and walls, the lanterns of the lodge hang on chains, stairs inside have a beam under them, sign boards sit on their post, the balloon's burner is held over the basket, and more of that kind in about 30 buildings.
 
 ## New in 1.57
 
@@ -53,7 +57,7 @@ Not the same as on PC: no flames and sparks around the blades, no titan rain, an
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.57.
+Everyone in a server needs 1.58.
 
 ## New in 1.54
 
