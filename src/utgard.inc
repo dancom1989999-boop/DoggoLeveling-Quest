@@ -144,10 +144,10 @@ static void ut_moor(void)
             int o = a, f[6] = { o, o + 1, o + 2, o, o + 2, o + 3 };
             for (int k = 0; k < 4; k++, a++) {               // every square has its own corners: the headset is not exact enough for big numbers in pictures
                 int up_ = k == 1 || k == 2, x = i % SIDE + (k > 1), z = i / SIDE + up_;
-                float l = .30f * clamp01((.6f * bumps(x * .36f, z * .36f) + .4f * bumps(x * .9f + 9, z * .9f + 4)) * 1.6f - .4f), warm = bumps(x * .58f + 7, z * .58f);
+                float l = .30f * clamp01((.6f * bumps(x * .36f, z * .36f) + .4f * bumps(x * .9f + 9, z * .9f + 4)) * 1.6f - .4f), warm = bumps(x * .58f + 7, z * .58f), heath = clamp01(bumps(x * .25f + 3, z * .25f + 50) * 2.4f - 1.1f);      // heath: long patches of heather
                 v[a] = (V3){ (x - SIDE / 2) * big + 72, 0, (z - SIDE / 2) * big + 120 }; n[a] = (V3){ 0, 1, 0 };
-                uv[a * 2] = (k > 1) + .4f * bumps(x * .47f + 3, z * .47f); uv[a * 2 + 1] = up_ + .4f * bumps(x * .47f, z * .47f + 21);
-                c[a * 3] = l * (.9f + .2f * warm); c[a * 3 + 1] = l; c[a * 3 + 2] = l * (1 - .1f * warm);
+                uv[a * 2] = (k > 1) + .4f * bumps(x * .47f + 3, z * .47f) + .4f * bumps(x * .19f + 5, z * .19f + 77); uv[a * 2 + 1] = up_ + .4f * bumps(x * .47f, z * .47f + 21) + .4f * bumps(x * .19f + 40, z * .19f + 12);
+                c[a * 3] = l * (.86f + .28f * warm) * (1 + .12f * heath); c[a * 3 + 1] = l * (1 - .1f * heath); c[a * 3 + 2] = l * (1 - .16f * warm) * (1 + .06f * heath);
             }
             memcpy(t + b, f, sizeof f); b += 6;
         }
@@ -395,6 +395,7 @@ static void ut_clear(int same_level)
         camp_look.first = ut_first_was; camp_look.n = ut_n_was; camp_reach = ut_reach_was; camp_ways = 0;
     }
     gone(&ut_hills.go); gone(&ut_hills.mesh);
+    near_again();
     gone(&ut_tex[0]);
     if (utgard_up) { circle = ut_circle_was; circle_n = ut_circle_n_was; solid = ut_solid_was; solid_n = ut_solid_n_was; sky_place(0); }
     utgard_up = 0; ut_l = 0;
@@ -440,7 +441,7 @@ static int ut_build(int kind)
     for (int i = 0; i < camp_ways; i++) camp_flat(&camp_way[i], &camp_ground, 1, .05f);
     material_tint(il2_held(camp_ground), .42f, .43f, .48f, 1);      // as dark as everything here
     camp_flat(&ut_hills, &camp_far, 0, 0);
-    hills_nearer(&ut_hills);
+    { void *o = il2_held(ut_hills.go); if (il2_alive(o)) game_place(go_transform(o), (V3){ 68, 0, 124 }, (Q4){ 0, 0, 0, 1 }); }      // around the middle of the map, and there they stay: see_far lets the eyes reach them
     ut_circle_was = circle; ut_circle_n_was = circle_n; ut_solid_was = solid; ut_solid_n_was = solid_n;
     circle = (float *)ut_l->circle; circle_n = ut_l->circles; solid = ut_l->trees; solid_n = ut_l->tree_n;
     utgard_up = kind; ut_full = 0;
@@ -555,7 +556,6 @@ static void utgard_tick(void)
     if (ut_check && now_s() > ut_check) { ut_check = 0; if (ut_hidden && me.y < UT_FLOOR - 4 && ut_below(me) < -900) ut_bring(); }
     for (int k = 0; k < 48 && k < ut_l->n; k++) { ut_see_next = (ut_see_next + 1) % ut_l->n; camp_see(&ut_l->list[ut_see_next], ut_see_next, me); }
     ways_tick(me);
-    void *o = il2_held(ut_hills.go);
-    if (il2_alive(o)) game_place(go_transform(o), (V3){ me.x, 0, me.z }, (Q4){ 0, 0, 0, 1 });      // always equally far away
+    see_far();
     if ((am_host || !in_room) && now_s() >= ut_push) { ut_push = now_s() + .08; lead_titans(); }      // the walls are solid for titans, too
 }

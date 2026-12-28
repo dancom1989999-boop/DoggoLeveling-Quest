@@ -172,7 +172,7 @@ static void camp_flat(Way *w, uint32_t *mat, int picture, float y)
 }
 /// The highest tops would be behind the end of what can be seen, and the stars before them.
 /// The game's eyes end at about 1000 m. The mountains stand up to 1300 m from the far corner of the map, so here the eyes see further. Put back when the map goes.
-#define FAR_SEE 1500.f
+#define FAR_SEE 1800.f
 static uint32_t far_cam; static float far_was, far_next;
 static void *m_cam_main, *m_far_get, *m_far_set;
 static void near_again(void)

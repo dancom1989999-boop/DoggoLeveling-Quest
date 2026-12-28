@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.56.0 - test version
+# DoggoLeveling for Quest (standalone) 1.57.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,23 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.56 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.57 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.56.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.57.0, test version)
+
+## New in 1.57
+
+* **Utgard is no valley any more:** the ring of mountains is gone. The land is open on all sides: rolling country with long round hills, grey stones on some of them and dark strips of wood far away, running out into the mist. What stands far away stands still and no longer moves along with you, and you see 1800 m far there.
+* **Greywatch, the floors:** the paving of the yard is laid in slabs of different sizes, no two alike, and where it ends, trodden earth runs out into the grass. The moor has patches of heather and its picture is pushed further apart.
+* **Greywatch, titans:** they walk around every solid part that is as high as their knees. 87 places had no circle yet: around the hall, the houses, the stairs, the well and the things in the yard. The gateway stays open.
+* **Greywatch, things in the air:** chandeliers and their chains reach the ceilings, the roof of the wick tower stands on its posts, the roof of the cistern rests on the tank and its pipe reaches the ground, the troughs have feet, washing lines have posts, curtains and drapes are at the wall, kegs lie on each other, the bell has its clapper inside.
+* **Greywatch has 11 refilling stations instead of 3:** five more out on the moor beside the ways, three in the yard.
+* **Greywatch, small things:** every tower has its teeth all the way round (three had a side without), and the wooden floors of the towers have boards in their corners too, not stone.
+* **A little faster everywhere:** ropes, chains and thin bars have three or four sides instead of up to seven (about 2.5 % fewer corners in the camp and in Greywatch).
 
 ## New in 1.56
 
@@ -43,7 +53,7 @@ Not the same as on PC: no flames and sparks around the blades, no titan rain, an
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.56.
+Everyone in a server needs 1.57.
 
 ## New in 1.54
 

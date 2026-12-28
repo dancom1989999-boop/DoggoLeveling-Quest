@@ -141,7 +141,7 @@ class Tower:
         y=t.y0+j0*t.rise; return any(t.sd(j)==k and t.y0+j*t.rise-.32<y+h and t.y0+(j+1)*t.rise>y-.1 for j in range(t.floors[-1]))
     def settle(t,doors):                                       # begins the stairs on a side where no door is blocked
         fl=[0]+t.floors; bad=lambda f:sum(t.blocked(fl[i],k) for i,q in doors.items() for k,w in q.items() if len(w)<4) if setattr(t,'first',f) is None else 0
-        best=min(range(t.n),key=bad); t.first=best; assert not bad(best),('a door is blocked',t.x,t.z,bad(best))
+        best=min(range(t.n),key=bad); t.first=best; assert not bad(best),('a door is blocked',t.x,t.z,bad(best)); t.door_sides={fl[i]:{k:w[0] for k,w in q.items()} for i,q in doors.items()}
     def dirs(t,k): a=t.rot+k*2*pi/t.n; return A(cos(a),0,sin(a)),A(-sin(a),0,cos(a))
     def at(t,k,r,s,y): o,d=t.dirs(k); return A(t.x,y,t.z)+o*r+d*s
     def side(t,x,z): return int(round((math.atan2(z-t.z,x-t.x)-t.rot)/(2*pi/t.n)))%t.n       # which side looks there
@@ -156,9 +156,9 @@ class Tower:
             L=math.hypot(l_,h); sl=(d*l_+A(0,h,0))/L; nn=unit(np.cross(sl,o)); nn=nn if nn[1]>0 else -nn; m.raw((P(a_,(t.r0+t.ri)/2,y)+P(l/2,(t.r0+t.ri)/2,y+h))/2-nn*.14,(t.w/2,.14,L/2),o,nn)
             if rail: m.rail(P(a_+.05,t.r0+.06,y+.1),P(l/2,t.r0+.06,y+h),1.,1.8)
             if j+1 not in t.floors: t.kite(m,k+1,y+h,TH,tile)
-    def kite(t,m,k,y,TH=.32,tile=STONE):                       # the corner between side k-1 and side k
+    def kite(t,m,k,y,TH=.32,tile=STONE,top=None):                       # the corner between side k-1 and side k
         a=t.rot+(k-.5)*2*pi/t.n; c=lambda r:A(t.x+cos(a)*r/cos(pi/t.n),y,t.z+sin(a)*r/cos(pi/t.n)); Q=[c(t.r0),t.at(k-1,t.ri,t.l/2,y),c(t.ri),t.at(k,t.ri,-t.l/2,y)]
-        m.poly(Q,FLAGS,(0,1,0),2.6); m.poly([q-A(0,TH,0) for q in Q],tile,(0,-1,0),2.6); r0,r1=t.r0/cos(pi/t.n),t.ri/cos(pi/t.n); m.raw(A(t.x+cos(a)*(r0+r1)/2,y-TH/2,t.z+sin(a)*(r0+r1)/2),((r1-r0)/2,TH/2,np.linalg.norm(Q[1]-Q[3])/2*.92),(cos(a),0,sin(a)),(0,1,0))
+        m.poly(Q,FLAGS if top is None else top,(0,1,0),2.6); m.poly([q-A(0,TH,0) for q in Q],tile,(0,-1,0),2.6); r0,r1=t.r0/cos(pi/t.n),t.ri/cos(pi/t.n); m.raw(A(t.x+cos(a)*(r0+r1)/2,y-TH/2,t.z+sin(a)*(r0+r1)/2),((r1-r0)/2,TH/2,np.linalg.norm(Q[1]-Q[3])/2*.92),(cos(a),0,sin(a)),(0,1,0))
     def floor(t,m,j,TH=.32,tile=PLANK,under=DARK,rail=1,ledge=0,open_=1):      # the floor after flight j; it stays open over that flight
         y=t.y0+j*t.rise; cuts=[t.sd(j-1-q) for q in range(2 if t.rise<2.6 else 1) if j-1-q not in t.floors or q==0] if j and open_ else []; cut=cuts[0] if cuts else None; last=cuts[-1] if cuts else None; C=ngon(t.n,t.r0,t.rot,t.x,t.z); up=A(0,1,0); ri=t.ri+ledge
         m.poly([(a,y,b) for a,b in C],tile,up,2.6)
@@ -171,10 +171,14 @@ class Tower:
             else:
                 m.poly([t.at(k,t.r0,-t.l/2,y),t.at(k,t.r0,t.l/2,y),t.at(k,t.r0,t.l/2,y-TH),t.at(k,t.r0,-t.l/2,y-TH)],DARK,o,2.6); 
                 if k==last: m.poly([t.at(k,t.r0,-t.l/2,y),t.at(k,t.ri,-t.l/2,y),t.at(k,t.ri,-t.l/2,y-TH),t.at(k,t.r0,-t.l/2,y-TH)],DARK,d,2.6)
+                dw=getattr(t,'door_sides',{}).get(j,{}).get(k) if k!=cut else None      # a door on a side where the floor is open over the flight before the last (towers with low steps): a deck leads across to it between two rails, else the way out ends at a railing
+                if dw:
+                    hw=min(t.l/2,dw+.3); Q=[t.at(k,t.r0,-hw,y),t.at(k,t.r0,hw,y),t.at(k,t.ri,hw,y),t.at(k,t.ri,-hw,y)]; m.poly(Q,tile,up,2.6); m.poly([q-up*.16 for q in Q],under,-up,2.6); [m.poly([t.at(k,t.r0,g*hw,y),t.at(k,t.ri,g*hw,y),t.at(k,t.ri,g*hw,y-.16),t.at(k,t.r0,g*hw,y-.16)],DARK,d*g,2.6) for g in(1,-1)]; m.raw(A(t.x,y-.08,t.z)+o*(t.r0+t.ri)/2,(t.w/2,.08,hw),o,up)
+                    if rail: [m.rail(t.at(k,t.r0-.06,g*t.l/2,y),t.at(k,t.r0-.06,g*hw,y),1.05,1.8) for g in(1,-1) if t.l/2-hw>.3]; [m.rail(t.at(k,t.r0,g*(hw-.06),y),t.at(k,t.ri,g*(hw-.06),y),1.05,1.8) for g in(1,-1)]
                 if rail:
-                    m.rail(t.at(k,t.r0-.06,-t.l/2,y),t.at(k,t.r0-.06,t.l/2,y),1.05,1.8)
+                    if not dw: m.rail(t.at(k,t.r0-.06,-t.l/2,y),t.at(k,t.r0-.06,t.l/2,y),1.05,1.8)
                     if k==last: m.rail(t.at(k,t.r0,-t.l/2-.06,y),t.at(k,t.ri,-t.l/2-.06,y),1.05,1.8)
-            if j and not (len(cuts)>1 and k==cuts[0]): t.kite(m,k,y,TH,under)
+            if j and not (len(cuts)>1 and k==cuts[0]): t.kite(m,k,y,TH,under,tile)      # the corners have the floor's own boards, not stone
             elif not j:
                 a=t.rot+(k-.5)*2*pi/t.n; c=lambda r:A(t.x+cos(a)*r/cos(pi/t.n),y,t.z+sin(a)*r/cos(pi/t.n)); m.poly([c(t.r0),t.at(k-1,t.ri,t.l/2,y),c(t.ri),t.at(k,t.ri,-t.l/2,y)],tile,up,2.6)
             if k<t.n/2 or t.n%2:                               # boxes across, one for every pair of sides
@@ -258,12 +262,12 @@ def chandelier(m,x,y,z,R=1.1,up=3.,lit=.7,r=None,n=10):       # an iron wheel fu
     m.solid((x,y,z),(R*.75,.08,R*.75))
 def fireplace(m,w=1.3,h=1.9,deep=.75,hood=3.2,lit=1,top=None): # stands against the wall at its back, z = 0
     for g in(1,-1): m.box((g*(w+.28),h/2,deep/2),(.28,h/2,deep/2),STONE,m=1.8,up=1,skip='y-z-')
-    m.box((0,h+.22,deep/2+.06),(w+.66,.22,deep/2+.06),PLASTER,m=1.6,skip='z-'); m.poly([(-w,0,.03),(w,0,.03),(w,h,.03),(-w,h,.03)],DARK,(0,0,1),2.)
+    m.box((0,h+.22,deep/2+.06),(w+.66,.22,deep/2+.06),PLASTER,m=1.6,skip='z-'); m.poly([(-w,0,.03),(w,0,.03),(w,h,.03),(-w,h,.03)],STONE,(0,0,1),2.)
     y0,y1=h+.44,h+.44+hood; a,b=w+.4,w*.5; P=[(-a,y0,deep),(a,y0,deep),(b,y1,.3),(-b,y1,.3)]; m.poly(P,PLASTER,(0,deep-.3,hood),2.2); [m.poly([(g*a,y0,0),(g*a,y0,deep),(g*b,y1,.3),(g*b,y1,0)],PLASTER,(hood,a-b,0) if g>0 else (-hood,a-b,0),2.2) for g in(1,-1)]
     if top: m.box((0,(y1+top)/2,.15),(b,(top-y1)/2,.15),PLASTER,m=2.2,up=1,skip='y-z-')
     m.solid((0,h+.44+hood*.4,deep*.3),(w*.8,hood*.45,deep*.3)); m.box((0,.05,deep*.8),(w+.6,.05,deep*.8+.25),FLAGS,m=1.8,skip='y-z-')
     for g in(1,-1): m.box((g*w*.55,.22,deep*.5),(.03,.12,.28),METAL,hit=0,skip='y-')
-    for q in range(3): m.log((-w*.75,.38+.03*q,deep*.35+.13*q),(w*.75,.36+.05*(q%2),deep*.4+.11*q),.075,LOG,6,0)
+    for q in range(3): m.log((-w*.75,.38+.03*q,deep*.35+.13*q),(w*.75,.36+.05*(q%2),deep*.4+.11*q),.085,LOG,7,0)      # round firewood: thinner ones would get four sides and look like a board
     if lit: m.box((0,.16,deep*.5),(w*.6,.055,.22),GLOW,hit=0,m=0,skip='y-'); [m.box((x,.55,deep*.5),(.07+.03*(k%2),.16+.05*k%.12,.05),GLOW,(0,k*40,0),0,0,skip='y-') for k,x in enumerate((-.35*w,-.05,.3*w))]
 def bed1(m,x,z,turn=0,k=0,wide=.5):                            # one bed, 2 m along z, its head at -z. k: made, left open, or bare
     if k<2:
@@ -300,7 +304,7 @@ def kegs(m,x,z,turn=0,n=3,rows=1):                             # barrels that li
     with m.sub(x,0,z,turn):
         for j in range(rows):
             for i in range(n-j):
-                X=(i-(n-1-j)/2)*.95; Y=.52+j*.82; 
+                X=(i-(n-1-j)/2)*.95; Y=.52+j*.72; 
                 for a,b,p,q in((-.5,0,.82,1),(0,.5,1,.82)): m.log((X,Y,a),(X,Y,b),.42*p,PLANK,10,0,2.,.42*q)
                 for q,g in((-.4,.87),(-.12,.99),(.12,.99),(.4,.87)): m.log((X,Y,q-.03),(X,Y,q+.03),.42*g+.015,METAL,10,0,ends=0)
                 if j==0: m.log((X,.3,.5),(X,.3,.62),.03,METAL,5,0)
@@ -402,12 +406,16 @@ def curtain(name,p,q,t0,t1,doors=(),rails=.75,seed=1,W=W):      # a piece of the
     l2,l3=lo(2.3),hi(2.3); m.slot(pt((l2+l3)/2,2.1,W-.6),d,out,((l3-l2)/2,.16,.1),PLASTER,2.); teeth(m,at(l2,2.25),at(l3,2.25),o2,T,.6,1.05,2.05)
     m.poly([pt(l2,2.25,T),pt(l3,2.25,T),pt(l3,2,W-.4),pt(l2,2,W-.4)],STONE,out-up,2.4)
     l4,l5=lo(-3),hi(-3); L=l5-l4; n=max(1,round(L/7.6)); st=L/n; H=[]                                  # inside: a row of arches carries the way on top
-    for i in range(n):
-        u=st*(i+.5); w_=min(2.8,st/2-.7); near=[q[0]-l4 for q in doors if abs(q[0]-l4-u)<st/2]
-        if near: u=min(max(near[0],st*i+w_+.4),st*(i+1)-w_-.4)
-        H.append((u,w_,-.05,W-2.2+.4*sin(i*2.1+seed),w_*.9,''))
+    cuts=[st*i for i in range(n+1)]
+    for q in doors:                                             # an arch stands right in front of every door, the door in its middle: that bay is moved there, and the bays beside it share what is left. Else a pier hides half of the way out
+        ud=q[0]-l4; a_,b_=max(0.,ud-st/2),min(L,ud+st/2); nl,nr=round(a_/st),round((L-b_)/st); a_,b_=(a_ if nl else 0.),(b_ if nr else L)
+        cuts=[a_*i/nl for i in range(nl)]+[a_,b_]+[b_+(L-b_)*i/nr for i in range(1,nr+1)]
+    for i,(s0,s1) in enumerate(zip(cuts,cuts[1:])):
+        near=[q[0]-l4 for q in doors if s0<=q[0]-l4<=s1]; u=near[0] if near else (s0+s1)/2; w_=min(2.8,min(u-s0,s1-u)-.7)
+        if near: assert w_>=[q[1] for q in doors if s0<=q[0]-l4<=s1][0]+.4,('a door of the great wall is not free',name,w_)
+        if w_>.8: H.append((u,w_,-.05,W-2.2+.4*sin(i*2.1+seed),w_*.9,''))
     ia,ib=at(l4,-3),at(l5,-3); m.panel(ia,ib,-o2,1.,-.05,W-.12,H,cap=0,m=3.,e0=lo(-2)-l4,e1=l5-hi(-2)); m.hood(ia,ib,-o2,H,.34,.12,sill=0); m.poly([pt(l4,-3,W-.12),pt(l5,-3,W-.12),pt(l5,-3,T),pt(l4,-3,T)],FLAGS,-out,3.)
-    for i in range(n+1): u=min(max(st*i,.6),L-.6)+l4; m.slot(pt(u,-3.3,1.),d,-out,(.6,1.05,.32),STONE,2.6)
+    for c_ in cuts: u=min(max(c_,.6),L-.6)+l4; m.slot(pt(u,-3.3,1.),d,-out,(.6,1.05,.32),STONE,2.6)
     l4,l5=lo(-2.85)+.6,hi(-2.85)-.6; k=max(1,round((l5-l4)/3.2))                                       # an old railing with holes in it
     for i in range(k):
         if r.random()<rails: u0,u1=l4+(l5-l4)*i/k,l4+(l5-l4)*(i+1)/k; m.rail(pt(u0+.08,-2.85,T),pt(u1-.08,-2.85,T),1.05,3.)
@@ -491,16 +499,16 @@ for (r0,h0),(r1,h1) in zip(prof,prof[1:]):
     m.log((38.2,Y+6.3+h0,176.8),(38.2,Y+6.3+h1,176.8),r0,METAL,14,0,9.,r1,0,2.)
     for k in range(14):
         a0,a1=2*pi*k/14,2*pi*(k+1)/14; f=lambda a,r,h:A(38.2+cos(a)*r,Y+6.3+h,176.8+sin(a)*r); m.poly([f(a0,r0-.08,h0),f(a1,r0-.08,h0),f(a1,r1-.08,h1),f(a0,r1-.08,h1)],DARK,-A(cos((a0+a1)/2),.3,sin((a0+a1)/2)),2.)
-m.solid((38.2,Y+7.8,176.8),(1.3,1.5,1.3)); m.log((38.2,Y+8.6,176.8),(38.2,Y+6.1,176.8),.09,METAL,6,0); m.log((38.2,Y+6.2,176.8),(38.2,Y+5.8,176.8),.26,METAL,8,0); m.box((38.2,Y+9.45,176.8),(.5,.12,.3),METAL,(0,BY,0),0)
-m.log((38.2,Y+5.6,176.8),(38.2,Y+2.4,176.8),.035,ROPE,5,0,1.); m.log((38.2,Y+2.4,176.8),(38.2,Y+1.7,176.8),.06,ROPE,5,0,1.)
+m.solid((38.2,Y+7.8,176.8),(1.3,1.5,1.3)); m.log((38.2,Y+9.44,176.8),(38.2,Y+6.1,176.8),.09,METAL,6,0); m.log((38.2,Y+6.2,176.8),(38.2,Y+5.8,176.8),.26,METAL,8,0); m.box((38.2,Y+9.45,176.8),(.5,.12,.3),METAL,(0,BY,0),0)
+m.log((38.2,Y+5.85,176.8),(38.2,Y+2.4,176.8),.035,ROPE,5,0,1.); m.log((38.2,Y+2.4,176.8),(38.2,Y+1.7,176.8),.06,ROPE,5,0,1.)
 H_=[B.y0+j*RISE for j in [0]+FL]; m=BT_[0]                  # what is in the bell tower, from below to the top
-furnish(B,m,0,DO[0],[racks,drums,boxes]); crown(m,38.2,H_[0]+5.6,176.8,H_[1]-.4-H_[0]-5.6,1.5,.7,81)
+furnish(B,m,0,DO[0],[racks,drums,boxes]); crown(m,38.2,H_[0]+5.6,176.8,H_[1]-.28-H_[0]-5.6,1.5,.7,81)
 with middle(B,m,0,30): m.box((0,.35,0),(1.5,.35,.8),STONE,m=1.6,skip='y-'); m.box((0,.76,0),(1.7,.06,.95),PLANK,m=2.); m.box((-.5,.835,.1),(.5,.01,.35),PAPER,(0,14,0),0,0,skip='y-'); candle(m,1.,.82,-.3); mug(m,.6,.82,.4)     # the register of everybody who came. The last page is empty
-furnish(B,m,3,DO[1],[bunk,stove,works,racks]); crown(m,38.2,H_[1]+4.4,176.8,H_[2]-.4-H_[1]-4.4,1.2,.5,82)
+furnish(B,m,3,DO[1],[bunk,stove,works,racks]); crown(m,38.2,H_[1]+4.4,176.8,H_[2]-.28-H_[1]-4.4,1.2,.5,82)
 with middle(B,m,3,-20): longtable(m,1.5,.55,1,rnd(83),.7)
-m=BT_[1]; furnish(B,m,6,DO[2],[coils,boxes,drums,shelfful]); crown(m,38.2,H_[2]+3.6,176.8,H_[3]-.4-H_[2]-3.6,1.,.4,84)
+m=BT_[1]; furnish(B,m,6,DO[2],[coils,boxes,drums,shelfful]); crown(m,38.2,H_[2]+3.6,176.8,H_[3]-.28-H_[2]-3.6,1.,.4,84)
 with middle(B,m,6,50): m.log((-1.4,1.,0),(1.4,1.,0),.42,PLANK,12,1,2.); [m.box((g*1.5,.55,0),(.08,.55,.55),DARK,m=1.6,skip='y-') for g in(1,-1)]; [m.log((x,1.,0),(x+.16,1.,0),.5-.03*(k%2),ROPE,11,0,1.) for k,x in enumerate(np.arange(-1.2,1.1,.17))]     # the winch for the bridges
-furnish(B,m,8,DO[3],[maps,books_,books_,works]); crown(m,38.2,H_[3]+4.6,176.8,H_[4]-.4-H_[3]-4.6,1.2,.8,85)
+furnish(B,m,8,DO[3],[maps,books_,books_,works]); crown(m,38.2,H_[3]+4.6,176.8,H_[4]-.28-H_[3]-4.6,1.2,.8,85)
 with middle(B,m,8): m.log((0,0,0),(0,.72,0),.5,DARK,8,1,1.6,.35); m.log((0,.72,0),(0,.8,0),1.75,PLANK,16,1,2.); m.box((0,.812,0),(1.15,.012,1.15),PAPER,(0,20,0),0,0,skip='y-'); [m.box((cos(a)*.7,.86,sin(a)*.6),(.05,.04,.05),[FLAG,METAL][k%2],(0,k*40,0),0,.6) for k,a in enumerate(np.arange(5)*1.3)]; [chair(m,cos(a)*2.4,sin(a)*2.4,math.degrees(math.atan2(-cos(a),-sin(a)))) for a in(.6,2.6,4.4)]
 m=BT_[2]; furnish(B,m,11,DO[4],[works,shelfful,bedside,boxes])
 with middle(B,m,11,15): m.table(0,0,1.3,.6); broken_planks(m,rnd(86),0,1.6,4); m.box((.3,.87,0),(.5,.02,.03),PLANK,(0,30,0),0); m.box((-.4,.86,.1),(.4,.008,.26),PAPER,(0,-10,0),0,0,skip='y-')
@@ -541,9 +549,10 @@ RA=math.radians
 d1=(1.05,2.6,.8)
 # west: the Wick, a slim one with a big lamp for people on the moor
 TW,m=corner_tower('wick',*V[0],4,5.,1.1,1.3,RA(36.8),[3,7,10],3,{0:{},1:{0:d1,3:d1},2:{0:d1}},{0:(2,),1:(1,2),2:(1,2,3)},open=1); Yw=TW.top
-TW.band(m,Yw-.55,.5,.5); TW.merlons(m,Yw,5.45,.5,gaps=(2,)); ring_of(1,*V[0],7.)
+TW.band(m,Yw-.55,.5,.5); TW.merlons(m,Yw,5.45,.5); ring_of(1,*V[0],7.)
 for g in(1,-1):
-    for h in(1,-1): c=TW.at(0,g*2.1,h*2.1,Yw); m.log(c,c+A(0,5.,0),.16,DARK,6)
+    for h in(1,-1): c=TW.at(0,g*2.1,h*2.1,Yw); m.log(c,c+A(0,7.,0),.16,DARK,6)      # up into the roof: it lies on them
+    m.log(TW.at(0,g*2.1,-2.1,Yw+4.9),TW.at(0,g*2.1,2.1,Yw+4.9),.12,DARK,5,0); m.log(TW.at(0,-2.1,g*2.1,Yw+4.9),TW.at(0,2.1,g*2.1,Yw+4.9),.12,DARK,5,0)
 c=A(V[0][0],Yw,V[0][1]); m.box(c+A(0,.35,0),(1.3,.35,1.3),STONE,(0,-36.8,0),1,2.); m.log(c+A(0,.7,0),c+A(0,1.1,0),.5,METAL,10,1,3.,1.1); m.log(c+A(0,1.1,0),c+A(0,2.5,0),.75,GLOW,8,0,9.,.5); [m.log(c+A(cos(a)*1.05,1.1,sin(a)*1.05),c+A(cos(a)*.8,2.9,sin(a)*.8),.05,METAL,4,0) for a in np.arange(8)*pi/4]
 Tower(*V[0],4,5.,1.1,1.3,RA(36.8),0,1,[1]).spire(m,Yw+5.,3.8,4.6,METAL)
 # north: the Loft, for the messenger birds
@@ -553,10 +562,10 @@ for y in(1.,1.9,2.8):                                          # nests on two wa
     for k in(3,):
         for j in range(8): u=(j-3.5)*1.05; c=TL.at(k,5.5,u,TL.top+y); m.slot(c,TL.dirs(k)[1],-TL.dirs(k)[0],(.48,.04,.32),PLANK,1.6); m.slot(c+TL.dirs(k)[1]*.5+A(0,.42,0),TL.dirs(k)[1],-TL.dirs(k)[0],(.03,.4,.3),DARK,1.6)
 # south east: the Tanner, with a wide room of plaster on top
-TT,m=corner_tower('tanner',*V[3],4,5.5,1.1,1.3,RA(86.9),[3,5],0,{0:{},1:{0:d1,1:d1}},{0:(2,3),1:(2,3)}); upper(TT,m,TT.top,4.6,6.9,{k:[(-3.,.8,1.1,2.7,'w'),(3.,.8,1.1,2.7,'w' if k!=1 else ''),(0,1.,.0 if k==2 else 1.1,2.9,'' if k in(0,2) else 'w')] for k in range(4)},7.,((1,1),(2,0)))
+TT,m=corner_tower('tanner',*V[3],4,5.5,1.1,1.3,RA(86.9),[3,5],0,{0:{},1:{0:d1,1:d1}},{0:(2,3),1:(2,3)}); upper(TT,m,TT.top,4.6,6.9,{k:[(-3.,.8,1.1,2.7,'w'),(3.,.8,1.1,2.7,'w'),(0,1.,.0 if k==1 else 1.1,2.9,'' if k==1 else 'w')] for k in range(4)},7.,((1,1),(2,0)))
 ring_of(1,*V[3],7.5)
 # south west: the Stump. Low, round and wide, with an old stone thrower
-TS,m=corner_tower('stump',*V[4],8,8.6,1.4,1.5,RA(8.2),[3,5],2,{0:{1:(1.3,3.,1.)},1:{0:d1,2:d1}},{0:(0,2,7),1:(5,6)},open=1); TS.band(m,TS.top-.55,.5,.45); TS.merlons(m,TS.top,9.1,.6,gaps=(1,)); ring_of(1,*V[4],10.)
+TS,m=corner_tower('stump',*V[4],8,8.6,1.4,1.5,RA(8.2),[3,5],2,{0:{1:(1.3,3.,1.)},1:{0:d1,2:d1}},{0:(0,2,7),1:(5,6)},open=1); TS.band(m,TS.top-.55,.5,.45); TS.merlons(m,TS.top,9.1,.6); ring_of(1,*V[4],10.)
 # north east: the Cistern, a round tower that holds the water of the fortress
 R2=RISE/2; TC,m=corner_tower('cistern',*V[2],12,7.6,1.2,1.5,RA(157),[6,12],0,{0:{2:(1.2,2.7,.9)},1:{0:(1.,2.6,.8),3:(1.,2.6,.8)}},{0:(9,10),1:(4,8,9,10)},rise=R2,open=1); ring_of(1,*V[2],9.5); Y=TC.top
 TC.band(m,Y-.5,.45,.4); TC.merlons(m,Y,8.1,.5,1.,1.,(0,1,2,6))
@@ -564,9 +573,9 @@ for k in range(12):
     if k%2: continue
     c=TC.at(k,6.7,0,Y); m.box(c+A(0,2.6,0),(.42,2.6,.42),STONE,(0,-math.degrees(TC.rot+k*pi/6),0),1,2.4,1); q=TC.at(k,2.,0,Y+5.2); m.log(TC.at(k,7.2,0,Y+5.35),TC.at(k,.3,0,Y+5.35),.19,DARK,6,0)
 m.solid(TC.at(0,0,0,Y+5.4),(6.4,.2,6.4))
-c=A(V[2][0],Y+5.55,V[2][1]); m.log(c,c+A(0,6.2,0),6.3,PLANK,16,0,3.1,6.1,1,8.); [m.log(c+A(0,q,0),c+A(0,q+.22,0),6.42-q*.03,METAL,16,0,ends=0) for q in(.5,2.1,3.7,5.4)]; [m.solid(c+A(0,3.1,0),(5.9,3.1,2.4),(0,a,0)) for a in(0,45,90,135)]
-Tower(*V[2],16,6.3,1,1.,0,0,.1,[1]).spire(m,Y+11.7,6.9,4.2,SLATE,((3,0),(4,0),(4,1),(10,1)))
-m.log(c+A(-6.2,.6,-2.),c+A(-8.2,.1,-2.7),.16,METAL,7,0); m.log(c+A(-8.2,.1,-2.7),c+A(-8.2,-Y-5,-2.7),.16,METAL,7,0)
+c=A(V[2][0],Y+5.55,V[2][1]); m.log(c,c+A(0,6.2,0),6.3,PLANK,16,0,3.1,6.1,1,8.); [m.log(c+A(0,q,0),c+A(0,q+.22,0),6.34-q*.0323,METAL,16,0,ends=0) for q in(.5,2.1,3.7,5.4)]; [m.solid(c+A(0,3.1,0),(5.9,3.1,2.4),(0,a,0)) for a in(0,45,90,135)]
+Tower(*V[2],16,6.3,1,1.,0,0,.1,[1]).spire(m,Y+11.25,6.9,4.2,SLATE,((3,0),(4,0),(4,1),(10,1)))      # so low that it lies on the rim of the tank
+m.log(c+A(-5.85,.6,-1.9),c+A(-8.2,.1,-2.7),.16,METAL,7,0); m.log(c+A(-8.2,.1,-2.7),c+A(-8.2,-Y-5.75,-2.7),.16,METAL,7,0)
 # the turret at the long hall
 TH,m=corner_tower('turret',43.1,126.,4,4.6,.9,1.15,0.,[2,5,9],1,{0:{0:(1.05,2.7,.8),2:(1.05,2.7,.8)},1:{2:(1.05,2.7,.8)},2:{}},{1:(0,),2:(1,0,3)},rise=(29.0-.16)/9+.0); ring_of(1,43.1,126,4.8)
 upper(TH,m,TH.top,3.6,5.4,{1:[(0,1.05,0,2.7,'')],0:[(0,.9,1.1,2.7,'')],2:[(0,.9,1.1,2.7,'')],3:[(0,1.05,0,2.7,'')]},7.5,((0,1),(3,0)))
@@ -583,9 +592,9 @@ m.poly([(-7.75,Yg,-3.8),(7.95,Yg,-3.8),(7.95,Yg,3.8),(-7.75,Yg,3.8)],PLANK,(0,1,
 for z,s_ in((-4.5,-1),(4.5,1)):
     H=[(4.4,.7,Yg+1.2,Yg+3.6,.7,'w'),(8.8,.7,Yg+1.2,Yg+3.6,.7,'w' if s_<0 else ''),(13.2,.7,Yg+1.2,Yg+3.6,.7,'w')]; m.panel((-8.8,z),(8.8,z),(0,s_),.7,Yg-.32,Yg+RH,H,m=3.); m.hood((-8.8,z),(8.8,z),(0,s_),H); m.slot((0,Yg-.5,z+s_*.12),(1,0,0),(0,0,s_),(7.7,.22,.16),PLASTER,2.)
 roof(m,-7.6,7.6,-4.5,4.5,Yg+RH,4.6,.75,cols=4,gone=((1,2),)); [truss(m,x,-4.2,4.2,Yg+RH,4.5) for x in(-4.6,0,4.6)]
-for x in np.arange(-7,7.1,1.4): h=16.6-6*(1-math.sqrt(max(0,1-(x/7.6)**2))); m.log((x,13.6,-2.6),(x,h+.1,-2.6),.12,METAL,5,0,3.); m.log((x,13.6,-2.6),(x,12.9,-2.6),.12,METAL,5,0,3.,.01)
+for x in np.arange(-7,7.1,1.4): h=16.6-6*(1-math.sqrt(max(0,1-(x/7.6)**2))); (h>13.8) and (m.log((x,13.6,-2.6),(x,h+.1,-2.6),.12,METAL,5,0,3.),m.log((x,13.6,-2.6),(x,12.9,-2.6),.12,METAL,5,0,3.,.01))      # none in the corners of the arch: they would be stubs that hang on nothing
 for y,w in((13.9,7.2),(15.2,5.8)): m.box((0,y,-2.6),(w,.13,.15),METAL,hit=0)
-m.solid((0,14.6,-2.6),(6.5,1.,.15)); [m.log((x,Yg,-2.6),(x,Yg+2.9,-2.6),.04,METAL,4,0) for x in(-3,3)]; m.log((-4.4,Yg+2.9,-2.6),(4.4,Yg+2.9,-2.6),.3,LOG,9,1); [m.box((x,Yg+1.6,-2.6),(.15,1.6,.3),DARK) for x in(-4.4,4.4)]
+m.solid((0,14.6,-2.6),(6.5,1.,.15)); [m.log((x,Yg,-2.6),(x,Yg+2.9,-2.6),.04,METAL,4,0) for x in(-3,3)]; m.log((-4.4,Yg+2.9,-2.6),(4.85,Yg+2.9,-2.6),.3,LOG,9,1); [m.box((x,Yg+1.6,-2.6),(.15,1.6,.3),DARK) for x in(-4.4,4.4)]
 for k in range(8): a=k*pi/4; m.log((4.75,Yg+2.9,-2.6),(4.75,Yg+2.9+cos(a)*1.25,-2.6+sin(a)*1.25),.05,DARK,4,0)     # the wheel that lifts the grating
 for k in range(12): a,b=k*pi/6,(k+1)*pi/6; m.log((4.75,Yg+2.9+cos(a)*1.05,-2.6+sin(a)*1.05),(4.75,Yg+2.9+cos(b)*1.05,-2.6+sin(b)*1.05),.06,LOG,5,0,ends=0)
 def leaf(m,c,turn,tilt=0,w=3.7,h=10.):                         # one half of the great door
@@ -594,8 +603,8 @@ def leaf(m,c,turn,tilt=0,w=3.7,h=10.):                         # one half of the
 leaf(m,(-7.9,0.05,8.6),86); leaf(m,(7.9,0.05,8.6),-86)
 m.at()
 gl,gr_=GX(-14.2,0),GX(14.2,0)
-GL,m=corner_tower('gateleft',*gl,8,6.4,1.1,1.5,gr,[6,10,14],4,{0:{2:(1.1,2.7,.9)},1:{4:(1.,2.6,.8)},2:{0:(1.,2.6,.8)}},{0:(6,5),1:(5,6,7),2:(2,6)},rise=R2,open=1); GL.band(m,GL.top-.55,.5,.4); GL.merlons(m,GL.top,6.85,.5,gaps=(2,),per=1.7)
-GR,m=corner_tower('gateright',*gr_,4,6.2,1.2,1.4,gr,[3,5,7],0,{0:{1:(1.2,2.8,.9)},1:{0:d1},2:{2:(1.,2.6,.8)}},{0:(3,),1:(3,),2:(3,1)}); upper(GR,m,GR.top,4.4,7.3,{k:[(-3.4,.8,1.1,2.7,'w'),(0,1.1,0 if k==1 else 1.1,2.9,'' if k in(1,3) else 'w'),(3.4,.8,1.1,2.7,'w')] for k in range(4)},9.,((1,0),(1,1)))
+GL,m=corner_tower('gateleft',*gl,8,6.4,1.1,1.5,gr,[6,10,14],4,{0:{2:(1.1,2.7,.9)},1:{4:(1.,2.6,.8)},2:{0:(1.,2.6,.8)}},{0:(6,5),1:(5,6,7),2:(2,6)},rise=R2,open=1); GL.band(m,GL.top-.55,.5,.4); GL.merlons(m,GL.top,6.85,.5,per=1.7)
+GR,m=corner_tower('gateright',*gr_,4,6.2,1.2,1.4,gr,[3,5,7],0,{0:{1:(1.2,2.8,.9)},1:{0:d1},2:{2:(1.,2.6,.8)}},{0:(3,),1:(3,),2:(3,1)}); upper(GR,m,GR.top,4.4,7.3,{k:[(-3.4,.8,1.1,2.7,'w'),(0,1.1,0 if k==0 else 1.1,2.9,'' if k==0 else 'w'),(3.4,.8,1.1,2.7,'w')] for k in range(4)},9.,((1,0),(1,1)))
 ring_of(1,*gl,8.); ring_of(1,*gr_,8.)
 BW=(B,*btop(5.)[[0,2]])
 for n_,p,q,t0,t1,do,sd in(('wall0',V[0],V[1],TW,BW,(),1),('wall1',V[0],V[1],BW,TL,(),2),('wall2',V[1],V[2],TL,TC,((35.,1.3,3.),),3),('wall3',V[2],V[3],TC,TT,((67.5,1.3,3.),),4),('wall5',V[4],V[0],TS,TW,((36.,1.3,3.),),6),('wall4a',V[4],V[3],TS,GL,(),5),('wall4b',V[4],V[3],GR,TT,(),7)):
@@ -629,14 +638,14 @@ chair(m,-9.6,-.6,120,1)
 with m.sub(16.6,F,0,90):                                       # the high table: a game that was never finished
     m.box((0,.12,0),(4.6,.12,1.9),PLANK,m=2.2)
     with m.sub(0,.24,0): longtable(m,3.2,.62,0,rnd(60),.4); [chair(m,x,-1.15,0,0,1) for x in(-1.9,0,1.9)]; chair(m,2.6,1.2,160); m.box((-1.9,.835,0),(.27,.012,.27),PAPER,hit=0,m=0,skip='y-'); [m.log((-1.9+u*.08,.847,w_*.08),(-1.9+u*.08,.93+.03*(k%3),w_*.08),.022,[METAL,DARK][k%2],5,0,1.,.012) for k,(u,w_) in enumerate(((-2,-2),(1,-1),(0,2),(2,0),(-1,1),(2,2),(-3,0),(0,-3)))]; plate_(m,1.9,.825,-.25); mug(m,2.2,.825,-.2); candle(m,1.5,.825,0,.24)
-for x,lit in((-10.4,1),(10.4,0)):
+for x,lit in((-3.5,1),(3.5,0)):                               # two fireplaces in the middle of the long wall, across from the great door: far from the stairs, between the windows
     with m.sub(x,F,6.9,180): fireplace(m,1.5,2.,.85,2.6,lit,9.)
     m.box((x,HH+3.9,6.6),(.75,4.4,.6),STONE,m=2.2,up=1,skip='y-'); m.box((x,HH+8.4,6.6),(.92,.14,.77),PLASTER,m=1.6); [m.log((x+g*.35,HH+8.5,6.6),(x+g*.35,HH+9.2,6.6),.2,ROPE,8,0,1.,.15) for g in(1,-1)]
-with m.sub(-10.4,F,4.4,0): rug(m,0,0,1.8,1.1); chair(m,-1.,-.3,200,0,1); chair(m,1.1,.1,160,0,1); stool(m,.1,.2); [mug(m,.1,.45,.2)]
+with m.sub(-3.5,F,4.6,0): rug(m,0,0,1.6,.6); chair(m,-1.,-.3,200,0,1); chair(m,1.1,.1,160,0,1); stool(m,.1,.2); [mug(m,.1,.45,.2)]
 for x,h,l in((-13,7.6,.7),(0,7.2,.5),(13,8.,.6)): chandelier(m,x,h,0,1.35,HH-h,l,rnd(int(x)+30),12)
-for x in(-17.5,-3.5,3.5,17.5): drape(m,x,10.6,-6.75,.8,4.2,0,FLAG,1,1 if x<0 else 0)
-for x in(-17.5,-3.5,3.5): wallamp(m,x,3.1,6.9,180)
-for x in(-3.5,3.5): pictureframe(m,x,4.3,6.86,.9,.65,180,PAPER,0 if x<0 else 7)
+for x in(-17.5,-3.5,3.5,17.5): drape(m,x,10.6,-6.83,.8,4.2,0,FLAG,1,1 if x<0 else 0)
+for x in(-17.5,-10.5,10.5): wallamp(m,x,3.1,6.9,180)
+for x in(-10.5,10.5): pictureframe(m,x,4.3,6.86,.9,.65,180,PAPER,0 if x<0 else 7)
 with m.sub(0,F,0): [kegs(m,23.3,z,-90,3,2-k) for k,z in enumerate((-4.6,3.8))]; sacks(m,-23.6,-5.6,20); chest(m,23.6,1.2,-90,1)
 if 1: clutter(m,r,[(-23.4,5.6),(23.,-1.6)],F); chest(m,24.1,-3.5,-90) if 0 else None
 with m.sub(22.9,g6,0,90): longtable(m,1.6,.45,1,rnd(66),.2)
@@ -648,7 +657,7 @@ m=new('kitchen',31,68.4); m.at(31,0,68.4,-90); r=rnd(41); hx,hz=9.55,6.6; P=[(-h
 m.ring(P,.9,-.3,5.,{0:[(hx+3.4,1.,F,F+2.7,.8,''),(hx-4,.7,1.4,3.4,.6,'w')],2:[(hx,.7,1.4,3.4,.6,'w'),(hx-5,.7,1.4,3.4,.6,'')],3:[(hz-3.4,.7,1.4,3.4,.6,'w')]},cap=1,ti=PLASTER,skip=(1,))
 m.poly([(-hx+.9,F,-hz+.9),(hx,F,-hz+.9),(hx,F,hz-.9),(-hx+.9,F,hz-.9)],FLAGS,(0,1,0),2.6); m.solid((0,F-.2,0),(hx,.2,hz)); roof(m,-hx,hx-.16,-hz,hz,5.,5.,.08,cols=5,gone=((-1,3),),ends=1); [truss(m,x,-hz+.8,hz-.8,4.95,4.8) for x in(-4.8,0,4.8)]
 for g in(1,-1): m.poly([(-hx-.05,4.72,g*(hz+.75)),(hx-.05,4.72,g*(hz+.75)),(hx-.05,5.02,g*(hz-.02)),(-hx-.05,5.02,g*(hz-.02))],SLATE,(0,1,g*.4),2.6); m.poly([(-hx-.05,4.6,g*(hz+.75)),(hx-.05,4.6,g*(hz+.75)),(hx-.05,4.9,g*(hz-.02)),(-hx-.05,4.9,g*(hz-.02))],DARK,(0,-1,-g*.4),2.6); m.poly([(-hx-.05,4.6,g*(hz+.75)),(hx-.05,4.6,g*(hz+.75)),(hx-.05,4.72,g*(hz+.75)),(-hx-.05,4.72,g*(hz+.75))],DARK,(0,0,g),2.)
-with m.sub(-hx+.9,F,1.,90): fireplace(m,2.2,2.2,1.2,3.2,1,8.); cauldron(m,.3,.55,.72); [m.log((g*2.05,2.05,.75),(g*.2+.3,2.05,.75),.03,METAL,5,0) for g in(1,)]; m.log((.3,2.05,.75),(.3,1.05,.75),.018,METAL,4,0,ends=0); pots(m,0,3.4,1.35,7)
+with m.sub(-hx+.9,F,1.,90): fireplace(m,2.2,2.2,1.2,3.2,1,8.); cauldron(m,.3,.55,.72); [m.log((g*2.24,2.05,.75),(g*.2+.3,2.05,.75),.03,METAL,5,0) for g in(1,)]; m.log((.3,2.05,.75),(.3,1.05,.75),.018,METAL,4,0,ends=0); pots(m,0,3.4,1.35,7)
 m.box((-hx+.75,10.4,1.),(.85,6.2,1.5),STONE,m=2.4,up=1,skip='y-'); m.box((-hx+.75,16.7,1.),(1.05,.16,1.7),PLASTER,m=1.6); [m.log((-hx+.75,16.8,1+g*.8),(-hx+.75,17.7,1+g*.8),.3,ROPE,9,0,1.,.22) for g in(1,-1)]
 for x,z,L in((-2.6,-.4,1.7),(2.6,-.4,1.7)):
     with m.sub(x,F,z,90): longtable(m,L,.55,0,rnd(int(x*3)+30),.7)
@@ -658,7 +667,7 @@ with m.sub(0,F,hz-1.2,180): m.shelf(-3.,.0,0,1.1,2.2,0,0); m.shelf(3.4,.0,0,1.1,
 m.barrel(7.8,F,4.9,.42,1.05); m.barrel(6.8,F,5.1,.36,.95); m.barrel(7.9,F,3.8,.36,.95); m.crate(-8.,F,-4.6,.42,12); m.crate(-7.9,F+.84,-4.6,.3,40)
 with m.sub(0,F,0): sacks(m,5.,-4.9,170,4); sacks(m,-5.6,4.8,20); kegs(m,-3.4,-5.,0,3,1)
 m.box((8.9,.6,-4.),(.45,.46,1.3),STONE,m=1.6,skip='y-'); water(m,8.9,1.11,-4.,.36,1.15)                   # the sink still has water
-[m.log((u,4.7,2.8),(u,3.9-.1*(k%3),2.8),.015,ROPE,4,0,ends=0) for k,u in enumerate((-1,0,1,2,3))]; [m.log((u,3.9-.1*(k%3),2.8),(u,3.35-.1*(k%3),2.8),.12,[ROPE,CANVAS][k%2],7,0,1.,.05) for k,u in enumerate((-1,0,1,2,3))]
+m.log((-4.9,4.74,2.8),(4.9,4.74,2.8),.05,DARK,5,0); [m.log((u,4.7,2.8),(u,3.9-.1*(k%3),2.8),.015,ROPE,4,0,ends=0) for k,u in enumerate((-1,0,1,2,3))]; [m.log((u,3.9-.1*(k%3),2.8),(u,3.35-.1*(k%3),2.8),.12,[ROPE,CANVAS][k%2],7,0,1.,.05) for k,u in enumerate((-1,0,1,2,3))]
 m.lantern(-2.,3.4,-1.) ; m.log((-2.,3.9,-1.),(-2.,4.9,-1.),.012,METAL,4,0,ends=0); m.lantern(4.8,3.3,1.2); m.log((4.8,3.8,1.2),(4.8,4.9,1.2),.012,METAL,4,0,ends=0); m.room(0,F+.02,1.8,1,'kitchen'); m.at(); row_of(1,(31,62),(31,74),8.)
 
 # ---- the library: high and narrow, with a round end. x runs along the wall, z = -6.5 looks to the court ----
@@ -697,6 +706,7 @@ with m.sub(9.2,F,-2.6): bed1(m,0,0,90,1,.42); candle(m,.2,0,-.8,.1); [m.box((-1.
 with m.sub(-12.4,F,-1.6,20): m.box((0,.55,0),(.1,.55,.1),DARK,m=1.2); m.box((0,1.15,0),(.42,.03,.3),PLANK,(-24,0,0),0); m.box((0,1.2,.01),(.3,.012,.21),PAPER,(-24,0,0),0,0)
 rug(m,-.5,0,9.,1.3) ; m.o=m.o+A(0,0,0)
 for k,x in enumerate((-9.,-1.,7.)): chandelier(m,x,8.4,0,1.15,LH-8.45,.6,rnd(70+k),10)
+for x in(-9.,7.): m.log((x,LH+.06,-6.3),(x,LH+.06,6.3),.14,DARK,6,0)                    # a beam from wall to wall carries each of the two that hung on nothing
 for x in(-15.0,): [wallamp(m,x,3.,z,90) for z in(-3.,3.)]
 drape(m,-14.85,6.1,2.55,.6,0.01,90) if 0 else None
 m.room(-8,F+.02,0,1,'library'); m.room(0,LG+.02,-4.4,1,'library gallery'); m.box((-17.1,.02,0),(1.1,.18,2.),FLAGS,m=2.4,skip='y-x+'); m.box((-7.,.02,-7.3),(1.5,.18,.8),FLAGS,m=2.4,skip='y-z+'); [wallamp(m,-16.0,3.6,z,-90) for z in(-2.4,2.4)]; m.at()
@@ -737,11 +747,11 @@ with m.sub(0,H1,0):                                            # the first floor
     for k,(x,z,t) in enumerate(((-6.7,-5.2,0),(-2.,-5.2,0),(1.1,-5.2,0),(3.6,-5.2,0),(6.,-5.2,0),(9.6,-5.2,0),(-6.7,5.3,180),(-3.2,5.3,180),(8.,5.3,180))): bed1(m,x,z+(.35 if z<0 else -.35),t,(0,1,0,0,2,1,0,1,0)[k])
     wardrobe(m,-4.9,-6.2,0); washstand(m,-1.9,-2.2,-90); chest(m,2.4,-2.,180); desk(m,7.8,-6.1,0,1); chair(m,7.8,-5.2,180); chest(m,9.8,-2.2,250,1); wardrobe(m,-5.1,6.2,180,1); rug(m,-5.,3.6,1.2,.7); rug(m,2.4,-3.6,.9,.6); wardrobe(m,5.75,4.6,90); washstand(m,10.4,3.8,-90); chair(m,1.6,4.6,200); m.table(3.8,5.9,.6,.4); candle(m,3.8,.86,5.9); stool(m,3.4,2.6); m.box((0.9,1.02,3.4),(.02,.01,.02),PAPER,hit=0) if 0 else None
     [m.box((-2.09,.9+.14*k,2.),(.012,.008,.09+.03*(k%2)),DARK,hit=0) for k in range(7)]         # somebody has been measured here every year; seven times
-    for x in(-5.4,4.4,8.): [drape(m,x+g*.62,2.75,6.45,.2,1.9,180,CLOTH if x<5 else CANVAS,0) for g in(1,-1)]
+    for x in(-5.4,4.4,8.): [drape(m,x+g*.62,2.75,6.53,.2,1.9,180,CLOTH if x<5 else CANVAS,0) for g in(1,-1)]
 with m.sub(0,H2,0):                                            # under the roof: one long room of beds, the washing, and the room of the last keeper
     for k,x in enumerate((-6.8,-5.,-2.4)): bed1(m,x,-5.1,0,(0,2,0)[k],.42)
-    [m.log((-.6,2.1,z),(4.4,2.1,z),.012,ROPE,4,0,ends=0) for z in(-3.,-4.6)]; [m.box((-.1+k*.95,1.55,-3. if k%2 else -4.6),(.4,.5,.012),[CANVAS,FLAG,CANVAS][k%3],hit=0,m=1.4) for k in range(5)]; m.log((1.,0,-5.9),(1.,.5,-5.9),.42,PLANK,10,1); water(m,1.,.51,-5.9,.36,None,10)
-    bed1(m,9.7,-4.9,0,0,.65); desk(m,6.8,-6.05,0,2); chair(m,6.8,-5.2,180); bookcase(m,5.1,-3.4,90,1.1,2.3,1); rug(m,7.6,-3.4,1.1,.8); pictureframe(m,10.98,1.7,-2.6,.5,.38,-90,PAPER) ; chest(m,-6.6,5.4,170); chest(m,-3.4,5.6,190,1); m.crate(-5.2,0,5.7,.4,20); broken_planks(m,r,1.4,4.4,5); m.crate(3.7,0,5.6,.45,5); m.crate(3.6,.9,5.6,.3,35); bed1(m,9.6,4.9,180,2,.42); stool(m,7.,3.); m.log((6.6,.46,3.),(6.6,.5,3.),.1,PAPER,6,0,1.)
+    [m.log((-.6,2.1,z),(4.4,2.1,z),.012,ROPE,4,0,ends=0) for z in(-3.,-4.6)]; [m.log((x,0,z),(x,2.16,z),.04,DARK,5,0) for x in(-.6,4.4) for z in(-3.,-4.6)]; [m.box((-.1+k*.95,1.55,-3. if k%2 else -4.6),(.4,.5,.012),[CANVAS,FLAG,CANVAS][k%3],hit=0,m=1.4) for k in range(5)]; m.log((1.,0,-5.9),(1.,.5,-5.9),.42,PLANK,10,1); water(m,1.,.51,-5.9,.36,None,10)
+    bed1(m,9.7,-4.9,0,0,.65); desk(m,6.8,-6.05,0,2); chair(m,6.8,-5.2,180); bookcase(m,5.1,-3.4,90,1.1,2.3,1); rug(m,7.6,-3.4,1.1,.8); pictureframe(m,10.98,1.7,-2.6,.5,.38,-90,PAPER) ; chest(m,-6.6,5.4,170); chest(m,-3.4,5.6,190,1); m.crate(-5.2,0,5.7,.4,20); broken_planks(m,r,1.4,4.4,5); m.crate(3.7,0,5.6,.45,5); m.crate(3.6,.9,5.6,.3,35); bed1(m,9.6,4.9,180,2,.42); stool(m,7.,3.); m.log((7.,.46,3.),(7.,.5,3.),.1,PAPER,6,0,1.)
 [m.lantern(x,y+2.75,0) for x in(-3.,5.) for y in(F,H1)]; m.lantern(-3.,H2+2.4,0); [wallamp(m,x,2.9,hz,0) for x in(-1.1,1.9)]
 m.box((-.4,.02,hz+.9),(1.6,.18,.9),FLAGS,m=2.,skip='y-z-'); m.bench(6.4,hz+.6,1.2,.2); m.barrel(9.8,0,hz+.6)
 for x,y,z,w,n in((-4,F,0,1,'house'),(1.2,H1,0,1,'house 1'),(1.2,H2,0,1,'house 2'),(0,H1,hz+1.5,1,'house balcony'),(-6.6,H1,3,1,'bedroom'),(8,H2,-3.6,1,'keeper'),(8,F,-3,1,'study')): m.room(x,y+.02,z,w,n)
@@ -755,7 +765,7 @@ for x in np.linspace(-hx,hx,7): m.log((x,-.1,-hz),(x,3.75,-hz),.17,DARK,7); m.lo
 m.log((-hx-.3,3.72,-hz),(hx+.3,3.72,-hz),.13,LOG,7,0,4.); m.log((-hx,5.1,.3),(hx,5.1,.3),.12,LOG,6,0,4.)
 for g in(1,-1): m.box((g*hx,2.,1.9),(.08,2.05,2.05),PLANK,m=2.2,up=1,skip='y-')
 for k,x in enumerate((-11.25,-6.75,-2.25)): 
-    m.box((x+2.25,.8,1.9),(.06,.75,1.7),PLANK,m=1.8,skip='y-'); m.box((x-1.3,.75,.3),(.85,.06,.05),LOG,hit=0); m.box((x-1.3,1.2,.3),(.85,.06,.05),LOG,hit=0); m.box((x,.5,3.5),(1.2,.3,.32),DARK,m=1.6); m.box((x,.82,3.5),(1.05,.04,.24),ROPE,hit=0,m=1.,skip='y-'); m.box((x+.3,.12,1.7),(1.,.07,1.1),ROPE,(0,k*31,0),0,1.2)
+    m.box((x+2.25,.8,1.9),(.06,.75,1.7),PLANK,m=1.8,skip='y-'); m.box((x-1.3,.75,.3),(.85,.06,.05),LOG,hit=0); m.box((x-1.3,1.2,.3),(.85,.06,.05),LOG,hit=0); m.box((x,.5,3.5),(1.2,.3,.32),DARK,m=1.6); [m.box((x+g*.95,.1,3.5),(.08,.1,.26),DARK,hit=0,m=1.2) for g in(1,-1)]; m.box((x,.82,3.5),(1.05,.04,.24),ROPE,hit=0,m=1.,skip='y-'); m.box((x+.3,.12,1.7),(1.,.07,1.1),ROPE,(0,k*31,0),0,1.2)
 for x,z,h,t in((-13.,-2.6,.6,10),(-12.2,-3.,.45,40)): m.box((x+.3,.06+h*.7,z),(h*1.3,h*.7,h*.8),ROPE,(0,t,0),1,1.2)
 with m.sub(3.6,.06,.4):                                        # a boat. There is no water within a day's walk; somebody has built it all the same
     for g in(1,-1):
@@ -796,7 +806,7 @@ for x in(3.4,6.2,9.):                                          # a walk under be
     for z in(IZ+.5,OZ-.6): m.log((x,GH,z),(x,GH+2.6,z),.12,DARK,7)
     m.log((x,GH+2.65,IZ),(x,GH+2.65,OZ),.1,DARK,6,0)
 for z in(IZ+.5,OZ-.6): m.log((2.8,GH+2.5,z),(9.6,GH+2.5,z),.1,LOG,6,0)
-[m.log((2.9+.75*k,GH+2.8,IZ),(2.9+.75*k,GH+2.8,OZ),.05,PLANK,4,0) for k in range(9)]; m.bench(6.2,IZ+2.9,1.5,.2,GH); candle(m,7.2,GH+.49,IZ+2.9,.12)
+[m.log((2.9+.75*k,GH+2.66,IZ),(2.9+.75*k,GH+2.66,OZ),.05,PLANK,4,0) for k in range(9)]; m.bench(6.2,IZ+2.9,1.5,.2,GH); candle(m,7.2,GH+.49,IZ+2.9,.12)
 for a,b in(((-IX,-IZ-.25),(IX-1.9,-IZ-.25)),((IX+.25,-IZ-.2),(IX+.25,IZ+.25)),((IX+.25,IZ+.25),(-IX-.25,IZ+.25)),((-IX-.25,IZ+.25),(-IX-.25,-IZ-.25))):       # a low wall of little pillars
     a,b=A(a[0],GH,a[1]),A(b[0],GH,b[1]); L=np.linalg.norm(b-a); n=round(L/.8); yaw=math.degrees(math.atan2(b[0]-a[0],b[2]-a[2])); m.box((a+b)/2+A(0,.82,0),(.16,.07,L/2),PLASTER,(0,yaw,0),0,1.8); m.solid((a+b)/2+A(0,.45,0),(.14,.45,L/2),(0,yaw,0))
     for k in range(n): 
@@ -810,11 +820,11 @@ def fit(t,name,L):
     return m
 m=fit(TW,'wick',[(0,(),[drums]),(7,(0,),[shelfful])])
 m=fit(TL,'loft',[(0,(),[coils])])
-with middle(TL,m,6): m.table(1.2,-3.6,.8,.35); sacks(m,-2.8,2.6,200,3); m.log((-3.9,1.9,0),(3.9,1.9,0),.05,LOG,5,0); m.box((1.2,.86,-3.6),(.3,.008,.2),PAPER,(0,14,0),0,0,skip='y-')
+with middle(TL,m,6): m.table(1.2,-3.6,.8,.35); sacks(m,-2.8,2.6,200,3); m.log((-6.62,1.9,0),(6.62,1.9,0),.05,LOG,5,0); m.box((1.2,.86,-3.6),(.3,.008,.2),PAPER,(0,14,0),0,0,skip='y-')
 m=fit(TT,'tanner',[(0,(),[drums])])
 with middle(TT,m,5,-TT.rot*180/pi):                           # skins on frames, tubs, and a bed behind a cloth
     for k,(x,z,t) in enumerate(((-4.6,-4.4,40),(4.5,4.3,215),(4.6,-4.2,-40))):
-        with m.sub(x,0,z,t): [m.log((g*.8,0,0),(g*.8,2.,0),.05,LOG,5,0) for g in(1,-1)]; [m.log((-.85,y,0),(.85,y,0),.045,LOG,5,0) for y in(.35,1.9)]; m.box((0,1.12,0),(.58,.6,.012),[CANVAS,ROPE,CANVAS][k],hit=0,m=1.5); m.solid((0,1.,0),(.85,1.,.06))
+        with m.sub(x,0,z,t): [m.log((g*.8,0,0),(g*.8,2.,0),.05,LOG,5,0) for g in(1,-1)]; [m.log((-.85,y,0),(.85,y,0),.045,LOG,5,0) for y in(.35,1.9)]; m.box((0,1.12,0),(.58,.6,.012),[CANVAS,ROPE,CANVAS][k],hit=0,m=1.5); [m.log((g*.58,1.12+h_*.6,0),(g*.8,1.12+h_*.78,0),.012,ROPE,4,0,1.,ends=0) for g in(1,-1) for h_ in(1,-1)]; m.solid((0,1.,0),(.85,1.,.06))      # laced to its frame at the four corners
     m.log((-4.6,0,4.2),(-4.6,.62,4.2),.6,PLANK,11,1); water(m,-4.6,.61,4.2,.53,None,11)
 m=fit(TS,'stump',[(0,(1,),[drums,boxes,racks]),(3,(0,2),[bunk,shelfful,drums])])
 with middle(TS,m,3): longtable(m,1.3,.5,1,rnd(87),.6)
@@ -857,8 +867,18 @@ for i in range(-26,27):
     for k in range(-32,33):
         x,z=72+(i+.5)*C,104+(k+.5)*C; road=(abs(x-64.5)<9 and z<70 and z>50) or abs(x-66)<30 and abs(z-108)<44
         if inside(x,z,2.4) and not built(x,z,-1.8): cells.add((i,k))      # the whole yard is paved
-for i,k in cells:                                              # each stone field lies a little higher or lower than the next; its edges can be seen
-    x,z=72.17+i*C,104.23+k*C; m.poly([(x,.085,z),(x+C,.085,z),(x+C,.085,z+C),(x,.085,z+C)],FLAGS,(0,1,0),3.)
+used=set(); wide=lambda x,z:1.1+1.1*abs(math.sin(x*12.9898+z*78.233)*43758.5453%1)      # how far the trodden earth reaches out from a corner of the paving
+for i,k in sorted(cells):                                      # slabs of one, two or four fields. Each lies a little higher or lower than the next, and each has another part of the picture, as large as it likes: no two look alike
+    if (i,k) in used: continue
+    ni,nk=[(1,1),(2,1),(1,2),(2,2),(1,1),(2,2)][int(r.integers(0,6))]
+    if any((i+a_,k+b_) not in cells or (i+a_,k+b_) in used for a_ in range(ni) for b_ in range(nk)): ni=nk=1
+    used.update((i+a_,k+b_) for a_ in range(ni) for b_ in range(nk))
+    x,z=72.17+i*C,104.23+k*C; y=.085+U(r,-.012,.012); s_=float(r.choice([2.6,3.,3.6,4.4])); m.poly([(x,y,z),(x+C*ni,y,z),(x+C*ni,y,z+C*nk),(x,y,z+C*nk)],FLAGS if r.random()>.22 else STONE,(0,1,0),s_,s_*U(r,.85,1.2),U(r,0,1))
+for i,k in cells:
+    x,z=72.17+i*C,104.23+k*C
+    for (di,dk),P,n_ in(((1,0),((x+C,z),(x+C,z+C)),(1,0)),((-1,0),((x,z+C),(x,z)),(-1,0)),((0,1),((x+C,z+C),(x,z+C)),(0,1)),((0,-1),((x,z),(x+C,z)),(0,-1))):      # where the paving ends, trodden earth runs out into the grass, ragged
+        if (i+di,k+dk) not in cells and not built((P[0][0]+P[1][0])/2+n_[0]*1.2,(P[0][1]+P[1][1])/2+n_[1]*1.2,.3):
+            w0,w1=wide(*P[0]),wide(*P[1]); m.poly([(P[0][0],.07,P[0][1]),(P[1][0],.07,P[1][1]),(P[1][0]+n_[0]*w1,-.03,P[1][1]+n_[1]*w1),(P[0][0]+n_[0]*w0,-.03,P[0][1]+n_[1]*w0)],DIRT,(0,1,0),3.4,3.4,U(r,0,1))
     for (di,dk),P,n_ in(((1,0),((x+C,z),(x+C,z+C)),(1,0,0)),((-1,0),((x,z),(x,z+C)),(-1,0,0)),((0,1),((x,z+C),(x+C,z+C)),(0,0,1)),((0,-1),((x,z),(x+C,z)),(0,0,-1))):
         if (i+di,k+dk) not in cells: m.poly([(P[0][0],-.04,P[0][1]),(P[1][0],-.04,P[1][1]),(P[1][0],.085,P[1][1]),(P[0][0],.085,P[0][1])],FLAGS,n_,3.)
 m=new('things',50,140); r=rnd(47); well(m,34,150)
@@ -1200,8 +1220,21 @@ TREES=[(float(t[0]),float(t[2]),.9*float(t[3]),95.) for t in FACTS['level7']['tr
 WALKS=np.concatenate([v[::3,[0,2]] for k,v in FACTS['level7']['paths'].items() if '#' not in k])
 def open_land(x,z,need,she=15.):                                # nobody walks here
     return np.hypot(WALKS[:,0]-x,WALKS[:,1]-z).min()>need+5 and np.hypot(SHEL[:,0]-x,SHEL[:,1]-z).min()>need+she and all(math.hypot(x-a,z-b)>need+12 for a,b in SPAWNS) and all(math.hypot(x-a,z-b)>need+8 for a,b in REF) and all(math.hypot(x-t[0],z-t[1])>need+4 for t in TREES) and math.hypot(x+77,z-249)>need+48
+# More refilling stations for Greywatch, our own: five out on the moor beside the ways, three in the yard. Each on free ground, away from where titans walk and begin.
+for x,z,t in((118,-4,90),(196,116,0),(-96,96,180),(-52,204,40),(26,-96,200)):
+    ok=[(x+dx,z+dz) for q_ in range(0,13,2) for dx in(-q_,0,q_) for dz in(-q_,0,q_) if open_land(x+dx,z+dz,3.,10.)]
+    if ok: refills[1].append((float(ok[0][0]),0.,float(ok[0][1]),float(t)))
+    else: print('! no free place for a refilling station near',x,z)
+STUFF=[(34,150),(57,152),(49.4,112),(49.6,92),(88,152),(92.6,79),(52,60),(77,60),(50,100),(92.4,88),(66,156),(98,126),(28,160),(86,149),(20.4,152.6)]      # the well, the wagon, benches, lamp posts, the firewood
+cand=[(x,z) for x in np.arange(10,125,2.) for z in np.arange(66,190,2.) if inside(x,z,7.) and not built(x,z,5.) and all(math.hypot(x-a,z-b)>5 for a,b in STUFF) and abs(x-66)>9]      # not on the way from the gate through the middle
+got=[]
+for _ in range(3):
+    if not cand: break
+    p=max(cand,key=lambda p:min([math.hypot(p[0]-q[0],p[1]-q[1]) for q in got]+[math.hypot(p[0]-66,p[1]-112)*1.5+40])); got.append(p); cand=[q for q in cand if math.hypot(q[0]-p[0],q[1]-p[1])>30]
+for x,z in got: refills[1].append((float(x),.09,float(z),float(math.degrees(math.atan2(66-x,108-z)))))
+print('refilling stations in Greywatch:',[(round(q[0]),round(q[2])) for q in refills[1]])
 for l in(0,1):
-    r=rnd(900); taken=[(68.,115.,96.)]; gp=np.array(WAYS[l][0]); gp=gp[np.array(WAYS[l][2])>.3] if len(gp) else np.array([[1e5,0,0]]); road=lambda x,z:np.hypot(gp[:,0]-x,gp[:,2]-z).min()
+    r=rnd(900); taken=[(68.,115.,96.)]+[(q[0],q[2],6.) for q in refills[l]]; gp=np.array(WAYS[l][0]); gp=gp[np.array(WAYS[l][2])>.3] if len(gp) else np.array([[1e5,0,0]]); road=lambda x,z:np.hypot(gp[:,0]-x,gp[:,2]-z).min()
     def some(names,count,need,R0,R1,circ=None,gap=.8):
         n=0
         for _ in range(9000):
@@ -1215,17 +1248,104 @@ for l in(0,1):
             elif circ: CIRC[l].append((x,z,circ,12.))
         return n
     print('land:',some(['hill2','hill1'],7,24.,190,330,19.),some(['hill0','hill1'],7,17.,150,320,13.),some(['wood%d'%i for i in range(WOODS)],46 if l else 33,19.,135,330,None,.95),some(['o_field'],2,12.,125,190,10.),some(['o_hut'],2,6.,115,200,4.),some(['o_wood'],2,6.,110,190,4.),some(['o_stones0','o_stones1'],9,13.,110,230,2.),some(['o_dogs'],1,2.5,100,140),some(['rocks%d'%i for i in range(4)],34,6.,110,300,4.),some(['shrub0','shrub1'],50,2.,100,230))
+# ---- titans walk around everything in Greywatch that is as high as their knees: circles for all solid parts that have none yet. The gateway stays open ----
+def rotq(q,v): u=np.array(q[:3]); return v+2*np.cross(u,np.cross(u,v)+q[3]*v)
+def titan_room(l=1,S=1.5):
+    cells={}; circ=CIRC[l]
+    for i,x,y,z,yaw in places[l]:
+        m=M[i]
+        if m.name.startswith(('wood','shrub','hill','rocks','lamp','o_','knoll')): continue
+        e=euler(0,yaw); o=A(x,y,z)
+        for b in m.b:
+            ctr,h=np.array(b[:3]),np.array(b[3:6]); P=np.array([ctr+rotq(b[6:10],h*np.array([sx,sy,sz])) for sx in(-1,1) for sy in(-1,1) for sz in(-1,1)])
+            if P[:,1].max()+y<1.8 or P[:,1].min()+y>11: continue
+            nx,nz=max(1,int(2*h[0]/S)+1),max(1,int(2*h[2]/S)+1)
+            for a_ in range(nx+1):
+                for b_ in range(nz+1):
+                    p=o+e@(ctr+rotq(b[6:10],h*np.array([2*a_/nx-1,0,2*b_/nz-1])))
+                    if abs(p[0]-64.3)<7.4 and 37<p[2]<60: continue      # the gateway: 15 m wide, titans come through it
+                    cells.setdefault((round(p[0]/S),round(p[2]/S)),m.name)
+    C_=np.array(circ)[:,:3]; free=lambda q:(np.hypot(C_[:,0]-q[0]*S,C_[:,1]-q[1]*S)>C_[:,2]+.4).all(); todo={q for q in cells if free(q)}; added={}
+    while todo:
+        q=max(todo,key=lambda q:sum((q[0]+i,q[1]+k) in todo for i in(-2,-1,0,1,2) for k in(-2,-1,0,1,2))); best=1.2
+        for rad in(2.5,4.):
+            n_=round(rad/S); disk=[(q[0]+i,q[1]+k) for i in range(-n_,n_+1) for k in range(-n_,n_+1) if i*i+k*k<=n_*n_]
+            if sum(d in cells for d in disk)>=.5*len(disk) and not any(abs(d[0]*S-64.3)<7.4+rad and 37-rad<d[1]*S<60+rad for d in [q]): best=rad
+        circ.append((q[0]*S,q[1]*S,best,14.)); added[cells[q]]=added.get(cells[q],0)+1; todo={t for t in todo if math.hypot((t[0]-q[0])*S,(t[1]-q[1])*S)>best+.4}
+    print('circles for titans added in Greywatch:',added)
+titan_room()
 # ---- far away: hills and mountains, one row behind the other ----
 BV=[]; BC=[]; BT=[]
-def ridge(rad,base,high,n,seed,low,top,snow=0):
-    r=np.random.default_rng(seed); ph=r.uniform(0,6.3,9); am=1/np.arange(1,10)**.8; a0=len(BV)
-    fr=np.array([2,3,5,8,13,21,34,55,89]); f=lambda a:sum(am[i]*(1-2*abs(math.sin(fr[i]*a/2+ph[i]))) for i in range(9))/1.9      # sharp tops
+SUNK=unit(A(-.45,.62,.64)); HAZEK=A(.40,.43,.42)                # the mist of the moor: the feet of the hills stand in it
+def ridge(rad,base,high,n,seed,low,top,kind,haze=.7,hazetop=140.,rock=(.25,.26,.29)):
+    # The edge of this map is its own: a moor. kind 0: long soft hills of heather. 1: table mountains, flat on top, with a wall of rock and a slope of scree under it. 2: a long far scarp with notches.
+    # Flat faces, each of one colour and lit from one side, as the mountains of the camp are made; they stand still around the middle of the map.
+    r=np.random.default_rng(seed); ph=r.uniform(0,6.3,9); am=1/np.arange(1,10)**.9; fr=np.array([2,3,5,8,13,21,34,55,89]); nf=5 if kind==0 else 9
+    f=lambda a:sum(am[i]*math.sin(fr[i]*a+ph[i]) for i in range(nf))/sum(am[:nf])*1.5
+    T=(0,.12,.26,.4,.52,.64,.78,.92,1.); NT=len(T)-1; G=[]; da=2*pi/n; ROCK=A(*rock); C0=A(*low); C1=A(*top); Z=[]
     for k in range(n):
-        a=2*pi*k/n; h=base+high*max(0,.5+.5*f(a))**1.25; x,z=cos(a)*rad,sin(a)*rad; fold=lambda y:.06*math.tanh(sum(am[i]*cos(fr[i]*(a+(.05+.02*(i%2))*y)+ph[i]) for i in range(2,6))*1.1)     # soft folds that run aslant
-        for y,c in((-12,low),(h*.25,[p*.75+q*.25 for p,q in zip(low,top)]),(h*.5,[(p+q)/2 for p,q in zip(low,top)]),(h*.78,top),(h,[min(1,q+.22*snow*(h>base+high*.55)) for q in top])): BV.append((x,y,z)); BC.append([max(0,min(1,q*(1+fold(y/h)*(y>0)*min(1,y/h*1.6)))) for q in c])
-        b0=a0+((k+1)%n)*5
-        for j in range(4): p,q=a0+k*5+j,b0+j; BT.extend([p,p+1,q+1,p,q+1,q])
-ridge(940,190,330,300,31,(.50,.53,.56),(.46,.50,.58),1); ridge(840,110,200,280,32,(.45,.48,.48),(.36,.41,.46),.4); ridge(730,55,90,320,33,(.39,.43,.36),(.28,.33,.30)); ridge(620,26,34,340,34,(.34,.37,.28),(.21,.26,.19))
+        a0=2*pi*k/n; g=min(1,max(0,.5+.5*f(a0)))
+        if kind==0: h=(base+high*g**1.2)*(1+r.uniform(-.03,.03))
+        elif kind==1: h=(base+high*(.3+.7*round(g*2.6)/2.6))*(1+r.uniform(-.025,.025))
+        else: h=(base+high*(.8+.2*g))*(.5 if math.sin(21*a0+ph[3])+math.sin(34*a0+ph[5])>1.55 else 1)*(1+r.uniform(-.03,.03))
+        col=[]
+        for j,t in enumerate(T):
+            a=a0+da*(.5*(j%2)+r.uniform(-.2,.2)*(j>0))
+            if kind==0: back=2.4*(1-t)**1.5
+            else: e=.5 if kind==1 else .34; back=(.1+1.25*(1-t/e)**1.15) if t<e else .1*(1-(t-e)/(.92-e)) if t<.92 else -.5*(t-.92)/.08      # scree, then the wall, then the flat top runs back
+            q=rad-h*back+r.uniform(-1,1)*h*.03*(0<j<NT); y=-12 if j==0 else h*min(t/.92,1.)*(1 if kind else 1.) if kind else h*t
+            col.append(A(cos(a)*q,y+(r.uniform(-1,1)*h*.012 if 0<j<NT-1 else 0),sin(a)*q))
+        G.append(col); Z.append(g)
+    def tri(P,t,k):
+        a_=len(BV); g=np.cross(P[1]-P[0],P[2]-P[0]); g/=max(1e-9,np.linalg.norm(g)); m_=sum(P)/3; g=g if g@A(m_[0],0,m_[2])<0 else -g; lit=.74+.3*max(0,g@SUNK)+.08*g[1]
+        steep=1-abs(g[1]); col=C0+(C1-C0)*t
+        if kind==0: w=.5+.5*math.sin(k*.21+seed)*math.sin(k*.047+t*3.); col=col+(A(.33,.24,.31)-col)*.45*max(0,w)      # heather in bloom, in long patches
+        else: col=col+(ROCK*(1+.12*math.sin(k*2.39+seed))-col)*min(1,max(0,steep-.45)*3.2)                # the wall is bare rock, in upright streaks
+        col=np.clip(col*lit*(1+.04*math.sin(k*12.9898+t*78.233)),0,1); col=col+(HAZEK-col)*haze*max(0,1-max(0,m_[1])/hazetop)**1.5; BV.extend(map(tuple,P)); BC.extend([list(col)]*3); BT.extend([a_,a_+1,a_+2])
+    for k in range(n):
+        A0,A1=G[k],G[(k+1)%n]
+        for j in range(NT):
+            t=(T[j]+T[j+1])/2; P=[A0[j],A0[j+1],A1[j+1],A1[j]]
+            if j%2: tri([P[0],P[1],P[2]],t,k); tri([P[0],P[2],P[3]],t,k)
+            else: tri([P[0],P[1],P[3]],t,k); tri([P[1],P[2],P[3]],t,k)
+        if kind==0 and k%3==0:                                  # grey stones stand on the crests of the moor, alone and in pairs
+            for q_ in range(1+(k%2)):
+                p=A0[NT-1]+(A1[NT-1]-A0[NT-1])*r.uniform(0,1); d=unit(A1[NT-1]-A0[NT-1])*r.uniform(1.2,2.4); hh=r.uniform(5,10); col=np.clip(ROCK*r.uniform(.75,1.),0,1); col=list(col+(HAZEK-col)*haze*.6*max(0,1-p[1]/hazetop)**1.5); a_=len(BV)
+                BV.extend([tuple(p-d-A(0,1,0)),tuple(p-d*.6+A(0,hh,0)),tuple(p+d*.7+A(0,hh*.93,0)),tuple(p+d-A(0,1,0))]); BC.extend([col]*4); BT.extend([a_,a_+1,a_+2,a_,a_+2,a_+3])
+# No ring of mountains here: the moor is open on all sides and runs out into the mist. Only a few things stand far away, each alone: a tor, low swells of heather with grey stones, dark strips of wood.
+def mound(bearing,dist,rx,rz,h,seed,crag=0.,stones=0,haze=.8,hazetop=None,low=(.29,.31,.22),top=(.25,.28,.20),rock=(.27,.28,.32)):
+    r=np.random.default_rng(seed); b=math.radians(bearing); ctr=A(sin(b)*dist,0,cos(b)*dist); ax=A(cos(b),0,-sin(b)); ay=A(sin(b),0,cos(b)); n=22 if rx<200 else 34; T=(1.,.82,.62,.42,.24,.1,0.); hazetop=hazetop or max(40,h*1.3)
+    ph=r.uniform(0,6.3,6); f=lambda a:1+.22*sum(math.sin((i+2)*a+ph[i])/(i+1) for i in range(6)); G=[]; C0=A(*low); C1=A(*top); ROCK=A(*rock)
+    for k in range(n):
+        a0=2*pi*k/n; col=[]
+        for j,t in enumerate(T):
+            a=a0+2*pi/n*(.5*(j%2)+r.uniform(-.2,.2)*(0<j<len(T)-1)); q=t*f(a)*(1+r.uniform(-.06,.06)*(j>0)); y=h*math.cos(pi*t/2)**2*(1+r.uniform(-.1,.1)*(0<j)) if j else -6      # a round back, not a cone
+            if crag and t<.3: y+=h*crag*(.3-t)/.3*(.3+.7*r.random())          # a little bare rock on top
+            col.append(ctr+ax*math.cos(a)*q*rx+ay*math.sin(a)*q*rz+A(0,y,0))
+        G.append(col)
+    def tri(P,t,k):
+        a_=len(BV); g=np.cross(P[1]-P[0],P[2]-P[0]); g/=max(1e-9,np.linalg.norm(g)); g=g if g[1]>0 else -g; m_=sum(P)/3; lit=.74+.3*max(0,g@SUNK)+.08*g[1]; steep=1-abs(g[1])
+        w=.5+.5*math.sin(k*.9+seed)*math.sin(t*5.+seed*.7); col=C0+(C1-C0)*(1-t); col=col+(A(.33,.24,.31)-col)*.4*max(0,w); col=col+(ROCK*(1+.1*math.sin(k*2.39+seed))-col)*min(1,max(0,steep-.3)*2.6+(crag>0)*max(0,.34-t)*3)
+        col=np.clip(col*lit*(1+.04*math.sin(k*12.9898+t*78.233)),0,1); col=col+(HAZEK-col)*haze*max(0,1-max(0,m_[1])/hazetop)**1.5; BV.extend(map(tuple,P)); BC.extend([list(col)]*3); BT.extend([a_,a_+1,a_+2])
+    for k in range(n):
+        A0,A1=G[k],G[(k+1)%n]
+        for j in range(len(T)-1):
+            t=(T[j]+T[j+1])/2; P=[A0[j],A0[j+1],A1[j+1],A1[j]]
+            if j%2: tri([P[0],P[1],P[2]],t,k); tri([P[0],P[2],P[3]],t,k)
+            else: tri([P[0],P[1],P[3]],t,k); tri([P[1],P[2],P[3]],t,k)
+    for q_ in range(stones):                                    # grey stones stand on it, alone and in pairs
+        k=int(r.integers(0,n)); j=int(r.integers(3,6)); p=G[k][j]; d=ax*r.uniform(1.2,2.4); hh=r.uniform(5,10); col=np.clip(ROCK*r.uniform(.75,1.),0,1); col=list(col+(HAZEK-col)*haze*.6*max(0,1-p[1]/hazetop)**1.5); a_=len(BV)
+        BV.extend([tuple(p-d-A(0,1,0)),tuple(p-d*.6+A(0,hh,0)),tuple(p+d*.7+A(0,hh*.93,0)),tuple(p+d-A(0,1,0))]); BC.extend([col]*4); BT.extend([a_,a_+1,a_+2,a_,a_+2,a_+3])
+def wood(bearing,dist,length,seed,n=40):                        # a dark strip of trees far away
+    r=np.random.default_rng(seed); b=math.radians(bearing); ctr=A(sin(b)*dist,0,cos(b)*dist); ax=A(cos(b),0,-sin(b)); ay=A(sin(b),0,cos(b))
+    for k in range(n):
+        p=ctr+ax*r.uniform(-.5,.5)*length+ay*r.uniform(-30,30); w=r.uniform(6,11); hh=r.uniform(14,24); col=np.clip(A(.16,.21,.15)*r.uniform(.8,1.1),0,1); col=list(col+(HAZEK-col)*.45); a_=len(BV)
+        if r.random()<.5: BV.extend([tuple(p-ax*w-A(0,1,0)),tuple(p+A(0,hh,0)),tuple(p+ax*w-A(0,1,0))]); BC.extend([col]*3); BT.extend([a_,a_+1,a_+2])
+        else: BV.extend([tuple(p-ax*w*.9-A(0,1,0)),tuple(p-ax*w+A(0,hh*.6,0)),tuple(p+A(0,hh*.9,0)),tuple(p+ax*w+A(0,hh*.55,0)),tuple(p+ax*w*.9-A(0,1,0))]); BC.extend([col]*5); BT.extend([a_,a_+1,a_+2,a_,a_+2,a_+3,a_,a_+3,a_+4])
+mound(38,1080,460,280,78,31,.12,3,hazetop=110); mound(52,1240,380,240,56,35,0,0,hazetop=90)      # the highest: a long round hill with a little rock on top, and another behind it
+mound(225,1000,330,200,46,32,.1,2); mound(240,1200,300,180,38,33,0,0)      # two in the south-west
+for k,(be,di,rx,h) in enumerate(((95,800,460,24),(150,880,560,30),(190,760,340,18),(275,840,520,28),(320,920,600,34),(352,780,380,20),(70,940,420,26),(120,1120,500,34),(300,1160,560,38),(5,1150,520,36),(170,1180,540,36))): mound(be,di,rx,rx*.3,h,40+k,0,2+k%3,.85,max(40,h*1.5))
+for k,(be,di,L) in enumerate(((20,700,300),(60,820,360),(110,860,380),(140,720,260),(170,960,340),(215,840,320),(255,740,300),(290,900,380),(335,1010,400),(355,700,240))): wood(be,di,L,60+k,46)
 
 # ==== write ====
 def pack(raw): c=zlib.compressobj(9,zlib.DEFLATED,-15); return c.compress(raw)+c.flush()
