@@ -658,7 +658,8 @@ static void open_forest(void) { page = FOREST; row = 0; next_draw = 0; }
 static void level_page(void)
 {
     put("Maps of the game, made better. Each one has its own page.\n\n");
-    setting(open_forest, "<b>Titan Forest</b>", forest_shown() == 2 ? "ON" : forest_shown() == 1 ? "Better look" : forest_wanted() ? "ON, go to that map" : "Off");
+    setting(open_forest, "<b>Titan Forest</b>", forest_here() == 2 ? "ON" : forest_here() == 1 ? "Better look" : forest_wanted() ? "ON, go to that map" : "Off");
+    setting(camp_switch, forest_mine() ? "<b>Training: Foxwood Camp</b>" : "<color=" GREY ">Training: Foxwood Camp</color>", camp_status());
     put("\n<size=85%%><color=" GREY ">More maps can come later.\nOnly the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
 }
 static void forest_page(void)
@@ -667,7 +668,7 @@ static void forest_page(void)
     int mine = forest_mine();
 #define MINE(name) mine ? name : "<color=" GREY ">" name "</color>"
     setting(forest_switch, MINE("<b>Better Titan Forest</b>"), forest_status());
-    setting(forest_next_look, "Only the better look, for me", !forest_looks() ? "Off" : forest_shown() == 2 ? "Not needed now" : forest_shown() ? "ON" : "ON, on that map");
+    setting(forest_next_look, "Only the better look, for me", !forest_looks() ? "Off" : forest_here() == 2 ? "Not needed now" : forest_here() ? "ON" : "ON, on that map");
     snprintf(s, sizeof s, "%d", forest_limit());
     setting(forest_next_limit, MINE("Titans at once"), mine ? s : "The host decides");
     setting(sky_next, MINE("Day and night"), sky_status());

@@ -20,7 +20,7 @@ DATA(forest_pak, "forest.pak");
 DATA(foresttex_bin, "foresttex.bin");
 
 // ---- what is in the file: tools/forest.py wrote it ----
-#define MODELS 128
+#define MODELS 200
 #define TYPES 8
 #define HIGHS 6
 enum { E_HOUSE, E_REFILL, E_TREE, E_GROVE, KINDS };
@@ -263,7 +263,9 @@ static void ask_room(void)
     room_says = il2_is(v, "Int32") ? UNBOX(v, int32_t) == 1 : -1;
     if (room_says < 0 && am_host && in_room && pr_get("set_forest") == 1) { room_put("dgForest", net_int(1), 0, 0); room_says = 1; }      // a new server, and the host has it on
 }
-int forest_shown(void) { return up; }
+static int camp_up;
+int forest_shown(void) { return camp_up ? 2 : up; }          // the camp has the same rules for bosses: around its houses
+int forest_here(void) { return up; }
 int forest_mine(void) { return am_host || !in_room; }        // may I switch it
 int forest_looks(void) { return pr_get("set_forest_look") == 1; }
 void forest_next_look(void)
@@ -598,8 +600,10 @@ static void lose(Ent *e)
 
 static void no_floor(void) { for (int i = 0; i < 4; i++) { gone(&floor_go[i]); gone(&floor_mesh[i]); } }
 static void count_back(void);
+static void camp_again(void);
 void forest_again(void)
 {
+    camp_again();
     static int was = -1;
     if (was != coarse()) {                                   // the pictures in another size
         uint32_t old[TEXTURES];
@@ -914,7 +918,7 @@ static V3 around(V3 p, V3 goal, float wide, float step)
 /// The same for bosses and birds, with the trees of the map itself. Not for something under the ground.
 V3 forest_around(V3 p, V3 goal, float wide, float step)
 {
-    if (up != 2 || p.y < -5) return p;
+    if ((up != 2 && !camp_up) || p.y < -5) return p;
     for (int k = 0, hit = 1; k < 4 && hit; k++) { hit = 0; p = past(circle, circle_n, p, goal, wide, k ? 0 : step, &hit); p = past(solid, solid_n, p, goal, wide, k ? 0 : step, &hit); }
     return p;
 }
@@ -992,9 +996,12 @@ static void lead_titans(void)
     }
 }
 
+#include "camp.inc"
+
 void forest_tick(float dt)
 {
     if (!started) { if (!game_player()) return; init(); }
+    camp_tick();
     const char *map = map_name();
     if (strcmp(where, map)) { if (up) clear(0); snprintf(where, sizeof where, "%s", map); tried = 0; next_try = now_s() + 1; why = ""; }
     if (up && !il2_alive(il2_held(bark[0]))) { clear(0); next_try = now_s() + 1; tried = 0; }      // the same map once more

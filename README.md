@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.48.0 - test version
+# DoggoLeveling for Quest (standalone) 1.49.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,26 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.48 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.49 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.48.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.49.0, test version)
+
+## New in 1.49
+
+**Foxwood Camp: the better Training map** (menu, Better levels). A camp of its own design around the game's field:
+
+- **West:** a parade ground with flags, four barracks, a mess hall, the instructors' house with a bell, stables, a smithy, sheds, a wash house, a garden, tents, and fields to practise with blades. You can go into the houses.
+- **East:** four tall frames to swing through, with decks and padded targets, and three towers with hanging bridges between them.
+- **North:** a course of beams, swinging logs, walls, nets, ropes and rings, with a bell at the end.
+- **Around it:** dirt roads, lamps, fences, watchtowers, small hills, woods, and mountains far away. Seven more refill stations.
+- **The middle stays open.** Nothing stands where bosses, the Armoured Titan or new titans appear, or on the way of the female titan. Titans and the bosses of this mod walk around the houses.
+- The host of a server switches it for everyone. It is off at first.
+
+Everyone in a server needs 1.49 to see it.
 
 ## New in 1.48
 

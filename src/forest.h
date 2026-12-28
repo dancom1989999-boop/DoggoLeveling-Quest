@@ -7,6 +7,11 @@ void forest_switch(void);
 void forest_again(void);                                     // other graphics: pictures, floor and far trees are made again
 int  forest_limit(void);                                     // how many titans at once
 void forest_next_limit(void);
+int  camp_wanted(void);                                      // Foxwood Camp: the better Training map
+int  camp_shown(void);
+void camp_switch(void);
+const char *camp_status(void);
+int  forest_here(void);                                      // the same as forest_shown, but only the forest
 int  forest_shown(void);                                     // 0 no, 1 only the better look, 2 all of it
 int  forest_mine(void);                                      // I decide: the host, or alone
 int  forest_looks(void);                                     // only the better look, for me alone, when the forest itself is off
