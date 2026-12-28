@@ -3,14 +3,14 @@
 import sys,io,struct,zlib,etcpak,numpy as np
 from PIL import Image
 D,Q,P=sys.argv[1:4]; out=b''
-for n in('bark','leaves','atlas','ground','sheet','path'):
+for n in('bark','leaves','atlas','ground','sheet','path','meadow'):
     im=Image.open(f'{D}/{n}.png'); a=n in('leaves','sheet','path'); im=im.convert('RGBA'); chain=b''
     if n=='leaves':                                             # the colour of a leaf also under the clear parts, or smaller copies get dark rims
         px=np.array(im).astype(float); w=im
         for r in(2,4,8,16,32,64):
             pm=np.dstack([px[...,:3]*(px[...,3:]/255),px[...,3]]); s=Image.fromarray(np.clip(pm,0,255).astype('uint8'),'RGBA').resize((im.width//r,)*2,Image.BOX).resize(im.size,Image.BILINEAR); s=np.array(s).astype(float); c=s[...,:3]*255/np.maximum(s[...,3:],1); fill=(px[...,3]<8)&(s[...,3]>4)&(px[...,:3].sum(2)<6); px[fill,:3]=np.clip(c,0,255)[fill]
         im=Image.fromarray(px.astype('uint8'),'RGBA')
-    im.save(f'{P}/forest_{n}.png') if a else im.convert('RGB').save(f'{P}/forest_{n}.jpg',quality=90,subsampling=0)
+    im.save(f'{P}/forest_{n}.png') if a else im.convert('RGB').save(f'{P}/'+('camp_grass' if n=='meadow' else 'forest_'+n)+'.jpg',quality=90,subsampling=0)
     im=im.transpose(Image.FLIP_TOP_BOTTOM); z=im.width; first=im
     while z:
         m=first.resize((z,z),Image.BOX) if z<first.width else first

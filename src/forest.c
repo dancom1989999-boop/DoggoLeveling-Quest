@@ -165,8 +165,8 @@ static int started, up, tried;                              // up: 1 only looks 
 static double next_try, busy_until;
 static char where[60];
 static const char *why = "";
-enum { TEXTURES = 5, MATS = 6 };
-static uint32_t tex[TEXTURES], mats[MATS];                   // bark, leaves, houses, floor, path. The materials: bark, floor, houses, lamps, more floor, path
+enum { TEXTURES = 6, OWN = 5, MATS = 6 };               // the last picture is the meadow of the Training map
+static uint32_t tex[TEXTURES], mats[MATS];                   // bark, leaves, houses, floor, path, meadow. The materials: bark, floor, houses, lamps, more floor, path
 static uint32_t bark[TYPES], bark_mesh[TYPES], leaf_mesh[TYPES], leaf_mat, grove_go, refill_go;
 typedef struct { uint32_t mat, old; int to; } Swap;
 static Swap swaps[10];
@@ -305,7 +305,7 @@ static void pictures(int from, int to)
     for (int i = from; i < to; i++) {
         if (!il2_alive(il2_held(tex[i]))) {
             int w, format, all;
-            unsigned char *d = forest_picture(i == 4 ? 5 : i, &w, &format, &all);
+            unsigned char *d = forest_picture(i > 3 ? i + 1 : i, &w, &format, &all);
             int bytes = all;
             if (!d) return;
             for (int k = coarse(); k > 0; k--) { bytes -= format == 47 ? w * w : w * w / 2; w /= 2; }
@@ -410,12 +410,23 @@ static void floor_road(void)
     }
     free(v); free(n); free(uv); free(c); free(t); free(mid);
 }
+static void no_terrain(void)
+{
+    void *all = m_terrains && !floor_n ? il2_call(m_terrains, 0, 0) : 0;
+    for (int i = 0, k = floor_go[0] && all ? il2_count(all) : 0; i < k && floor_n < 8; i++) {      // what you stand on stays, only its look goes
+        void *o = il2_items(all)[i];
+        unsigned char no = 0; void *x[] = { &no };
+        if (!il2_alive(o) || !m_on) continue;
+        floors[floor_n++] = il2_hold(o);
+        il2_call(m_on, o, x);
+    }
+}
 /// The new floor of the forest: one flat shape over the old one, with roots, moss and leaves in its picture.
 static void new_floor(void *plain)
 {
     enum { SIDE = 60, VN = SIDE * SIDE * 4, TN = SIDE * SIDE * 6 };
     const float big = 48;
-    void *g = material_like(plain), *all = m_terrains ? il2_call(m_terrains, 0, 0) : 0;
+    void *g = material_like(plain);
     if (!g || !il2_alive(il2_held(tex[3]))) return;
     material_picture_only(g, il2_held(tex[3]));
     material_tint(g, 1.15f, 1.15f, 1.15f, 1);
@@ -442,13 +453,51 @@ static void new_floor(void *plain)
     if (floor_go[0] && quality() > 1) floor_layer(1, .65f, 13.3f, 3, .35f, .95f, .055f);
     if (floor_go[0] && quality() > Q_GOOD) floor_layer(2, -1.24f, 7.3f, 11, 0, .7f, .065f);
     if (floor_go[0]) floor_road();
-    for (int i = 0, k = floor_go[0] && !floor_n ? il2_count(all) : 0; i < k && floor_n < 8; i++) {      // what you stand on stays, only its look goes
-        void *o = il2_items(all)[i];
-        unsigned char no = 0; void *x[] = { &no };
-        if (!il2_alive(o) || !m_on) continue;
-        floors[floor_n++] = il2_hold(o);
-        il2_call(m_on, o, x);
+    no_terrain();
+}
+/// The meadow of the Training map. The picture is pushed a little here and there, so you can't see where it begins again.
+static void meadow(void *plain)
+{
+    enum { SIDE = 110, VN = SIDE * SIDE * 4, TN = SIDE * SIDE * 6 };
+    const float big = 24;
+    void *g = material_like(plain);
+    if (!g) return;
+    mats[1] = il2_hold(g);
+    material_picture_only(g, il2_held(tex[5]));
+    material_tint(g, 1.22f, 1.18f, 1.24f, 1);                // about as bright as the old ground
+    V3 *v = malloc(VN * sizeof *v), *n = malloc(VN * sizeof *n);
+    float *uv = malloc(VN * 2 * sizeof *uv);
+    int *t = malloc(TN * sizeof *t), a = 0, b = 0;
+    if (v && n && uv && t) {
+        for (int i = 0; i < SIDE * SIDE; i++) {
+            int o = a, f[6] = { o, o + 1, o + 2, o, o + 2, o + 3 };
+            for (int k = 0; k < 4; k++, a++) {
+                int up_ = k == 1 || k == 2, x = i % SIDE + (k > 1), z = i / SIDE + up_;
+                float ny = .80f + .20f * (.6f * bumps(x * .33f, z * .33f) + .4f * bumps(x * .9f + 9, z * .9f + 4));
+                v[a] = (V3){ (x - SIDE / 2) * big, 0, (z - SIDE / 2) * big };
+                n[a] = (V3){ 0, ny, sqrtf(1 - ny * ny) };
+                uv[a * 2] = (k > 1) + .42f * bumps(x * .47f + 3, z * .47f); uv[a * 2 + 1] = up_ + .42f * bumps(x * .47f, z * .47f + 21);
+            }
+            memcpy(t + b, f, sizeof f); b += 6;
+        }
+        void *m = mesh_raw(v, n, uv, VN, t, TN), *o = m ? thing("DoggoLeveling_Floor", 0, (V3){ 0, 0, 0 }, m, g) : 0;
+        if (m) floor_mesh[0] = il2_hold(m);
+        if (o) floor_go[0] = il2_hold(o);
     }
+    free(v); free(n); free(uv); free(t);
+    no_terrain();
+}
+static void no_floor(void) { for (int i = 0; i < 4; i++) { gone(&floor_go[i]); gone(&floor_mesh[i]); } }
+/// The game's own pictures, colours and ground again.
+static void undo_look(void)
+{
+    for (int i = 0; i < swap_n; i++) { void *m = il2_held(swaps[i].mat), *t = il2_held(swaps[i].old); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); il2_drop(swaps[i].mat); il2_drop(swaps[i].old); }
+    swap_n = 0;
+    for (int i = 0; i < tint_n; i++) { void *m = il2_held(tints[i].mat); const float *c = tints[i].was; if (il2_alive(m)) material_tint(m, c[0], c[1], c[2], c[3]); il2_drop(tints[i].mat); }
+    tint_n = 0;
+    for (int i = 0; i < floor_n; i++) { void *o = il2_held(floors[i]); unsigned char yes = 1; void *a[] = { &yes }; if (il2_alive(o)) il2_call(m_on, o, a); il2_drop(floors[i]); }
+    floor_n = 0;
+    no_floor();
 }
 
 // ---- up and down ----
@@ -530,8 +579,8 @@ static int build(int whole)
     if (!il2_alive(scene) || !ents) return 0;
     char s[90];
     int trees = 0;
-    pictures(0, TEXTURES);
-    for (int i = 0; i < TEXTURES; i++) if (!il2_alive(il2_held(tex[i]))) { why = "Its pictures could not be made on this device"; return -1; }
+    pictures(0, OWN);
+    for (int i = 0; i < OWN; i++) if (!il2_alive(il2_held(tex[i]))) { why = "Its pictures could not be made on this device"; return -1; }
     for (int i = 0; i < TYPES; i++) {
         snprintf(s, sizeof s, "CentreGround/%s/%s/Bark", types[i], types[i]);
         void *b = find(s), *c = comp(b, t_meshcol), *m = c ? il2_call(m_col_mesh, c, 0) : 0;
@@ -598,7 +647,6 @@ static void lose(Ent *e)
     if (e->kind == E_HOUSE) { gone(&shape[e->what].mesh); gone(&shape[e->what].lamps); free(shape[e->what].box); shape[e->what].box = 0; }      // nobody else uses it
 }
 
-static void no_floor(void) { for (int i = 0; i < 4; i++) { gone(&floor_go[i]); gone(&floor_mesh[i]); } }
 static void count_back(void);
 static void camp_again(void);
 void forest_again(void)
@@ -610,7 +658,7 @@ void forest_again(void)
         memcpy(old, tex, sizeof old);
         memset(tex, 0, sizeof tex);
         if (up) {
-            pictures(0, TEXTURES);
+            pictures(0, OWN);
             for (int i = 0; i < swap_n; i++) { void *m = il2_held(swaps[i].mat), *t = il2_held(tex[swaps[i].to]); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); }
             static const int of[MATS] = { 0, 3, 2, 2, 3, 4 };
             for (int i = 1; i < MATS; i++) { void *m = il2_held(mats[i]), *t = il2_held(tex[of[i]]); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); }
@@ -627,13 +675,7 @@ void forest_again(void)
 }
 static void clear(int same_level)
 {
-    for (int i = 0; i < swap_n; i++) { void *m = il2_held(swaps[i].mat), *t = il2_held(swaps[i].old); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); il2_drop(swaps[i].mat); il2_drop(swaps[i].old); }
-    swap_n = 0;
-    for (int i = 0; i < tint_n; i++) { void *m = il2_held(tints[i].mat); const float *c = tints[i].was; if (il2_alive(m)) material_tint(m, c[0], c[1], c[2], c[3]); il2_drop(tints[i].mat); }
-    tint_n = 0;
-    for (int i = 0; i < floor_n; i++) { void *o = il2_held(floors[i]); unsigned char yes = 1; void *a[] = { &yes }; if (il2_alive(o)) il2_call(m_on, o, a); il2_drop(floors[i]); }
-    floor_n = 0;
-    no_floor();
+    undo_look();
     sky_clear();
     air_forest(0);
     if (same_level && up == 2) {

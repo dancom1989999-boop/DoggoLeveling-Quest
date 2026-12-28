@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.49.0 - test version
+# DoggoLeveling for Quest (standalone) 1.50.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,23 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.49 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.50 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.49.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.50.0, test version)
+
+## New in 1.50
+
+**The Training map: a small camp too, and only the better look** (menu, Better levels):
+
+* **Foxwood Camp comes in two sizes.** The host chooses Off, Small or Whole. The small one has the parade ground, the office, two barracks, the mess hall, the smithy, a store shed, the sparring ring, the shooting range, two tall frames, the beams, the walls, the ropes and the net, all close together. It is about half as many things, so it is easier for the headset. The middle stays free for the bosses, and nothing stands on the path of the female titan.
+* **Only the better look, just for you.** Better trees, better leaves and a new meadow with clover and small flowers, without the camp. It works on every server, also when the host does not have the mod.
+* Both sizes of the camp stand on the new meadow, too.
+
+Everyone in a server needs 1.50 to see the small camp.
 
 ## New in 1.49
 

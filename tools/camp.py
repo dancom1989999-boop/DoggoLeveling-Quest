@@ -1,5 +1,5 @@
 # Foxwood Camp: the better Training map. An own design: a camp in the woods where cadets learn to fight titans. Writes camp.pak, read by both versions.
-#   python3 camp.py <facts.pkl: the lines the game's titans walk on this map> <out file> [<picture folder>]
+#   python3 camp.py <facts.pkl: the lines the game's titans walk on this map> <out file> [0 or 1: which one goes into the file for pictures]
 # Uses the tools and the picture of forest.py. x is east, z is north. The middle stays an open field: the bosses, the titans and the female titan need it.
 import os,sys,re
 SRC=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'forest.py')).read().split('\n')
@@ -276,7 +276,7 @@ SHE=np.concatenate([dense(FACT['female']),dense(FACT['female_alone'])])      # h
 WALK=np.concatenate([dense(c) for c in FACT['patrols']]); START=np.array(FACT['starts'])
 HARD=np.array(FACT['trees']+FACT['refills']+FACT['dummies'])
 FREE=[('the boss',66.6,138.9,46),('the Armoured Titan',80,130,40),('you',75,0,24)]+[('a new titan',x,z,12) for x,z in FACT['ring']]
-ID={m.name:i for i,m in enumerate(M)}; places=[]; circles=[]; refills=[]; taken=[]; bad=0
+ID={m.name:i for i,m in enumerate(M)}; bad=0
 def put(name,x,z,yaw,strict=1):
     global bad
     need,circ,ref=OUT[name]; q=euler(0,yaw); spots=[((q@A(a,0,b))[0]+x,(q@A(a,0,b))[2]+z,c) for a,b,c in circ] or [(x,z,1.)]
@@ -294,54 +294,7 @@ def put(name,x,z,yaw,strict=1):
     places.append((ID[name],x,0.,z,yaw))
     if name.startswith('wood') and name!='woodyard': places.append((ID['leaves'+name[4:]],x,0.,z,yaw))
     for a,b,c,t in ref: p=q@A(a,b,c); refills.append((x+p[0],b,z+p[2],yaw+t))
-# the camp itself, in the west: the parade ground in the middle, houses around it
-put('parade',-186,62,0); put('office',-186,24,0); put('mess',-243,60,90); put('smithy',-120,46,-90)
-for k,x in enumerate((-233,-205,-177,-149)): put('barrack%d'%k,x,124,180)
-put('wash',-262,108,90); put('stable',-262,8,30); put('shed0',-113,82,-90); put('shed1',-128,112,-140); put('shed2',-224,18,20); put('hay',-300,42,90); put('tents',-296,150,0); put('woodyard',-150,10,0)
-put('gate',-112,-30,75); put('watch0',-322,-28,45); put('watch1',-318,196,135); put('watch2',-120,176,200)
-# the field for weapons between camp and woods in the south west, the tall frames in the east, the course in the north
-put('range0',-196,-34,0); put('range1',-150,-52,0); put('sparring',-237,-46,0)
-for (n,x,z,y) in(('swing0',238,24,80),('swing1',276,72,20),('swing2',246,124,95),('swing3',300,136,40),('bridges',262,184,10)): put(n,x,z,y)
-for (n,x,z,y) in(('beams',-22,262,0),('walls',12,272,90),('net',50,276,90),('rings',88,276,0)): put(n,x,z,y)
-put('fence2',130,268,90,0)
-for x,z,y in((-268,-12,120),(-100,64,-60),(222,92,200),(120,262,180),(-20,240,0),(-170,-14,30)): refills.append((float(x),0.,float(z),float(y)))
-for k,(x,z,s) in enumerate(((320,30,0),(212,206,1),(150,300,2),(-70,250,3),(-88,-72,0),(150,-70,1),(235,-40,2),(-330,90,3),(-55,300,1),(330,200,2),(-262,190,0),(180,-120,3),(20,330,2),(-20,-110,2),(-215,170,2))): put('knoll%d'%s,x,z,k*50.,1)
-put('garden',-212,-4,90); put('supply0',-140,82,90); put('supply1',246,-6,200); put('supply2',-60,268,160)
-for x,z,y in((-60,-43,0),(-20,-42,0),(-95,-39,0),(-143,-24,20),(-163,0,80),(-180,34,90),(-200,103,0),(-160,102,0),(-130,92,-90),(-232,102,45),(-214,65,0),(-240,30,60),(-119,62,-90),(-168,-28,0),(-276,30,0),(-280,130,45),(110,-20,0),(160,-26,0),(214,8,60),(243,52,60),(254,104,90),(250,150,90),(236,216,120),(150,257,10),(70,262,0),(30,255,0),(-46,240,60),(-100,190,70),(-122,146,90)): places.append((ID['lamp'],x,0.,z,float(y)))
-for x,z,y in((-158,56,-60),(-212,46,90),(-172,-7,40),(-86,-42,0),(214,-10,100),(228,60,70),(110,258,190),(-8,246,10),(-128,132,-90),(-254,118,120),(-222,-26,30),(284,100,0)): put('rest',x,z,y)
-# the fence: around everything, open in the south where the titans come from, and at the gate
-LINE=[(-112,-76),(-342,-62),(-352,60),(-342,212),(-130,206),(-108,320),(190,326),(214,232),(352,226),(356,-8),(262,-66)]
-for (ax,az),(bx,bz) in zip(LINE[:-1],LINE[1:]):
-    L=math.hypot(bx-ax,bz-az); yaw=math.degrees(math.atan2(-(bz-az),bx-ax)); n=max(1,round(L/48)); s=L/n
-    for k in range(n):
-        t=(k+.5)/n; h=s/2; q=0 if h>21.5 else 1 if h>15 else 2; places.append((ID['fence%d'%q],ax+(bx-ax)*t,0.,az+(bz-az)*t,yaw+(180 if k%2 else 0)))
-# the woods around it
-def inside(x,z):
-    c=False; j=len(LINE)-1
-    for i in range(len(LINE)):
-        (xi,zi),(xj,zj)=LINE[i],LINE[j]
-        if (zi>z)!=(zj>z) and x<(xj-xi)*(z-zi)/(zj-zi)+xi: c=not c
-        j=i
-    return c
-def edge(x,z): return min(np.hypot(*(np.array([x,z])-(np.array(a)+(np.array(b)-a)*t))) for a,b in zip(LINE[:-1],LINE[1:]) for t in np.linspace(0,1,12))
-n=0
-for _ in range(20000):
-    x,z=U(R,-462,462),U(R,-300,462)
-    if inside(x,z) or edge(x,z)<29 or (-70<x<200 and z<-20 and z>-190) or (x>200 and x<262 and z<-20 and z>-60) or math.hypot(x+112,z+30)<60: continue
-    if any(math.hypot(x-t[0],z-t[1])<t[2]*.75+22 for t in taken): continue
-    if math.hypot(x-75,z)<150 and z<0: continue
-    if np.hypot(SHE[:,0]-x,SHE[:,1]-z).min()<42 or np.hypot(START[:,0]-x,START[:,1]-z).min()<34: continue
-    put('wood%d'%(n%WOODS),x,z,U(R,0,360)); n+=1
-    if n>=74: break
-print(n,'groups of trees'); assert not bad,'%d things stand in the way'%bad
-
-for _ in range(4000):
-    x,z=U(R,-335,350),U(R,-60,320)
-    if sum(1 for p in places if p[0] in(ID['leavesb0'],ID['leavesb1']))>=90: break
-    if not inside(x,z) or np.hypot(SHE[:,0]-x,SHE[:,1]-z).min()<9 or math.hypot(x-70,z-136)<44 or math.hypot(x+186,z-86)<54 or any(math.hypot(x-t[0],z-t[1])<t[2]*.9+3 for t in taken): continue
-    places.append((ID['leavesb%d'%int(R.integers(0,2))],x,0.,z,U(R,0,360)))
 # ---- the ways: flat stripes and yards of earth, softer at their edges ----
-GV=[]; GU=[]; GC=[]; GT=[]
 def way(pts,half,closed=0,fade=2.2):
     P=[A(p[0],0,p[1]) for p in pts]; C=[]
     for i in range(len(P)-1):
@@ -361,13 +314,85 @@ def yard(x,z,rx,rz,turn=0,al=.9):                               # squares of 6 m
         for i in range(2*nx):
             a=a0+k*w+i
             if max(GC[a],GC[a+1],GC[a+w],GC[a+w+1])>.01: GT.extend([a,a+w,a+w+1,a,a+w+1,a+1])
-way([(75,0),(44,-24),(0,-34),(-50,-36),(-98,-32),(-126,-27),(-150,-14),(-168,2),(-172,34),(-186,46)],3.4)
-yard(-186,86,50,26); yard(-186,40,17,11); way([(-250,108),(-225,110),(-186,109),(-140,108),(-122,98),(-124,70),(-130,46),(-150,34),(-172,36)],2.4); way([(-222,60),(-200,58),(-186,60)],2.6); way([(-250,20),(-232,34),(-226,56),(-232,84),(-250,104)],2.4)
-way([(-150,-14),(-172,-20),(-196,-22),(-220,-34)],2.4); yard(-196,-26,16,9); yard(-150,-44,16,9); yard(-237,-46,13,13); way([(-262,24),(-280,36),(-288,44)],2.); way([(-262,120),(-280,138),(-288,146)],2.); yard(-296,150,13,12); way([(-318,186),(-300,164)],1.6); yard(-262,22,13,10,30); yard(-150,10,12,9)
-way([(75,0),(120,-14),(170,-20),(206,-6),(226,18),(250,48),(262,90),(262,124),(262,160),(262,180)],3.); yard(238,24,17,12,80); yard(276,72,14,14); yard(246,124,20,12,95); yard(300,136,16,16); yard(262,184,24,13)
-way([(262,184),(230,214),(190,250),(140,264),(92,268),(50,262),(12,262),(-24,254)],2.8); yard(-22,262,14,12); yard(12,272,16,10); yard(52,276,18,9); yard(88,276,16,8)
-way([(-24,254),(-60,240),(-92,214),(-110,176),(-116,140),(-120,112)],2.6)
-gp=np.array(GV)[np.array(GC)>.3]; bush=(ID['leavesb0'],ID['leavesb1']); places=[p for p in places if p[0] not in bush or np.hypot(gp[:,0]-p[1],gp[:,2]-p[3]).min()>5]
+# ---- the two camps: the whole one, and a small one with the same houses close together ----
+def whole():
+    global LINE,WOODN,BUSH,SKIP
+    # the camp itself, in the west: the parade ground in the middle, houses around it
+    put('parade',-186,62,0); put('office',-186,24,0); put('mess',-243,60,90); put('smithy',-120,46,-90)
+    for k,x in enumerate((-233,-205,-177,-149)): put('barrack%d'%k,x,124,180)
+    put('wash',-262,108,90); put('stable',-262,8,30); put('shed0',-113,82,-90); put('shed1',-128,112,-140); put('shed2',-224,18,20); put('hay',-300,42,90); put('tents',-296,150,0); put('woodyard',-150,10,0)
+    put('gate',-112,-30,75); put('watch0',-322,-28,45); put('watch1',-318,196,135); put('watch2',-120,176,200)
+    # the field for weapons between camp and woods in the south west, the tall frames in the east, the course in the north
+    put('range0',-196,-34,0); put('range1',-150,-52,0); put('sparring',-237,-46,0)
+    for (n,x,z,y) in(('swing0',238,24,80),('swing1',276,72,20),('swing2',246,124,95),('swing3',300,136,40),('bridges',262,184,10)): put(n,x,z,y)
+    for (n,x,z,y) in(('beams',-22,262,0),('walls',12,272,90),('net',50,276,90),('rings',88,276,0)): put(n,x,z,y)
+    put('fence2',130,268,90,0)
+    for x,z,y in((-268,-12,120),(-100,64,-60),(222,92,200),(120,262,180),(-20,240,0),(-170,-14,30)): refills.append((float(x),0.,float(z),float(y)))
+    for k,(x,z,s) in enumerate(((320,30,0),(212,206,1),(150,300,2),(-70,250,3),(-88,-72,0),(150,-70,1),(235,-40,2),(-330,90,3),(-55,300,1),(330,200,2),(-262,190,0),(180,-120,3),(20,330,2),(-20,-110,2),(-215,170,2))): put('knoll%d'%s,x,z,k*50.,1)
+    put('garden',-212,-4,90); put('supply0',-140,82,90); put('supply1',246,-6,200); put('supply2',-60,268,160)
+    for x,z,y in((-60,-43,0),(-20,-42,0),(-95,-39,0),(-143,-24,20),(-163,0,80),(-180,34,90),(-200,103,0),(-160,102,0),(-130,92,-90),(-232,102,45),(-214,65,0),(-240,30,60),(-119,62,-90),(-168,-28,0),(-276,30,0),(-280,130,45),(110,-20,0),(160,-26,0),(214,8,60),(243,52,60),(254,104,90),(250,150,90),(236,216,120),(150,257,10),(70,262,0),(30,255,0),(-46,240,60),(-100,190,70),(-122,146,90)): places.append((ID['lamp'],x,0.,z,float(y)))
+    for x,z,y in((-158,56,-60),(-212,46,90),(-172,-7,40),(-86,-42,0),(214,-10,100),(228,60,70),(110,258,190),(-8,246,10),(-128,132,-90),(-254,118,120),(-222,-26,30),(284,100,0)): put('rest',x,z,y)
+    LINE=[(-112,-76),(-342,-62),(-352,60),(-342,212),(-130,206),(-108,320),(190,326),(214,232),(352,226),(356,-8),(262,-66)]
+    WOODN,BUSH,SKIP=74,90,((-186,86,54),)
+def whole_ways():
+    way([(75,0),(44,-24),(0,-34),(-50,-36),(-98,-32),(-126,-27),(-150,-14),(-168,2),(-172,34),(-186,46)],3.4)
+    yard(-186,86,50,26); yard(-186,40,17,11); way([(-250,108),(-225,110),(-186,109),(-140,108),(-122,98),(-124,70),(-130,46),(-150,34),(-172,36)],2.4); way([(-222,60),(-200,58),(-186,60)],2.6); way([(-250,20),(-232,34),(-226,56),(-232,84),(-250,104)],2.4)
+    way([(-150,-14),(-172,-20),(-196,-22),(-220,-34)],2.4); yard(-196,-26,16,9); yard(-150,-44,16,9); yard(-237,-46,13,13); way([(-262,24),(-280,36),(-288,44)],2.); way([(-262,120),(-280,138),(-288,146)],2.); yard(-296,150,13,12); way([(-318,186),(-300,164)],1.6); yard(-262,22,13,10,30); yard(-150,10,12,9)
+    way([(75,0),(120,-14),(170,-20),(206,-6),(226,18),(250,48),(262,90),(262,124),(262,160),(262,180)],3.); yard(238,24,17,12,80); yard(276,72,14,14); yard(246,124,20,12,95); yard(300,136,16,16); yard(262,184,24,13)
+    way([(262,184),(230,214),(190,250),(140,264),(92,268),(50,262),(12,262),(-24,254)],2.8); yard(-22,262,14,12); yard(12,272,16,10); yard(52,276,18,9); yard(88,276,16,8)
+    way([(-24,254),(-60,240),(-92,214),(-110,176),(-116,140),(-120,112)],2.6)
+def small():                                                    # everything in the west, for a short walk and for slower headsets
+    global LINE,WOODN,BUSH,SKIP
+    put('gate',-108,-30,75); put('parade',-160,58,0); put('office',-160,20,0); put('barrack0',-180,112,180); put('barrack1',-150,112,180); put('mess',-206,62,90); put('smithy',-112,48,-90); put('shed0',-112,84,-90); put('garden',-202,18,90)
+    put('sparring',-166,-22,0); put('range0',-206,-26,0); put('watch0',-228,-52,45); put('watch2',-106,120,200)
+    put('swing0',-196,160,90); put('swing2',-140,196,10); put('beams',-112,158,90); put('walls',-172,200,0); put('net',-214,204,90); put('rings',-160,158,0)
+    put('supply0',-124,102,90); put('knoll0',-250,100,30); put('knoll2',-255,10,80); put('knoll3',-70,-70,10)
+    for x,z,y in((-132,-16,70),(-126,64,-90),(-184,150,30),(-118,180,-90)): refills.append((float(x),0.,float(z),float(y)))
+    for x,z,y in((-60,-43,0),(-20,-42,0),(-134,-20,20),(-152,-2,60),(-176,34,90),(-190,94,0),(-134,96,0),(-124,68,-90),(-186,46,0),(-130,142,-90),(-176,176,0),(-184,-8,0),(-128,170,-90)): places.append((ID['lamp'],x,0.,z,float(y)))
+    for x,z,y in((-134,52,-60),(-182,40,90),(-146,-10,40),(-86,-42,0),(-128,132,-90),(-160,178,0)): put('rest',x,z,y)
+    LINE=[(-112,-70),(-262,-66),(-268,60),(-262,226),(-118,226),(-88,160)]; WOODN,BUSH,SKIP=30,40,((-160,82,46),)
+def small_ways():
+    way([(75,0),(44,-24),(0,-34),(-50,-36),(-96,-32),(-122,-27),(-142,-12),(-146,8),(-148,34),(-158,44)],3.4); yard(-160,82,38,20); yard(-160,37,15,10)
+    way([(-196,98),(-176,97),(-140,97),(-122,92),(-122,66),(-130,44),(-146,36)],2.4); way([(-190,62),(-176,60),(-160,60)],2.4); way([(-142,-12),(-160,-12),(-180,-14),(-200,-18)],2.4); yard(-166,-22,13,13); yard(-206,-18,15,9)
+    way([(-124,94),(-122,128),(-126,146),(-140,176),(-160,180),(-190,186),(-204,192)],2.6); yard(-112,158,12,14); yard(-160,158,16,7); yard(-196,160,12,17); yard(-140,196,18,11); yard(-172,200,10,14); yard(-206,204,14,9)
+def fill():
+    global places
+    # the fence: around everything, open in the south where the titans come from, and at the gate
+    for (ax,az),(bx,bz) in zip(LINE[:-1],LINE[1:]):
+        L=math.hypot(bx-ax,bz-az); yaw=math.degrees(math.atan2(-(bz-az),bx-ax)); n=max(1,round(L/48)); s=L/n
+        for k in range(n):
+            t=(k+.5)/n; h=s/2; q=0 if h>21.5 else 1 if h>15 else 2; places.append((ID['fence%d'%q],ax+(bx-ax)*t,0.,az+(bz-az)*t,yaw+(180 if k%2 else 0)))
+    # the woods around it
+    def inside(x,z):
+        c=False; j=len(LINE)-1
+        for i in range(len(LINE)):
+            (xi,zi),(xj,zj)=LINE[i],LINE[j]
+            if (zi>z)!=(zj>z) and x<(xj-xi)*(z-zi)/(zj-zi)+xi: c=not c
+            j=i
+        return c
+    def edge(x,z): return min(np.hypot(*(np.array([x,z])-(np.array(a)+(np.array(b)-a)*t))) for a,b in zip(LINE[:-1],LINE[1:]) for t in np.linspace(0,1,12))
+    n=0
+    for _ in range(20000):
+        x,z=U(R,*XR),U(R,-300,462)
+        if inside(x,z) or edge(x,z)<29 or NOW=='small' and edge(x,z)>105 or (-70<x<200 and z<-20 and z>-190) or (x>200 and x<262 and z<-20 and z>-60) or math.hypot(x+112,z+30)<60: continue
+        if any(math.hypot(x-t[0],z-t[1])<t[2]*.75+22 for t in taken): continue
+        if math.hypot(x-75,z)<150 and z<0: continue
+        if np.hypot(SHE[:,0]-x,SHE[:,1]-z).min()<42 or np.hypot(START[:,0]-x,START[:,1]-z).min()<34: continue
+        put('wood%d'%(n%WOODS),x,z,U(R,0,360)); n+=1
+        if n>=WOODN: break
+    print(n,'groups of trees')
+
+    for _ in range(4000):
+        x,z=U(R,-335,350),U(R,-60,320)
+        if sum(1 for p in places if p[0] in(ID['leavesb0'],ID['leavesb1']))>=BUSH: break
+        if not inside(x,z) or np.hypot(SHE[:,0]-x,SHE[:,1]-z).min()<9 or math.hypot(x-70,z-136)<44 or any(math.hypot(x-q[0],z-q[1])<q[2] for q in SKIP) or any(math.hypot(x-t[0],z-t[1])<t[2]*.9+3 for t in taken): continue
+        places.append((ID['leavesb%d'%int(R.integers(0,2))],x,0.,z,U(R,0,360)))
+    globals()[NOW+'_ways']()
+    gp=np.array(GV)[np.array(GC)>.3]; bush=(ID['leavesb0'],ID['leavesb1']); places=[p for p in places if p[0] not in bush or np.hypot(gp[:,0]-p[1],gp[:,2]-p[3]).min()>5]
+LAYS=[]
+for NOW in('whole','small'):
+    places=[]; circles=[]; refills=[]; taken=[]; GV=[]; GU=[]; GC=[]; GT=[]; XR=(-462,462) if NOW=='whole' else (-420,-60); globals()[NOW](); fill(); LAYS.append((places,refills,circles,GV,GU,GC,GT)); print(NOW,len(places),'things')
+assert not bad,'%d things stand in the way'%bad
 # ---- far away: hills and mountains, one row behind the other ----
 BV=[]; BC=[]; BT=[]
 def ridge(rad,base,high,n,seed,low,top,snow=0):
@@ -393,11 +418,13 @@ for m in M:
 def table(rows,f): return struct.pack('<i',len(rows))+b''.join(struct.pack(f,*r) for r in rows)
 REACH=lambda n:150. if n.startswith(('lamp','rest','leavesb')) else 250. if n.startswith(('fence','knoll','supply')) else 330.
 o+=b''.join(struct.pack('<f',REACH(m.name)) for m in M)       # from how far away it is there. The mist of this map ends at 300
-o+=table(places,'<i4f')+table(refills,'<4f')+table(circles,'<4f')+table([],'<4f')                # the last one: nothing yet
 def flat(V,extra,T): return struct.pack('<2i',len(V),len(T))+np.column_stack([np.array(V),extra]).astype('<f4').tobytes()+np.array(T,'<i4').tobytes()
-gt=np.array(GT).reshape(-1,3); gv=np.array(GV); gm=gv[gt].mean(1); key=[(int(a//80),int(b//80)) for a,b in gm[:,[0,2]]]; parts_=sorted(set(key)); ex=np.column_stack([np.array(GU),np.array(GC)])
-o+=struct.pack('<i',len(parts_))                              # the ways in squares of 80 m
-for k in parts_: t=gt[[q==k for q in key]]; u,inv=np.unique(t.ravel(),return_inverse=True); o+=struct.pack('<2f',(k[0]+.5)*80,(k[1]+.5)*80)+flat(gv[u],ex[u],inv)
+for places,refills,circles,GV,GU,GC,GT in LAYS:
+    o+=table(places,'<i4f')+table(refills,'<4f')+table(circles,'<4f')+table([],'<4f')                # the last one: nothing yet
+    gt=np.array(GT).reshape(-1,3); gv=np.array(GV); gm=gv[gt].mean(1); key=[(int(a//80),int(b//80)) for a,b in gm[:,[0,2]]]; parts_=sorted(set(key)); ex=np.column_stack([np.array(GU),np.array(GC)])
+    o+=struct.pack('<i',len(parts_))                              # the ways in squares of 80 m
+    for k in parts_: t=gt[[q==k for q in key]]; u,inv=np.unique(t.ravel(),return_inverse=True); o+=struct.pack('<2f',(k[0]+.5)*80,(k[1]+.5)*80)+flat(gv[u],ex[u],inv)
 o+=flat(BV,np.array(BC),BT)
 open(sys.argv[2],'wb').write(o); print(len(M),'models,',total,'corners;',len(places),'things,',len(refills),'refills,',len(circles),'circles;',len(GV),'ground,',len(BV),'mountains;',len(o)//1024,'KB')
+if len(sys.argv)>3: places,refills,circles,GV,GU,GC,GT=LAYS[int(sys.argv[3])]
 pickle.dump(dict(M=[(m.name,np.array(m.v),np.array(m.u),np.array(m.t),np.array(m.n),np.array(m.b)) for m in M],places=places,refills=refills,circles=circles,GV=np.array(GV),GU=np.array(GU),GC=np.array(GC),GT=np.array(GT),BV=np.array(BV),BC=np.array(BC),BT=np.array(BT),SHE=SHE,LINE=LINE,OUT=OUT),open('/tmp/camp.pkl','wb'))

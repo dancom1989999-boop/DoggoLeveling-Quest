@@ -517,7 +517,7 @@ static void play_top(void)
 }
 /// Under the games: what the one you are on is.
 static void play_text(void) { if (!on_bar && row < rows && row < 90 && game_at[row] >= 0) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[game_at[row]]); }
-static void setting(void (*what)(void), const char *name, const char *value) { char s[110]; snprintf(s, sizeof s, "%s<pos=55%%><color=" GOLD ">%s</color>", name, value); action(what, s); }
+static void setting(void (*what)(void), const char *name, const char *value) { char s[220]; snprintf(s, sizeof s, "%s<pos=55%%><color=" GOLD ">%s</color>", name, value); action(what, s); }
 static const char *number(int n) { static char s[4][16]; static int k; k = (k + 1) & 3; snprintf(s[k], sizeof s[k], "%d", n); return s[k]; }
 
 static void player_page(void)
@@ -660,7 +660,8 @@ static void level_page(void)
     put("Maps of the game, made better. Each one has its own page.\n\n");
     setting(open_forest, "<b>Titan Forest</b>", forest_here() == 2 ? "ON" : forest_here() == 1 ? "Better look" : forest_wanted() ? "ON, go to that map" : "Off");
     setting(camp_switch, forest_mine() ? "<b>Training: Foxwood Camp</b>" : "<color=" GREY ">Training: Foxwood Camp</color>", camp_status());
-    put("\n<size=85%%><color=" GREY ">More maps can come later.\nOnly the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
+    setting(camp_next_look, "Training: only the better look, for me", camp_look_status());
+    put("\n<size=85%%><color=" GREY ">Foxwood Camp comes in two sizes. If the whole one gets slow, take the small one.\nOnly the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
 }
 static void forest_page(void)
 {

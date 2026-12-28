@@ -4,16 +4,20 @@
 DATA(camp_pak, "camp.pak");
 typedef struct { float x, z; int vn, tn; const float *v; const int32_t *t; uint32_t go, mesh; int shown; } Way;
 #define WAYS 90
+typedef struct { Ent *list; Way *way; const float *circle, *trees; int n, ways, circles, tree_n; } Layout;
+static Layout camp_layout[2];                               // the whole one, the small one
 static struct { uint32_t mat; int first, n; } camp_look;     // the material of the leaves; its shapes begin here
 static Ent *camp;
-static Way camp_way[WAYS], camp_hills;
+static Way *camp_way, camp_hills;
 static const float *camp_reach, *camp_circle, *camp_trees;
 static float *forest_circle_was;
 static const float *forest_solid_was;
 static int camp_n, camp_ways, camp_circles, camp_tree_n, camp_tried, camp_says = -1, circle_n_was, solid_n_was;
 static uint32_t camp_ground, camp_far;
 static double camp_next, camp_push;
-static const char *camp_why = "";
+static const char *camp_why = "", *look_why = "";
+static int look_up, look_tried;
+static double look_next;
 
 static const unsigned char *camp_mesh_at(const unsigned char *p, Way *w, int wide)
 {
@@ -22,11 +26,37 @@ static const unsigned char *camp_mesh_at(const unsigned char *p, Way *w, int wid
     w->vn = n[0]; w->tn = n[1]; w->v = (const float *)(p + 8); w->t = (const int32_t *)(p + 8 + n[0] * wide * 4);
     return p + 8 + n[0] * wide * 4 + n[1] * 4;
 }
+static const unsigned char *camp_layout_at(const unsigned char *p, Layout *l, int first)
+{
+    int32_t n, houses, refills;
+    const unsigned char *a = p; memcpy(&houses, a, 4); p += 4 + houses * 20;
+    const unsigned char *b = p; memcpy(&refills, b, 4); p += 4 + refills * 16;
+    l->list = calloc(houses + refills, sizeof *l->list); l->way = calloc(WAYS, sizeof *l->way);
+    if (!l->list || !l->way) { free(l->list); free(l->way); *l = (Layout){ 0 }; return 0; }
+    for (int i = 0; i < houses; i++) { const float *f = (const float *)(a + 4 + i * 20); l->list[l->n++] = (Ent){ E_HOUSE, (unsigned char)(first + *(const int32_t *)f), 0, -1, { f[1], f[2], f[3] }, f[4], 0, 0, 0 }; }
+    for (int i = 0; i < refills; i++) { const float *f = (const float *)(b + 4 + i * 16); l->list[l->n++] = (Ent){ E_REFILL, 0, 0, -1, { f[0], f[1], f[2] }, f[3], 0, 0, 0 }; }
+    memcpy(&l->circles, p, 4); l->circle = (const float *)(p + 4); p += 4 + l->circles * 16;
+    memcpy(&l->tree_n, p, 4); l->trees = (const float *)(p + 4); p += 4 + l->tree_n * 16;
+    memcpy(&n, p, 4); p += 4;
+    for (int i = 0; i < n; i++) {
+        Way w = { 0 };
+        memcpy(&w.x, p, 4); memcpy(&w.z, p + 4, 4);
+        p = camp_mesh_at(p + 8, &w, 6);
+        if (l->ways < WAYS) l->way[l->ways++] = w;
+    }
+    return p;
+}
+static void camp_pick(int size)                             // 1 the whole one, 2 the small one
+{
+    const Layout *l = &camp_layout[size == 2];
+    camp = l->list; camp_n = l->n; camp_way = l->way; camp_ways = l->ways; camp_circle = l->circle; camp_circles = l->circles; camp_trees = l->trees; camp_tree_n = l->tree_n;
+}
 static int camp_read(void)
 {
     const unsigned char *p = camp_pak + 4;
-    int32_t n, h[4], z[2], houses, refills;
-    if (camp) return 1;
+    int32_t n, h[4], z[2];
+    if (camp_layout[1].list) return 1;
+    if (camp_layout[0].list) return 0;
     memcpy(&n, p, 4); p += 4;
     int first = 0;
     while (first < MODELS && shape[first].name) first++;     // after the ones of the forest
@@ -39,37 +69,39 @@ static int camp_read(void)
         p += 40 + (z[1] + 3) / 4 * 4;
     }
     camp_reach = (const float *)p; p += n * 4;
-    const unsigned char *a = p; memcpy(&houses, a, 4); p += 4 + houses * 20;
-    const unsigned char *b = p; memcpy(&refills, b, 4); p += 4 + refills * 16;
-    camp = calloc(houses + refills, sizeof *camp);
-    if (!camp) return 0;
-    for (int i = 0; i < houses; i++) { const float *f = (const float *)(a + 4 + i * 20); camp[camp_n++] = (Ent){ E_HOUSE, (unsigned char)(first + *(const int32_t *)f), 0, -1, { f[1], f[2], f[3] }, f[4], 0, 0, 0 }; }
-    for (int i = 0; i < refills; i++) { const float *f = (const float *)(b + 4 + i * 16); camp[camp_n++] = (Ent){ E_REFILL, 0, 0, -1, { f[0], f[1], f[2] }, f[3], 0, 0, 0 }; }
-    memcpy(&camp_circles, p, 4); camp_circle = (const float *)(p + 4); p += 4 + camp_circles * 16;
-    memcpy(&camp_tree_n, p, 4); camp_trees = (const float *)(p + 4); p += 4 + camp_tree_n * 16;
-    memcpy(&n, p, 4); p += 4;
-    for (int i = 0; i < n; i++) {
-        Way w = { 0 };
-        memcpy(&w.x, p, 4); memcpy(&w.z, p + 4, 4);
-        p = camp_mesh_at(p + 8, &w, 6);
-        if (camp_ways < WAYS) camp_way[camp_ways++] = w;
-    }
+    for (int i = 0; i < 2; i++) if (!(p = camp_layout_at(p, &camp_layout[i], first))) return 0;
     camp_mesh_at(p, &camp_hills, 6);
     return 1;
 }
 
 static int camp_map(void) { return strstr(map_name(), "Training") != 0; }
-int camp_wanted(void) { return in_room ? camp_says == 1 : pr_get("set_camp") == 1; }
+/// 0 off, 1 the whole one, 2 the small one.
+static int camp_size(int v) { return v == 1 || v == 2 ? v : 0; }
+int camp_wanted(void) { return camp_size(in_room ? camp_says : (int)pr_get("set_camp")); }
 int camp_shown(void) { return camp_up; }
-const char *camp_status(void) { return !camp_wanted() ? forest_mine() ? "Off" : "Off (the host decides)" : camp_up ? "ON" : *camp_why ? camp_why : "ON, go to Training"; }
-void camp_switch(void)
+const char *camp_status(void)
 {
-    if (!forest_mine()) { note("Only the host can switch Foxwood Camp"); return; }
-    int on = !camp_wanted();
-    pr_put("set_camp", on);
-    if (in_room) { room_put("dgCamp", net_int(on), 0, 0); camp_says = on; }
+    int w = camp_wanted();
+    return !w ? forest_mine() ? "Off" : "Off (the host decides)" : camp_up == w ? w == 2 ? "Small" : "Whole" : *camp_why ? camp_why : w == 2 ? "Small, go to Training" : "Whole, go to Training";
+}
+void camp_switch(void)                                      // off, small, whole
+{
+    if (!forest_mine()) { note("Only the host can switch Foxwood Camp. You can use the better look"); return; }
+    static const int after[] = { 2, 0, 1 };
+    int to = after[camp_wanted()];
+    pr_put("set_camp", to);
+    if (in_room) { room_put("dgCamp", net_int(to), 0, 0); camp_says = to; }
     camp_next = 0; camp_tried = 0;
-    note(on ? camp_map() ? "Foxwood Camp: ON" : "Foxwood Camp: ON. Go to the Training map to see it" : "Foxwood Camp: off");
+    note("Foxwood Camp: %s%s", !to ? "off" : to == 2 ? "the small one" : "the whole one", to && !camp_map() ? ". Go to the Training map to see it" : "");
+}
+int camp_looks(void) { return pr_get("set_camp_look") == 1; }
+const char *camp_look_status(void) { return !camp_looks() ? "Off" : camp_up ? "Not needed now" : look_up ? "ON" : camp_map() && *look_why ? look_why : "ON, on that map"; }
+void camp_next_look(void)
+{
+    int on = !camp_looks();
+    pr_put("set_camp_look", on);
+    look_next = 0; look_tried = 0;
+    note(on ? "Training: only the better look, for you alone" : "The better look on its own: off");
 }
 static void camp_ask(void)
 {
@@ -77,8 +109,9 @@ static void camp_ask(void)
     if (now_s() < next) return;
     next = now_s() + .5;
     void *v = in_room ? room_prop("dgCamp") : 0;
-    camp_says = il2_is(v, "Int32") ? UNBOX(v, int32_t) == 1 : -1;
-    if (camp_says < 0 && am_host && in_room && pr_get("set_camp") == 1) { room_put("dgCamp", net_int(1), 0, 0); camp_says = 1; }      // a new server, and the host has it on
+    camp_says = il2_is(v, "Int32") ? camp_size(UNBOX(v, int32_t)) : -1;
+    int mine = camp_size((int)pr_get("set_camp"));
+    if (camp_says < 0 && am_host && in_room && mine) { room_put("dgCamp", net_int(mine), 0, 0); camp_says = mine; }      // a new server, and the host has it on
 }
 
 /// Flat colours that need no light: the ways, and the mountains far away. The mist does not reach them.
@@ -109,6 +142,25 @@ static void camp_flat(Way *w, uint32_t *mat, int picture, float y)
     }
     free(v); free(n); free(uv); free(c);
 }
+/// The better look: other pictures for the trees of the map and a new meadow over the old ground. It needs nobody else.
+static void look_clear(void) { undo_look(); gone(&mats[1]); look_up = 0; }
+static int look_build(void)
+{
+    void *pm = game_player(), *scene = pm ? il2_ref(pm, f_scene) : 0;
+    if (!il2_alive(scene)) return 0;
+    pictures(0, 2); pictures(5, 6);
+    void *plain = mat_on(find("TallTreeTrunk")), *leaf = mat_on(find("TallTreeLeaves"));
+    if (!il2_alive(il2_held(tex[0])) || !il2_alive(il2_held(tex[1])) || !il2_alive(il2_held(tex[5]))) { look_why = "Its pictures could not be made on this device"; return -1; }
+    if (!plain || !leaf) { look_why = "Waiting for the trees of this map"; return 0; }
+    swap("TallTreeTrunk", tex_on(plain), 0);
+    swap("TallTreeLeaves", tex_on(leaf), 1);
+    meadow(plain);
+    stronger(plain, .80f, .78f, .70f);                      // the game's own colour is a strong brown
+    if (!floor_go[0]) { look_why = "The meadow could not be made"; return -1; }
+    look_up = 1;
+    look_why = "";
+    return 1;
+}
 static void camp_lose(Ent *e) { gone(&e->go); e->state = 0; e->boxes = 0; }
 static void camp_clear(void)
 {
@@ -123,15 +175,16 @@ static void camp_clear(void)
     if (camp_up) { circle = forest_circle_was; circle_n = circle_n_was; solid = forest_solid_was; solid_n = solid_n_was; }
     camp_up = 0;
 }
-static int camp_build(void)
+static int camp_build(int size)
 {
     void *pm = game_player(), *scene = pm ? il2_ref(pm, f_scene) : 0;
     if (!il2_alive(scene)) return 0;
     if (!camp_read()) { camp_why = "It could not be read"; return -1; }
+    camp_pick(size);
     pictures(1, 3); pictures(4, 5);
     void *plain = mat_on(find("TallTreeTrunk")), *leaf = mat_on(find("TallTreeLeaves"));
     if (!il2_alive(il2_held(tex[1])) || !il2_alive(il2_held(tex[2])) || !il2_alive(il2_held(tex[4]))) { camp_why = "Its pictures could not be made on this device"; return -1; }
-    if (!plain || !leaf) { camp_why = "The trees of this map were not found: another version of the game?"; return -1; }
+    if (!plain || !leaf) { camp_why = "Waiting for the trees of this map"; return 0; }
     void *h = material_like(plain), *l = material_like(plain), *g = material_like(leaf);
     if (h) { mats[2] = il2_hold(h); material_picture_only(h, il2_held(tex[2])); material_tint(h, .80f, .86f, .84f, 1); }      // the light here is yellow from the sun and a bit red from the side
     if (l) { mats[3] = il2_hold(l); material_picture_only(l, il2_held(tex[2])); material_tint(l, 1.5f, 1.5f, 1.4f, 1); }
@@ -144,9 +197,9 @@ static int camp_build(void)
     camp_flat(&camp_hills, &camp_far, 0, 0);
     forest_circle_was = circle; circle_n_was = circle_n; forest_solid_was = solid; solid_n_was = solid_n;
     circle = (float *)camp_circle; circle_n = camp_circles; solid = camp_trees; solid_n = camp_tree_n;
-    camp_up = 1;
+    camp_up = size;
     camp_why = "";
-    say("Foxwood Camp stands: %d things, %d circles", camp_n, camp_circles);
+    say("Foxwood Camp stands: size %d, %d things, %d circles", size, camp_n, camp_circles);
     tell("Welcome to Foxwood Camp. The road west leads to the houses");
     return 1;
 }
@@ -182,22 +235,41 @@ static void camp_stream(V3 me)
     void *o = il2_held(camp_hills.go);
     if (il2_alive(o)) game_place(go_transform(o), (V3){ me.x, 0, me.z }, (Q4){ 0, 0, 0, 1 });      // always equally far away
 }
-static void camp_again(void) { if (camp_up) { camp_clear(); camp_next = now_s() + .3; } }
+static void camp_again(void)
+{
+    if (camp_up) { camp_clear(); camp_next = now_s() + .3; }
+    if (look_up) { look_clear(); look_next = 0; }
+}
 
 static void camp_tick(void)
 {
     static char was[60];
-    if (strcmp(was, map_name())) { if (camp_up) camp_clear(); snprintf(was, sizeof was, "%s", map_name()); camp_tried = 0; camp_next = now_s() + 1; camp_why = ""; }
+    if (strcmp(was, map_name())) {
+        if (camp_up) camp_clear();
+        if (look_up) look_clear();
+        snprintf(was, sizeof was, "%s", map_name());
+        camp_tried = look_tried = 0; camp_next = look_next = now_s() + 1; camp_why = look_why = "";
+    }
     if (camp_up && !il2_alive(il2_held(camp_hills.go))) { camp_clear(); camp_next = now_s() + 1; camp_tried = 0; }      // the same map once more
+    if (look_up && !il2_alive(il2_held(floor_go[0]))) { look_clear(); look_next = now_s() + .8; look_tried = 0; }
     camp_ask();
-    int want = camp_map() && camp_wanted();
-    if (camp_up && !want) { camp_clear(); tell("Foxwood Camp is off"); camp_next = now_s() + .2; return; }
+    int want = camp_map() ? camp_wanted() : 0, look = camp_map() && (want || camp_looks());
+    static int last_want;
+    if (want != last_want) { last_want = want; camp_tried = look_tried = 0; }      // the host has changed it: try again
+    if (camp_up && camp_up != want) { camp_clear(); if (!want) tell("Foxwood Camp is off"); camp_next = now_s() + .2; return; }
+    if (look_up && !look) look_clear();
     V3 me;
     if (!my_place(&me)) return;
+    if (look && !look_up && !up && look_tried <= 5 && now_s() >= look_next) {
+        look_next = now_s() + 1.5;
+        int r = look_build();
+        if (r <= 0) { if (r < 0) look_tried++; look_clear(); if (look_tried > 5 && !want) tell("The better look: %s", look_why); }
+        return;                                              // the camp comes after it
+    }
     if (!camp_up) {
-        if (!want || up || now_s() < camp_next || camp_tried > 5) return;
+        if (!want || up || now_s() < camp_next || camp_tried > 5 || !(look_up || look_tried)) return;
         camp_next = now_s() + 1.5;
-        int r = camp_build();
+        int r = camp_build(want);
         if (r <= 0) { if (r < 0) camp_tried++; camp_clear(); if (camp_tried > 5) tell("Foxwood Camp: %s", camp_why); }
         return;
     }
