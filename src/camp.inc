@@ -67,7 +67,7 @@ static int camp_read(void)
     for (int i = 0; i < n; i++) {
         float step;
         memcpy(h, p + 12, 16); memcpy(&step, p + 28, 4); memcpy(z, p + 32, 8);
-        shape[first + i] = (Shape){ (const char *)p, p + 40, 0, step, h[0], h[1], h[2], h[3], z[0], z[1], 0, 0 };
+        shape[first + i] = (Shape){ (const char *)p, p + 40, 0, step, h[0], h[1], h[2], h[3] & 0xffff, z[0], z[1], 0, 0, 0, 0, 0, (h[3] >> 16) * 3 };
         p += 40 + (z[1] + 3) / 4 * 4;
     }
     camp_reach = (const float *)p; p += n * 4;
@@ -321,13 +321,7 @@ static void camp_see(Ent *e, int i, V3 me)
     int leaves = e->kind == E_HOUSE && !strncmp(shape[e->what].name, "leaves", 6);
     float d = flat(me, e->at.x, e->at.z);
     int far = d > camp_seen(e) + (e->far ? 0 : 20);
-    if (e->few) {
-        static const float seen[] = { 8, 12, 18, 24, 30, 38 };
-        const Shape *s = &shape[e->what];
-        float by = d - s->wide, up = me.y - e->at.y, dy = up > s->high ? up - s->high : up < s->low ? s->low - up : 0, most = seen[quality()] + (e->bare ? 0 : 4);
-        int bare = far || (by > 0 ? by * by : 0) + dy * dy > most * most;
-        if (bare != e->bare) { e->bare = bare; go_show(il2_held(e->few), !bare); }
-    }
+    if (e->few) few_see(e, d, me, far);
     if (far != e->far) { e->far = far; shown(go, !far); go_show(lamp, !far); if (far && e->under) go_show(il2_held(e->under), 0); if (!far) e->mist = -1; }
     if (far) return;
     if (!leaves && camp_plain) {                             // near: one shape. In the mist: two. Deep in the mist: one again

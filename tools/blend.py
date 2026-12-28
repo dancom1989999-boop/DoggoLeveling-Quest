@@ -1,6 +1,14 @@
 # Puts a whole map into a Blender file, so you can look at it and work on it there.   python3 blend.py <camp.pkl or keep.pkl> <layout> <folder with the pictures> <out.blend>
 import bpy, pickle, math, sys, numpy as np, os
-D=pickle.load(open(sys.argv[1],'rb')); lay=int(sys.argv[2]); art=sys.argv[3]; keep='WAYS' in D
+D=pickle.load(open(sys.argv[1],'rb')); lay=int(sys.argv[2]); art=sys.argv[3]; forest=not isinstance(D,dict)
+if forest:                                                      # the Titan Forest: our buildings, and plain trunks where the game's own trees stand (those are the game's, they are not in here)
+    F=D; GF=pickle.load(open(os.environ['GAMEFOREST'],'rb')); D=dict(M=F[6],places=F[0],GV=[],GU=[],GC=[],GT=[],BV=[],BC=[],BT=[])
+    pts=np.array(GF['path'],float); n=len(pts)
+    for i,p in enumerate(pts):
+        d=pts[(i+1)%n]-pts[i-1]; d/=np.linalg.norm(d); sd=np.array([-d[1],d[0]])
+        for o,u in((-4.,.14),(4.,.86)): q=p+sd*o; D['GV'].append((q[0],0,q[1])); D['GU'].append((u,i*.9)); D['GC'].append(1.)
+        j=(i+1)%n; D['GT']+=[i*2,i*2+1,j*2+1,i*2,j*2+1,j*2]
+keep='WAYS' in D
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 def mat(n,pic=None,alpha=0,vc=0,glow=0,gain=1.7,fade=0):
     m=bpy.data.materials.new(n); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=.95; b.inputs['Specular IOR Level'].default_value=.1
@@ -12,7 +20,7 @@ def mat(n,pic=None,alpha=0,vc=0,glow=0,gain=1.7,fade=0):
     if vc: a=t.nodes.new('ShaderNodeVertexColor'); a.layer_name='Col'; t.links.new(a.outputs['Color'],b.inputs['Base Color'])
     return m
 atlas='utgard_atlas.jpg' if keep and os.path.exists(os.path.join(art,'utgard_atlas.jpg')) else 'forest_atlas.jpg'
-HOUSE=mat('House',atlas); LIGHT=mat('Lamps',atlas,glow=3); LEAF=mat('Leaves','forest_leaves.png',1,gain=3.2); ROAD=mat('Ground','forest_path.png',fade=1,gain=1.9); FAR=mat('Mountains',vc=1); GRASS=mat('Meadow','camp_grass.jpg')
+HOUSE=mat('House',atlas); LIGHT=mat('Lamps',atlas,glow=3); LEAF=mat('Leaves','forest_leaves.png',1,gain=3.2); ROAD=mat('Ground','forest_path.png',fade=1,gain=1.9); FAR=mat('Mountains',vc=1); GRASS=mat('Meadow','forest_ground.jpg' if forest else 'utgard_ground.jpg' if keep else 'camp_grass.jpg'); BARK=mat('Trunks of the game','forest_bark.jpg') if forest else None
 sw=lambda v:np.stack([v[:,0],v[:,2],v[:,1]],1)                 # the game: y up, left handed. Blender: z up
 def mesh(n,v,t,u=None,mats=(HOUSE,),col=None,which=None):
     me=bpy.data.meshes.new(n); t=np.asarray(t).reshape(-1,3); me.from_pydata(sw(np.asarray(v,float)).tolist(),[],t.tolist())
@@ -23,8 +31,9 @@ def mesh(n,v,t,u=None,mats=(HOUSE,),col=None,which=None):
     if which is not None: me.polygons.foreach_set('material_index',np.asarray(which,'i'))
     me.validate(); return me
 def coll(n): c=bpy.data.collections.new(n); sc.collection.children.link(c); return c
-C={k:coll(k) for k in('Buildings','Trees','Rocks and hills','Ground','Far away')}; ME={}
+C={k:coll(k) for k in('Buildings','Trees','Rocks and hills','Ground','Far away')}; BIG=3000 if forest else 700; ME={}
 used={p[0] for p in D['places'][lay]} if keep else {p[0] for p in D['places']}
+if forest: s_far=1
 for i in used:
     m=D['M'][i]; n,v,u,t=m[0],m[1],m[2],np.asarray(m[3]).reshape(-1,3); leaf=n.startswith('leaves'); w=None
     if not leaf:
@@ -33,11 +42,22 @@ for i in used:
 for p in (D['places'][lay] if keep else D['places']):
     i,x,y,z,yaw=p[:5]; n=D['M'][i][0]; o=bpy.data.objects.new(n,ME[i]); o.location=(x,z,y); o.rotation_euler=(0,0,-math.radians(yaw))
     C['Trees' if n.startswith(('leaves','wood')) and n!='woodyard' else 'Rocks and hills' if n.startswith(('rocks','hill','knoll')) else 'Buildings'].objects.link(o)
-g=700; me=mesh('meadow',[(-g,-.03,-g),(-g,-.03,g),(g,-.03,g),(g,-.03,-g)],[0,1,2,0,2,3],[(0,0),(0,g/12),(g/12,g/12),(g/12,0)],(GRASS,)); C['Ground'].objects.link(bpy.data.objects.new('meadow',me))
+g=BIG; me=mesh('meadow',[(-g,-.03,-g),(-g,-.03,g),(g,-.03,g),(g,-.03,-g)],[0,1,2,0,2,3],[(0,0),(0,g/12),(g/12,g/12),(g/12,0)],(GRASS,)); C['Ground'].objects.link(bpy.data.objects.new('meadow',me))
 G=[D['WAYS'][lay]] if keep else [(D['GV'],D['GU'],D['GC'],D['GT'])]
 for gv,gu,gc,gt in G:
     gv=np.array(gv,float); gv[:,1]+=.02; me=mesh('ways',gv,gt,np.array(gu),(ROAD,),col=np.repeat(np.array(gc,float).reshape(-1,1),3,1)); C['Ground'].objects.link(bpy.data.objects.new('ways',me))
-me=mesh('mountains',D['BV'],D['BT'],mats=(FAR,),col=D['BC']); C['Far away'].objects.link(bpy.data.objects.new('mountains',me))
+if len(D['BV']): me=mesh('mountains',D['BV'],D['BT'],mats=(FAR,),col=D['BC']); C['Far away'].objects.link(bpy.data.objects.new('mountains',me))
+if forest:
+    TY=['ThickTree1','ThickTree2','ThickTree3','ThickTree4','SkinnyTree1','SkinnyTree2','SkinnyTree3','SkinnyTree4']; TM=[]
+    for k in range(8):
+        pr=GF['prof'][k]; V=[];T=[];U=[]; n=10
+        for j,(h,ox,oz,rad) in enumerate(pr):
+            for i in range(n+1): a=2*math.pi*i/n; V.append((ox+math.cos(a)*rad,h,oz+math.sin(a)*rad)); U.append((i/n*3,h/14))
+        for j in range(len(pr)-1):
+            for i in range(n): a=j*(n+1)+i; T+=[a,a+n+1,a+n+2,a,a+n+2,a+1]
+        TM.append(mesh('game_'+TY[k],V,T,U,(BARK,)))
+    for nm,x,z in GF['base']: o=bpy.data.objects.new('game tree',TM[TY.index(nm)]); o.location=(x,z,0); C['Trees'].objects.link(o)
+    for k,x,z,yaw in F[2]: o=bpy.data.objects.new('new tree',TM[int(k)]); o.location=(x,z,0); o.rotation_euler=(0,0,-math.radians(yaw)); C['Trees'].objects.link(o)
 s=bpy.data.objects.new('Sun',bpy.data.lights.new('Sun','SUN')); s.data.energy=4.5; s.data.color=(1,.93,.82); s.data.angle=.03; s.rotation_euler=(math.radians(48),0,math.radians(35)); sc.collection.objects.link(s)
 w=bpy.data.worlds.new('Sky'); w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.42,.56,.78,1); w.node_tree.nodes['Background'].inputs[1].default_value=1.1; sc.world=w
 bpy.context.view_layer.update(); cam=bpy.data.objects.new('Camera',bpy.data.cameras.new('Camera')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.lens=24; cam.data.clip_end=4000

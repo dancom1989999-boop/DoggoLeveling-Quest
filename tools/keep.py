@@ -236,12 +236,12 @@ def chair(m,x,z,turn=0,fallen=0,arms=0):
     fallen=0
     with m.sub(x,.23 if fallen else 0,z,turn):
         r0=m.r; m.r=m.r@euler(-90 if fallen else 0)
-        m.box((0,.45,0),(.23,.025,.22),PLANK,hit=0); [m.box((a*.2,.215,b*.19),(.026,.215,.026),DARK,hit=0,skip='y+y-') for a in(1,-1) for b in(1,-1)]; [m.box((a*.2,.76,-.2),(.026,.28,.022),DARK,hit=0,skip='y-') for a in(1,-1)]; [m.box((0,q,-.2),(.17,.05,.014),PLANK,hit=0) for q in(.66,.86)]
+        m.kit('chair')
         if arms: [m.box((a*.23,.68,0),(.03,.02,.2),DARK,hit=0) for a in(1,-1)]; m.box((0,1.15,-.2),(.24,.16,.02),FLAG,hit=0,m=1.)
         m.r=r0
-def stool(m,x,z): m.log((x,.4,z),(x,.45,z),.18,PLANK,9,0); [m.log((x+cos(a)*.1,.4,z+sin(a)*.1),(x+cos(a)*.17,0,z+sin(a)*.17),.022,DARK,4,0,ends=0) for a in(.5,2.6,4.7)]
-def mug(m,x,y,z,k=0): m.log((x,y,z),(x,y+.11,z),.045,[METAL,PLANK,DARK][k%3],7,0,1.)
-def plate_(m,x,y,z): m.log((x,y,z),(x,y+.02,z),.12,METAL,9,0,1.)
+def stool(m,x,z): m.kit('stool',x,0,z,(x*77+z*31)%360)
+def mug(m,x,y,z,k=0): m.kit('mug',x,y,z,k*70,tiles={'PLANK':['METAL','PLANK','DARK'][k%3]})
+def plate_(m,x,y,z): m.kit('plate',x,y,z)
 def longtable(m,L,w=.55,seats=1,r=None,laid=.6):
     m.box((0,.78,0),(L,.045,w),PLANK,m=2.2); n=max(2,round(L/1.5)); r=r or rnd(1)
     for i in range(n): x=-L+.4+(2*L-.8)*i/(n-1); m.box((x,.37,0),(.05,.365,w*.55),DARK,hit=0,skip='y+y-'); m.box((x,.05,0),(.07,.05,w*.85),DARK,hit=0,skip='y-')
@@ -266,6 +266,9 @@ def fireplace(m,w=1.3,h=1.9,deep=.75,hood=3.2,lit=1,top=None): # stands against 
     for q in range(3): m.log((-w*.75,.38+.03*q,deep*.35+.13*q),(w*.75,.36+.05*(q%2),deep*.4+.11*q),.075,LOG,6,0)
     if lit: m.box((0,.16,deep*.5),(w*.6,.055,.22),GLOW,hit=0,m=0,skip='y-'); [m.box((x,.55,deep*.5),(.07+.03*(k%2),.16+.05*k%.12,.05),GLOW,(0,k*40,0),0,0,skip='y-') for k,x in enumerate((-.35*w,-.05,.3*w))]
 def bed1(m,x,z,turn=0,k=0,wide=.5):                            # one bed, 2 m along z, its head at -z. k: made, left open, or bare
+    if k<2:
+        with m.sub(x,0,z,turn): m.solid((0,.27,0),(wide,.09,1.)); m.kit('bed',0,0,0,-90,(.95,1.,wide/.5))
+        return
     with m.sub(x,0,z,turn):
         m.box((0,.27,0),(wide,.09,1.),DARK,m=1.8); [m.box((a*(wide-.05),.09,b*.93),(.05,.09,.05),DARK,hit=0,skip='y+y-') for a in(1,-1) for b in(1,-1)]; m.box((0,.62,-1.03),(wide+.03,.62,.035),PLANK,hit=0,m=1.6,skip='y-'); m.box((0,.33,1.03),(wide+.03,.33,.035),PLANK,hit=0,m=1.6,skip='y-')
         m.box((0,.43,0),(wide-.04,.07,.96),CANVAS,hit=0,skip='y-')
@@ -274,6 +277,7 @@ def bed1(m,x,z,turn=0,k=0,wide=.5):                            # one bed, 2 m al
         if k==1: m.box((.12,.5,.5),(wide*.9,.06,.42),FLAG,(0,14,3),0,1.4)
 def chest(m,x,z,turn=0,open_=0,w=.45):
     with m.sub(x,0,z,turn):
+        if not open_: m.solid((0,.26,0),(w,.26,.26)); m.kit('chest',scale=(w/.45,1,1)); return
         m.box((0,.2,0),(w,.2,.26),PLANK,m=1.6,skip='y-'+('y+' if open_ else '')); [m.box((a*w*.7,.2,0),(.035,.205,.27),METAL,hit=0,skip='y-') for a in(1,-1)]; R=euler(-62 if open_ else 0); c=A(0,.4,-.26)+R@A(0,.06,.26); m.box(c,(w+.01,.06,.27),DARK,(-62 if open_ else 0,0,0),0,1.6,skip='' if open_ else 'y-')
         if open_: m.box((0,.33,0),(w-.03,.03,.22),CANVAS,hit=0,skip='y-')
 def wardrobe(m,x,z,turn=0,ajar=0):
@@ -1170,9 +1174,9 @@ def way(l,pts,half,fade=2.):
         if i:
             for k in range(3): p=a0+(i-1)*4+k; GT.extend([p,p+4,p+5,p,p+5,p+1])
 def yard(l,x,z,rx,rz,turn=0,al=.9):
-    GV,GU,GC,GT=WAYS[l]; c=3.5; nx,nz=math.ceil(rx/c)+1,math.ceil(rz/c)+1; a0=len(GV); q=euler(0,turn); w=2*nx+1
+    GV,GU,GC,GT=WAYS[l]; c=2.2; nx,nz=math.ceil(rx/c)+1,math.ceil(rz/c)+1; a0=len(GV); q=euler(0,turn); w=2*nx+1
     for k in range(-nz,nz+1):
-        for i in range(-nx,nx+1): p=A(i*c,0,k*c); d=math.hypot(p[0]/rx,p[2]/rz)*(1+.08*sin(i*1.3+x)+.08*sin(k*1.7+z)); GV.append(A(x,0,z)+q@p); GU.append((.41 if i%2 else .59,k*.18+.15*i+.12*sin(i*.7)+.09*sin(k*.45+i*.3))); GC.append(al*max(0,min(1,(1.12-d)/.3)))
+        for i in range(-nx,nx+1): p=A(i*c,0,k*c); d=math.hypot(p[0]/rx,p[2]/rz)*(1+.08*sin(i*.5+x)+.08*sin(k*.62+z)); GV.append(A(x,0,z)+q@p); GU.append((.41 if i%2 else .59,k*.18+.03*i+.10*sin(i*.31)+.06*sin(k*.23+i*.17))); GC.append(al*max(0,min(1,(1.12-d)/.3)))
     for k in range(2*nz):
         for i in range(2*nx):
             a=a0+k*w+i
@@ -1239,7 +1243,7 @@ for m in M:
     g=np.isin(T[t[:,0]],[GLOW,WINDOW]) if not m.name.startswith('leaves') else np.zeros(len(t),bool); t=np.concatenate([t[~g],t[g]]).ravel(); glow=int(g.sum()*3); step=max(np.abs(v).max()/32000,.0005)
     small=0
     if not m.name.startswith(('leaves','wood','rocks','hill','lamp')) and len(t)>glow+900: 
-        body=t[:len(t)-glow].reshape(-1,3); few=pieces(v,body); small=int(few.sum()*3); t=np.concatenate([body[~few].ravel(),body[few].ravel(),t[len(t)-glow:]]); SMALL[0]+=small//3; SMALL[1]+=len(body)
+        body=t[:len(t)-glow].reshape(-1,3); few=pieces(v,body)|(np.isin(np.array(m.p)[body[:,0]],list(m.few)) if m.few else False); small=int(few.sum()*3); t=np.concatenate([body[~few].ravel(),body[few].ravel(),t[len(t)-glow:]]); SMALL[0]+=small//3; SMALL[1]+=len(body)
     q=[np.round(v[:,k]/step).astype(int) for k in range(3)]+[np.round(np.clip(u[:,k],0,1)*65535).astype(int) for k in range(2)]+[t]; raw=b''
     for c in q: d=(np.diff(np.concatenate([[0],c]))&65535).astype('<u2').tobytes(); raw+=d[0::2]+d[1::2]
     raw+=np.round(nn*127).astype('i1').T.tobytes(); b=np.array(m.b,'<f4').reshape(-1,10); raw+=b.tobytes(); z=pack(raw)
@@ -1255,5 +1259,5 @@ for l in(0,1):
     for k in parts_: t=gt[[q==k for q in key]]; u,inv=np.unique(t.ravel(),return_inverse=True); o+=struct.pack('<2f',(k[0]+.5)*80,(k[1]+.5)*80)+flat(gv[u],ex[u],inv)
     print('layout',l,':',len(places[l]),'things,',sum(cost[p[0]][0] for p in places[l]),'corners drawn,',sum(cost[p[0]][1] for p in places[l]),'boxes,',len(refills[l]),'refills,',len(CIRC[l]),'circles,',len(parts_),'squares of ways; without the land',sum(cost[p[0]][0] for p in places[l] if not M[p[0]].name.startswith(('wood','leaves','rocks','hill'))))
 o+=flat(BV,np.array(BC),BT)
-open(sys.argv[2],'wb').write(o); print('small things: %d of %d triangles'%tuple(SMALL)); print(len(M),'models,',sum(c[0] for c in cost),'corners;',len(o)//1024,'KB')
+open(sys.argv[2],'wb').write(o); print('kit:',sorted(((n*len(KIT[k]['t']),n,k) for k,n in USED.items()),reverse=True)[:14]); print('small things: %d of %d triangles'%tuple(SMALL)); print(len(M),'models,',sum(c[0] for c in cost),'corners;',len(o)//1024,'KB')
 if os.environ.get('KEEPPKL'): pickle.dump(dict(M=[(m.name,np.array(m.v),np.array(m.u),np.array(m.t),np.array(m.n),np.array(m.b)) for m in M],marks=[m.marks for m in M],places=places,refills=refills,circles=CIRC,WAYS=WAYS,BV=BV,BC=BC,BT=BT,W=W,trees=TREES),open(os.environ['KEEPPKL'],'wb'))

@@ -128,7 +128,7 @@ static void read_file(void)
     for (int i = 0; i < n && i < MODELS; i++) {
         float step;
         memcpy(h, p + 12, 16); memcpy(&step, p + 28, 4); memcpy(z, p + 32, 8);
-        shape[i] = (Shape){ (const char *)p, p + 40, 0, step, h[0], h[1], h[2], h[3], z[0], z[1], 0, 0 };
+        shape[i] = (Shape){ (const char *)p, p + 40, 0, step, h[0], h[1], h[2], h[3] & 0xffff, z[0], z[1], 0, 0, 0, 0, 0, (h[3] >> 16) * 3 };
         p += 40 + (z[1] + 3) / 4 * 4;
         if (!strncmp(shape[i].name, "refill", 12)) refill_shape = i;
         if (!strncmp(shape[i].name, "giant", 12)) giant_shape = i;
@@ -1071,6 +1071,15 @@ static void stream_build(V3 me)
         else if (best->kind != E_HOUSE || best->state || !shape_open(&shape[best->what])) built(best);
     } while (!enough(began, &steps));
 }
+/// Beds, books and mugs are only drawn when you are near them.
+static void few_see(Ent *e, float d, V3 me, int far)
+{
+    static const float seen[] = { 8, 12, 18, 24, 30, 38 };
+    const Shape *s = &shape[e->what];
+    float by = d - s->wide, up = me.y - e->at.y, dy = up > s->high ? up - s->high : up < s->low ? s->low - up : 0, most = seen[quality()] + (e->bare ? 0 : 4);
+    int bare = far || (by > 0 ? by * by : 0) + dy * dy > most * most;
+    if (bare != e->bare) { e->bare = bare; go_show(il2_held(e->few), !bare); }
+}
 static void stream(V3 me)
 {
     static double next_look;
@@ -1089,6 +1098,7 @@ static void stream(V3 me)
     }
     for (int i = 0; i < ent_n; i++) {
         Ent *e = &ents[i];
+        if (e->kind == E_HOUSE && e->few) few_see(e, flat(me, e->at.x, e->at.z), me, 0);
         if (e->kind == E_GROVE && e->go) { int far = flat(me, e->at.x, e->at.z) > grove + (e->far ? 0 : 40); if (far != e->far) { e->far = far; go_show(il2_held(e->go), !far); } }
         if (e->kind != E_TREE || !e->look) continue;
         int far = e->cell >= 0 && cells[e->cell].go && cells[e->cell].shown;      // the tree or its square: never both, never none

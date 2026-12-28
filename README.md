@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.52.0 - test version
+# DoggoLeveling for Quest (standalone) 1.53.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,25 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.52 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.53 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.52.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.53.0, test version)
+
+## New in 1.53
+
+**Everything was modelled again in Blender**, and all three maps were checked piece by piece.
+
+* **New models for the things in every map:** lanterns with a roof and a glass, torches and campfires with real flames, barrels with hoops, crates, tables, benches, chairs, beds with blankets that really fell into their folds, bookshelves where every book is its own, flags that hang in folds, bells, pots, round logs with bark, saws and axes.
+* **Foxwood Camp:** a real gate (two stone towers, a walk across, big doors, a shield with blades) with a proper guard house; windows have bars and shutters, doors have leaves; roofs have beams under the eaves. The mess hall is laid for a meal: plates, mugs, bread, candles, two wheels of candles under the roof, a kitchen with a cauldron over the fire and pots on a rail.
+* **Found by a new check that looks for anything hanging in the air:** ropes that ended beside a beam, roofs that did not rest on their posts (the well, the bell on the office, the gate), a lantern over a table.
+* **Still fast:** furniture, plates, books and the like are only drawn when you are near them, in the Titan Forest and the camp as well now. The headset gets lighter copies of the new models.
+* The drill yard and the tracks no longer show a pattern.
+
+Everyone in a server needs 1.53.
 
 ## New in 1.52
 

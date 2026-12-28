@@ -10,6 +10,15 @@ exec(part('def U(','def well(')); exec(part('def well(','def cottage(')); exec(p
 R=np.random.default_rng(4711)
 
 # ---- how this camp builds: a foot of stone, dark posts, planks between them ----
+def dress(m,a,d,q,holes,L,y):                                    # shutters and bars at a window, a leaf at a door: things from Blender. The outside is where the middle of the house is not
+    out=A(d[2],0,-d[0]); out=out if np.dot(out,a+d*L/2)>0 else -out; t=math.degrees(math.atan2(out[0],out[2])); x=euler(0,t)@A(1,0,0); g=1 if np.dot(x,d)>0 else -1; w,h=(q[1]-q[0])/2,q[3]-q[2]; mid=a+d*(q[0]+q[1])/2; k=int(abs(mid[0]*7+mid[2]*13)*10)
+    if q[2]>.3:
+        c=mid+A(0,y+(q[2]+q[3])/2,0); m.kit('panes',*c,t,(w/.6,h,1.3)); sw=w*.52
+        for e in(1,-1):                                         # to the side where there is room
+            u=((q[0]+q[1])/2-L/2)*0+(q[1] if e*g>0 else q[0]); lo,hi=(u,u+2*sw+.12) if e*g>0 else (u-2*sw-.12,u)
+            if lo<.12 or hi>L-.12 or any(p is not q and p[0]-.12<hi and p[1]+.12>lo for p in holes): continue
+            v=(5+(k*(3 if e>0 else 7))%16)*e; o=euler(0,t-v)@A(e*sw,0,0); p=mid+x*e*(w+.09)+out*.15+A(0,y+q[2]-.03,0)+o; m.kit('shutter',*p,t-v,(e*sw/.3,h+.06,1))
+    elif q[3]>2 and w<1.1: p=mid-x*w+out*.13+A(0,y+q[2]+.02,0); m.kit('door',*p,t-(100+k%22),(2*w/1.5,(q[3]-q[2]-.03)/2.28,1))
 def planks(m,x0,z0,x1,z1,h,holes=(),y=0.,tile=PLANK,foot=.55):      # a wall; holes: from, to, bottom, top along it
     a,b=A(x0,0,z0),A(x1,0,z1); L=np.linalg.norm(b-a); d=(b-a)/L; yaw=math.degrees(math.atan2(d[0],d[2])); p=0
     def bit(u,v,lo,hi,t,th=.09,hit=1):
@@ -20,6 +29,7 @@ def planks(m,x0,z0,x1,z1,h,holes=(),y=0.,tile=PLANK,foot=.55):      # a wall; ho
             bit(q[0],q[1],0,min(foot,q[2]),STONE,.2); bit(q[0],q[1],foot,q[2],tile); bit(q[0],q[1],q[3],h,tile)
             for e in(q[0],q[1]): bit(e-.07,e+.07,q[2],q[3]+.1,DARK,.15,0)
             bit(q[0]-.15,q[1]+.15,q[3],q[3]+.16,DARK,.16,0)
+            dress(m,a,d,q,holes,L,y)
             if q[2]>.3: bit(q[0]-.12,q[1]+.12,q[2]-.1,q[2],DARK,.2,0); m.box(a+d*(q[0]+q[1])/2+A(0,y+(q[2]+q[3])/2,0),(.03,(q[3]-q[2])/2,(q[1]-q[0])/2),WINDOW,(0,yaw,0),1,0)
         p=q[1]
     n=max(1,round(L/3))
@@ -34,7 +44,7 @@ def hall(m,hx,hz,h,rise,front=(),back=(),left=(),right=(),over=.9,floor=.12,beam
     if roof: gable(m,-hx,hx,h,hz,rise,tile,over,0,1)
     if beams:
         n=max(2,round(hx*2/4))
-        for k in range(1,n): x=-hx+2*hx*k/n; m.log((x,h-.1,-hz),(x,h-.1,hz),.12,DARK,6,0); m.log((x,h-.1,0),(x,h+rise-.1,0),.09,DARK,5,0)
+        for k in range(1,n): x=-hx+2*hx*k/n; m.log((x,h-.1,-hz),(x,h-.1,hz),.12,DARK,6,0); m.log((x,h-.1,0),(x,h+rise-.1,0),.09,DARK,5,0); [m.log((x,h-.05,g*hz*.52),(x,h+rise*.56,g*.05),.075,DARK,5,0) for g in(1,-1)]      # a beam across, a post to the ridge, and two struts
     if chim: x,z=chim; m.box((x,(h+rise+1.3)/2,z),(.6,(h+rise+1.3)/2,.6),STONE,m=2.,up=1); m.box((x,h+rise+1.35,z),(.75,.1,.75),STONE)
 DOOR=lambda x,w=.75:(x,w,.0,2.3)
 WIN=lambda x,w=.6:(x,w,1.1,2.1)
@@ -63,7 +73,7 @@ for i in range(4):                                              # where the cade
     hall(m,hx,4.2,3.,2.5,[DOOR(-3 if i%2 else 3)]+[WIN(x) for x in((-6.5,.5,3.5,6.8) if i%2 else(-6.8,-3.5,-.5,6.5))],[WIN(x) for x in(-6,-2,2,6)],[WIN(0)],[DOOR(0)] if i%2 else [WIN(0)],chim=(hx-1.2 if i%2==0 else -hx+1.2,-3.4))
     dx=-3 if i%2 else 3; steps(m,dx,4.3)
     for k,x in enumerate((-4.4,-1.6,1.6,4.4,7.2) if i%2 else(-7.2,-4.4,-1.6,1.2,4.2)): m.bed(x,-3.3,.12); 
-    for x in((1.6,4.4,7.) if i%2 else(-7.2,-4.4,-1.4)): m.bed(x,3.3,.12)
+    for x in((1.6,4.4,7.) if i%2 else(-7.2,-4.4,-1.4)): m.bed(x,3.3,.12,side=-1)
     m.table(0,0,1.7,.5,.78,PLANK,.12); m.bench(0,.95,1.6,.17,.12); m.bench(0,-.95,1.6,.17,.12); m.lantern(-.8,1.12,0); m.box((.6,.94,.1),(.32,.012,.22),PAPER,(0,20,0),0,0)
     for x in(-5,0,5): m.lantern(x,2.35,0)
     clutter(m,r,[(-7.8 if i%2 else 7.6,1.4)],.12); m.shelf(-6.,-.2,90,.9,1.8,.12)
@@ -72,11 +82,31 @@ for i in range(4):                                              # where the cade
     m.room(0,.14,1.6,1,'barrack'); done(m,11,[(-5,0,6),(5,0,6),(0,0,6)])
 m=new('mess'); hx,hz=11.,6.                                     # where they eat
 hall(m,hx,hz,3.6,3.4,[DOOR(0,1.2)]+[WIN(x,.8) for x in(-8,-4.5,4.5,8)],[WIN(x,.8) for x in(-4,0,4)]+[DOOR(8.5)],[WIN(-3),WIN(3)],[WIN(3)],chim=(9.6,-4.6)); steps(m,0,6.1,1.8); steps(m,8.5,-6.1,1.2,-1)
-for x in(-7.5,-2.5,2.5):
-    for z in(-2.6,1.8): m.table(x,z,2.,.5,.78,PLANK,.12); m.bench(x,z+.95,1.9,.18,.12); m.bench(x,z-.95,1.9,.18,.12); m.lantern(x,1.13,z); [m.log((x+a,.92,z+b),(x+a,1.04,z+b),.1,PLANK,8,0) for a,b in((-1.4,.25),(-.6,-.25),(.7,.28),(1.5,-.2))]
-m.box((6.4,.7,-2.2),(.12,.6,3.6),PLANK); m.box((6.4,1.32,-2.2),(.35,.05,3.7),DARK); m.box((9.6,.75,-3.2),(.75,.65,.9),STONE,m=1.6); m.log((9.6,1.4,-3.),(9.6,1.95,-3.),.42,METAL,11); m.shelf(10.6,1.4,-90,1.5,2.2,.12,0); [m.box((10.55,.29+.733*(k//4),.4+.55*(k%4)),(.12,.14,.12),[METAL,ROPE,CANVAS,THATCH][k%4],hit=0) for k in range(8)]
+rm=np.random.default_rng(31); T=.95                                # how high a table top is
+for k,(x,z) in enumerate((x,z) for x in(-7.5,-2.5,2.5) for z in(-2.6,1.8)):      # six long tables, each laid a little differently
+    m.table(x,z,2.,.5,.78,PLANK,.12); m.bench(x,z+.95,1.9,.18,.12); m.bench(x,z-.95,1.9,.18,.12)
+    m.lantern(x,T+.19,z) if k%2==0 else [m.kit('candle',x+a,T,z+.05*a) for a in(-.5,.5)]
+    for i,a in enumerate((-1.55,-.95,.95,1.55)):
+        for g in(1,-1):
+            if rm.random()<.72: m.kit('plate',x+a,T,z+g*.27,rm.uniform(0,360)); m.kit('mug',x+a+.2*g,T,z+g*.2,rm.uniform(0,360),tiles={'PLANK':['PLANK','DARK','METAL'][int(rm.integers(0,3))]})
+    m.kit('bread',x-.3+.6*(k%2),T,z+.02,k*50,(1.3,1,.8)); m.kit('bowl',x+.25-.5*(k%2),T,z-.05); m.kit('jug',x+(1.2 if k%3 else -1.2),T,z+.03,k*70) if k%2 else None
+m.box((-2.,.128,-.4),(7.6,.006,.62),FLAG,hit=0,m=1.4)                                                  # a runner down the middle
+# the kitchen behind a counter: a hearth with a cauldron over the fire, pots on a rail, shelves that are full
+m.box((6.4,.7,-2.2),(.12,.58,3.6),PLANK); m.box((6.4,1.32,-2.2),(.36,.045,3.72),DARK); [m.box((6.26,.7,z),(.035,.58,.07),DARK,hit=0) for z in(-5.6,-4.,-2.2,-.4,1.2)]; [m.box((6.26,y,-2.2),(.03,.05,3.55),DARK,hit=0) for y in(.2,1.18)]
+for z in(-5.55,1.15): m.log((6.4,1.36,z),(6.4,3.42,z),.08,DARK,6,0)
+m.log((6.4,2.25,-5.55),(6.4,2.25,1.15),.035,METAL,5,0); [m.kit('pot',6.4,2.25-.69*s_-.0,z,90+k*23,s_) for k,(z,s_) in enumerate(((-4.6,.5),(-3.9,.38),(-3.1,.55),(-.9,.42),(-.2,.5),(.5,.36)))]
+m.kit('bread',6.38,1.365,-1.6,20,(1.4,1,.9)); m.kit('bread',6.42,1.365,-1.15,-30); [m.kit('bowl',6.4,1.365+.045*k,-2.5,k*40) for k in range(4)]; [m.kit('plate',6.42,1.365+.018*k,.2,k*25) for k in range(6)]; m.kit('jug',6.4,1.365,-4.9,40,1.15); [m.kit('mug',6.4+.11*(k%2),1.365,-5.25+.16*k,k*80) for k in range(3)]
+m.box((9.6,.3,-3.0),(.95,.3,1.0),STONE,m=1.6); [m.box((9.6+g*.82,.78,-3.0),(.13,.18,1.0),STONE,m=1.4) for g in(1,-1)]; m.kit('fire',9.6,.6,-3.05,0,.5); m.kit('pot',9.6,1.12,-3.05,90,1.25); m.log((9.6,2.0,-3.95),(9.6,2.0,-3.05),.03,METAL,5,0); m.log((9.6,1.98,-3.05),(9.6,2.0,-3.05),.03,METAL,5,0) if 0 else None
+m.shelf(10.6,1.4,-90,1.5,2.2,.12,0)
+for k in range(3):
+    y=.12+2.2*k/3+.03+(.03 if k==0 else 0)
+    for i in range(6): z=.15+.5*i; q=(k*3+i)%5; m.kit(['jug','bowl','bread','mug','plate'][q],10.56,y,z,i*60+k*20,1.1 if q<3 else 1.2)
+[m.kit('sack',10.3-.55*k,.12,4.2+.25*(k%2),k*70,1.15,rot=(0,0,(-12,8,-70)[k])) for k in range(3)]
 for k in range(4): m.barrel(8.2+k*.85,.12,5.2,.36,.95)
-for x in(-8,-3,2,7): m.lantern(x,2.7,0); m.log((x,2.9,0),(x,3.5,0),.015,ROPE,4,0)
+m.kit('barrel',7.3,.12+.42,-5.2,0,(.95,1.1,.95),rot=(90,0,0)); [m.box((7.3,.12+.07,-5.2+g*.3),(.38,.07,.06),DARK,hit=0) for g in(1,-1)]; m.solid((7.3,.5,-5.2),(.45,.42,.55))      # a keg on its side
+for x in(-7.333,7.333): m.lantern(x,2.7,0)                                 # each under a beam: it hangs from that
+for x in(-3.667,3.667): m.kit('wheel',x,2.43,0,x*9,1.05); m.solid((x,2.5,0),(.7,.1,.7))
+for x in(-2,2): m.banner(x,3.25,-5.9,0,.5,1.7)
 for a in(1,-1): m.banner(a*2.4,3.4,6.3,0,.7,2.2); m.torch(a*1.9,0,7.2)
 m.table(-6,9.4,1.6,.6); m.bench(-6,10.4,1.5,.18); m.bench(-6,8.4,1.5,.18); clutter(m,np.random.default_rng(3),[(9.8,7.2),(6.8,7.),(-11.9,-3),(3,-7.3)]); m.room(0,.14,3.9,1,'mess'); done(m,14,[(-6,0,8),(6,0,8),(0,0,8),(-6,9.4,2.5)])
 m=new('office'); hx,hz=7.,5.                                    # the house of the instructors: two floors, and a bell on the roof
@@ -89,9 +119,9 @@ gable(m,-hx-.5,hx+.5,6.35,hz+.5,3.6,SHINGLE,.9,0,1)
 m.box((0,3.3,6.6),(2.6,.1,1.2),PLANK,m=2.); m.rail((-2.5,3.4,7.7),(2.5,3.4,7.7)); [m.log((a*2.4,0,7.6),(a*2.4,3.3,7.6),.14,DARK,7) for a in(1,-1)]; [m.rail((a*2.5,3.4,5.6),(a*2.5,3.4,7.7),1.1,1.) for a in(1,-1)]
 for a in(1,-1):
     for b in(1,-1): m.log((a*.9,9.4,b*.9),(a*.9,12.2,b*.9),.11,DARK,6)
-cone(m,0,12.1,0,1.9,1.9,SHINGLE,4); m.log((-1,11.95,0),(1,11.95,0),.09,DARK,6,0); [m.log((a,11.95,-1),(a,11.95,1),.09,DARK,6,0) for a in(-.9,.9)]; m.log((0,11.9,0),(0,11.5,0),.05,ROPE,5,0); m.log((0,11.5,0),(0,10.7,0),.22,METAL,10,1,1.,.5)
+cone(m,0,11.58,0,1.9,1.9,SHINGLE,4); m.log((-1,11.95,0),(1,11.95,0),.09,DARK,6,0); [m.log((a,11.95,-1),(a,11.95,1),.09,DARK,6,0) for a in(-.9,.9)]; m.log((0,11.9,0),(0,11.5,0),.05,ROPE,5,0); m.kit('bell',0,10.55,0,0,.95); m.solid((0,11.,0),(.3,.4,.3))
 m.table(-3.6,-1.4,1.3,.7,.8,DARK,.12); m.box((-3.6,.95,-1.4),(.6,.012,.42),PAPER,(0,8,0),0,0); m.bench(-3.6,-2.6,.9,.2,.12); m.lantern(-2.6,1.15,-1.7); m.shelf(-5.9,2.6,90,1.6,2.3,.12); m.shelf(-2,-4.6,0,1.6,2.3,.12); m.box((-6.85,2.,-1.5),(.03,.7,1.),PAPER,(0,0,0),0,0); m.lantern(0,2.6,1.5)
-m.table(-4,1.,1.4,.7,.8,DARK,3.35); m.box((-4,4.18,1.),(.9,.012,.6),PAPER,(0,-12,0),0,0); m.bed(-5.6,-4.3,3.35,0); m.shelf(1.,-5.1,0,1.4,2.2,3.35); m.lantern(-1,5.8,0); m.lantern(-3.2,4.5,1.3); m.blades(5.9,3.35,4.9,180,6)
+m.table(-4,1.,1.4,.7,.8,DARK,3.35); m.box((-4,4.18,1.),(.9,.012,.6),PAPER,(0,-12,0),0,0); m.bed(-5.6,-4.3,3.35,0); m.shelf(1.,-5.1,0,1.4,2.2,3.35); m.lantern(-1,5.8,0); m.lantern(-3.2,4.39,1.3); m.blades(5.9,3.35,4.9,180,6)
 for a in(1,-1): m.banner(a*1.7,3.05,5.25,0,.6,1.9); m.torch(a*3.,0,7.9)
 m.room(0,.14,2.6,1,'office'); m.room(-1.5,3.4,2.6,1,'office up'); done(m,12,[(-3,0,8),(3,0,8),(0,6.5,4)])
 m=new('stable'); hx,hz=10.,4.5                                  # open on one side
@@ -129,11 +159,21 @@ stairs(m,(0,0,-4.6),(0,.72,-2.6),1.); m.rail((-4.1,.72,-2.5),(-1.3,.72,-2.5)); m
 for a in(1,-1): m.log((a*6.4,0,0),(a*6.4,11 if a>0 else 9,0),.17,LOG,8); m.banner(a*6.4+1.3,10.6 if a>0 else 8.6,0,0,1.25,3.4); m.box((a*6.4,.3,0),(.6,.35,.6),STONE); m.torch(a*4.8,0,2.6)
 done(m,9,[(0,0,5),(6.4,0,2),(-6.4,0,2)])
 m=new('gate')                                                  # the way in
-for a in(1,-1):
-    m.box((a*6.2,2.6,0),(1.1,2.9,1.1),STONE,m=2.4,up=1); m.box((a*6.2,5.6,0),(1.3,.12,1.3),DARK); [m.log((a*6.2+x,5.6,z),(a*6.2+x,8.2,z),.12,DARK,6) for x in(-1,1) for z in(-1,1)]; cone(m,a*6.2,8.1,0,2.1,1.9,SHINGLE,4); m.lantern(a*6.2,7.2,0); m.banner(a*6.2,5.2,1.13,0,.6,2.6); m.torch(a*6.2,0,2.3); m.log((a*7.3,0,0),(a*8.6,0,0),.02,ROPE,4,0); fence(m,(a*7.4,0),(a*16,0),1.7)
-    m.box((a*4.62,1.35,2.78),(.06,1.2,1.7),PLANK,(0,a*-14,0)); [m.box((a*4.62,1.35+y,2.78),(.09,.1,1.7),DARK,(0,a*-14,0),0) for y in(-.8,.8)]
-m.log((-6.2,7.2,0),(6.2,7.2,0),.2,LOG,8); m.log((-6.2,6.3,0),(6.2,6.3,0),.16,DARK,7); m.box((0,6.75,.12),(2.6,.42,.06),PLANK,hit=0); m.box((0,6.75,.2),(.32,.2,.03),METAL,(0,0,45),0)
-shell(m,11,0,-3.4,1.5,1.35,1.3,0,PLANK,.55,2.1,name='guard'); m.bench(11,-1.2,.8,.17); done(m,17,[(6.2,0,2.5),(-6.2,0,2.5),(11,-3.4,3)])
+for a in(1,-1):                                                 # two towers of stone with a deck on each, and a walk from one to the other
+    m.box((a*6.2,2.6,0),(1.1,2.9,1.1),STONE,m=2.4,up=1); m.box((a*6.2,.15,0),(1.3,.35,1.3),STONE,m=2.4); m.box((a*6.2,5.42,0),(1.24,.1,1.24),STONE,m=2.4); m.box((a*6.2,5.6,0),(1.4,.09,1.4),PLANK,m=2.2)
+    [m.log((a*6.2+x,5.6,z),(a*6.2+x,8.15,z),.11,DARK,6) for x in(-1.1,1.1) for z in(-1.1,1.1)]; [m.log((a*6.2-1.3,8.05,z),(a*6.2+1.3,8.05,z),.1,DARK,6,0) for z in(-1.1,1.1)]; [m.log((a*6.2+x,8.05,-1.3),(a*6.2+x,8.05,1.3),.1,DARK,6,0) for x in(-1.1,1.1)]
+    cone(m,a*6.2,7.36,0,2.5,1.9,SHINGLE,4); m.lantern(a*6.2,7.05,0); m.banner(a*6.2,5.1,1.11,0,.6,2.6); m.torch(a*5.4,0,2.0); fence(m,(a*7.4,0),(a*16,0),1.7)
+    m.rail((a*6.2-1.1,5.69,1.25),(a*6.2+1.1,5.69,1.25),1.05,1.1); m.rail((a*7.45,5.69,-1.1),(a*7.45,5.69,1.1),1.05,1.1); m.rail((a*6.2-1.1,5.69,-1.25),(a*6.2+1.1,5.69,-1.25),1.05,1.1) if a>0 else None
+    for z in(-.62,.62): m.log((a*5.05,3.7,z),(a*3.3,5.2,z),.11,DARK,6,0)                                       # they carry the beams of the walk
+    m.kit('leaf',a*5.0,.1,1.0,-78 if a<0 else 78,(1 if a<0 else -1,1,1)); m.solid((a*(5.0-2.3*math.sin(math.radians(12))),1.75,1.0+2.3*math.cos(math.radians(12))),(.07,1.6,2.3),(0,-a*12,0))
+for z in(-.62,.62): m.log((-5.3,5.33,z),(5.3,5.33,z),.17,LOG,8); m.rail((-4.85,5.69,z*1.25),(4.85,5.69,z*1.25),1.05,1.6)
+m.box((0,5.6,0),(4.9,.06,.86),PLANK,m=2.2)
+m.box((0,4.35,.72),(1.75,.38,.05),PLANK); [m.box((0,4.35+y,.76),(1.82,.05,.06),DARK,hit=0) for y in(-.4,.4)]; [m.log((x,4.72,.72),(x,5.2,.66),.022,ROPE,5,0) for x in(-1.4,1.4)]; m.kit('crest',0,4.36,.84,0,.95)
+for g in(1,-1): m.log((-6.2+g*.28,0,-1.75),(-6.2+g*.28,6.7,-1.42),.05,DARK,5,0)
+[m.log((-6.48,.35+.36*k,-1.733+.0177*k),(-5.92,.35+.36*k,-1.733+.0177*k),.03,LOG,4,0) for k in range(16)]; m.solid((-6.2,2.85,-1.6),(.34,2.85,.05),(3,0,0))
+m.at(11.2,0,-3.7); hall(m,1.9,1.7,2.55,1.35,[WIN(0,.62)],[WIN(.1,.5)],[DOOR(.1,.62)],[],over=.55,beams=0); m.box((-2.35,.0,.1),(.45,.1,.8),STONE,m=2.)      # where the guard sits: a small house, its door to the way
+m.table(1.05,.75,.6,.4,.78,PLANK,.12); m.kit('stool',.3,.12,.9); m.kit('mug',1.2,.95,.8,30); m.lantern(0,2.2,0); m.blades(1.55,.12,-.75,-90,4); m.shelf(-.2,-1.42,0,.8,1.9,.12,0); m.bench(0,2.05,.8,.17); m.barrel(2.35,0,-.6,.34,.9); m.crate(2.4,0,.4,.32,12); m.room(-.6,.14,0,1,'guard'); m.at()
+done(m,17,[(6.2,0,2.5),(-6.2,0,2.5),(11,-3.4,3)])
 for i in range(3):                                              # high seats at the edge
     m=new('watch%d'%i); P=[11.,14.,9.][i]; frame(m,P,2.9,2.,3.2,steps=5 if i!=2 else 4); deck(m,P,2.7); gable(m,-2.5,2.5,P+3.1,2.4,1.6,[SHINGLE,THATCH,SHINGLE][i],.7); ladder(m,0,0,P+1.,4.2,2.8); m.solid((0,P/2,3.4),(.5,P/2,.06),(-math.degrees(math.atan(1.4/P)),0,0)); m.lantern(0,P+2.6,0); m.bench(0,-2.,1.4,.18,P); m.crate(1.9,P,1.6,.35,10); m.banner(0,P-.1,-2.75,180,.8,3.); clutter(m,np.random.default_rng(i),[(4.4,-2),(-4.6,1)]); m.room(1.4,P+.02,0,0,'watch'); done(m,7,[(0,0,4.5)])
 
@@ -207,11 +247,12 @@ m=new('tents'); r=np.random.default_rng(77)                     # a night outsid
 for k,(x,z,t) in enumerate(((-7,-3,20),(-3,5.5,100),(6,4.5,200),(7,-4,300),(0,-8.5,265))): tent(m,x,z,t)
 campfire(m,0,0,1,1.); [(m.at(math.cos(a)*3.2,0,math.sin(a)*3.2,-math.degrees(a)+90),m.log((-.9,.22,0),(.9,.22,0),.22,LOG,7),m.at()) for a in(.4,2.,3.6,5.2)]; clutter(m,r,[(-11,2),(10.6,1),(2,10)]); wagon(m,12.5,-9,30,1); done(m,16,[(0,0,11),(12.5,-9,4)])
 m=new('woodyard'); r=np.random.default_rng(78)                  # they build everything themselves
-for a,b in((-6,0),(-6,4.4),(5,-5)): [m.log((a-3.2,.25+q*.44,b+(k+q*.5)*.52-1),(a+3.2,.25+q*.44,b+(k+q*.5)*.52-1),.26,LOG,8,0) for q in range(3) for k in range(5-q)]; m.solid((a,.7,b),(3.2,.7,1.2))
-for x in(1.5,4.): [m.log((x,0,3+g*.45),(x,1.,3-g*.25),.07,DARK,5,0) for g in(1,-1)]
-m.log((.4,.85,3),(5.4,.85,3),.2,LOG,9); m.box((2.8,1.13,3),(.7,.12,.015),METAL,(0,90,0),0); m.log((8,-.1,1),(8,.6,1),.42,LOG,10); m.log((8,.6,1),(8.5,1.5,1.2),.04,PLANK,5,0); m.box((8.03,.68,1),(.16,.1,.03),METAL,(0,0,30),0)
-for k in range(6): m.box((-1+.12*k,.1+.09*k,-6),(1.9,.04,.16),PLANK,(0,k*3,0),0)
-m.solid((-.7,.35,-6),(1.9,.3,.4)); clutter(m,r,[(9,-5),(-1,-9),(9.5,5)]); done(m,12,[(-6,2,5),(5,-5,4),(4,3,3.5)])
+for a,b in((-6,0),(-6,4.4),(5,-5)): [m.kit('log%d'%((k+q*2)%3),a+((k*7+q*3)%5-2)*.05,.26+q*.45,b+(k+q*.5)*.525-1,180*((k+q)%2),(1,(-1)**k,1)) for q in range(3) for k in range(5-q)]; m.solid((a,.7,b),(3.2,.7,1.2))
+m.kit('horse',2.75,0,3); m.kit('log1',2.9,.99,3,0,(.78,.77,.77)); m.solid((2.9,.99,3),(2.5,.2,.2)); m.kit('saw',4.55,1.12,3,90); m.kit('chips',4.55,0,3)      # sawn half through
+m.kit('stump',8,0,1); m.solid((8,.3,1),(.4,.31,.4)); m.kit('axe',8.02,.585,1.0,-25,1.15,rot=(0,0,32)); m.kit('chips',8,0,1,70)
+for q in range(4):                                              # boards that dry: with sticks between the layers
+    [m.box((-.9+.02*((q+k)%3),.12+.12*q,-6.5+.36*k),(1.9,.035,.165),PLANK,(0,0,0),0) for k in range(4)]; [m.box((x-.9,.06+.12*q,-5.96),(.04,.025,.72),DARK,(0,0,0),0) for x in(-1.5,0,1.5)]
+m.solid((-.9,.26,-5.96),(1.9,.26,.72)); clutter(m,r,[(9,-5),(-1,-9),(9.5,5)]); done(m,12,[(-6,2,5),(5,-5,4),(4,3,3.5)])
 m=new('hay')                                                   # a small field with hay
 for k in range(9): x,z=(k%3-1)*6+U(R,-1,1),(k//3-1)*6+U(R,-1,1); m.log((x,-.1,z),(x,1.5,z),1.5,THATCH,9,1,1.6,1.1); cone(m,x,1.45,z,1.25,1.1,THATCH,9,THATCH)
 fence(m,(-11,-10),(11,-10)); fence(m,(11,-10),(11,10)); fence(m,(-11,-10),(-11,10)); fence(m,(-11,10),(-2,10)); fence(m,(2,10),(11,10)); m.log((9,0,-8),(9,2.2,-8),.03,LOG,5,0); done(m,15,[(0,0,10)])
@@ -308,9 +349,9 @@ def way(pts,half,closed=0,fade=2.2):
         if i: 
             for k in range(3): p=a0+(i-1)*4+k; GT.extend([p,p+4,p+5,p,p+5,p+1])
 def yard(x,z,rx,rz,turn=0,al=.9):                               # squares whose picture is mirrored from one to the next, so it has no seams; only the part between the ruts, and aslant: else you see a grid from above
-    c=3.5; nx,nz=math.ceil(rx/c)+1,math.ceil(rz/c)+1; a0=len(GV); q=euler(0,turn); w=2*nx+1
+    c=2.2; nx,nz=math.ceil(rx/c)+1,math.ceil(rz/c)+1; a0=len(GV); q=euler(0,turn); w=2*nx+1
     for k in range(-nz,nz+1):
-        for i in range(-nx,nx+1): p=A(i*c,0,k*c); d=math.hypot(p[0]/rx,p[2]/rz)*(1+.08*math.sin(i*1.3+x)+.08*math.sin(k*1.7+z)); GV.append(A(x,0,z)+q@p); GU.append((.41 if i%2 else .59,k*.18+.15*i+.12*math.sin(i*.7)+.09*math.sin(k*.45+i*.3))); GC.append(al*max(0,min(1,(1.12-d)/.3)))
+        for i in range(-nx,nx+1): p=A(i*c,0,k*c); d=math.hypot(p[0]/rx,p[2]/rz)*(1+.08*math.sin(i*.5+x)+.08*math.sin(k*.62+z)); GV.append(A(x,0,z)+q@p); GU.append((.41 if i%2 else .59,k*.18+.03*i+.10*math.sin(i*.31)+.06*math.sin(k*.23+i*.17))); GC.append(al*max(0,min(1,(1.12-d)/.3)))
     for k in range(2*nz):
         for i in range(2*nx):
             a=a0+k*w+i
@@ -435,7 +476,7 @@ for m in M:
         print('%-10s %5d faces moved apart, %5d never seen'%(m.name,*settle(m,(.0,.075))))
 for m in M:
     v=np.array(m.v); nn=np.array(m.n); nn/=np.maximum(np.linalg.norm(nn,axis=1),1e-9)[:,None]; u=np.array(m.u); assert len(v)<65000 and np.isfinite(v).all(),(m.name,len(v)); T=(u[:,0]*4).astype(int)+4*((1-u[:,1])*4).astype(int); t=np.array(m.t).reshape(-1,3)
-    g=np.isin(T[t[:,0]],[GLOW,WINDOW]) if not m.name.startswith('leaves') else np.zeros(len(t),bool); t=np.concatenate([t[~g],t[g]]).ravel(); glow=int(g.sum()*3); step=max(np.abs(v).max()/32000,.0005)
+    g=np.isin(T[t[:,0]],[GLOW,WINDOW]) if not m.name.startswith('leaves') else np.zeros(len(t),bool); f=(np.isin(np.array(m.p)[t[:,0]],list(m.few)) if m.few else np.zeros(len(t),bool))&~g; t=np.concatenate([t[~g&~f],t[f],t[g]]).ravel(); glow=int(g.sum()*3)|int(f.sum())<<16; step=max(np.abs(v).max()/32000,.0005)
     q=[np.round(v[:,k]/step).astype(int) for k in range(3)]+[np.round(np.clip(u[:,k],0,1)*65535).astype(int) for k in range(2)]+[t]; raw=b''
     for c in q: d=(np.diff(np.concatenate([[0],c]))&65535).astype('<u2').tobytes(); raw+=d[0::2]+d[1::2]
     raw+=np.round(nn*127).astype('i1').T.tobytes(); b=np.array(m.b,'<f4').reshape(-1,10); raw+=b.tobytes(); z=pack(raw)
@@ -450,6 +491,6 @@ for places,refills,circles,GV,GU,GC,GT in LAYS:
     o+=struct.pack('<i',len(parts_))                              # the ways in squares of 80 m
     for k in parts_: t=gt[[q==k for q in key]]; u,inv=np.unique(t.ravel(),return_inverse=True); o+=struct.pack('<2f',(k[0]+.5)*80,(k[1]+.5)*80)+flat(gv[u],ex[u],inv)
 o+=flat(BV,np.array(BC),BT)
-open(sys.argv[2],'wb').write(o); print(len(M),'models,',total,'corners;',len(places),'things,',len(refills),'refills,',len(circles),'circles;',len(GV),'ground,',len(BV),'mountains;',len(o)//1024,'KB')
+open(sys.argv[2],'wb').write(o); print('kit:',sorted(((n*len(KIT[k]['t']),n,k) for k,n in USED.items()),reverse=True)[:14]); print(len(M),'models,',total,'corners;',len(places),'things,',len(refills),'refills,',len(circles),'circles;',len(GV),'ground,',len(BV),'mountains;',len(o)//1024,'KB')
 if len(sys.argv)>3: places,refills,circles,GV,GU,GC,GT=LAYS[int(sys.argv[3])]
 pickle.dump(dict(M=[(m.name,np.array(m.v),np.array(m.u),np.array(m.t),np.array(m.n),np.array(m.b),np.array(m.p),m.marks) for m in M],places=places,refills=refills,circles=circles,GV=np.array(GV),GU=np.array(GU),GC=np.array(GC),GT=np.array(GT),BV=np.array(BV),BC=np.array(BC),BT=np.array(BT),SHE=SHE,LINE=LINE,OUT=OUT),open(os.environ.get('CAMPPKL','/tmp/camp.pkl'),'wb'))
