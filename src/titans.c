@@ -1,5 +1,5 @@
 // The game's own titans. They have to see you before they come after you, and they lose you when they have not seen you for a while.
-// While there is a boss the game makes no new ones. And one of nine is a Super Abnormal: an abnormal that has gone mad (how it moves: crazy.c).
+// While there is a boss the game makes no new ones. And one of twenty is a Super Abnormal: an abnormal that has gone mad (how it moves: crazy.c).
 // The same as Titans.cs of the PC mod.
 #include "titans.h"
 #include "crazy.h"
@@ -22,13 +22,15 @@
 #define NOTICED 1                                            // what the game tells a titan: here is somebody; it has killed me
 #define KILLED 6
 #define FORGETS 7                                            // seconds without seeing you
-#define DANCE 7.04f                                          // sixteen beats
-#define BONES 22
+#define DANCE (12 * CRAZY_BEAT)
+#define EATS 4.6f                                            // so long it may take until somebody is in its mouth
+#define CHEWS 4.2f
+#define BONES 25
 #define MANY 60
 
-typedef struct { void *type, *agent, *target, *path, *quarry, *walk, *run, *anim, *skin, *notice, *calm[5], *attack, *looks[3], *turn; int multi, crawler; } Kind;
+typedef struct { void *type, *agent, *target, *path, *quarry, *walk, *run, *anim, *skin, *notice, *calm[3], *grab[2], *attack, *looks[3], *turn, *dead; int multi, crawler; } Kind;
 static Kind kinds[4];
-static void *m_ray, *m_on, *m_get_speed, *m_speed, *m_angular, *m_turns, *m_follows, *m_dest, *m_next, *m_put, *m_set_turn, *m_get_turn, *m_get_local, *m_set_local, *m_lpos, *m_set_lpos, *m_enable, *m_children, *m_name, *m_go, *t_tr, *m_clock, *m_scale, *m_active, *m_objects, *m_more, *f_max1, *f_now1, *t_scoring, *t_spawner, *f_max, *f_theirs[3];
+static void *m_ray, *m_on, *m_get_speed, *m_speed, *m_angular, *m_turns, *m_follows, *m_dest, *m_next, *m_put, *m_set_turn, *m_get_turn, *m_get_local, *m_set_local, *m_lpos, *m_set_lpos, *m_enable, *m_children, *m_mats, *m_shape, *m_grow, *m_name, *m_go, *t_tr, *m_clock, *m_scale, *m_active, *m_objects, *m_more, *f_max1, *f_now1, *t_scoring, *t_spawner, *f_max, *f_theirs[3];
 static uint32_t h_spawner;
 
 typedef struct {
@@ -37,9 +39,11 @@ typedef struct {
     float wait, run, tall, side;                             // wait: it can't see me yet, but notices me within this distance
     V3 going; float speed;                                   // which way it walks; how fast it was before it was stopped
     int off;                                                 // its feet were not its own while it danced
-    double danced, seen, looked, born, dance, next_laugh;
+    double danced, seen, looked, born, dance, next_laugh, eats, ate;      // since when it holds somebody, and since when it chews
+    int scary, side_, then, holds, masked, sang; float pace, set, turning;          // the one with the face; which hand; it dances afterwards; it is me it holds; how fast, and what I told the game
+    Crazy now_, speed_; uint32_t mouth, teeth; V3 arm_[5]; float lift, lift_v;
     // its body
-    uint32_t bone[BONES]; Q4 was[BONES], wrote[BONES], hips_rest, chest_rest; V3 hips_was, hips_wrote, last; float high, foot, walked, mad, arms;
+    uint32_t bone[BONES]; Q4 was[BONES], wrote[BONES], hips_rest, chest_rest; V3 hips_was, hips_wrote, last; float high, walked, stride, mad, arms;
     V3 at, feet, nape; float yaw;
 } Titan;
 static Titan all[MANY];
@@ -54,10 +58,11 @@ void titans_init(void)
         Kind *q = &kinds[i];
         static const char *const calm[5] = { "pickingUp", "kneeling", "eyesHit", "leftGrab", "rightGrab" }, *const looks[3] = { "headLook", "leftArmLook", "rightArmLook" };
         *q = (Kind){ k, il2_field(k, "agent"), il2_field(k, "target"), il2_field(k, "path"), i < 2 ? il2_field(k, "playerPosTarget") : 0, il2_field(k, "walkSpeed"), il2_field(k, "runSpeed"),
-            i & 1 ? 0 : il2_field(k, "anim"), i & 1 ? 0 : il2_field(k, "titanMesh"), il2_method(k, "TriggerDetected", 1, 0), { 0 }, 0, { 0 }, 0, i < 2, i & 1 };
-        for (int j = 0; j < 5 && !(i & 1); j++) q->calm[j] = il2_field(k, calm[j]);
+            i & 1 ? 0 : il2_field(k, "anim"), i & 1 ? 0 : il2_field(k, "titanMesh"), il2_method(k, "TriggerDetected", 1, 0), { 0 }, { 0 }, 0, { 0 }, 0, 0, i < 2, i & 1 };
+        for (int j = 0; j < 5 && !(i & 1); j++) *(j < 3 ? &q->calm[j] : &q->grab[j - 3]) = il2_field(k, calm[j]);
         for (int j = 0; j < 3 && !(i & 1); j++) q->looks[j] = il2_field(k, looks[j]);
         if (!(i & 1)) { q->attack = il2_field(k, "attacking"); q->turn = il2_field(k, "turnSpeed"); }
+        q->dead = il2_field(k, i < 2 ? "titanKilled" : "trigger");
     }
     void *ag = il2_class("UnityEngine.AI", "NavMeshAgent"), *tr = il2_class("UnityEngine", "Transform"), *go = il2_class("UnityEngine", "GameObject"), *sc = il2_class("", "NetworkSceneController"), *pm = il2_class("", "PlayerManager");
     m_ray = il2_method(il2_class("UnityEngine", "Physics"), "Raycast", 6, "Vector3,Vector3,,Single,Int32");
@@ -73,6 +78,9 @@ void titans_init(void)
     m_lpos = il2_method(tr, "get_localPosition", 0, 0); m_set_lpos = il2_method(tr, "set_localPosition", 1, 0);
     m_enable = il2_method(il2_class("UnityEngine", "Behaviour"), "set_enabled", 1, 0);
     m_children = il2_method(go, "GetComponentsInChildren", 2, "Type");
+    m_mats = il2_method(il2_class("UnityEngine", "Renderer"), "get_materials", 0, 0);
+    m_shape = il2_method(il2_class("UnityEngine", "SkinnedMeshRenderer"), "SetBlendShapeWeight", 2, 0);
+    m_grow = il2_method(tr, "set_localScale", 1, 0);
     m_name = il2_method(il2_class("UnityEngine", "Object"), "get_name", 0, 0);
     m_go = il2_method(il2_class("UnityEngine", "Component"), "get_gameObject", 0, 0);
     t_tr = il2_held(il2_hold(il2_type(tr)));
@@ -92,9 +100,10 @@ static void put_float(void *m, void *o, float v) { void *a[] = { &v }; if (il2_a
 static float get_float(void *o, void *f, float or_) { float v = or_; if (o && f) il2_get(o, f, &v); return v; }
 static void *agent_of(const Titan *t) { void *a = il2_ref(t->o, kinds[t->kind].agent); return il2_alive(a) ? a : 0; }
 static void *quarry(const Titan *t) { void *q = kinds[t->kind].quarry ? il2_ref(t->o, kinds[t->kind].quarry) : 0; return il2_alive(q) ? q : 0; }
+static int dead_(const Titan *t) { const Kind *k = &kinds[t->kind]; return k->multi ? il2_bool(t->o, k->dead) : il2_int(t->o, k->dead) == 5; }
 static int moving_me(void) { return am_host || !in_room; }   // I move the titans
 
-static void lose(Titan *t) { for (int i = 0; i < BONES; i++) il2_drop(t->bone[i]); il2_drop(t->hold); memset(t, 0, sizeof *t); }
+static void lose(Titan *t) { for (int i = 0; i < BONES; i++) il2_drop(t->bone[i]); il2_drop(t->mouth); il2_drop(t->teeth); il2_drop(t->hold); memset(t, 0, sizeof *t); }
 static Titan *known(void *o)
 {
     Titan *free_ = 0;
@@ -102,7 +111,7 @@ static Titan *known(void *o)
     int k = 0;
     while (k < 4 && il2_class_of(o) != kinds[k].type) k++;
     if (!free_ || k == 4) return 0;
-    *free_ = (Titan){ .o = o, .hold = il2_hold(o), .kind = k, .born = now_s(), .next_laugh = now_s() + 3, .mode = -1, .last = game_pos(game_transform(o)) };
+    *free_ = (Titan){ .o = o, .hold = il2_hold(o), .kind = k, .born = now_s(), .next_laugh = now_s() + rnd(8, 40), .mode = -1, .last = game_pos(game_transform(o)) };
     return free_;
 }
 static void place(Titan *t)
@@ -299,7 +308,9 @@ int titan_super(void *o)
     if (!t->id) t->id = t->kind == 0 ? photon_id(o) : (int)(((uintptr_t)o >> 4) % 1000000);
     uint32_t n = (uint32_t)t->id;
     for (int i = 0; i < 2; i++) { n ^= n >> 16; n *= 0x45D9F3Bu; }       // well mixed: the numbers of one host are close together
-    t->super = t->id && (n ^ n >> 16) % 9 == 4;
+    n ^= n >> 16;
+    t->super = t->id && n % 20 == 4;                         // one of twenty, and only every fifth of those has the face
+    t->scary = t->super && n / 20 % 5 == 2;
     return t->super;
 }
 
@@ -311,8 +322,11 @@ static void let_go(Titan *t)
 {
     void *a = agent_of(t);
     if (a && t->hands) put_bool(m_turns, a, 1);
-    if (a && t->stopped) put_float(m_speed, a, fmaxf(t->speed, 2));
-    t->hands = t->stopped = 0;
+    if (a && (t->stopped || t->set > 0)) {                   // it runs when it is after somebody, else it walks
+        const Kind *k = &kinds[t->kind];
+        put_float(m_speed, a, il2_bool(t->o, k->attack) || !k->walk ? fmaxf(t->run > 0 ? t->run : t->speed, 2) : get_float(t->o, k->walk, 2));
+    }
+    t->hands = t->stopped = 0; t->set = 0;
 }
 #define NO_SPEED .013f                                       // mine, not the game's: 0 or 1 is how the game itself stops one
 /// It stands still. The game can't stop one on the Quest, but it can make it go at no speed at all.
@@ -320,12 +334,13 @@ static void halt(Titan *t)
 {
     void *a = agent_of(t), *s = t->stopped ? 0 : il2_call(m_get_speed, a, 0);
     if (s) t->speed = UNBOX(s, float);
-    t->stopped = 1;
+    t->stopped = 1; t->pace = t->set = 0;
     put_float(m_speed, a, NO_SPEED);
 }
 static void put_at(Titan *t, V3 p) { void *a = agent_of(t), *b[] = { &p }; if (a) il2_call(m_put, a, b); }
 static void hands(Titan *t) { if (!t->hands) put_bool(m_turns, agent_of(t), 0); t->hands = 1; }
 static void turn_to(Titan *t, Q4 q) { void *a[] = { &q }; il2_call(m_set_turn, game_transform(t->o), a); }
+static int eating(const Titan *t) { double n = now_s(); return (t->eats > 0 && n < t->eats + 8) || n < t->ate + CHEWS; }
 static void act(Titan *t, float dt)
 {
     double now = now_s();
@@ -333,47 +348,65 @@ static void act(Titan *t, float dt)
     const Kind *k = &kinds[t->kind];
     if (!a || !tr) return;
     if (now - t->born < 6 || !yes(il2_call(m_on, a, 0))) { let_go(t); t->off = 1; return; }      // the game sets it up first; and while it jumps or eats it is left alone
+    if (eating(t)) {                                         // it stands still for that
+        void *s = il2_call(m_get_speed, a, 0);
+        hands(t);
+        if (s && UNBOX(s, float) > 1.5f) halt(t);
+        t->mode = -1;
+        return;
+    }
     if (t->dance > 0) {
-        if (now > t->dance) { t->dance = 0; game_place(tr, t->at, qturn(0, t->yaw, 0)); put_at(t, t->at); put_bool(m_follows, a, 1); let_go(t); return; }
         if (t->off) { t->at = game_pos(tr); t->yaw = yaw_of(game_forward(tr)); }      // it goes on where it is now
+        if (now > t->dance) { t->dance = 0; game_place(tr, t->at, qturn(0, t->yaw, 0)); put_at(t, t->at); put_bool(m_follows, a, 1); let_go(t); return; }
         t->off = 0;
-        float left = (float)(t->dance - now), beat = (DANCE - left) * PI / .44f, size = size_of(t), soft = clamp01(left / .4f);
+        float left = (float)(t->dance - now), beat = (DANCE - left) * PI / CRAZY_BEAT, size = size_of(t), soft = clamp01(left / .4f);
         halt(t); hands(t);
         put_bool(m_follows, a, 0);                           // its body is mine now
         put_at(t, t->at);
         Q4 way = qturn(0, t->yaw, 0);
-        game_place(tr, vadd(t->at, qrot(way, (V3){ sinf(beat * .25f) * .5f * size * soft, 0, 0 })), qturn(0, t->yaw + (sinf(beat * .25f) * 50 + (left < 1.8f && left > .6f ? (1.8f - left) / 1.2f * 720 : 0)) * soft, 0));
+        game_place(tr, vadd(t->at, qrot(way, (V3){ sinf(beat * .25f) * .5f * size * soft, 0, 0 })), qturn(0, t->yaw + (sinf(beat * .25f) * 50 + (left < 2.2f ? smooth((2.2f - left) / 1.7f) * 360 : 0)) * soft, 0));
         return;
     }
     t->off = 0;
-    if (!t->fast && k->walk && k->run) {                     // much faster than the others
+    if (!t->fast && k->walk && k->run) {                     // a bit faster than the others
         t->fast = 1;
-        t->run = fmaxf(get_float(t->o, k->run, 5), 3) * 1.6f;
-        float walk = get_float(t->o, k->walk, 2) * 1.8f;
+        t->run = fmaxf(get_float(t->o, k->run, 5), 3) * 1.25f;
+        float walk = get_float(t->o, k->walk, 2) * 1.3f;
         il2_set(t->o, k->run, &t->run);
         il2_set(t->o, k->walk, &walk);
         put_float(m_angular, a, 160);
     }
     void *s = il2_call(m_get_speed, a, 0);
     float going = s ? UNBOX(s, float) : 5;
-    if (going <= 1.5f && fabsf(going - NO_SPEED) > .001f) { t->stopped = 0; let_go(t); t->mode = -1; return; }      // it kneels, eats or can't see
+    if (going <= 1.5f && fabsf(going - NO_SPEED) > .001f && (t->set <= 0 || fabsf(going - t->set) > .001f)) { t->stopped = 0; t->set = 0; let_go(t); t->mode = -1; return; }      // it kneels, eats or can't see
     float in;
     int mode = crazy_mode(t->id, clock_(), &in);
-    if (mode != t->mode) {                                   // something else, just like that
-        let_go(t);
-        t->mode = mode;
+    if (mode != t->mode) {                                   // something else
+        int hold = t->mode >= 0;
+        if (!hold) t->pace = going;
+        if (mode == C_PLAIN) let_go(t);
+        else if (t->hands && (mode == C_SPRINT || mode == C_GALLOP || mode == C_STALK || mode == C_FLAIL || mode == C_CLUTCH || mode == C_DRUNK || mode == C_PUPPET)) { put_bool(m_turns, a, 1); t->hands = 0; }
+        t->mode = mode; t->turning = 0;
         t->side = rand() % 2 ? -1 : 1;
-        if (mode == C_SPRINT || mode == C_SPIN || mode == C_GALLOP) sfx("giggle", eyes(t), 1, 20, 1.35f);
     }
+    if (mode == C_PLAIN) return;                             // a titan like the others: the game's own way
     V3 way = t->going;
-    float mine = yaw_of(game_forward(tr)), ahead = way.x * way.x + way.z * way.z > .5f ? yaw_of(way) : mine, want = mine;
-    if (mode != C_FREEZE) put_float(m_speed, a, t->run * (mode == C_SPRINT ? 2 : mode == C_GALLOP ? 1.6f : mode == C_PUPPET || mode == C_CLUTCH ? .75f : 1));
+    float mine = yaw_of(game_forward(tr)), ahead = way.x * way.x + way.z * way.z > .5f ? yaw_of(way) : mine, want = mine, to = mine, most = 0;
+    int still = mode == C_FREEZE || mode == C_STARE || mode == C_LOOM;
+    float fast = still ? 0 : t->run * (mode == C_SPRINT ? 1.4f : mode == C_GALLOP ? 1.25f : mode == C_STALK ? .4f : mode == C_PUPPET || mode == C_CLUTCH || mode == C_DRUNK ? .7f : .85f);
+    t->pace += (fast - t->pace) * (1 - expf(-3 * dt));       // it speeds up and slows down, it never jumps from one to the other
+    if (still && t->pace < .8f) halt(t);
+    else { t->stopped = 0; t->set = t->pace; put_float(m_speed, a, t->pace); }
     switch (mode) {
-    case C_FREEZE: halt(t); break;                           // stops dead and shivers
-    case C_SPIN: hands(t); want = mine + t->side * 640 * dt; break;                                                  // spins on while it runs
-    case C_BACK: hands(t); want = mine + clampf(angle_to(mine, ahead + 180), -520 * dt, 520 * dt); break;            // backwards
-    case C_CRAB: hands(t); want = mine + clampf(angle_to(mine, ahead + 90 * t->side), -520 * dt, 520 * dt); break;   // sideways
-    case C_DRUNK: { V3 by = vmul(qrot(qturn(0, ahead, 0), (V3){ 1, 0, 0 }), sinf((float)fmod(now, 1000) * 2.3f) * t->run * .8f * dt); void *q = il2_call(m_next, a, 0); if (q) put_at(t, vadd(UNBOX(q, V3), by)); break; }      // from side to side
+    case C_SPIN: hands(t); want = mine + t->side * 300 * smooth(in / 1.2f) * smooth(((float)CRAZY_SLOT - in) / 1.2f) * dt; break;      // spins on while it runs
+    case C_BACK: hands(t); to = ahead + 180; most = 240; break;                                                                        // backwards
+    case C_CRAB: hands(t); to = ahead + 90 * t->side; most = 240; break;                                                               // sideways
+    case C_STARE: case C_LOOM: { void *q = quarry(t); if (q) { V3 d = vsub(game_pos(q), t->feet); hands(t); to = yaw_of(d); most = 90; } break; }      // it turns slowly with you
+    }
+    if (most > 0) {
+        float d = clampf(angle_to(mine, to) * 4, -most, most);
+        t->turning += (d - t->turning) * (1 - expf(-6 * dt));
+        want = mine + t->turning * dt;
     }
     if (want != mine) turn_to(t, qturn(0, want, 0));
 }
@@ -381,6 +414,9 @@ static void act(Titan *t, float dt)
 /// Its body is its own again.
 static void wake(Titan *t) { if (t->dance > 0) { put_at(t, game_pos(game_transform(t->o))); put_bool(m_follows, agent_of(t), 1); } t->dance = 0; let_go(t); }
 
+static void dress(Titan *t);
+static void mask(Titan *t);
+static void dance(Titan *t);
 static void super_tick(float dt)
 {
     double now = now_s();
@@ -392,9 +428,12 @@ static void super_tick(float dt)
         if (mountain_is(t->o)) { wake(t); t->super = 0; continue; }      // that is only known a moment later
         place(t);
         float far = have ? vdist(head, t->feet) : 1e9f;
-        if (far < 130 && now > t->next_laugh) { t->next_laugh = now + rnd(5, 11); sfx("giggle", eyes(t), 1, 16, rnd(.75f, 1.25f)); }
-        if (!t->told && far < 95 && sees(t, head)) { t->told = 1; tell("SUPER ABNORMAL! It is completely mad"); }
-        if (moving_me()) act(t, dt); else if (t->stopped || t->hands || t->dance > 0) wake(t);      // I am not the host any more
+        if (far < 90 && now > t->next_laugh) { t->next_laugh = now + rnd(35, 80); sfx("giggle", eyes(t), .9f, 14, rnd(.7f, 1)); }
+        if (!t->dressed && now - t->born > .8 && far < 260) dress(t);
+        if (t->scary && !t->masked && t->dressed > 0) mask(t);
+        if (t->then && now > t->ate + CHEWS) { t->then = 0; dance(t); }
+        if (!t->told && far < 95 && sees(t, head)) { t->told = 1; tell(t->scary ? "SUPER ABNORMAL! Don't let it see you" : "SUPER ABNORMAL! It is completely mad"); }
+        if (moving_me()) act(t, dt); else if (t->stopped || t->hands || t->set > 0 || t->dance > 0) wake(t);      // I am not the host any more
     }
 }
 
@@ -429,18 +468,31 @@ static Q4 frame_(V3 left, V3 right, V3 low, V3 high)
     return (Q4){ (z.x + x.z) / s, (y.z + z.y) / s, s / 4, (x.y - y.x) / s };
 }
 
-enum { HIPS, SPINE, SPINE1, SPINE2, NECK, HEAD, ARM, FOREARM, HAND, UPLEG = 12, LEG, FOOT, TOE = 18, SHOULDER = 20 };       // arms and legs: left, and three further on the right one
+enum { HIPS, SPINE, SPINE1, SPINE2, NECK, HEAD, ARM, FOREARM, HAND, UPLEG = 12, LEG, FOOT, TOE = 18, SHOULDER = 20, GRAB = 22, JAW = 24 };       // arms and legs: left, and three further on the right one
 static const char *const bone_names[BONES] = { "Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand",
-    "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot", "LeftToeBase", "RightToeBase", "LeftShoulder", "RightShoulder" };
+    "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot", "LeftToeBase", "RightToeBase", "LeftShoulder", "RightShoulder", "LeftGrabPos", "RightGrabPos", "Jaw" };
 static void *bone(const Titan *t, int i) { return t->bone[i] ? il2_held(t->bone[i]) : 0; }
 static V3 bat(const Titan *t, int i) { return game_pos(bone(t, i)); }
 static Q4 get_q(void *m, void *tr) { void *r = il2_call(m, tr, 0); return r ? UNBOX(r, Q4) : (Q4){ 0, 0, 0, 1 }; }
 static void put_q(void *m, void *tr, Q4 q) { void *a[] = { &q }; il2_call(m, tr, a); }
 static int same(const void *a, const void *b, int n) { const float *x = a, *y = b; for (int i = 0; i < n; i++) if (fabsf(x[i] - y[i]) > 1e-5f) return 0; return 1; }
 
-static int find_bones(Titan *t)                              // 1 it has them all
+static void put_v(void *m, void *tr, V3 v) { void *a[] = { &v }; if (il2_alive(tr)) il2_call(m, tr, a); }
+static V3 get_v(void *m, void *tr) { void *r = il2_alive(tr) ? il2_call(m, tr, 0) : 0; return r ? UNBOX(r, V3) : (V3){ 0, 0, 0 }; }
+static const int longer[5] = { FOREARM, FOREARM + 3, HAND, HAND + 3, HEAD };
+/// Its arms and its neck are too long. The game may move them back, so this is done again and again.
+static void stretch(Titan *t)
 {
-    if (t->dressed) return t->dressed > 0;
+    const float *k = t->scary ? (const float[]){ 1.22f, 1.3f, 1.28f, 1.2f } : (const float[]){ 1.1f, 1.12f, 1.1f, 1.05f };
+    for (int i = 0; i < 5; i++) put_v(m_set_lpos, bone(t, longer[i]), vmul(t->arm_[i], k[i / 2]));
+    for (int i = 0; i < 2; i++) put_v(m_grow, bone(t, HAND + i * 3), (V3){ k[3], k[3], k[3] });
+}
+/// Finds its bones, and gives it its look: pale and dead, with black hair. -1 = it is not built like the others.
+static void dress(Titan *t)
+{
+    static const char *const nails[5] = { "Thumb4", "Index4", "Middle4", "Ring4", "Pinky4" };
+    void *paint = t->scary ? paint_of(M_MADFACE) : 0, *nail = paint ? mesh_of(M_MADFACE, 'N') : 0;
+    if (t->scary && !nail) { if (now_s() < t->born + 15) return; t->scary = 0; nail = 0; }      // not ready yet
     t->dressed = -1;
     unsigned char yes_ = 1;
     void *go = il2_call(m_go, t->o, 0), *a[] = { t_tr, &yes_ }, *arr = il2_alive(go) ? il2_call(m_children, go, a) : 0;
@@ -448,29 +500,49 @@ static int find_bones(Titan *t)                              // 1 it has them al
     for (int i = 0; i < il2_count(arr); i++) {
         void *b = il2_items(arr)[i], *name = il2_alive(b) ? il2_call(m_name, b, 0) : 0;
         char s[60];
-        for (int k = 0; k < BONES && name; k++) {
+        if (!name) continue;
+        for (int k = 0; k < BONES; k++) {
             if (t->bone[k]) continue;
-            snprintf(s, sizeof s, "mixamorig:%s", bone_names[k]);
+            snprintf(s, sizeof s, k < GRAB ? "mixamorig:%s" : "%s", bone_names[k]);
             if (il2_text_is(name, s)) { t->bone[k] = il2_hold(b); break; }
+        }
+        for (int k = 0; k < 10 && nail; k++) {
+            snprintf(s, sizeof s, "mixamorig:%sHand%s", k < 5 ? "Left" : "Right", nails[k % 5]);
+            if (il2_text_is(name, s)) { thing("DoggoLeveling_Nail", b, (V3){ 0, 0, 0 }, nail, paint); break; }
         }
     }
     il2_drop(keep);
-    for (int i = 0; i < 18; i++) if (!il2_alive(bone(t, i))) { static int told; if (!told++) say("titans have no %s: Super Abnormals move like the others", bone_names[i]); for (int k = 0; k < BONES; k++) { il2_drop(t->bone[k]); t->bone[k] = 0; } return 0; }
+    for (int i = 0; i < 18; i++) if (!il2_alive(bone(t, i))) { static int told; if (!told++) say("titans have no %s: Super Abnormals move like the others", bone_names[i]); for (int k = 0; k < BONES; k++) { il2_drop(t->bone[k]); t->bone[k] = 0; } return; }
     int sh = t->bone[SHOULDER] && t->bone[SHOULDER + 1] ? SHOULDER : ARM;
-    float floor_ = game_pos(game_transform(t->o)).y;
     t->hips_rest = qmul(qinv(frame_(bat(t, UPLEG), bat(t, UPLEG + 3), bat(t, HIPS), bat(t, SPINE))), get_q(m_get_turn, bone(t, HIPS)));
     t->chest_rest = qmul(qinv(frame_(bat(t, sh), bat(t, sh == ARM ? ARM + 3 : SHOULDER + 1), bat(t, SPINE2), bat(t, NECK))), get_q(m_get_turn, bone(t, SPINE2)));
-    t->high = fmaxf(.5f, bat(t, HIPS).y - floor_);
-    t->foot = fminf(bat(t, FOOT).y, bat(t, FOOT + 3).y) - floor_;
+    t->high = fmaxf(.5f, 1.143f * (vdist(bat(t, UPLEG), bat(t, LEG)) + vdist(bat(t, LEG), bat(t, FOOT))));      // from its legs, so it may be sitting now
+    for (int i = 0; i < 5; i++) t->arm_[i] = get_v(m_lpos, bone(t, longer[i]));
     t->dressed = 1;
-    return 1;
+    if (!t->bone[JAW]) return;                               // another kind of titan
+    void *skin = il2_ref(t->o, kinds[t->kind].skin), *mats = il2_alive(skin) && m_mats ? il2_call(m_mats, skin, 0) : 0;
+    keep = mats ? il2_hold(mats) : 0;
+    for (int i = 0; i < il2_count(mats); i++) { void *m = il2_items(mats)[i]; if (il2_alive(m)) { if (i == 0 && il2_count(mats) > 1) material_tint(m, .05f, .045f, .05f, 1); else material_tint(m, .5f, .59f, .63f, 1); } }
+    il2_drop(keep);
+    float none = 0;
+    if (t->scary && il2_alive(skin) && m_shape) for (int i = 0; i < 3; i++) { void *w[] = { &i, &none }; il2_call(m_shape, skin, w); }      // the face was made for this head
+}
+/// The face: black holes for eyes, and a mouth that is much too big.
+static void mask(Titan *t)
+{
+    void *paint = paint_of(M_MADFACE), *head = bone(t, HEAD);
+    if (!paint || !il2_alive(head) || !t->bone[JAW]) return;
+    t->masked = 1;
+    void *g = thing("DoggoLeveling_Face", head, (V3){ 0, 0, 0 }, mesh_of(M_MADFACE, 'h'), paint);
+    g = thing("DoggoLeveling_Mouth", head, pivot_of(M_MADFACE, 'g'), mesh_of(M_MADFACE, 'g'), paint); if (g) t->mouth = il2_hold(go_transform(g));
+    g = thing("DoggoLeveling_Teeth", head, pivot_of(M_MADFACE, 'f'), mesh_of(M_MADFACE, 'f'), paint); if (g) t->teeth = il2_hold(go_transform(g));
 }
 
 static void set_bone(Titan *t, int i, Q4 to, float k) { void *b = bone(t, i); if (il2_alive(b)) put_q(m_set_turn, b, k > .999f ? to : qmix(get_q(m_get_turn, b), to, k)); }
 static void aim_bone(Titan *t, int i, int child, V3 to, float k) { if (t->bone[child] && t->bone[i]) set_bone(t, i, qmul(qfrom(vsub(bat(t, child), bat(t, i)), to), get_q(m_get_turn, bone(t, i))), k); }
 static Q4 turned(V3 a) { return qturn(a.x, a.y, a.z); }
 
-static void put_body(Titan *t, const Crazy *c, float k, float arms)
+static void put_body(Titan *t, const Crazy *c, float k, float arms, float dt)
 {
     for (int i = 0; i < 20; i++) {                           // when the game did not move a bone since last time: from where it was, not from where I put it
         void *b = bone(t, i);
@@ -482,8 +554,7 @@ static void put_body(Titan *t, const Crazy *c, float k, float arms)
     V3 at = p ? UNBOX(p, V3) : (V3){ 0, 0, 0 };
     if (t->began && same(&at, &t->hips_wrote, 3)) il2_call(m_set_lpos, hips, a); else t->hips_was = at;
     void *root = game_transform(t->o);
-    float floor_ = game_pos(root).y, stands = fminf(bat(t, FOOT).y, bat(t, FOOT + 3).y) - floor_;
-    if (stands < t->high) t->foot = lerpf(t->foot, stands, .1f);
+    float floor_ = game_pos(root).y, u = t->high / 4.585f;
     Q4 q = qturn(0, yaw_of(game_forward(root)), 0);
     set_bone(t, HIPS, qmul(qmul(q, turned(c->hips)), t->hips_rest), k);
     set_bone(t, SPINE, qmul(qmul(q, turned(vlerp(c->hips, c->chest, .33f))), t->chest_rest), k);
@@ -497,9 +568,25 @@ static void put_body(Titan *t, const Crazy *c, float k, float arms)
         aim_bone(t, r, r + 1, qrot(q, c->arm[i][0]), arms); aim_bone(t, r + 1, r + 2, qrot(q, c->arm[i][1]), arms);
         aim_bone(t, l, l + 1, qrot(q, c->leg[i][0]), k); aim_bone(t, l + 1, l + 2, qrot(q, c->leg[i][1]), k); aim_bone(t, l + 2, TOE + i, toes, k * .8f);
     }
+    if (c->reach > .01f && t->bone[GRAB + t->side_]) {       // the hand that holds somebody
+        int r = ARM + t->side_ * 3, g = GRAB + t->side_;
+        float d_ = t->side_ ? 1 : -1, near_ = clamp01(c->reach), in = clamp01(c->reach - 1);
+        Q4 hq = qmul(q, turned(c->head)), hy = qmul(q, qturn(0, c->head.y, 0));
+        V3 head = bat(t, HEAD), show = vadd(head, qrot(hy, (V3){ d_ * .25f * u, -.25f * u, 1.75f * u })), to = vlerp(show, vadd(head, qrot(hq, (V3){ 0, .1f * u, .52f * u })), in);
+        V3 S = bat(t, r), E = bat(t, r + 1), way = vsub(to, S), n = vunit(way), pole = qrot(q, (V3){ d_ * .8f, -1, -.2f });
+        float l1 = vdist(S, E), l2 = vdist(E, bat(t, g)), far = clampf(vlen(way), fabsf(l1 - l2) + .01f, l1 + l2 - .01f), along = (l1 * l1 + far * far - l2 * l2) / (2 * far), off = sqrtf(fmaxf(0, l1 * l1 - along * along));
+        pole = vunit(vsub(pole, vmul(n, vdot(pole, n))));
+        aim_bone(t, r, r + 1, vlerp(vsub(E, S), vadd(vmul(n, along), vmul(pole, off)), near_), arms);
+        E = bat(t, r + 1);
+        V3 hand = vsub(bat(t, g), E);
+        set_bone(t, r + 1, qmul(qfrom(hand, vlerp(hand, vsub(to, E), near_)), get_q(m_get_turn, bone(t, r + 1))), arms);
+    }
     float low = fminf(fminf(bat(t, FOOT).y, bat(t, FOOT + 3).y), fminf(bat(t, HAND).y, bat(t, HAND + 3).y));
-    V3 up = vup(bat(t, HIPS), (floor_ + t->foot - low) * k);                                                         // something of it always stands on the ground
-    game_place(hips, up, get_q(m_get_turn, hips));
+    V3 up = bat(t, HIPS), feet = game_pos(root);
+    float tall = up.y - low + .08f * t->high;                // something of it always stands on the ground
+    if (!t->began) { t->lift = tall; t->lift_v = 0; }
+    t->lift = crazy_soft(t->lift, &t->lift_v, tall, .09f, dt);
+    game_place(hips, (V3){ lerpf(up.x, feet.x, k), lerpf(up.y, floor_ + t->lift, k), lerpf(up.z, feet.z, k) }, get_q(m_get_turn, hips));
     for (int i = 0; i < 20; i++) if (t->bone[i]) t->wrote[i] = get_q(m_get_local, bone(t, i));
     p = il2_call(m_lpos, hips, 0);
     if (p) t->hips_wrote = UNBOX(p, V3);
@@ -507,6 +594,16 @@ static void put_body(Titan *t, const Crazy *c, float k, float arms)
 }
 
 /// The game turns its head and its arms towards you after everything else. Not while it is mad.
+static void jaw(Titan *t, float open)
+{
+    void *m = il2_held(t->mouth), *j = il2_held(t->teeth);
+    if (!t->masked || !il2_alive(m) || !il2_alive(j)) return;
+    V3 p = pivot_of(M_MADFACE, 'g'), q = pivot_of(M_MADFACE, 'f');
+    open = clamp01(open);
+    tr_local(m, vup(p, -.045f * open)); put_v(m_grow, m, (V3){ 1, .35f + 1.05f * open, 1 });
+    tr_local(j, vadd(q, (V3){ 0, -.14f * open, -.01f * open }));
+}
+
 static void looks(Titan *t, int off)
 {
     if (off == t->no_looks) return;
@@ -519,6 +616,7 @@ static void looks(Titan *t, int off)
     }
 }
 
+static void meal(Titan *t, int what);
 void titans_late(void)
 {
     static double last;
@@ -531,27 +629,53 @@ void titans_late(void)
         Titan *t = &all[i];
         const Kind *k = &kinds[t->kind];
         if (!t->o || !t->super || !il2_alive(t->o) || mountain_is(t->o)) continue;
+        if (dead_(t)) { t->no_looks = 0; continue; }         // it falls the game's way, at once
         V3 at = game_pos(game_transform(t->o));
         float moved = hypotf(at.x - t->last.x, at.z - t->last.z), far = vdist(at, head);
         t->last = at;
-        if (now - t->born < 5 || far > 180 || !find_bones(t)) continue;
-        int busy = 0, dances = now < t->danced, grabs = far < t->high * 2.3f || il2_bool(t->o, k->attack);       // so its hands still find you
-        for (int j = 0; j < 5; j++) busy |= il2_bool(t->o, k->calm[j]);                                              // it eats, holds somebody, kneels or can't see: that is the game's
-        t->mad += clampf((busy && !dances ? 0 : 1) - t->mad, -dt * 4, dt * 4);
-        t->arms += clampf((grabs && !dances ? .25f : 1) - t->arms, -dt * 4, dt * 4);
-        looks(t, t->mad > .5f && t->arms > .5f);
-        if (t->mad <= 0) continue;
-        if (moved < t->high * 2) t->walked = fmodf(t->walked + fmaxf(moved * 2 * PI / (2.6f * t->high), dt * 2), 200 * PI);
-        Crazy c;
-        if (dances) c = crazy_pose(C_DANCE, DANCE - (float)(t->danced - now), t->walked);
-        else {
-            double clock = clock_();
-            float in, was;
-            int mode = crazy_mode(t->id, clock, &in);
-            c = crazy_pose(mode, in, t->walked);
-            if (in < .3f) { Crazy b = crazy_pose(crazy_mode(t->id, clock - in - .01, &was), in + (float)CRAZY_SLOT, t->walked); c = crazy_mix(&b, &c, smooth(in / .3f)); }
+        if (t->dressed <= 0 || far > 180) continue;
+        stretch(t);
+        for (int j = 0; j < 2; j++) if (k->grab[j] && il2_bool(t->o, k->grab[j]) && t->eats <= 0 && now > t->ate + 2) { t->holds = 1; meal(t, j); }      // it has got me
+        if (t->holds && t->eats > 0 && !il2_bool(t->o, k->grab[0]) && !il2_bool(t->o, k->grab[1])) meal(t, 4);
+        if (t->holds && t->eats > 0 && now > t->eats + 7) {  // its hand never got to its mouth: then it is over like this
+            int killed = KILLED;
+            void *b[] = { &killed };
+            t->holds = 0; il2_call(k->notice, t->o, b);
         }
-        put_body(t, &c, t->mad, t->mad * t->arms);
+        if (t->eats > 0 && now > t->eats + 9) t->eats = t->holds = 0;
+        if (now - t->born < 5) continue;
+        float in, was;
+        double clock = clock_();
+        int mode = crazy_mode(t->id, clock, &in), dances = now < t->danced, holds = t->eats > 0, chews = now < t->ate + CHEWS, own = dances || holds || chews, busy = 0;
+        int grabs = far < t->high * 2.3f || il2_bool(t->o, k->attack), quiet = mode == C_STARE || mode == C_STALK || mode == C_LOOM;      // so its hands still find you, and you its nape
+        for (int j = 0; j < 3; j++) busy |= il2_bool(t->o, k->calm[j]);                                              // it reaches down, kneels or can't see: that is the game's
+        float want = holds ? now < t->eats + EATS : own ? 1 : busy || mode == C_PLAIN ? 0 : grabs && !quiet ? .4f : 1;
+        t->mad += clampf(want - t->mad, -dt, dt);
+        t->arms += clampf((grabs && !own ? .25f : 1) - t->arms, -dt * 2.5f, dt * 2.5f);
+        looks(t, t->mad > .5f && t->arms > .5f);
+        if (moved < t->high * 2) t->stride += (moved / dt - t->stride) * (1 - expf(-8 * dt));                      // others see it move in small jerks: its legs don't
+        if (t->mad <= 0) { jaw(t, .1f); t->began = 0; continue; }
+        t->walked = fmodf(t->walked + fmaxf(t->stride * 2 * PI / (2.6f * t->high), 1.2f) * dt, 200 * PI);
+        Crazy c;
+        if (chews) c = crazy_pose(C_CHEW, (float)(now - t->ate), t->walked, t->side_);
+        else if (holds) c = crazy_pose(C_EAT, (float)(now - t->eats), t->walked, t->side_);
+        else if (dances) c = crazy_pose(C_DANCE, DANCE - (float)(t->danced - now), t->walked, 0);
+        else {
+            c = crazy_pose(mode, in, t->walked, 0);
+            if (in < 1.1f) { int before = crazy_mode(t->id, clock - in - .01, &was); if (before != C_PLAIN) { Crazy b = crazy_pose(before, in + (float)CRAZY_SLOT, t->walked, 0); c = crazy_mix(&b, &c, smooth(in / 1.1f)); } }
+            if (quiet && t->sang != mode && far < 70) { t->sang = mode; if (in < 1.5f && rand() % 3) sfx("rattle", eyes(t), 1, 14, mode == C_LOOM ? .75f : rnd(.9f, 1.1f)); }
+            else if (!quiet) t->sang = 0;
+        }
+        if (c.look > 0) {                                    // everybody sees it look at him
+            V3 d = vsub(head, bat(t, HEAD));
+            float side = clampf(angle_to(yaw_of(game_forward(game_transform(t->o))), yaw_of(d)), -85, 85), down = clampf(-asinf(clampf(vunit(d).y, -1, 1)) * 180 / PI, -50, 65);
+            c.head.x = lerpf(c.head.x, c.head.x * .2f + down, c.look); c.head.y = lerpf(c.head.y, side, c.look); c.chest.y += side * .25f * c.look;
+        }
+        if (!t->began) { t->now_ = c; memset(&t->speed_, 0, sizeof t->speed_); }
+        crazy_follow(&t->now_, &t->speed_, &c, dt);
+        float soft = smooth(t->mad);
+        put_body(t, &t->now_, soft, soft * smooth(t->arms), dt);
+        jaw(t, t->now_.jaw * soft);
     }
 }
 static void on_late(void *self, void *m) { old_late(self, m); titans_late(); }
@@ -581,25 +705,39 @@ static void dance(Titan *t)
     let_go(t);
     place(t);
     t->at = t->feet; t->yaw = yaw_of(game_forward(game_transform(t->o)));
-    t->next_laugh = now_s() + 1.5;
     tell("The Super Abnormal dances!");
     if (moving_me()) t->dance = now_s() + DANCE;
+}
+/// It has got somebody (0 in its left hand, 1 in the right one), it has eaten him (2, 3 and then it dances), or it let him go (4).
+static void meal_seen(Titan *t, int what)
+{
+    double now = now_s();
+    if (!titan_super(t->o)) return;
+    if (what < 2) { t->eats = now; t->side_ = what; t->danced = t->ate = 0; t->then = 0; if (t->dance > 0) wake(t); }
+    else {
+        if (what < 4 && t->eats > 0) { t->ate = now; t->then = what == 3; sfx("bite", eyes(t), 1, 22, .85f); }
+        t->eats = 0; t->holds = 0;
+    }
+}
+static void meal(Titan *t, int what)
+{
+    if (in_room && t->id) net_msg(1, 0, "supereat", "ii", t->id, what);
+    meal_seen(t, what);
 }
 static void ate(Titan *t)                                    // it has killed me
 {
     static double next;
     if (!titan_super(t->o) || now_s() < next) return;
     next = now_s() + 3;                                      // I only die once
-    if (rand() % 10 > 5) return;
-    if (in_room && t->id) net_msg(1, 0, "superdance", "i", t->id);
-    dance(t);
+    if (t->eats > 0) meal(t, rand() % 4 ? 2 : 3);
 }
 int titans_message(int from, void **d, int n)
 {
-    if (!il2_text_is(d[0], "superdance")) return 0;
-    if (n < 2 || !il2_is(d[1], "Int32") || !net_allowed(from, NET_DANCE, 5)) return 1;
-    int id = UNBOX(d[1], int32_t);
-    for (int i = 0; i < MANY; i++) if (all[i].o && all[i].kind == 0 && all[i].id == id && il2_alive(all[i].o) && titan_super(all[i].o)) dance(&all[i]);
+    if (!il2_text_is(d[0], "supereat")) return 0;
+    if (n < 3 || !il2_is(d[1], "Int32") || !il2_is(d[2], "Int32")) return 1;
+    int id = UNBOX(d[1], int32_t), what = UNBOX(d[2], int32_t);
+    if (what < 0 || what > 4 || !net_allowed(from, what < 2 ? NET_DANCE : what < 4 ? NET_MEAL : NET_FREED, 1)) return 1;
+    for (int i = 0; i < MANY; i++) if (all[i].o && all[i].kind == 0 && all[i].id == id && il2_alive(all[i].o)) meal_seen(&all[i], what);
     return 1;
 }
 

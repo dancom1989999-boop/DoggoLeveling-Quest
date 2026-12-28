@@ -1,4 +1,4 @@
-// The game's own titans: they have to see you, they lose you, none come while there is a boss, and one of nine is a Super Abnormal.
+// The game's own titans: they have to see you, they lose you, none come while there is a boss, and one of twenty is a Super Abnormal.
 #pragma once
 #include "il2.h"
 void titans_init(void);

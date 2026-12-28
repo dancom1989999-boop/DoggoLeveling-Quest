@@ -155,6 +155,10 @@ for k,(q,l) in enumerate(((1,.1),(1.16,.1),(1.05,.09),(1.32,.1),(1.2,.085),(1.5,
     x=shout(l+.05,235*q,((0,1.12),(l*.4,1.22),(l+.05,.86)) if l<.2 else ((0,1.1),(.1,1.45),(.2,1.05),(.35,.6)),IH,31,.5,.16)*env(T(l+.05),(0,0),(.018,1),(l*.6,.8),(l+.05,0)); h=norm(band(noise(.05),1200,6500))*env(T(.05),(0,0),(.02,1),(.05,0))*.35
     i=int(a*R); g[i:i+len(x)]+=x*(.8+.2*(k%2)); g[max(0,i-400):max(0,i-400)+len(h)]+=h; a+=l+.04
 S['giggle']=room(g*(1+.25*np.sin(2*np.pi*11*T(1.42))),.6,.2,.16)
+# it rattles deep in its throat, slower and slower, before it comes for you
+t=T(2.3); ph=np.cumsum(31-17*(t/2.3)**.7+3*np.sin(2*np.pi*.9*t))/R; click=np.exp(-(ph%1)*9)*(.75+.25*np.sin(ph*4.1)); S['rattle']=room(norm(sum(band(click*noise(2.3),c*.8,c*1.25)*g for c,g in((210,1),(560,.8),(1150,.45),(2600,.2)))+np.sin(sweep(52-9*t))*click*.7)*env(t,(0,0),(.12,.8),(1.3,1),(2.3,0)),.7,.3)
+# teeth close on something
+S['bite']=drive(norm(seq((0,norm(band(noise(.05),700,5200))*np.exp(-T(.05)*70)),(.012,norm(ice(.42,60,500,3600,.5))),(0,boom(.22,120,45,.3)*.8),(.09,norm(band(noise(.3),180,900))*env(T(.3),(0,0),(.03,1),(.3,0))*.7),(.2,norm(ice(.3,45,400,2600,.5))*.5))),1.6)
 LOUD={'jackhuh':.8,'snore':.8,'sawidle':.75,'sparks':.7,'axespin':.85,'crickets':.42,'bird1':.5,'bird2':.5,'bird3':.42,'crow':.6,'owl':.6,'wings':.5,'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85,'giggle':.9}
 out=struct.pack('<i',len(S)); total=0
 for k,x in S.items():

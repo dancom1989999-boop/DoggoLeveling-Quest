@@ -840,6 +840,37 @@ for k in range(6): box('b', math.sin(k * 1.047) * .29, .31, math.cos(k * 1.047) 
 model('potshard', 'a piece of a pot')
 box('b', 0, 0, 0, .5, .08, .34, 0xB5653A, (0, 20, 12)); box('b', .1, .05, .05, .3, .05, .2, 0xC9774A, (0, -30, -14)); box('b', -.2, 0, -.1, .2, .06, .2, 0x9A5230, (20, 50, 0))
 
+# ---- the face of a Super Abnormal: worn by the game's own titan. In the head's own measures (its bone is 0, 0, 0; the face looks along z) ----
+# Groups: h eyes, upper teeth and hair; g the black hole of its mouth (opens downwards); f the lower teeth; N one long nail for a finger.
+BLACK, HOLLOW, HAIR1, HAIR2, TOOTH, TOOTH2, GUM, PIN = 0x060507, 0x120E12, 0x0D0B0E, 0x1A161A, 0xDCD2B4, 0xB9A97F, 0x241619, 0xF6F3E6
+model('madface', 'Super Abnormal')
+pivot('g', 0, .175, .4); pivot('f', 0, .115, .4)
+for s, big in ((1, 1.0), (-1, 1.16)):                         # one eye is bigger than the other
+    ball('h', s * .122, .375, .335, .07 * big, .062 * big, .05, HOLLOW, (0, s * 10, s * -14)); ball('h', s * .122, .374, .35, .055 * big, .048 * big, .043, BLACK, (0, s * 10, s * -14))
+    ball('h', s * .112, .37, .39, .0125 / big, .0125 / big, .008, PIN)
+    limb('h', (s * .2, .33, .325), (s * .235, .235, .265), .014, HOLLOW)      # hollow under the cheekbone
+    for k in range(3): limb('h', (s * (.07 + k * .03), .318 - k * .004, .365 - k * .012), (s * (.075 + k * .045), .262 - k * .012, .37 - k * .022), .0055, HOLLOW)      # dark tears
+def grin(x): return .148 + 1.75 * x * x, .455 - 2.6 * x * x - 3 * abs(x) ** 3       # the line of the smile: up to under its ears
+N = 17
+for i in range(N - 1):                                        # the torn corners of its mouth
+    a, b = ((i / (N - 1) * 2 - 1) * .215, ((i + 1) / (N - 1) * 2 - 1) * .215); (ya, za), (yb, zb) = grin(a), grin(b)
+    limb('h', (a, ya + .026, za - .008), (b, yb + .026, zb - .008), .02, GUM); limb('h', (a, ya, za - .016), (b, yb, zb - .016), .026, BLACK)
+import random as _r
+_r.seed(7)
+for i in range(15):                                           # too many teeth, none like the next
+    x = (i - 7) * .0262; y, z = grin(x); l = .036 + .02 * _r.random() - abs(x) * .06; cone('h', x, y + .012, z + .004, .0135, l, .011, TOOTH if i % 3 else TOOTH2, (180 + _r.uniform(-7, 7), 0, _r.uniform(-9, 9) + x * 90))
+ball('g', 0, .175, .405, .15, .1, .074, BLACK)
+for i in range(11):
+    x = (i - 5) * .0268; y, z = grin(x); l = .032 + .018 * _r.random(); cone('f', x, y - .036, z + .002, .013, l, .011, TOOTH2 if i % 3 else TOOTH, (_r.uniform(-7, 7), 0, _r.uniform(-9, 9)))
+    if i < 10: x2 = x + .0268; y2, z2 = grin(x2); limb('f', (x, y - .062, z - .006), (x2, y2 - .062, z2 - .006), .017, GUM)
+for s in (1, -1):                                             # long wet hair at the sides, down to its shoulders. Not at the back: there is the nape
+    for i in range(17):
+        k = i / 16; z = .27 - k * .36 + _r.uniform(-.01, .01); out = .235 + .1 * min(1, k * 2.4); l = (.3 + .34 * _r.random()) * (1 if i > 2 else .72); w = .02 + .012 * _r.random(); c = HAIR1 if i % 3 else HAIR2
+        a, b, e = (s * (out - .05), .57 + .05 * k, z - .02), (s * (out + .012), .4, z + .015), (s * (out + .03 + .03 * _r.random()), .4 - l, z + .04 * _r.uniform(-1, 1))
+        limb('h', a, b, w * 1.35, c); limb('h', b, e, w, c, 'c', 1.25)
+for x, l in ((.035, .13), (-.06, .2), (-.085, .1)): limb('h', (x, .66, .3), (x * 1.1, .56, .385), .014, HAIR1); limb('h', (x * 1.1, .56, .385), (x * 1.25, .56 - l, .44), .011, HAIR1, 'c', 1.2)      # and a few in front
+limb('N', (0, -.03, 0), (0, .12, .004), .034, 0x1B1618); limb('N', (0, .1, .004), (0, .42, .035), .03, 0x0E0B0D, 'c', 1.05)
+
 open(sys.argv[1], 'w').write('# The bosses and monsters built from simple shapes, made by tools/beasts.py of the Quest version. The same way of writing as pets.txt.\n' + '\n'.join(OUT) + '\n')
 print(sum(1 for l in OUT if l.startswith('pet')), 'models,', sum(1 for l in OUT if l[0] in 'sbc' and l[1] == ' '), 'parts')
 

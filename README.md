@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.46.0 - test version
+# DoggoLeveling for Quest (standalone) 1.47.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,27 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.46 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.47 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.46.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.47.0, test version)
+
+## New in 1.47
+
+**The Super Abnormal**
+
+- **Rarer:** about one titan in twenty, not one in nine.
+- **Mostly normal:** more than half of the time it walks and fights like any other titan, so you can get a hit in. When it goes mad it is slower than before, and it calms down when you are close.
+- **Smooth:** no part of its body jumps any more. It speeds up, slows down and goes over from one move into the next.
+- **It threatens you:** it stands still and stares while its head slowly sinks to one side, it creeps after you bent low, or it opens its arms and leans over you. In these moves its face follows you, wherever you go.
+- **It eats in its own way:** it lifts you up, looks at you, opens its mouth, and stuffs you in. Then it chews and swallows, and everybody sees it.
+- **It laughs far less.** Before it threatens you, it sometimes rattles deep in its throat.
+- **Its look:** pale, with black hair and arms that are too long. **One in five of them (about one titan in a hundred) is much worse.**
+
+Everyone in a server needs 1.47, or you don't see the same titans.
 
 ## New in 1.46
 
