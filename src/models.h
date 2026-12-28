@@ -21,6 +21,8 @@ void *material_like(void *material);
 void *shader_material(const char *shader);
 void  material_tint(void *material, float r, float g, float b, float alpha);      // more than 1 is brighter than the picture
 int   material_colour(void *material, float *rgba);          // 0 = it has none
+void  mesh_colours(void *mesh, const float *rgba, int n);
+void  texture_slant(void *texture, int n);
 void  material_queue(void *material, int when);
 void  material_picture_only(void *material, void *texture);
 void  tr_under(void *tr, void *parent);

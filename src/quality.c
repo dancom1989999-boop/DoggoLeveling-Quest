@@ -4,6 +4,7 @@
 #include "arena.h"
 #include "beasts.h"
 #include "dungeon.h"
+#include "forest.h"
 #include "frost.h"
 #include "il2.h"
 #include "models.h"
@@ -13,8 +14,8 @@
 
 const char *const quality_names[QUALITIES] = { "Worse", "Bad", "Fair", "Good", "Very good", "The best" };
 const char *const quality_texts[QUALITIES] = {
-    "The smoothest: rough shapes, no small parts, hardly any dust.", "Rough shapes, few small parts, little dust.", "A bit simpler than normal.",
-    "How it always looked.", "Rounder shapes, fur, leaves and spikes, more dust. For Quest 3.", "Everything on, twice as much of it, and sharper. Quest 3 only: it can get slow in a fight." };
+    "The smoothest: rough shapes, blurry pictures, a plain floor, near trees only, hardly any dust or birds.", "Rough shapes, softer pictures, a plain floor, little dust, fewer birds.", "A bit simpler than normal.",
+    "The normal look.", "Rounder shapes, fur, leaves and spikes, a richer floor, more dust, and you see further. For Quest 3.", "Everything on, twice as much of it, sharper, and the furthest view. Quest 3 only: it can get slow in a fight." };
 
 static void *m_aa[2], *m_edge[2], *m_gpu[2];
 static int kept, aa, edge, gpu;
@@ -59,6 +60,7 @@ void quality_set(int q)
     dungeon_again();
     pets_again();
     arena_again();
+    forest_again();
     quality_level();
     note("Graphics: %s", quality_names[q]);
 }

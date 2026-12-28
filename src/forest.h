@@ -4,6 +4,7 @@
 void forest_tick(float dt);
 int  forest_wanted(void);                                    // is it switched on: in a server by the host, alone by me
 void forest_switch(void);
+void forest_again(void);                                     // other graphics: pictures, floor and far trees are made again
 int  forest_limit(void);                                     // how many titans at once
 void forest_next_limit(void);
 int  forest_shown(void);                                     // 0 no, 1 only the better look, 2 all of it

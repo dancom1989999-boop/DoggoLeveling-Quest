@@ -3,8 +3,8 @@
 import sys,io,struct,zlib,etcpak,numpy as np
 from PIL import Image
 D,Q,P=sys.argv[1:4]; out=b''
-for n in('bark','leaves','atlas','ground','sheet'):
-    im=Image.open(f'{D}/{n}.png'); a=n in('leaves','sheet'); im=im.convert('RGBA'); chain=b''
+for n in('bark','leaves','atlas','ground','sheet','path'):
+    im=Image.open(f'{D}/{n}.png'); a=n in('leaves','sheet','path'); im=im.convert('RGBA'); chain=b''
     if n=='leaves':                                             # the colour of a leaf also under the clear parts, or smaller copies get dark rims
         px=np.array(im).astype(float); w=im
         for r in(2,4,8,16,32,64):

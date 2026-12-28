@@ -140,7 +140,7 @@ static V3 near_me(V3 me, float from, float to, float low, float high) { float a 
 
 static void birds_tick(V3 me, float dt)
 {
-    int n = quality() < 2 ? 8 : quality() <= Q_GOOD ? 15 : BIRDS;
+    int n = (const int[]){ 4, 8, 12, 15, 19, BIRDS }[quality()];
     double now = now_s();
     if (dark_now > .75f) n = 0;                              // they sleep
     for (int i = 0; i < 5; i++) if (now > flock[i].until || vdist(flock[i].to, me) > 190) { flock[i].to = near_me(me, 25, 120, 16, 52); flock[i].until = now + rnd(7, 16); }
@@ -192,7 +192,7 @@ static void crickets_tick(V3 me, float dt)
         V3 p = near_me(me, 4, 16, 0, .4f);
         if (me.y < 60) sfx("crickets", p, loud * (me.y < 12 ? 1 : 1 - (me.y - 12) / 60), 5, rnd(.93f, 1.07f));
     }
-    int n = quality() < 2 || me.y > 7 ? 0 : CRICKETS;
+    int n = me.y > 7 ? 0 : (const int[]){ 0, 0, 4, 6, 8, CRICKETS }[quality()];
     for (int i = 0; i < CRICKETS; i++) {
         void *go = il2_held(cricket[i].go);
         if (i >= n) { if (il2_alive(go)) go_show(go, 0); continue; }
@@ -246,7 +246,7 @@ static void crickets_tick(V3 me, float dt)
     }
     static double next_fly;
     if (dark_now > .55f && now > next_fly) {                 // fireflies: they light up, drift, and go out
-        next_fly = now + (quality() < 2 ? .5 : .16);
+        next_fly = now + (const double[]){ .8, .45, .25, .16, .1, .06 }[quality()];
         V3 p = near_me(me, 3, 26, fmaxf(.4f, me.y - 4), me.y + 5);
         air_add(&(Air){ AIR_GLOW, 1, p, vmul(rball(), .7f), rnd(2, 4), .05f, .16f, 0, .1f, 0, 0xC8FF50FF });
         air_add(&(Air){ AIR_GLOW, 1, p, (V3){ 0, .1f, 0 }, 1.6f, .3f, .7f, 0, .1f, 0, 0x7FC02038 });

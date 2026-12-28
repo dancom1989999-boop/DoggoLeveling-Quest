@@ -1,5 +1,6 @@
 // Paintball: a hit always knocks the other player out. In a game that is a point for the team; without one everyone is against everyone.
 // The one who shot sees the hit and tells the other player's game; that one also looks itself. The host counts.
+#include "quality.h"
 #include "arena.h"
 #include "game.h"
 #include "games.h"
@@ -149,7 +150,7 @@ static void splat(V3 at, V3 normal, int c)
     drop(&blots[blot_at]);
     void *go = simple_thing(M_BLOT0 + c);
     blots[blot_at] = il2_hold(go);
-    blot_at = (blot_at + 1) % 40;
+    blot_at = (blot_at + 1) % (const int[]){ 10, 18, 28, 40, 40, 40 }[quality()];
     if (!go) return;
     float s = rnd(.7f, 1.3f);
     game_place(go_transform(go), vadd(at, vmul(normal, .02f)), qmul(qlook(normal), qturn(0, 0, rnd(0, 360))));

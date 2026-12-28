@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.42.1 - test version
+# DoggoLeveling for Quest (standalone) 1.43.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,28 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.42 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.43 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.42.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.43.0, test version)
+
+## New in 1.43
+**The floor of the Titan Forest**
+- **It does not repeat any more.** Before, the same six metres lay next to each other everywhere. Now the picture is larger, and it lies over itself again, turned, in another size and in changing colours, with darker, greener and browner places.
+- **The round path is back.** It runs where it always did on this map, about 600 metres across, with ruts, small stones and leaves on it. Eight buildings that stood on it or too close to it were moved next to it.
+
+**The graphics level works on everything new now**
+- **Titan Forest:** how sharp bark, leaves, houses and floor are, how rich the floor is, how far you see trees, houses and far trunks, and how round far trunks are
+- **Life:** how many birds, crickets and fireflies there are
+- **Dust and trails:** how thick they are
+- **Paint** in paintball: how many splashes stay
+
+It changes at once, also while you stand in the forest. *Worse* and *Bad* have the plain floor, where you can still see it repeat.
+
+Everyone in a server needs 1.43: some houses stand in other places.
 
 ## New in 1.42.1
 The Better Titan Forest was burned white in 1.42.0: the floor, the houses and the new trees were about twelve times too bright. They fit the dark forest now, and the birds, the dust and the night were set again to match. Players with 1.42.0 and 1.42.1 can play together.

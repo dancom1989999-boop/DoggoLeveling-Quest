@@ -32,8 +32,8 @@ typedef struct { int x, z, trees; uint32_t go, mesh; char shown, failed; } Cell;
 static Shape shape[MODELS];
 static int refill_shape, giant_shape = -1;
 static Ent *ents;
-static int ent_n, circle_n, solid_n, walk_n, cell_n;
-static const float *circle, *solid, *walk, *trunk;          // x, z, how wide, how high: the new things, and the trees of the map itself; x, z; for 8 kinds at 6 heights: height, x, z, how thick
+static int road_n, ent_n, circle_n, solid_n, walk_n, cell_n;
+static const float *circle, *solid, *walk, *trunk, *road;   // the last one: 96 points around the path of the map. x, z, how wide, how high: the new things, and the trees of the map itself; x, z; for 8 kinds at 6 heights: height, x, z, how thick
 static Cell cells[CELLS];
 
 // Unpacks what zlib packed (without its own head). 1 if everything came out.
@@ -153,6 +153,7 @@ static void read_file(void)
     memcpy(&circle_n, p, 4); circle = (const float *)(p + 4); p += 4 + circle_n * 16;
     memcpy(&solid_n, p, 4); solid = (const float *)(p + 4); p += 4 + solid_n * 16;
     memcpy(&walk_n, p, 4); walk = (const float *)(p + 4); p += 4 + walk_n * 8;
+    memcpy(&road_n, p, 4); road = (const float *)(p + 4); p += 4 + road_n * 8;
     trunk = (const float *)p;
 }
 
@@ -163,14 +164,15 @@ static int started, up, tried;                              // up: 1 only looks 
 static double next_try, busy_until;
 static char where[60];
 static const char *why = "";
-static uint32_t tex[4], mats[4];                             // bark, leaves, houses, floor. The materials: bark, floor, houses, lamps
+enum { TEXTURES = 5, MATS = 6 };
+static uint32_t tex[TEXTURES], mats[MATS];                   // bark, leaves, houses, floor, path. The materials: bark, floor, houses, lamps, more floor, path
 static uint32_t bark[TYPES], bark_mesh[TYPES], leaf_mesh[TYPES], leaf_mat, grove_go, refill_go;
-typedef struct { uint32_t mat, old; } Swap;
+typedef struct { uint32_t mat, old; int to; } Swap;
 static Swap swaps[10];
 static int swap_n;
 static struct { uint32_t mat; float was[4]; } tints[4];
 static int tint_n;
-static uint32_t floors[8], floor_go, floor_mesh;            // the floor of the game, and the new one
+static uint32_t floors[8], floor_go[4], floor_mesh[4];            // the floor of the game, and the new one
 static int floor_n;
 static void *m_terrains, *t_terrain, *m_on;
 typedef struct { uint32_t tr; V3 was; } Stretch;
@@ -292,18 +294,22 @@ unsigned char *forest_picture(int i, int *w, int *format, int *bytes)
     *w = h[0]; *format = h[2]; *bytes = h[3];
     return d;
 }
+/// The lowest levels: a quarter and half as fine.
+static int coarse(void) { return quality() == 0 ? 2 : quality() == 1; }
+static void slant(void *t) { static const int n[] = { 1, 1, 2, 4, 8, 12 }; if (t) texture_slant(t, n[quality()]); }
 static void pictures(int from, int to)
 {
     for (int i = from; i < to; i++) {
         if (!il2_alive(il2_held(tex[i]))) {
             int w, format, all;
-            unsigned char *d = forest_picture(i, &w, &format, &all);
+            unsigned char *d = forest_picture(i == 4 ? 5 : i, &w, &format, &all);
             int bytes = all;
             if (!d) return;
-            if (quality() <= 1) { bytes -= format == 47 ? w * w : w * w / 2; w /= 2; }      // the two lowest levels: half as fine
+            for (int k = coarse(); k > 0; k--) { bytes -= format == 47 ? w * w : w * w / 2; w /= 2; }
             void *t = texture_small(d + all - bytes, bytes, w, w, format);
             free(d);
             forget(&tex[i]); tex[i] = t ? il2_hold(t) : 0;
+            slant(t);
         }
     }
 }
@@ -311,7 +317,7 @@ static void swap(const char *path, void *old, int to)        // the game's own m
 {
     void *m = mat_on(find(path));
     if (!m || !old || tex_on(m) != old || !il2_alive(il2_held(tex[to])) || swap_n == 10) return;
-    swaps[swap_n++] = (Swap){ il2_hold(m), il2_hold(old) };
+    swaps[swap_n++] = (Swap){ il2_hold(m), il2_hold(old), to };
     material_picture_only(m, il2_held(tex[to]));
 }
 
@@ -329,6 +335,77 @@ static float bumps(float x, float z)                         // soft light and d
     float ix = floorf(x), iz = floorf(z), fx = smooth(x - ix), fz = smooth(z - iz), v[4];
     for (int i = 0; i < 4; i++) { uint32_t h = (uint32_t)((int)ix + (i & 1)) * 374761393u + (uint32_t)((int)iz + (i >> 1)) * 668265263u; h = (h ^ h >> 13) * 1274126177u; v[i] = ((h ^ h >> 16) & 1023) / 1023.f; }
     return lerpf(lerpf(v[0], v[1], fx), lerpf(v[2], v[3], fx), fz);
+}
+static void floor_part(int k, V3 *v, V3 *n, float *uv, float *c, int vn, int *t, int tn, int mat, float y)
+{
+    if (!il2_alive(il2_held(mats[mat]))) {
+        void *m = shader_material("Sprites/Default");
+        if (!m) return;
+        material_picture_only(m, il2_held(tex[mat == 5 ? 4 : 3]));
+        material_queue(m, 2600 + mat);                       // right after everything solid, before smoke and glass
+        forget(&mats[mat]); mats[mat] = il2_hold(m);
+    }
+    void *m = mesh_raw(v, n, uv, vn, t, tn);
+    if (!m) return;
+    floor_mesh[k] = il2_hold(m);
+    mesh_colours(m, c, vn);
+    void *o = thing("DoggoLeveling_Floor", 0, (V3){ 0, y, 0 }, m, il2_held(mats[mat]));
+    if (o) floor_go[k] = il2_hold(o);
+}
+/// The same picture once more over the floor: turned, in another size, here more and there less, in changing colours. So nothing repeats that you could see.
+static void floor_layer(int k, float turn, float size, float seed, float least, float most, float y)
+{
+    enum { SIDE = 160, VN = (SIDE + 1) * (SIDE + 1), TN = SIDE * SIDE * 6 };
+    const float cell = 12;
+    V3 *v = malloc(VN * sizeof *v), *n = malloc(VN * sizeof *n);
+    float *uv = malloc(VN * 2 * sizeof *uv), *c = malloc(VN * 4 * sizeof *c), co = cosf(turn), si = sinf(turn);
+    int *t = malloc(TN * sizeof *t), b = 0;
+    if (v && n && uv && c && t) {
+        for (int i = 0; i < VN; i++) {
+            float x = (i % (SIDE + 1) - SIDE / 2) * cell, z = (i / (SIDE + 1) - SIDE / 2) * cell;
+            float a = clamp01((.6f * bumps(x / 19 + seed, z / 19) + .4f * bumps(x / 11, z / 11 + seed) - .5f) * 3 + .5f), light = .575f * (.68f + .6f * bumps(x / 47, z / 47 + seed)), warm = clamp01((bumps(x / 31 + seed, z / 31 + 7) - .5f) * 2 + .5f);
+            v[i] = (V3){ x, 0, z }; n[i] = (V3){ 0, 1, 0 };
+            uv[i * 2] = (x * co - z * si) / size; uv[i * 2 + 1] = (x * si + z * co) / size;
+            c[i * 4] = light * (.82f + .28f * warm); c[i * 4 + 1] = light * (1.06f - .1f * warm); c[i * 4 + 2] = light * (.8f + .02f * warm); c[i * 4 + 3] = least + (most - least) * a;
+        }
+        for (int i = 0; i < SIDE * SIDE; i++) { int o = i / SIDE * (SIDE + 1) + i % SIDE, u = o + SIDE + 1, f[6] = { o, u, u + 1, o, u + 1, o + 1 }; memcpy(t + b, f, sizeof f); b += 6; }
+        floor_part(k, v, n, uv, c, VN, t, TN, 4, y);
+    }
+    free(v); free(n); free(uv); free(c); free(t);
+}
+/// The round path of the map, where it always was.
+static void floor_road(void)
+{
+    enum { FINE = 4 };
+    const float half = 7.5f, tile = 15;
+    int rows_ = road_n * FINE, vn = (rows_ + 1) * 2, b = 0;
+    V3 *v = malloc(vn * sizeof *v), *n = malloc(vn * sizeof *n), *mid = malloc((rows_ + 1) * sizeof *mid);
+    float *uv = malloc(vn * 2 * sizeof *uv), *c = malloc(vn * 4 * sizeof *c), far = 0;
+    int *t = malloc(rows_ * 6 * sizeof *t);
+    if (road_n > 3 && v && n && uv && c && t && mid) {
+        for (int i = 0; i <= rows_; i++) {                   // a smooth line through the points
+            const float *p[4];
+            for (int k = 0; k < 4; k++) p[k] = road + (i / FINE + k - 1 + road_n) % road_n * 2;
+            float w = i % FINE / (float)FINE, q[2];
+            for (int k = 0; k < 2; k++) q[k] = .5f * (2 * p[1][k] + (p[2][k] - p[0][k]) * w + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * w * w + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * w * w * w);
+            mid[i] = (V3){ q[0], 0, q[1] };
+            if (i) far += vdist(mid[i], mid[i - 1]);
+        }
+        float fit = floorf(far / tile + .5f) / far, at = 0;
+        for (int i = 0; i <= rows_; i++) {
+            V3 d = vunit(vsub(mid[i < rows_ ? i + 1 : 1], mid[i ? i - 1 : rows_ - 1])), side = { d.z * half, 0, -d.x * half };
+            if (i) at += vdist(mid[i], mid[i - 1]);
+            for (int k = 0; k < 2; k++) {
+                int o = i * 2 + k;
+                v[o] = k ? vadd(mid[i], side) : vsub(mid[i], side); n[o] = (V3){ 0, 1, 0 };
+                uv[o * 2] = k; uv[o * 2 + 1] = at * fit;
+                c[o * 4] = c[o * 4 + 1] = c[o * 4 + 2] = .5f; c[o * 4 + 3] = 1;
+            }
+            if (i < rows_) { int o = i * 2, f[6] = { o, o + 2, o + 3, o, o + 3, o + 1 }; memcpy(t + b, f, sizeof f); b += 6; }
+        }
+        floor_part(3, v, n, uv, c, vn, t, b, 5, .08f);
+    }
+    free(v); free(n); free(uv); free(c); free(t); free(mid);
 }
 /// The new floor of the forest: one flat shape over the old one, with roots, moss and leaves in its picture.
 static void new_floor(void *plain)
@@ -351,15 +428,18 @@ static void new_floor(void *plain)
                 float ny = .52f + .48f * (.6f * bumps(x * .43f, z * .43f) + .4f * bumps(x * 1.1f + 9, z * 1.1f + 4));
                 v[a] = (V3){ (x - SIDE / 2) * big, 0, (z - SIDE / 2) * big };
                 n[a] = (V3){ sqrtf(1 - ny * ny), ny, 0 };
-                uv[a * 2] = k > 1 ? 8 : 0; uv[a * 2 + 1] = k == 1 || k == 2 ? 8 : 0;
+                uv[a * 2] = k > 1 ? 5 : 0; uv[a * 2 + 1] = k == 1 || k == 2 ? 5 : 0;
             }
             memcpy(t + b, f, sizeof f); b += 6;
         }
         void *m = mesh_raw(v, n, uv, VN, t, TN), *o = m ? thing("DoggoLeveling_Floor", 0, (V3){ 0, .04f, 0 }, m, g) : 0;
-        if (o) { floor_go = il2_hold(o); floor_mesh = il2_hold(m); }
+        if (o) { floor_go[0] = il2_hold(o); floor_mesh[0] = il2_hold(m); }
     }
     free(v); free(n); free(uv); free(t);
-    for (int i = 0, k = floor_go ? il2_count(all) : 0; i < k && floor_n < 8; i++) {      // what you stand on stays, only its look goes
+    if (floor_go[0] && quality() > 1) floor_layer(1, .65f, 13.3f, 3, .35f, .95f, .055f);
+    if (floor_go[0] && quality() > Q_GOOD) floor_layer(2, -1.24f, 7.3f, 11, 0, .7f, .065f);
+    if (floor_go[0]) floor_road();
+    for (int i = 0, k = floor_go[0] && !floor_n ? il2_count(all) : 0; i < k && floor_n < 8; i++) {      // what you stand on stays, only its look goes
         void *o = il2_items(all)[i];
         unsigned char no = 0; void *x[] = { &no };
         if (!il2_alive(o) || !m_on) continue;
@@ -444,8 +524,8 @@ static int build(int whole)
     if (!il2_alive(scene) || !ents) return 0;
     char s[90];
     int trees = 0;
-    pictures(0, 4);
-    for (int i = 0; i < 4; i++) if (!il2_alive(il2_held(tex[i]))) { why = "Its pictures could not be made on this device"; return -1; }
+    pictures(0, TEXTURES);
+    for (int i = 0; i < TEXTURES; i++) if (!il2_alive(il2_held(tex[i]))) { why = "Its pictures could not be made on this device"; return -1; }
     for (int i = 0; i < TYPES; i++) {
         snprintf(s, sizeof s, "CentreGround/%s/%s/Bark", types[i], types[i]);
         void *b = find(s), *c = comp(b, t_meshcol), *m = c ? il2_call(m_col_mesh, c, 0) : 0;
@@ -511,7 +591,31 @@ static void lose(Ent *e)
     if (e->kind == E_HOUSE) { gone(&shape[e->what].mesh); gone(&shape[e->what].lamps); free(shape[e->what].box); shape[e->what].box = 0; }      // nobody else uses it
 }
 
+static void no_floor(void) { for (int i = 0; i < 4; i++) { gone(&floor_go[i]); gone(&floor_mesh[i]); } }
 static void count_back(void);
+void forest_again(void)
+{
+    static int was = -1;
+    if (was != coarse()) {                                   // the pictures in another size
+        uint32_t old[TEXTURES];
+        memcpy(old, tex, sizeof old);
+        memset(tex, 0, sizeof tex);
+        if (up) {
+            pictures(0, TEXTURES);
+            for (int i = 0; i < swap_n; i++) { void *m = il2_held(swaps[i].mat), *t = il2_held(tex[swaps[i].to]); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); }
+            static const int of[MATS] = { 0, 3, 2, 2, 3, 4 };
+            for (int i = 1; i < MATS; i++) { void *m = il2_held(mats[i]), *t = il2_held(tex[of[i]]); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); }
+        }
+        for (int i = 0; i < TEXTURES; i++) gone(&old[i]);
+        was = coarse();
+    }
+    for (int i = 0; i < TEXTURES; i++) slant(il2_held(tex[i]));
+    if (!up) return;
+    no_floor();
+    gone(&mats[1]);
+    new_floor(il2_held(mats[0]));
+    for (int i = 0; i < cell_n; i++) { gone(&cells[i].go); gone(&cells[i].mesh); cells[i].shown = cells[i].failed = 0; }      // the far trunks come back one square after the other
+}
 static void clear(int same_level)
 {
     for (int i = 0; i < swap_n; i++) { void *m = il2_held(swaps[i].mat), *t = il2_held(swaps[i].old); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); il2_drop(swaps[i].mat); il2_drop(swaps[i].old); }
@@ -520,7 +624,7 @@ static void clear(int same_level)
     tint_n = 0;
     for (int i = 0; i < floor_n; i++) { void *o = il2_held(floors[i]); unsigned char yes = 1; void *a[] = { &yes }; if (il2_alive(o)) il2_call(m_on, o, a); il2_drop(floors[i]); }
     floor_n = 0;
-    gone(&floor_go); gone(&floor_mesh);
+    no_floor();
     sky_clear();
     air_forest(0);
     if (same_level && up == 2) {
@@ -542,7 +646,7 @@ static void clear(int same_level)
     // titans that still walk towards them keep them: they stay where they are until the level ends
     for (int i = 0; i < GUIDES; i++) forget(&guide[i].tr);
     for (int i = 0; i < TYPES; i++) { forget(&bark[i]); forget(&bark_mesh[i]); forget(&leaf_mesh[i]); }
-    forget(&mats[0]); for (int i = 1; i < 4; i++) gone(&mats[i]);
+    forget(&mats[0]); for (int i = 1; i < MATS; i++) gone(&mats[i]);
     forget(&counter[0]); forget(&counter[1]); delay_was = 0; outside_share = 0; next_count = 0;
     forget(&leaf_mat); forget(&grove_go); forget(&refill_go); forget(&cabin); forget(&old_follow);
     up = 0;
@@ -647,7 +751,7 @@ static void built(Ent *e)
 /// The trunks of one square of the forest, as plain as from far away, in one shape.
 static void far_trunks(int c)
 {
-    enum { SIDES = 8 };
+    const int SIDES = (const int[]){ 5, 6, 8, 8, 10, 14 }[quality()];
     int n = cells[c].trees, vn = n * HIGHS * (SIDES + 1), tn = n * (HIGHS - 1) * SIDES * 6, a = 0, b = 0;
     V3 mid = { (cells[c].x + .5f) * CELL, 0, (cells[c].z + .5f) * CELL }, *v = malloc(vn * sizeof *v), *nr = malloc(vn * sizeof *nr);
     float *uv = malloc(vn * 2 * sizeof *uv);
@@ -675,7 +779,7 @@ static void far_trunks(int c)
 }
 
 /// How far away it is still there. The house of the giant can be seen from further.
-static float reach(int kind) { static const float r[KINDS] = { 420, 190, 230, 210 }; float f = quality() <= 0 ? .75f : quality() == 1 ? .85f : quality() <= Q_GOOD ? 1 : quality() == 4 ? 1.2f : 1.45f; return r[kind] * f; }
+static float reach(int kind) { static const float r[KINDS] = { 420, 190, 230, 210 }; static const float f[] = { .6f, .75f, .9f, 1, 1.25f, 1.55f }; return kind == E_GROVE && quality() == 0 ? 0 : r[kind] * f[quality()]; }
 
 static void stream(V3 me)
 {
@@ -696,7 +800,7 @@ static void stream(V3 me)
     for (int i = 0; i < cell_n; i++) {
         Cell *c = &cells[i];
         float dx = (c->x + .5f) * CELL - me.x, dz = (c->z + .5f) * CELL - me.z, d = sqrtf(dx * dx + dz * dz);
-        int want = d < (quality() <= 1 ? 520 : 680) && here[i] < c->trees;
+        int want = d < (const float[]){ 400, 520, 620, 680, 820, 1000 }[quality()] && here[i] < c->trees;
         if (want && !c->go && !c->failed && !made) { far_trunks(i); made = 1; }
         if (c->go && want != c->shown) { c->shown = want; go_show(il2_held(c->go), want); }
     }

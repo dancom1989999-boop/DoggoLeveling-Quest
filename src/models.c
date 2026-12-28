@@ -202,6 +202,17 @@ void *shader_material(const char *shader)
 }
 void material_tint(void *mat, float r, float g, float b, float alpha) { float c[4] = { r, g, b, alpha }; void *a[] = { il2_str("_Color"), c }; if (m_setcol && il2_alive(mat) && has(mat, "_Color")) il2_call(m_setcol, mat, a); }
 int  material_colour(void *mat, float *c) { static void *m; if (!m) m = il2_method(k_mat, "get_color", 0, 0); void *v = m && il2_alive(mat) && has(mat, "_Color") ? il2_call(m, mat, 0) : 0; if (v) memcpy(c, &UNBOX(v, Q4), 16); return v != 0; }
+/// A colour (red, green, blue, how solid) for every corner of a shape.
+void mesh_colours(void *mesh, const float *rgba, int n)
+{
+    void *k_c = il2_class("UnityEngine", "Color"), *m = il2_method(il2_class("UnityEngine", "Mesh"), "set_colors", 1, 0), *all = k_c ? il2_array(k_c, n) : 0;
+    if (!all || !m || !il2_alive(mesh)) return;
+    memcpy(il2_items(all), rgba, n * 16);
+    void *a[] = { all };
+    il2_call(m, mesh, a);
+}
+/// How sharp a picture stays when you look along it: 1 .. 16.
+void texture_slant(void *t, int n) { static void *m; if (!m) m = il2_method(il2_class("UnityEngine", "Texture"), "set_anisoLevel", 1, 0); void *a[] = { &n }; if (m && il2_alive(t)) il2_call(m, t, a); }
 /// When it is drawn: 2000 normal things, 3000 glass, more = later.
 void material_queue(void *mat, int q) { static void *m; if (!m) m = il2_method(k_mat, "set_renderQueue", 1, 0); void *a[] = { &q }; if (m && il2_alive(mat)) il2_call(m, mat, a); }
 /// Only the picture: how it repeats and its colour stay.

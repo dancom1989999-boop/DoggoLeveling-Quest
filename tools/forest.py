@@ -969,9 +969,19 @@ for kn,(name,f,count,inside) in enumerate(ALL):                 # draw them all:
     for i in range(count):
         m=new(name[:8]+str(i)); out=f(m,np.random.default_rng(1000*kn+i+7),i); [m.room(q[0]+math.sin(math.radians(q[3]))*.9,q[1],q[2]+math.cos(math.radians(q[3]))*.9,0,'refill') for q in out[1]]; assert len(out)>=3; BUILT[m.name]=out; KIND[m.name]=out[:3]
 ID={q.name:i for i,q in enumerate(M)}; assert len(ID)==len(M)
+WAY=np.array(G['path']); WAY=np.concatenate([WAY+(np.roll(WAY,-1,0)-WAY)*t for t in np.linspace(0,1,8,endpoint=False)])      # the round path of the map stays free
+def off_path(x,z,need):
+    for _ in range(80):
+        d=np.array([x,z])-WAY; e=np.hypot(d[:,0],d[:,1]); k=e.argmin()
+        if e[k]>=need+7: break
+        x+=d[k,0]/max(e[k],.1)*1.; z+=d[k,1]/max(e[k],.1)*1.
+    return x,z
 def some(name,r0,r1):
     need,ref,circ=KIND[name]; q,x,z=spot(r0,r1,need); yaw=float(rng.uniform(0,360))
     if q<-3 and r1<430: return 0
+    if r1<430:
+        x,z=off_path(x,z,need); d=np.hypot(hard[:,0]-x,hard[:,1]-z).min()-need
+        if d<-4: print(name,'moved off the path, tight: %.1f'%d)
     if q<0: print(name,'is tight: %.1f'%q)
     put(name,x,0,z,yaw,ref,circ); taken.append((x,z,need)); return 1
 some('giant',640,800); GIANT=places[-1]
@@ -1034,6 +1044,6 @@ for m in M:                                                     # corners: x of 
     o+=struct.pack('<12s4if2i',m.name.encode(),len(v),len(m.t),len(b),m.glow,step,len(raw),len(z))+z+b'\0'*(-len(z)%4); total+=len(v); print('%-10s %6d corners %4d boxes %6d KB'%(m.name,len(v),len(b),len(z)//1024),v.min(0).round(0),v.max(0).round(0))
 print(len(M),'models, no two the same;',total,'corners')
 def table(rows,f): return struct.pack('<i',len(rows))+b''.join(struct.pack(f,*r) for r in rows)
-o+=table(places,'<i4f')+table(refills,'<4f')+table(trees,'<i3f')+table(small,'<3f')+table(circles,'<4f')+table([(*q,95.) for q in G['solid']],'<4f')+table(walk,'<2f')
+o+=table(places,'<i4f')+table(refills,'<4f')+table(trees,'<i3f')+table(small,'<3f')+table(circles,'<4f')+table([(*q,95.) for q in G['solid']],'<4f')+table(walk,'<2f')+table(G['path'],'<2f')
 o+=b''.join(struct.pack('<4f',*q) for row in G['prof'] for q in row)                # how thick each kind of trunk is, at six heights
 open(sys.argv[2],'wb').write(o); print(len(o)//1024,'KB'); print('the giant house',GIANT); pickle.dump((places,refills,trees,small,circles,walk),open('/tmp/fplaces.pkl','wb'))

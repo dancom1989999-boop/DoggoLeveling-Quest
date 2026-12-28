@@ -46,6 +46,17 @@ for _ in range(1500):
     for k in range(7):
         a=r.uniform(0,6.28); L=r.uniform(9,26); c=np.float32([46,64,24])*r.uniform(.55,1.35); q=np.float32([x+math.cos(a)*L,y+math.sin(a)*L]); nn=np.float32([-math.sin(a),math.cos(a)])*r.uniform(1,2); b=np.float32([x,y]); stamp(im,H,np.array([b+nn,q,b-nn],np.float32),c,0,.7)
 im*=(.86+.28*noise(N,3,21,3))[...,None]; im=np.clip(im*1.18,0,255); cv2.imwrite(O+'/ground.png',cv2.cvtColor(im.astype(np.uint8),cv2.COLOR_RGB2BGR))
+# ---- the round path: across the picture from edge to edge, along it without an end ----
+M=1024; a1,a2,a3,a4=noise(M,3,31),noise(M,12,32),noise(M,90,33,3),noise(M,6,34); N=M; U=(np.arange(M)+.5)/M*2-1; U=np.repeat(U[None],M,0)
+im=mix(np.float32([66,56,44]),np.float32([112,100,82]),a2*.6+a3*.6-.1); im=mix(im,np.float32([54,46,38]),(a1-.6)*2.5); wob=(a1.mean(1)-.5)*.0
+for c in(-.27,.27): im*=(1-.24*np.exp(-((U-c-(a4-.5)*.10)/.085)**2)*(.6+.7*a2))[...,None]      # two ruts of carts
+im*=(1.06-.2*np.clip(abs(U)-.35,0,1))[...,None]
+for _ in range(620):
+    x=N/2+r.normal(0,.24)*N; y=r.uniform(0,N); R=r.uniform(2,7)*(1 if r.random()<.94 else 2.2); k=8; a=np.linspace(0,2*np.pi,k,endpoint=False); P=np.column_stack([x+np.cos(a)*R*r.uniform(.7,1.1,k),y+np.sin(a)*R*r.uniform(.6,1.,k)]).astype(np.float32); g=r.uniform(70,125); stamp(im,None,P,(g,g*.97,g*.9),0,.45)
+for _ in range(230):
+    x,y=(N/2+(1 if r.random()<.5 else -1)*r.uniform(.12,.42)*N),r.uniform(0,N); P,v=leaf(x,y,r.uniform(6,13),r.uniform(0,6.28),int(r.integers(0,3))); stamp(im,None,P,np.float32(cols[int(r.integers(0,8))])*r.uniform(.6,1.1),0,.6,v)
+al=np.clip((.80-abs(U)+(a2-.5)*.42+(a3-.5)*.34+(a1-.5)*.25)*5,0,1)*np.clip((1-abs(U))*14,0,1); al=al*al*(3-2*al)*(.80+.2*a3)
+cv2.imwrite(O+'/path.png',cv2.cvtColor(np.dstack([np.clip(im,0,255),al*255]).astype(np.uint8),cv2.COLOR_RGBA2BGRA)); N=2048
 # ---- the sheet: 4 x 4 pictures of 256 ----
 S=np.zeros((1024,1024,4),np.float32); yy,xx=np.mgrid[0:256,0:256].astype(np.float32); u,v=(xx-127.5)/128,(yy-127.5)/128; rad=np.hypot(u,v)
 def put(i,rgb,a): y,x=i//4*256,i%4*256; edge=np.clip((1-np.maximum(abs(u),abs(v)))*12,0,1); S[y:y+256,x:x+256,:3]=rgb; S[y:y+256,x:x+256,3]=np.clip(a,0,1)*edge

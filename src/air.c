@@ -23,7 +23,8 @@ static int room(void) { static const int n[] = { 50, 80, 120, 170, 220, 260 }; r
 void air_add(const Air *a)
 {
     int k = a->bright != 0, i = 0;
-    if (!vfine(a->at) || a->life <= 0) return;
+    static const float less[] = { .5f, .3f, .15f, 0, 0, 0 };
+    if (!vfine(a->at) || a->life <= 0 || (a->pic < AIR_GLOW && rnd(0, 1) < less[quality()])) return;
     if (many[k] < room()) i = many[k]++;
     else for (int j = 1; j < many[k]; j++) if (bits[k][j].a.life - bits[k][j].age < bits[k][i].a.life - bits[k][i].age) i = j;      // full: the one that was nearly gone
     bits[k][i] = (Bit){ *a, 0, rnd(0, 6.28f) };
@@ -102,11 +103,10 @@ static unsigned hue(float h)                                 // a clear colour
 void air_trail(int which, V3 a, V3 b, unsigned *dice)
 {
     V3 d = vsub(b, a);
-    float l = vlen(d), step = .34f;
+    float l = vlen(d), step = quality() < 2 ? .7f : quality() == 2 ? .45f : quality() == 5 ? .24f : .34f;
     if (l < .05f || l > 30) return;
     int n = (int)(l / step) + 1;
-    if (n > 14) n = 14;
-    if (quality() < 2 && n > 7) n = 7;
+    if (n > (quality() < 2 ? 7 : quality() == 5 ? 20 : 14)) n = quality() < 2 ? 7 : quality() == 5 ? 20 : 14;
     V3 drag = vmul(vunit(d), 1.2f);
     for (int i = 0; i < n; i++) {
         V3 p = vadd(vlerp(a, b, (i + .5f) / n), vmul(rball(), .07f));
