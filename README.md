@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.55.0 - test version
+# DoggoLeveling for Quest (standalone) 1.56.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,19 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.55 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.56 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.55.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.56.0, test version)
+
+## New in 1.56
+
+* **Training grounds, the edge of the map:** the mountains have pointed tops and no more upright stripes, and the hills stand in the same mist as the trees of the camp, so trees far away no longer stand pale in front of bright green.
+* **Darker leaves** on the trees and bushes, without the light streaks.
+* **The dummy range** has a wall of pointed trunks behind it instead of the grey slab, with round boards to aim at, straw bales, a lane for each dummy, lanterns and the flag of the camp.
 
 ## New in 1.55
 
@@ -35,7 +41,7 @@ Not the same as on PC: no flames and sparks around the blades, no titan rain, an
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.55.
+Everyone in a server needs 1.56.
 
 ## New in 1.54
 

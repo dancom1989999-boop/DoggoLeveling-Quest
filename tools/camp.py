@@ -266,9 +266,24 @@ m.log((0,-.02,0),(0,.05,0),6.8,DIRT,18,0,2.)
 for k in range(5): a=k*1.25+.3; dummy(m,math.cos(a)*10.4,math.sin(a)*10.4,-math.degrees(a)-90,2.2,k%2)
 for a in(200,250): q=math.radians(a); m.at(math.cos(q)*9.4,0,math.sin(q)*9.4,-a+90); m.bench(0,0,1.6,.2); m.at()
 m.blades(3.4,0,-9.6,0,6); done(m,12,[(0,0,11.5)])
+def backstop(m,r):                                              # behind the dummies: a wall of pointed trunks, so that no blade flies on. Painted rings to aim at, straw at its foot
+    for k in range(37):
+        x=-11.1+k*.617; h=3.+U(r,0,.5)+.35*(k%6==0); w=.3+U(r,-.03,.03); z=-8+U(r,-.05,.05); m.log((x,-.3,z),(x,h-.55,z),w,LOG,6,0,2.6,w*.92,0,turn=U(r,0,360)); m.log((x,h-.55,z),(x,h,z),w*.92,LOG,6,0,2.6,.04,0)
+    m.solid((0,1.6,-8),(11.3,1.6,.36))
+    for y in(1.,2.5): m.log((-11.2,y,-8.36),(11.2,y,-8.36),.11,DARK,6,0)                     # two rails hold them, and struts from behind
+    for x in range(-10,11,4): m.log((x,2.5,-8.45),(x,-.2,-10.2),.13,DARK,6,0)
+    for g in(-1,1):                                             # a high post at each end with a lantern, and the flag of the camp in the middle
+        m.log((g*11.9,-.3,-7.7),(g*11.9,4.9,-7.7),.17,DARK,7); m.log((g*11.9,4.6,-7.7),(g*10.9,4.6,-7.7),.07,DARK,5,0); m.kit('lantern',g*10.95,4.02,-7.7,0,1.5)
+    m.log((0,-.3,-8.5),(0,6.2,-8.5),.16,DARK,7,0); m.log((-.65,5.9,-8.5),(.65,5.9,-8.5),.06,DARK,5,0); m.box((0,4.9,-8.5),(.48,.95,.02),FLAG,hit=0,m=1.9)
+    for k,x in enumerate((-7.2,0,7.2)):                         # round boards with rings
+        m.box((x,2.05,-7.56),(.82,.82,.07),PLANK,hit=0,m=1.64); m.box((x,2.05,-7.48),(.7,.7,.012),RINGS,hit=0,m=1.4); [m.log((x+g*.5,2.9,-7.6),(x+g*.5,3.05,-7.72),.03,ROPE,4,0,1.) for g in(-1,1)]
+    for k,(x,y,t) in enumerate(((-10.2,0,5),(-9.1,0,-8),(-9.7,.62,12),(3.6,0,-6),(4.7,0,4),(10.,0,95))):       # bales of straw
+        m.at(x,y,-6.9+.05*(k%3),t); m.box((0,.31,0),(.52,.31,.36),THATCH,m=1.3); [m.box((g*.28,.31,0),(.02,.317,.367),ROPE,hit=0,m=1.) for g in(-1,1)]; m.at()
+    for k in range(7): x=-10.8+k*3.6; m.log((x,.03,-6.2),(x,.03,4.6),.085,LOG,5,0,3.,.07)      # a lane for each
+    for k in range(6): x,z=-9+k*3.6,-4+3.4*(k%2); [m.kit('rock%d'%((k+q)%3),x+math.cos(q*2.1+k)*.3,0,z+math.sin(q*2.1+k)*.3,k*50+q*90,(.28,.2,.28)) for q in range(3)]      # stones hold each post
 for i in range(2):                                              # rows of dummies, and a wall of targets
     m=new('range%d'%i); r=np.random.default_rng(i+5)
-    if i==0: [dummy(m,-9+k*3.6,-4+3.4*(k%2),U(r,-15,15),2.3,1) for k in range(6)]; m.box((0,1.7,-8),(11,1.7,.5),CANVAS,m=3.); [m.log((x,0,-8.7),(x,3.6,-8.5),.14,DARK,6,0) for x in range(-10,11,4)]; m.blades(-7,0,7.4,180,8); m.blades(-3,0,7.4,180,8); m.table(4,7.4,1.8,.5); m.bench(4,8.4,1.6,.18); fence(m,(-11,5.6),(11,5.6),1.)
+    if i==0: [dummy(m,-9+k*3.6,-4+3.4*(k%2),U(r,-15,15),2.3,1) for k in range(6)]; backstop(m,r); m.blades(-7,0,7.4,180,8); m.blades(-3,0,7.4,180,8); m.table(4,7.4,1.8,.5); m.bench(4,8.4,1.6,.18); fence(m,(-11,5.6),(11,5.6),1.)
     else:
         for k in range(4): x=-9+k*6; h=[5.5,8.,6.5,9.5][k]; [m.log((x+a*1.7,0,0),(x+a*1.5,h+1.2,0),.22,LOG,8) for a in(1,-1)]; m.log((x-2.1,h+1.1,0),(x+2.1,h+1.1,0),.2,DARK,7); target(m,x,h-.3,0,.9); [m.log((x+a*1.6,h*.9,0),(x+a*1.6,0,-3.2),.12,DARK,6,1) for a in(1,-1)]
         fence(m,(-11,8),(11,8),1.); m.crate(8,0,6,.45,20); m.blades(2,0,6.6,180,6)
@@ -507,32 +522,33 @@ assert not bad,'%d things stand in the way'%bad
 # ---- far away: hills and mountains, one row behind the other ----
 BV=[]; BC=[]; BT=[]
 SUN_=A(.42,.74,.52)/np.linalg.norm(A(.42,.74,.52))
-def ridge(rad,base,high,n,seed,low,top,snow=0,trees=0,rock=0.):   # a ring of mountains in flat faces, as everything here is: each face has one colour, lit from one side. trees: firs on its crest. rock: how bare its upper part is
+def ridge(rad,base,high,n,seed,low,top,snow=0,trees=0,rock=0.,haze=.6,hazetop=120.):   # a ring of mountains in flat faces, as everything here is: each face has one colour, lit from one side. trees: firs on its crest. rock: how bare its upper part is
     r=np.random.default_rng(seed); ph=r.uniform(0,6.3,9); am=1/np.arange(1,10)**.85; fr=np.array([2,3,5,8,13,21,34,55,89]); f=lambda a:sum(am[i]*math.sin(fr[i]*a+ph[i]) for i in range(9))/2.2
-    T=(0,.16,.36,.58,.8,1.); G=[]; Hs=[]
+    T=(0,.1,.22,.36,.5,.64,.78,.9,1.); NT=len(T)-1; G=[]; Hs=[]; da=2*math.pi/n; HAZE=A(.37,.39,.30)      # HAZE: the colour of the game's mist here, in which the trees of the camp fade: the feet of the hills stand in the same
     for k in range(n):
-        a=2*math.pi*k/n; h=base+high*max(0,.5+.5*f(a))**1.3; Hs.append(h); col=[]
-        for j,t in enumerate(T):                                # it leans back as it rises, with spurs and gullies that run down its side
-            spur=sum(am[i]*math.cos(fr[i]*(a+.02*t)+ph[i]*1.7) for i in range(3,8))*.5; q=rad-h*(.75*(1-t)**1.25)+h*.16*spur*math.sin(math.pi*min(1,t*1.15))+r.uniform(-1,1)*h*.025*(0<j<5)
-            col.append(A(math.cos(a)*q,-12 if j==0 else h*t*(1+.05*spur*(j<5)),math.sin(a)*q))
+        a0=2*math.pi*k/n; h=(base+high*max(0,.5+.5*f(a0))**1.3)*(1+r.uniform(-1,1)*(.07+.09*(rock>0))); Hs.append(h); col=[]      # a jagged crest: no two tops beside each other are equally high
+        for j,t in enumerate(T):                                # it leans back as it rises, with spurs and gullies that run down its side. Every other row is half a step aside: no upright stripes
+            a=a0+da*(.5*(j%2)+r.uniform(-.22,.22)*(j>0)); t=min(1,t+r.uniform(-.035,.035)*(0<j<NT))
+            spur=sum(am[i]*math.cos(fr[i]*(a+.02*t)+ph[i]*1.7) for i in range(3,8))*.5; q=rad-h*(.75*(1-t)**1.25)+h*.16*spur*math.sin(math.pi*min(1,t*1.15))+r.uniform(-1,1)*h*.05*(0<j<NT)
+            col.append(A(math.cos(a)*q,-12 if j==0 else h*t*(1+.05*spur*(j<NT)),math.sin(a)*q))
         G.append(col)
     snowline=base+high*.66; C0=A(*low); C1=A(*top); ROCK=A(.47,.47,.50); SNOW=A(.90,.93,.97)
     def tri(P,t,k):
         a_=len(BV); g=np.cross(P[1]-P[0],P[2]-P[0]); g/=max(1e-9,np.linalg.norm(g)); m_=sum(P)/3; g=g if np.dot(g,A(m_[0],0,m_[2]))<0 else -g; lit=.72+.34*max(0,np.dot(g,SUN_))+.08*g[1]
         col=C0+(C1-C0)*t; steep=1-abs(g[1]); col=col+(ROCK-col)*min(1,rock*max(0,t-.35)*2.2*(.4+steep))
         if snow and m_[1]>snowline+high*.1*math.sin(k*1.7+seed)+high*.06*math.sin(k*.37): col=SNOW*(1 if g[1]>.25 else .9)
-        col=np.clip(col*lit*(1+.05*math.sin(k*12.9898+t*78.233)),0,1); BV.extend(map(tuple,P)); BC.extend([list(col)]*3); BT.extend([a_,a_+1,a_+2])
+        col=np.clip(col*lit*(1+.05*math.sin(k*12.9898+t*78.233)),0,1); col=col+(HAZE-col)*haze*max(0,1-max(0,m_[1])/hazetop)**1.5; BV.extend(map(tuple,P)); BC.extend([list(col)]*3); BT.extend([a_,a_+1,a_+2])
     for k in range(n):
         A0,A1=G[k],G[(k+1)%n]
-        for j in range(5):
+        for j in range(NT):
             t=(T[j]+T[j+1])/2; P=[A0[j],A0[j+1],A1[j+1],A1[j]]
-            if (k+j)%2: tri([P[0],P[1],P[2]],t,k); tri([P[0],P[2],P[3]],t,k)
+            if j%2: tri([P[0],P[1],P[2]],t,k); tri([P[0],P[2],P[3]],t,k)
             else: tri([P[0],P[1],P[3]],t,k); tri([P[1],P[2],P[3]],t,k)
         for q in range(trees):                                  # firs stand on the crest, and a few lower down
-            t_=r.uniform(0,1); lvl=5 if q==0 else int(r.integers(3,5)); p=A0[lvl]+(A1[lvl]-A0[lvl])*t_; d=A1[lvl]-A0[lvl]; d=d/np.linalg.norm(d)*r.uniform(2.4,4.2); hh=r.uniform(7,13)*(1 if q==0 else .8); col=list(np.clip(C1*r.uniform(.52,.7),0,1)); a_=len(BV)
+            t_=r.uniform(0,1); lvl=NT if q==0 else int(r.integers(NT-3,NT)); p=A0[lvl]+(A1[lvl]-A0[lvl])*t_; d=A1[lvl]-A0[lvl]; d=d/np.linalg.norm(d)*r.uniform(2.4,4.2); hh=r.uniform(7,13)*(1 if q==0 else .8); col=np.clip(C1*r.uniform(.52,.7),0,1); col=list(col+(HAZE-col)*haze*.7*max(0,1-p[1]/hazetop)**1.5); a_=len(BV)
             BV.extend([tuple(p-d-A(0,1.5,0)),tuple(p+A(0,hh,0)),tuple(p+d-A(0,1.5,0))]); BC.extend([col]*3); BT.extend([a_,a_+1,a_+2])
 
-ridge(930,150,250,200,1,(.45,.52,.56),(.50,.55,.64),1,0,.9); ridge(830,85,150,200,2,(.36,.46,.41),(.41,.47,.50),0,0,.7); ridge(720,42,62,230,3,(.29,.41,.26),(.25,.36,.27),0,1,.15); ridge(610,24,26,260,4,(.27,.40,.19),(.21,.33,.17),0,2)      # far: bare rock and snow. Nearer: wooded hills in the green of the camp's own trees
+ridge(930,150,250,220,1,(.40,.44,.42),(.47,.49,.55),1,0,.9,.75,260); ridge(830,85,150,220,2,(.31,.38,.31),(.40,.43,.44),0,0,.6,.75,190); ridge(720,42,62,230,3,(.24,.34,.22),(.22,.31,.24),0,1,.12,.8,110); ridge(610,24,26,260,4,(.22,.32,.17),(.18,.28,.15),0,2,0.,.85,70)      # far: bare rock and snow. Nearer: wooded hills in the green of the camp's own trees
 
 # ==== write ====
 def pack(raw): c=zlib.compressobj(9,zlib.DEFLATED,-15); return c.compress(raw)+c.flush()
