@@ -1,6 +1,7 @@
 #include "extra.h"
 #include "arena.h"
 #include "beasts.h"
+#include "air.h"
 #include "frost.h"
 #include "game.h"
 #include "models.h"
@@ -150,7 +151,7 @@ void extra_kill(V3 at)
 
 // ---- what the others see ----
 
-typedef struct { int actor, hat, shown, title; uint32_t go, sign; V3 last; double next, seen_kill; char text[80]; } Seen;
+typedef struct { int actor, hat, shown, title; uint32_t go, sign; V3 last; unsigned dice; double seen_kill; char text[80]; } Seen;
 static Seen seen[24];
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
 static void gone(Seen *s) { drop(&s->go); if (s->sign) { sign_gone(s->sign); s->sign = 0; } s->actor = 0; }
@@ -174,7 +175,7 @@ static void look_at(Person *p, V3 me, double now)
         if (person_hand((int)(p - people), 1, &hand, &look)) yaw = yaw_of(vsub(hand, p->head));       // their hands are in front of them
         V3 top;
         Q4 turned;
-        if (go && person_head((int)(p - people), &top, &turned)) game_place(go_transform(go), vadd(top, qrot(turned, (V3){ 0, .12f, 0 })), turned);       // on the head itself, turned and tilted with it
+        if (go && person_head((int)(p - people), &top, &turned)) game_place(go_transform(go), vadd(top, qrot(turned, (V3){ 0, .12f, -.085f })), turned);       // on the head itself, turned and tilted with it
         else if (go) game_place(go_transform(go), vup(p->head, .16f), qturn(0, yaw, 0));
     }
     char t[80] = "";
@@ -188,11 +189,7 @@ static void look_at(Person *p, V3 me, double now)
         float far = vdist(me, p->head);
         if (il2_alive(tr)) { void *r = game_transform(tr); game_place(r, vup(p->head, .78f), qturn(0, yaw_of(vsub(p->head, me)), 0)); float z = far > 60 ? .001f : 1 + far * .03f; game_scale(r, (V3){ z, z, z }); }
     }
-    if (trail > 0 && trail < N(trails) && now > s->next) {
-        if (vdist(s->last, p->head) > 1.1f && vdist(s->last, p->head) < 30) beast_bit(trails[trail].model, vup(p->head, -.9f), vmul(rball(), .6f), .9f, trails[trail].model == M_ICESHARD ? .8f : .3f, .02f, 0);
-        s->last = p->head;
-        s->next = now + .12;
-    }
+    if (trail > 0 && trail < N(trails) && vdist(s->last, p->head) > .4f) { air_trail(trail, vup(s->last, -.9f), vup(p->head, -.9f), &s->dice); s->last = p->head; }
 }
 
 // ---- coins for others ----
@@ -283,8 +280,8 @@ void extra_tick(float dt)
     for (int i = 0; i < people_n; i++) if (!people[i].mine && people[i].seen && !paint_hunt() && (people[i].look || people[i].clan[0])) look_at(&people[i], me, now);
     int trail = look_worn(L_TRAIL);                          // mine: behind me
     static V3 last;
-    static double next_bit;
-    if (trail && now > next_bit) { next_bit = now + .12; if (vdist(last, me) > 1.1f && vdist(last, me) < 30) beast_bit(trails[trail].model, vup(last, -1), vmul(rball(), .6f), .9f, trails[trail].model == M_ICESHARD ? .8f : .3f, .02f, 0); last = me; }
+    static unsigned dice;
+    if (trail && vdist(last, me) > .4f) { static V3 older; air_trail(trail, vup(older, -1), vup(last, -1), &dice); older = last; last = me; }
 }
 
 int extra_message(int from, void **d, int n)

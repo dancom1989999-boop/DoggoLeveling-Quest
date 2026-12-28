@@ -1,4 +1,5 @@
 #include "forest.h"
+#include "air.h"
 #include "beasts.h"
 #include "game.h"
 #include "games.h"
@@ -8,6 +9,7 @@
 #include "players.h"
 #include "progress.h"
 #include "quality.h"
+#include "sky.h"
 #include "vec.h"
 #include "world.h"
 #include <stdlib.h>
@@ -22,7 +24,7 @@ DATA(foresttex_bin, "foresttex.bin");
 #define TYPES 8
 #define HIGHS 6
 enum { E_HOUSE, E_REFILL, E_TREE, E_GROVE, KINDS };
-typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, raw, packed; uint32_t mesh; } Shape;      // each building is packed on its own, and there is only one of each
+typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, glow, raw, packed; uint32_t mesh, lamps; } Shape;      // each building is packed on its own, and there is only one of each
 typedef struct { unsigned char kind, what, state; short cell; V3 at; float yaw; uint32_t go; int boxes; } Ent;      // state: 0 not there, 1 being built, 2 there
 typedef struct { int x, z, trees; uint32_t go, mesh; char shown, failed; } Cell;
 #define CELL 160.f
@@ -30,8 +32,8 @@ typedef struct { int x, z, trees; uint32_t go, mesh; char shown, failed; } Cell;
 static Shape shape[MODELS];
 static int refill_shape, giant_shape = -1;
 static Ent *ents;
-static int ent_n, circle_n, walk_n, cell_n;
-static const float *circle, *walk, *trunk;                  // x, z, how wide; x, z; for 8 kinds at 6 heights: height, x, z, how thick
+static int ent_n, circle_n, solid_n, walk_n, cell_n;
+static const float *circle, *solid, *walk, *trunk;          // x, z, how wide, how high: the new things, and the trees of the map itself; x, z; for 8 kinds at 6 heights: height, x, z, how thick
 static Cell cells[CELLS];
 
 // Unpacks what zlib packed (without its own head). 1 if everything came out.
@@ -120,13 +122,13 @@ static int unpack(const unsigned char *in, int size, unsigned char *out, int roo
 static void read_file(void)
 {
     const unsigned char *p = forest_pak + 4;
-    int32_t h[3], z[2], n;
+    int32_t h[4], z[2], n;
     memcpy(&n, p, 4); p += 4;
     for (int i = 0; i < n && i < MODELS; i++) {
         float step;
-        memcpy(h, p + 12, 12); memcpy(&step, p + 24, 4); memcpy(z, p + 28, 8);
-        shape[i] = (Shape){ (const char *)p, p + 36, 0, step, h[0], h[1], h[2], z[0], z[1], 0 };
-        p += 36 + (z[1] + 3) / 4 * 4;
+        memcpy(h, p + 12, 16); memcpy(&step, p + 28, 4); memcpy(z, p + 32, 8);
+        shape[i] = (Shape){ (const char *)p, p + 40, 0, step, h[0], h[1], h[2], h[3], z[0], z[1], 0, 0 };
+        p += 40 + (z[1] + 3) / 4 * 4;
         if (!strncmp(shape[i].name, "refill", 12)) refill_shape = i;
         if (!strncmp(shape[i].name, "giant", 12)) giant_shape = i;
     }
@@ -148,7 +150,8 @@ static void read_file(void)
         if (k >= 0) cells[k].trees++;
         ents[ent_n++] = (Ent){ E_TREE, *(const int32_t *)f, 0, k, { f[1], 0, f[2] }, f[3], 0, 0 };
     }
-    memcpy(&circle_n, p, 4); circle = (const float *)(p + 4); p += 4 + circle_n * 12;
+    memcpy(&circle_n, p, 4); circle = (const float *)(p + 4); p += 4 + circle_n * 16;
+    memcpy(&solid_n, p, 4); solid = (const float *)(p + 4); p += 4 + solid_n * 16;
     memcpy(&walk_n, p, 4); walk = (const float *)(p + 4); p += 4 + walk_n * 8;
     trunk = (const float *)p;
 }
@@ -156,15 +159,20 @@ static void read_file(void)
 // ---- the game's own things ----
 static void *m_find, *m_go, *m_active, *m_rend_on, *m_get, *m_mat, *m_tex, *m_clone, *m_mesh, *m_col_mesh, *m_child, *m_children, *m_scale, *m_turn, *m_agent_on, *m_agent_set_on, *m_agent_at, *m_agent_put, *m_agent_goal;
 static void *t_rend, *t_filter, *t_meshcol, *t_box, *t_barrier, *f_follow, *f_scene, *f_respawning, *k_transform;
-static int started, up, tried;                              // up: the forest stands
+static int started, up, tried;                              // up: 1 only looks better, 2 the whole forest stands
 static double next_try, busy_until;
 static char where[60];
 static const char *why = "";
-static uint32_t tex[3], mats[3];                             // bark, leaves, houses
+static uint32_t tex[4], mats[4];                             // bark, leaves, houses, floor. The materials: bark, floor, houses, lamps
 static uint32_t bark[TYPES], bark_mesh[TYPES], leaf_mesh[TYPES], leaf_mat, grove_go, refill_go;
 typedef struct { uint32_t mat, old; } Swap;
 static Swap swaps[10];
 static int swap_n;
+static struct { uint32_t mat; float was[4]; } tints[4];
+static int tint_n;
+static uint32_t floors[8], floor_go, floor_mesh;            // the floor of the game, and the new one
+static int floor_n;
+static void *m_terrains, *t_terrain, *m_on;
 typedef struct { uint32_t tr; V3 was; } Stretch;
 static Stretch stretch[8];
 static int stretch_n;
@@ -212,6 +220,9 @@ static void init(void)
     t_spawner = il2_held(il2_hold(il2_type(sc))); t_scoring = il2_held(il2_hold(il2_type(so)));
     f_max = il2_field(sc, "maxTitans"); f_delay = il2_field(sc, "spawnDelay"); f_seconds = il2_field(il2_class("UnityEngine", "WaitForSeconds"), "m_Seconds");
     f_max1 = il2_field(so, "maxTitans"); f_now1 = il2_field(so, "currentTitans"); m_more1 = il2_method(so, "SpawnNewTitan", 0, 0);
+    void *te = il2_class("UnityEngine", "Terrain");
+    m_terrains = il2_method(te, "get_activeTerrains", 0, 0); t_terrain = te ? il2_held(il2_hold(il2_type(te))) : 0;
+    m_on = m_agent_set_on;
     m_agent_at = il2_method(ag, "get_nextPosition", 0, 0);
     m_agent_put = il2_method(ag, "set_nextPosition", 1, 0);
     m_agent_goal = il2_method(ag, "get_destination", 0, 0);
@@ -250,31 +261,50 @@ static void ask_room(void)
     if (room_says < 0 && am_host && in_room && pr_get("set_forest") == 1) { room_put("dgForest", net_int(1), 0, 0); room_says = 1; }      // a new server, and the host has it on
 }
 int forest_shown(void) { return up; }
+int forest_mine(void) { return am_host || !in_room; }        // may I switch it
+int forest_looks(void) { return pr_get("set_forest_look") == 1; }
+void forest_next_look(void)
+{
+    int on = !forest_looks();
+    pr_put("set_forest_look", on);
+    next_try = 0; tried = 0;
+    note(on ? "Titan Forest: only the better look, for you alone" : "The better look on its own: off");
+}
 void forest_switch(void)
 {
-    if (in_room && !am_host) { note("Only the host can switch the Better Titan Forest"); return; }
+    if (!forest_mine()) { note("Only the host can switch the Better Titan Forest. You can use \"Only the better look\""); return; }
     int on = !forest_wanted();
     pr_put("set_forest", on);
     if (in_room) { room_put("dgForest", net_int(on), 0, 0); room_says = on; }
     next_try = 0; tried = 0;
     note(on ? forest_map() ? "Better Titan Forest: ON" : "Better Titan Forest: ON. Go to the Titan Forest map to see it" : "Better Titan Forest: off");
 }
-const char *forest_status(void) { return !forest_wanted() ? "Off" : up ? "ON" : *why ? why : "ON, on the Titan Forest map"; }
+const char *forest_status(void) { return !forest_wanted() ? forest_mine() ? "Off" : "Off (the host decides)" : up == 2 ? "ON" : *why ? why : "ON, on the Titan Forest map"; }
 
 // ---- the pictures ----
-static void pictures(void)
+unsigned char *forest_picture(int i, int *w, int *format, int *bytes)
 {
     const unsigned char *p = foresttex_bin;
-    for (int i = 0; i < 3; i++) {
-        int32_t h[4];
-        memcpy(h, p, 16);
+    int32_t h[5];
+    for (memcpy(h, p, 20); i--; memcpy(h, p, 20)) p += 20 + (h[4] + 3) / 4 * 4;
+    unsigned char *d = malloc(h[3]);
+    if (d && !unpack(p + 20, h[4], d, h[3])) { free(d); d = 0; }
+    *w = h[0]; *format = h[2]; *bytes = h[3];
+    return d;
+}
+static void pictures(int from, int to)
+{
+    for (int i = from; i < to; i++) {
         if (!il2_alive(il2_held(tex[i]))) {
-            int w = h[0], bytes = h[3]; const unsigned char *d = p + 16;
-            if (quality() <= 1) { bytes -= h[2] == 47 ? w * w : w * w / 2; d += h[3] - bytes; w /= 2; }      // the two lowest levels: half as fine
-            void *t = texture_small(d, bytes, w, w, h[2]);
+            int w, format, all;
+            unsigned char *d = forest_picture(i, &w, &format, &all);
+            int bytes = all;
+            if (!d) return;
+            if (quality() <= 1) { bytes -= format == 47 ? w * w : w * w / 2; w /= 2; }      // the two lowest levels: half as fine
+            void *t = texture_small(d + all - bytes, bytes, w, w, format);
+            free(d);
             forget(&tex[i]); tex[i] = t ? il2_hold(t) : 0;
         }
-        p += 16 + h[3];
     }
 }
 static void swap(const char *path, void *old, int to)        // the game's own material gets the better picture
@@ -283,6 +313,59 @@ static void swap(const char *path, void *old, int to)        // the game's own m
     if (!m || !old || tex_on(m) != old || !il2_alive(il2_held(tex[to])) || swap_n == 10) return;
     swaps[swap_n++] = (Swap){ il2_hold(m), il2_hold(old) };
     material_picture_only(m, il2_held(tex[to]));
+}
+
+/// This map has almost no light for new things: all of it was painted on before. So their colours are made much stronger instead.
+static void stronger(void *m, float r, float g, float b)
+{
+    for (int i = 0; i < tint_n; i++) if (il2_held(tints[i].mat) == m) return;
+    if (tint_n == 4 || !material_colour(m, tints[tint_n].was)) return;
+    tints[tint_n++].mat = il2_hold(m);
+    material_tint(m, r, g, b, 1);
+}
+
+static float bumps(float x, float z)                         // soft light and dark places
+{
+    float ix = floorf(x), iz = floorf(z), fx = smooth(x - ix), fz = smooth(z - iz), v[4];
+    for (int i = 0; i < 4; i++) { uint32_t h = (uint32_t)((int)ix + (i & 1)) * 374761393u + (uint32_t)((int)iz + (i >> 1)) * 668265263u; h = (h ^ h >> 13) * 1274126177u; v[i] = ((h ^ h >> 16) & 1023) / 1023.f; }
+    return lerpf(lerpf(v[0], v[1], fx), lerpf(v[2], v[3], fx), fz);
+}
+/// The new floor of the forest: one flat shape over the old one, with roots, moss and leaves in its picture.
+static void new_floor(void *plain)
+{
+    enum { SIDE = 60, VN = SIDE * SIDE * 4, TN = SIDE * SIDE * 6 };
+    const float big = 48;
+    void *g = material_like(plain), *all = m_terrains ? il2_call(m_terrains, 0, 0) : 0;
+    if (!g || !il2_alive(il2_held(tex[3]))) return;
+    material_picture_only(g, il2_held(tex[3]));
+    material_tint(g, 10.5f, 13.6f, 15.6f, 1);
+    mats[1] = il2_hold(g);
+    V3 *v = malloc(VN * sizeof *v), *n = malloc(VN * sizeof *n);
+    float *uv = malloc(VN * 2 * sizeof *uv);
+    int *t = malloc(TN * sizeof *t), a = 0, b = 0;
+    if (v && n && uv && t) {
+        for (int i = 0; i < SIDE * SIDE; i++) {
+            int o = a, f[6] = { o, o + 1, o + 2, o, o + 2, o + 3 };
+            for (int k = 0; k < 4; k++, a++) {               // every square has its own corners: the headset is not exact enough for big numbers in pictures
+                int x = i % SIDE + (k > 1), z = i / SIDE + (k == 1 || k == 2);
+                float ny = .52f + .48f * (.6f * bumps(x * .43f, z * .43f) + .4f * bumps(x * 1.1f + 9, z * 1.1f + 4));
+                v[a] = (V3){ (x - SIDE / 2) * big, 0, (z - SIDE / 2) * big };
+                n[a] = (V3){ sqrtf(1 - ny * ny), ny, 0 };
+                uv[a * 2] = k > 1 ? 8 : 0; uv[a * 2 + 1] = k == 1 || k == 2 ? 8 : 0;
+            }
+            memcpy(t + b, f, sizeof f); b += 6;
+        }
+        void *m = mesh_raw(v, n, uv, VN, t, TN), *o = m ? thing("DoggoLeveling_Floor", 0, (V3){ 0, .04f, 0 }, m, g) : 0;
+        if (o) { floor_go = il2_hold(o); floor_mesh = il2_hold(m); }
+    }
+    free(v); free(n); free(uv); free(t);
+    for (int i = 0, k = floor_go ? il2_count(all) : 0; i < k && floor_n < 8; i++) {      // what you stand on stays, only its look goes
+        void *o = il2_items(all)[i];
+        unsigned char no = 0; void *x[] = { &no };
+        if (!il2_alive(o) || !m_on) continue;
+        floors[floor_n++] = il2_hold(o);
+        il2_call(m_on, o, x);
+    }
 }
 
 // ---- up and down ----
@@ -354,15 +437,15 @@ static void titans_far(void *pm)                             // the host's titan
 }
 
 static void built(Ent *e);
-static int build(void)
+static int build(int whole)
 {
     static const char *const types[TYPES] = { "ThickTree1", "ThickTree2", "ThickTree3", "ThickTree4", "SkinnyTree1", "SkinnyTree2", "SkinnyTree3", "SkinnyTree4" };
     void *pm = game_player(), *scene = pm ? il2_ref(pm, f_scene) : 0;
     if (!il2_alive(scene) || !ents) return 0;
     char s[90];
     int trees = 0;
-    pictures();
-    for (int i = 0; i < 3; i++) if (!il2_alive(il2_held(tex[i]))) { why = "Its pictures could not be made on this device"; return -1; }
+    pictures(0, 4);
+    for (int i = 0; i < 4; i++) if (!il2_alive(il2_held(tex[i]))) { why = "Its pictures could not be made on this device"; return -1; }
     for (int i = 0; i < TYPES; i++) {
         snprintf(s, sizeof s, "CentreGround/%s/%s/Bark", types[i], types[i]);
         void *b = find(s), *c = comp(b, t_meshcol), *m = c ? il2_call(m_col_mesh, c, 0) : 0;
@@ -382,8 +465,15 @@ static int build(void)
     swap("OuterGround/OuterGroundTrees/OuterGroundLeaves", old_leaf, 1);
     swap("MiddleGround/MiddleGroundTrees/MiddleGroundLeaves", old_leaf, 1);
     mats[0] = il2_hold(plain);
-    void *h = material_like(plain);
-    if (h) { material_picture_only(h, il2_held(tex[2])); mats[2] = il2_hold(h); }
+    void *h = material_like(plain), *l = material_like(plain);
+    if (h) { material_picture_only(h, il2_held(tex[2])); material_tint(h, 11.5f, 15.3f, 17.8f, 1); mats[2] = il2_hold(h); }
+    if (l) { material_picture_only(l, il2_held(tex[2])); material_tint(l, 24, 29, 30, 1); material_queue(l, 3700); mats[3] = il2_hold(l); }      // after the dark of the night: lamps and windows shine
+    new_floor(plain);
+    stronger(plain, 10, 13, 14.5f);
+    air_forest(1);
+    up = 1;
+    why = "";
+    if (!whole) return 1;
     // the edge, the floor that titans stamp on, the roof of leaves
     hold_barrier();
     wider("ReloadLevel", 2.7f, 2.7f);
@@ -396,7 +486,7 @@ static int build(void)
     if (g) grove_go = il2_hold(g);
     if (r) refill_go = il2_hold(r);
     for (int i = 0; i < ent_n; i++) { ents[i].state = 0; ents[i].go = 0; ents[i].boxes = 0; }
-    up = 1;
+    up = 2;
     // the lodge at once, or you would fall through where the cabin was
     if (ents[0].kind == E_HOUSE) {
         while (ents[0].state < 2) { int before = ents[0].boxes, st = ents[0].state; built(&ents[0]); if (ents[0].boxes == before && ents[0].state == st) break; }
@@ -418,7 +508,7 @@ static int build(void)
 static void lose(Ent *e)
 {
     gone(&e->go); e->state = 0; e->boxes = 0;
-    if (e->kind == E_HOUSE) { gone(&shape[e->what].mesh); free(shape[e->what].box); shape[e->what].box = 0; }      // nobody else uses it
+    if (e->kind == E_HOUSE) { gone(&shape[e->what].mesh); gone(&shape[e->what].lamps); free(shape[e->what].box); shape[e->what].box = 0; }      // nobody else uses it
 }
 
 static void count_back(void);
@@ -426,7 +516,14 @@ static void clear(int same_level)
 {
     for (int i = 0; i < swap_n; i++) { void *m = il2_held(swaps[i].mat), *t = il2_held(swaps[i].old); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); il2_drop(swaps[i].mat); il2_drop(swaps[i].old); }
     swap_n = 0;
-    if (same_level) {
+    for (int i = 0; i < tint_n; i++) { void *m = il2_held(tints[i].mat); const float *c = tints[i].was; if (il2_alive(m)) material_tint(m, c[0], c[1], c[2], c[3]); il2_drop(tints[i].mat); }
+    tint_n = 0;
+    for (int i = 0; i < floor_n; i++) { void *o = il2_held(floors[i]); unsigned char yes = 1; void *a[] = { &yes }; if (il2_alive(o)) il2_call(m_on, o, a); il2_drop(floors[i]); }
+    floor_n = 0;
+    gone(&floor_go); gone(&floor_mesh);
+    sky_clear();
+    air_forest(0);
+    if (same_level && up == 2) {
         for (int i = 0; i < stretch_n; i++) { void *t = il2_held(stretch[i].tr); if (il2_alive(t)) game_scale(t, stretch[i].was); }      // whoever stands outside is sent back by the game itself
         go_show(il2_held(cabin), 1);
         count_back();
@@ -441,11 +538,11 @@ static void clear(int same_level)
     free_barrier();
     for (int i = 0; i < ent_n; i++) lose(&ents[i]);
     for (int i = 0; i < cell_n; i++) { gone(&cells[i].go); gone(&cells[i].mesh); cells[i].shown = cells[i].failed = 0; }
-    for (int i = 0; i < MODELS; i++) gone(&shape[i].mesh);
+    for (int i = 0; i < MODELS; i++) { gone(&shape[i].mesh); gone(&shape[i].lamps); }
     // titans that still walk towards them keep them: they stay where they are until the level ends
     for (int i = 0; i < GUIDES; i++) forget(&guide[i].tr);
     for (int i = 0; i < TYPES; i++) { forget(&bark[i]); forget(&bark_mesh[i]); forget(&leaf_mesh[i]); }
-    forget(&mats[0]); gone(&mats[2]);
+    forget(&mats[0]); for (int i = 1; i < 4; i++) gone(&mats[i]);
     forget(&counter[0]); forget(&counter[1]); delay_was = 0; outside_share = 0; next_count = 0;
     forget(&leaf_mat); forget(&grove_go); forget(&refill_go); forget(&cabin); forget(&old_follow);
     up = 0;
@@ -474,7 +571,19 @@ static void *shape_mesh(Shape *s)
         }
         for (int i = 0; i < s->vn; i++) n[i] = (V3){ (signed char)p[i] / 127.f, (signed char)p[s->vn + i] / 127.f, (signed char)p[s->vn * 2 + i] / 127.f };
         if (s->bn && !s->box && (s->box = malloc(s->bn * 40))) memcpy(s->box, p + s->vn * 3, s->bn * 40);
-        m = mesh_raw(v, n, uv, s->vn, t, s->tn);
+        int body = s->tn - s->glow, a = 0;
+        m = mesh_raw(v, n, uv, s->vn, t, body);
+        if (m && s->glow > 0 && !il2_alive(il2_held(s->lamps))) {      // its lamps and windows are a shape of their own
+            uint32_t keep = il2_hold(m);
+            for (int i = body; i < s->tn; i++) {              // each corner on its own: they are few
+                v[a] = v[t[i]]; n[a] = n[t[i]]; uv[a * 2] = uv[t[i] * 2]; uv[a * 2 + 1] = uv[t[i] * 2 + 1];
+                a++;
+            }
+            for (int i = 0; i < a; i++) t[i] = i;
+            void *l = mesh_raw(v, n, uv, a, t, a);
+            forget(&s->lamps); s->lamps = l ? il2_hold(l) : 0;
+            il2_drop(keep);
+        }
     }
     free(v); free(n); free(uv); free(t); free(raw);
     forget(&s->mesh); s->mesh = m ? il2_hold(m) : 0;
@@ -500,6 +609,7 @@ static void built(Ent *e)
         void *root = thing("DoggoLeveling_Refill", 0, e->at, shape_mesh(&shape[refill_shape]), il2_held(mats[2])), *tr = root ? go_transform(root) : 0, *src = il2_held(refill_go);
         if (!root) return;
         e->go = il2_hold(root);
+        if (il2_alive(il2_held(shape[refill_shape].lamps))) thing("lamps", tr, (V3){ 0, 0, 0 }, il2_held(shape[refill_shape].lamps), il2_held(mats[3]));
         void *q = il2_alive(src) ? il2_call(m_turn, go_transform(src), 0) : 0;
         void *o = q ? cloned(refill_go, vup(e->at, .8f), 0, UNBOX(q, Q4)) : 0, *ot = o ? go_transform(o) : 0;
         if (ot) {
@@ -518,6 +628,7 @@ static void built(Ent *e)
         e->state = o ? 1 : 2;
         if (!o) return;
         e->go = il2_hold(o);
+        if (il2_alive(il2_held(s->lamps))) thing("lamps", go_transform(o), (V3){ 0, 0, 0 }, il2_held(s->lamps), il2_held(mats[3]));
         tr_turn(go_transform(o), qturn(0, e->yaw, 0));
         return;
     }
@@ -592,19 +703,34 @@ static void stream(V3 me)
 }
 
 // ---- titans ----
-/// The new trunks and houses are not on the map that titans find their way with: they are led around them here.
-static V3 around(V3 p, V3 goal, float wide, float step)
+/// The new trunks and houses are not on the map that titans find their way with: they are led around them here. A list: x, z, how wide, how high.
+static V3 past(const float *c, int n, V3 p, V3 goal, float wide, float step, int *hit)
 {
-    for (int i = 0; i < circle_n; i++) {
-        const float *c = circle + i * 3;
+    for (; n--; c += 4) {
         float dx = p.x - c[0], dz = p.z - c[1], r = c[2] + wide, d2 = dx * dx + dz * dz;
-        if (d2 >= r * r) continue;
+        if (d2 >= r * r || p.y > c[3]) continue;
         float d = sqrtf(d2), a = d > .01f ? atan2f(dz, dx) : 0, side = (goal.x - c[0]) * dz - (goal.z - c[1]) * dx;     // on which side the way is shorter
         a += (side > 0 ? -1 : 1) * step / r;
         p.x = c[0] + cosf(a) * r; p.z = c[1] + sinf(a) * r;
+        *hit = 1;
     }
     return p;
 }
+static V3 around(V3 p, V3 goal, float wide, float step)
+{
+    for (int k = 0, hit = 1; k < 3 && hit; k++) { hit = 0; p = past(circle, circle_n, p, goal, wide, k ? 0 : step, &hit); }      // again: out of one it may be in the next
+    return p;
+}
+/// The same for bosses and birds, with the trees of the map itself. Not for something under the ground.
+V3 forest_around(V3 p, V3 goal, float wide, float step)
+{
+    if (up != 2 || p.y < -5) return p;
+    for (int k = 0, hit = 1; k < 4 && hit; k++) { hit = 0; p = past(circle, circle_n, p, goal, wide, k ? 0 : step, &hit); p = past(solid, solid_n, p, goal, wide, k ? 0 : step, &hit); }
+    return p;
+}
+V3 forest_clear(V3 p, float wide) { return forest_around(p, p, wide, 0); }
+int forest_touch(V3 p, float wide) { V3 q = forest_clear(p, wide); return q.x != p.x || q.z != p.z; }
+void *forest_house_material(void) { return il2_held(mats[2]); }
 
 static void guides(float dt)
 {
@@ -710,6 +836,40 @@ static void bring_titans(void)
     if (g >= 0) { void *path = il2_field(k, "path"), *to = il2_field(k, "target"), *gt = il2_held(guide[g].tr); if (path) il2_set(t[far], path, gt); if (to) il2_set(t[far], to, gt); }
 }
 
+/// A titan that wants to go on but has not moved for a while is led to the side. If that does not help it begins again somewhere else.
+typedef struct { void *who; V3 at; double since; int tries; } Stuck;
+static Stuck stuck[64];
+static V3 unstick(void *t, void *agent, V3 at, V3 goal)
+{
+    Stuck *s = 0;
+    double now = now_s();
+    for (int i = 0; i < 64; i++) if (stuck[i].who == t) s = &stuck[i];
+    for (int i = 0; i < 64 && !s; i++) if (!stuck[i].who || now - stuck[i].since > 60) { s = &stuck[i]; *s = (Stuck){ t, at, now, 0 }; }
+    if (!s) return at;
+    float dx = goal.x - at.x, dz = goal.z - at.z;
+    if (flat(at, s->at.x, s->at.z) > 2) { if (now - s->since < 3) s->tries = 0; s->at = at; s->since = now; return at; }
+    if (now - s->since < 4.5 || hypotf(dx, dz) < 9 || nearest(at.x, at.z) < 22) return at;      // arrived, or it has found somebody
+    if (!is_outside(at) && !forest_touch(at, 5)) return at;  // not because of us
+    s->since = now;
+    s->at = at;
+    if (s->tries++ < 2) {                                    // to the side, a bit further each time
+        float l = hypotf(dx, dz), way = (s->tries & 1 ? 1 : -1) * 6.f * s->tries;
+        return forest_clear((V3){ at.x - dz / l * way + dx / l * 2, at.y, at.z + dx / l * way + dz / l * 2 }, 2.5f);
+    }
+    s->tries = 0;
+    int w = -1;
+    for (int k = 0; k < 12 && w < 0; k++) { int c = outer_place(0, 0, 0); if (c >= 0 && nearest(walk[c * 2], walk[c * 2 + 1]) > 90 && flat(at, walk[c * 2], walk[c * 2 + 1]) < 320) w = c; }
+    if (w < 0 || !is_outside(at) || nearest(at.x, at.z) < 90) return at;       // never in front of somebody's eyes
+    unsigned char no = 0, yes = 1;
+    void *a[] = { &no }, *b[] = { &yes }, *q = il2_call(m_turn, game_transform(t), 0);
+    if (!q) return at;
+    Q4 turn = UNBOX(q, Q4);
+    il2_call(m_agent_set_on, agent, a);
+    game_place(game_transform(t), (V3){ walk[w * 2], 0, walk[w * 2 + 1] }, turn);
+    il2_call(m_agent_set_on, agent, b);
+    return (V3){ walk[w * 2], 0, walk[w * 2 + 1] };
+}
+
 static void lead_titans(void)
 {
     void *t[60];
@@ -721,7 +881,7 @@ static void lead_titans(void)
         if (!p) continue;
         V3 at = UNBOX(p, V3);
         void *g = il2_call(m_agent_goal, agent, 0);
-        V3 to = around(at, g ? UNBOX(g, V3) : at, 1.5f, .3f);
+        V3 goal = g ? UNBOX(g, V3) : at, to = around(unstick(t[i], agent, at, goal), goal, mountain_is(t[i]) ? 7 : 1.6f, .3f);
         if (to.x != at.x || to.z != at.z) { void *a[] = { &to }; il2_call(m_agent_put, agent, a); }
     }
 }
@@ -733,20 +893,22 @@ void forest_tick(float dt)
     if (strcmp(where, map)) { if (up) clear(0); snprintf(where, sizeof where, "%s", map); tried = 0; next_try = now_s() + 1; why = ""; }
     if (up && !il2_alive(il2_held(bark[0]))) { clear(0); next_try = now_s() + 1; tried = 0; }      // the same map once more
     ask_room();
-    int want = forest_map() && forest_wanted();
-    if (up && !want) { clear(1); tried = 0; tell("The Better Titan Forest is off"); return; }
+    int want = !forest_map() ? 0 : forest_wanted() ? 2 : forest_looks() ? 1 : 0;
+    if (up && want != up) { if (up == 2) tell("The Better Titan Forest is off"); clear(1); tried = 0; next_try = now_s() + .2; return; }
     if (!up) {
         if (!want || now_s() < next_try || tried > 5) return;
         next_try = now_s() + 1.5;
         V3 at;
         if (!my_place(&at)) return;
-        int r = build();
+        int r = build(want == 2);
         if (r <= 0) { if (r < 0) tried++; clear(1); if (tried > 5) tell("Better Titan Forest: %s", why); }
         return;
     }
     if (busy_until && now_s() > busy_until) free_barrier();
     V3 me;
+    if (up != 2) return;
     if (my_place(&me)) stream(me);
+    sky_tick(dt, 1);
     if (am_host || !in_room) {
         if (!old_follow && game_player()) { look_heads(); titans_far(game_player()); }      // the host has left and now it is me
         look_heads();

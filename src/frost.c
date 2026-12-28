@@ -1,6 +1,7 @@
 #include "frost.h"
 #include "rip.h"
 #include "forest.h"
+#include "air.h"
 extern int test_ripper_anywhere;
 #include "beasts.h"
 #include "game.h"
@@ -53,7 +54,7 @@ static Walk walk;
 static int act = -1, act_cues, cues, had[8], was_rage, voice = -1, wide_shown;
 static const char *voice_name;
 static double act_at, born;
-static double next_attack, next_send, next_full, next_target, heard, dying, quiet, attack_at, next_floor, safe_until, slow_until, next_cut[2], next_thrown, next_fog, next_drop;
+static double next_attack, next_send, next_full, next_target, heard, dying, quiet, attack_at, next_floor, next_bump, safe_until, slow_until, next_cut[2], next_thrown, next_fog, next_drop;
 static void *f_lblade, *f_rblade, *f_scene, *m_reset, *m_active, *m_child, *t_renderer, *m_bounds, *s_lforce, *s_rforce, *s_killed, *s_grabbed;
 static void *t_capsule, *m_layer, *t_body, *m_kinematic, *t_hooks, *f_hookable, *m_find;
 static void *f_bossplace, *f_otherplace;
@@ -423,6 +424,7 @@ static int spike_used[64];
 
 static void bit(int model, V3 where, V3 way, float time, float size, float grow, int falls)
 {
+    if (air_bit(model, where, way, time, size, grow)) return;
     for (int i = 0; i < 64; i++) {
         if (bits[i].go) continue;
         void *go = simple_thing(model);
@@ -449,6 +451,7 @@ void frost_root(V3 p, double after) { add_spike(p, now_s() + after); }
 void frost_boulder(V3 p, double after) { for (int i = 0; i < 24; i++) if (!drops[i].used) { drops[i] = (Drop){ 0, 0, p, now_s() + after, 1 }; break; } }
 void frost_ring(V3 p)
 {
+    air_dust(p, 15);
     for (int i = 0; i < 3; i++) if (!waves[i].from) { waves[i].at = p; waves[i].from = now_s(); break; }
     for (int i = 0; i < 18; i++) fog(vup(p, 1), vmul(qrot(qturn(0, i * 20, 0), (V3){ 0, 0, 1 }), 27), 1.1f, 3);
 }
@@ -605,6 +608,7 @@ static void lead(float dt)
             if (what == LEAP) {
                 to = vsub(aim, vmul(vunit(way), 3));
                 to.y = pos.y;
+                to = forest_clear(to, 8);
                 if (ground(vup(to, 40), 120, pos.y, &y)) to.y = y;
             }
             void *d[] = { il2_str("frostatk"), net_int(what), net_v3(to), net_int(target) };
@@ -614,6 +618,7 @@ static void lead(float dt)
             next_attack = now + length[what] / rate + (rage() ? .25 : .8);
         }
     }
+    if (forest_shown() == 2) { V3 free = forest_around(pos, aim, 8, 14 * dt); if (now > next_bump && walking && vdist(free, pos) > .05f) { next_bump = now + 1.6; air_dust(vlerp(free, aim, 8 / fmaxf(vdist(free, aim), 8)), 11); sfx("thud", pos, .9f, 50, .8f); } pos = free; }       // around trees and houses
     if (now > next_floor) { float y; next_floor = now + .2; if (ground(vup(pos, 30), 90, pos.y, &y)) floor_y = y; }
     pos.y += (floor_y - pos.y) * (1 - expf(-4 * dt));
     if (now > next_send) send_state(0);
@@ -936,6 +941,7 @@ void frost_tick(float dt)
     rip_tick(dt);
     forest_tick(dt);
     mountain_tick(dt);
+    air_tick(dt);
     if (!in_room) { if (on || root) remove_it(); return; }
     if (dying) { fall(dt); return; }
     if (!on) return;

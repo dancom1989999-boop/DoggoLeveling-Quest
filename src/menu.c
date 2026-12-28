@@ -2,6 +2,7 @@
 #include "admin.h"
 #include "arena.h"
 #include "forest.h"
+#include "sky.h"
 #include "arms.h"
 #include "config.h"
 #include "dungeon.h"
@@ -52,9 +53,9 @@
 #define BLUE "#6BC5FF"
 
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
-enum { HOME, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, LEVELS, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+enum { HOME, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, LEVELS, FOREST, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better levels", "Weapons", "Fight perks", "Reward perks",
+static const char *const titles[PAGES] = { "Home", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better levels", "Titan Forest", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
 #define GROUPS 7
 static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings" };
@@ -650,13 +651,24 @@ static void arena_page(void)
     put("\n<size=85%%><color=" GREY ">They float high above the level. In a server the host opens them.\nGym: hold a grip button near a ball, let go to throw it.\nPaintball: right trigger shoots, right grip reloads. A hit knocks\nthe other player out for 3 seconds.\n%s</color></size>\n", arena_paints() ? paint_best() : "");
 }
 
+static void open_forest(void) { page = FOREST; row = 0; next_draw = 0; }
 static void level_page(void)
 {
+    put("Maps of the game, made better. Each one has its own page.\n\n");
+    setting(open_forest, "<b>Titan Forest</b>", forest_shown() == 2 ? "ON" : forest_shown() == 1 ? "Better look" : forest_wanted() ? "ON, go to that map" : "Off");
+    put("\n<size=85%%><color=" GREY ">More maps can come later.\nOnly the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
+}
+static void forest_page(void)
+{
     char s[24];
-    setting(forest_switch, "<b>Better Titan Forest</b>", forest_status());
+    int mine = forest_mine();
+#define MINE(name) mine ? name : "<color=" GREY ">" name "</color>"
+    setting(forest_switch, MINE("<b>Better Titan Forest</b>"), forest_status());
+    setting(forest_next_look, "Only the better look, for me", !forest_looks() ? "Off" : forest_shown() == 2 ? "Not needed now" : forest_shown() ? "ON" : "ON, on that map");
     snprintf(s, sizeof s, "%d", forest_limit());
-    setting(forest_next_limit, "Titans at once", s);
-    put("\n<size=85%%><color=" GREY ">The Titan Forest goes on far behind its old edge: new trees, a lodge instead of the cabin,\nvillages, mills, towers, ruins, refill stations, and one giant house of a lumberjack.\nTitans begin out there too, near the players. The game's own limit is 12 titans.\nIf it gets slow, choose fewer.\n\nIn a server the host switches it, and everyone with the mod sees it.</color></size>\n");
+    setting(forest_next_limit, MINE("Titans at once"), mine ? s : "The host decides");
+    setting(sky_next, MINE("Day and night"), sky_status());
+    put("\n<size=85%%><color=" GREY ">The forest goes on far behind its old edge: villages, mills, towers, ruins, one giant house,\nrefill stations, birds, crickets, and nights with lamps and fireflies. A day takes 14 minutes.\nTitans begin out there too, near the players. If it gets slow, choose fewer of them.\n\n%s\n\"Only the better look\" changes just the trees, the leaves and the floor, and only you see it.\nIt works on every server, also when the host does not have the mod.</color></size>\n", mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch the forest, its titans and its nights.");
 }
 
 static void race_alone(void) { race_start(0); }
@@ -848,6 +860,7 @@ static void draw(void)
     else if (page == TITAN_GAMES) titan_page();
     else if (page == ARENAS) arena_page();
     else if (page == LEVELS) level_page();
+    else if (page == FOREST) forest_page();
     else if (page == PAINTGUNS) gun_page();
     else if (page == DUNGEON) dungeon_page();
     else if (page == GEAR) gear_page();

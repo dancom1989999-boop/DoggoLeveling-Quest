@@ -92,7 +92,28 @@ S['hordegrowl']=room(roar(1.3,52,((0,.9),(.3,1.4),(1.3,.75)),24,.45)*env(T(1.3),
 S['hordedie']=room(seq((0,roar(1.5,60,((0,1.3),(.2,1.6),(1.5,.4)),30,.6)*env(T(1.5),(0,0),(.05,1),(.7,.8),(1.5,0))),(.6,boom(.9,80,26,.8)*.8),(.7,norm(grind(.9,60,800,.97))*np.exp(-T(.9)*3)*.5)),.8,.3)
 S['flame']=norm(band(noise(2.4),120,1500)*(.7+.3*np.sin(2*np.pi*9*T(2.4)))+band(noise(2.4),2000,7000)*.4+np.sin(sweep(46+6*band(noise(2.4),1,8)*8))*.5)*env(T(2.4),(0,0),(.25,1),(1.9,.95),(2.4,0))
 t=T(.7); S['potbreak']=norm(seq((0,norm(band(noise(.06),500,6000))*np.exp(-T(.06)*50)),(0,sum(tone(f,.5,(1,.5,.3),d=rng.uniform(9,16))*.4 for f in (910,1370,1840,2460,3120))),(.03,norm(ice(.6,40,1400,6500,.3))*.8)))
-LOUD={'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85}
+# ---- the forest: crickets, birds, an owl ----
+def cricket(s,f,rate,pulses,seed):                              # little wings that rub: short pulses in groups
+    q=np.random.default_rng(seed); t=T(s); x=np.zeros(len(t)); at=q.uniform(0,.3)
+    while at<s-.3:
+        for k in range(pulses):
+            i=int((at+k*.021)*R); n=int(.015*R); u=np.arange(n)/R; g=np.sin(np.pi*u/.015)**1.5; x[i:i+n]+=(np.sin(2*np.pi*f*u)+.25*np.sin(2*np.pi*f*1.98*u))*g*(.6+.4*k/pulses)
+        at+=1/rate*q.uniform(.92,1.08)
+    return x
+t=T(6); S['crickets']=norm(cricket(6,4350,1.9,4,1)+.7*cricket(6,4710,1.5,5,2)+.45*cricket(6,3980,2.3,3,3)+.3*cricket(6,5050,1.2,6,4)+band(noise(6),3000,6000)*.006)*env(t,(0,0),(.4,1),(5.6,1),(6,0))
+def song(notes,air=.02):                                        # (start, length, from Hz, to Hz, how much it trembles)
+    s=max(a+l for a,l,*_ in notes)+.15; x=np.zeros(int(R*s)+9)
+    for a,l,f0,f1,w in notes:
+        u=T(l); f=f0+(f1-f0)*(u/l)+w*np.sin(2*np.pi*38*u); y=(np.sin(sweep(f))+.18*np.sin(sweep(2*f)))*np.sin(np.pi*np.minimum(1,u/l))**.7; i=int(a*R); x[i:i+len(y)]+=y
+    return x
+S['bird1']=room(song([(0,.09,3900,4700,0),(.13,.09,3900,4800,0),(.27,.22,5000,3300,180),(.56,.07,4200,4200,0),(.65,.07,4200,4200,0),(.74,.07,4300,4300,0),(.86,.2,3500,4600,240)]),.9,.4,.6)
+S['bird2']=room(song([(.0,.3,2600,2900,60),(.38,.28,3100,2500,90),(.8,.13,3600,3900,0),(.96,.13,3600,3900,0),(1.12,.34,2900,2300,120)]),1,.42,.6)
+S['bird3']=room(song([(k*.085,.055,5200-k*90,4300-k*60,0) for k in range(11)]),.8,.35,.5)
+S['crow']=room(seq(*[(k*.52,roar(.34,430,((0,.8),(.1,1.1),(.34,.7)),70,.9)*env(T(.34),(0,0),(.03,1),(.22,.9),(.34,0))) for k in range(3)]),1.1,.4,.7)
+S['owl']=room(seq(*[(a,(np.sin(sweep(np.interp(T(l),[0,l*.3,l],[330,392,352])))+.12*np.sin(sweep(2*np.interp(T(l),[0,l*.3,l],[330,392,352])))+band(noise(l),300,900)*.05)*env(T(l),(0,0),(l*.25,1),(l*.75,.9),(l,0))*g) for a,l,g in((0,.42,.9),(.62,.2,.6),(.9,.2,.6),(1.2,.6,1))]),1.6,.5,1)
+S['wings']=norm(seq(*[(k*.085,norm(band(noise(.07),250,2600))*np.sin(np.pi*np.minimum(1,T(.07)/.07))*(1-k*.07)) for k in range(10)]))
+S['thud']=room(seq((0,boom(.8,74,24,.7)),(.05,norm(ice(.7,46,350,2600,.5))*.35)),.6,.25)
+LOUD={'crickets':.42,'bird1':.5,'bird2':.5,'bird3':.42,'crow':.6,'owl':.6,'wings':.5,'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85}
 out=struct.pack('<i',len(S)); total=0
 for k,x in S.items():
     x=fade(norm(x-np.mean(x),LOUD.get(k,.92))); u=np.sign(x)*np.log1p(255*np.abs(x))/np.log(256); u=np.round((u+1)/2*255).astype('u1')

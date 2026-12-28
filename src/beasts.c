@@ -2,6 +2,8 @@
 // Everyone with DoggoLeveling sees it, and every player's own game says whether that player was hit.
 // Each has four weak spots that have to be cut first, and then one more that ends the fight.
 #include "beasts.h"
+#include "air.h"
+#include "forest.h"
 #include "ruins.h"
 #include "rip.h"
 #include "frost.h"
@@ -136,6 +138,7 @@ typedef struct { uint32_t go; V3 at, way; double born, ends; float size, grow; i
 static Bit bits[110];
 void beast_bit(int model, V3 where, V3 way, float time, float size, float grow, int falls)
 {
+    if (air_bit(model, where, way, time, size, grow)) return;
     for (int i = 0; i < quality_bits(); i++) {
         if (bits[i].go) continue;
         void *go = simple_thing(model);
@@ -405,6 +408,7 @@ static void begin(int a, V3 to)
 void beasts_summon(int which, V3 where, V3 caller)
 {
     kind = which;
+    if (which != B_RIPPER) where = forest_clear(where, 9);
     home = where;
     V3 out = { where.x - caller.x, 0, where.z - caller.z };
     out = vlen(out) > 2 ? vunit(out) : (V3){ 0, 0, 1 };
@@ -1015,7 +1019,12 @@ void beasts_tick(float dt)
         return;
     }
     if (!on) return;
-    if (am_host) lead(dt); else if (now_s() - heard > 12) { remove_it(); return; }
+    static const float wide[BEASTS] = { 5, 6, 4, 5, 7, 6, 6, 2.2f, 0 };       // trees and houses of the better Titan Forest are in their way too
+    if (am_host) {
+        V3 was = pos;
+        lead(dt);
+        if (wide[kind] > 0 && forest_shown() == 2) pos = forest_around(pos, act >= 0 ? aim : target >= 0 && person_of(target) >= 0 ? people[person_of(target)].head : home, wide[kind], fminf(vdist(was, pos), 1));
+    } else if (now_s() - heard > 12) { remove_it(); return; }
     if (!il2_alive(il2_held(root))) {
         for (int i = 0; i < 24; i++) { il2_drop(part[i]); part[i] = 0; }
         il2_drop(root); il2_drop(bar); il2_drop(fill);
@@ -1026,6 +1035,15 @@ void beasts_tick(float dt)
     shown = vdist(shown, pos) > (kind == B_KRAKEN ? 8 : kind == B_SAMURAI && (act == A_3 || act == A_5) ? 5 : 60) ? pos : vlerp(shown, pos, 1 - expf(-10 * dt));
     facing += angle_to(facing, yaw) * (1 - expf(-8 * dt));
     moved = lerpf(moved, vdist(shown, before) / fmaxf(dt, .001f), 6 * dt);
+    static double next_crash;
+    if (moved > 12 && wide[kind] > 0 && now_s() > next_crash && forest_shown() == 2 && forest_touch(shown, wide[kind] + .8f)) {      // it runs into something: bark and stones fly
+        next_crash = now_s() + 1.3;
+        V3 hit = vadd(shown, vmul(ahead(facing), wide[kind]));
+        air_dust(hit, 13);
+        burst(M_BLEAF, vup(hit, 12), 8, 9, 1.2f);
+        for (int i = 0; i < 4; i++) beast_bit(M_BROCK, vup(hit, 3), vup(vmul(rball(), 9), 6), 1.8f, rnd(.4f, 1), .04f, 1);
+        sfx("thud", hit, 1, 60, rnd(.7f, .9f));
+    }
     if (!am_host && now_s() > next_ground) { next_ground = now_s() + .3; gy = floor_at(shown, LIKE == B_ROC || kind == B_WYRM || kind == B_KRAKEN ? home.y : shown.y); }
     if (kind == B_WYRM && (!trail_n || vdist(trail[0], shown) > .6f)) { memmove(trail + 1, trail, sizeof(V3) * 199); trail[0] = shown; if (trail_n < 200) trail_n++; }
     if (OWN) own_tick();

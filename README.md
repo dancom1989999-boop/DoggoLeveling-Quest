@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.41.0 - test version
+# DoggoLeveling for Quest (standalone) 1.42.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,39 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.41 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.42 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.41.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.42.0, test version)
+
+## New in 1.42
+**Titan Forest has its own page** in *Better levels*, with everything about that map on it.
+- **Only the host** of a server can switch the Better Titan Forest, how many titans there are, and day and night. Everyone with the mod sees it.
+- **Only the better look:** a second switch, for you alone. Better bark, leaves and floor on the old map, without the new places. It works on every server, also when the host does not have the mod.
+
+**The forest**
+- **Light.** This map has nearly no light for new things, so the houses and trees of 1.39 to 1.41 were almost black in the game. Now they are lit, darker inside and in corners, and warm near lamps.
+- **A new floor:** earth, roots, moss and fallen leaves, for the whole map.
+- **Day and night.** A day takes 14 minutes and is the same for everyone. At night lamps and windows shine. The host can also choose always day or always night.
+- **Birds** fly in flocks between the trunks and sing by day. **Crickets** sing, more of them at night, and a few hop around your feet. At night there are fireflies and an owl.
+- **The lodge is repaired:** the porch, the stairs, the roof at the back, the balcony door and the banners.
+- **You can enter everything** that has a door, a floor or a nest. All 197 rooms and platforms were checked with a body of your size, and 14 of them were blocked before.
+
+**Bosses and titans**
+- **All bosses go around trees and houses** of the Better Titan Forest. When one runs into something fast, bark, stones and dust fly. Before, they walked through the new things. (The Wall Ripper is only on Shiganshina.)
+- **Titans don't stay stuck:** one that has not moved for a few seconds is led to the side, and if that does not help it begins again somewhere else.
+- **Better dust** on every map: soft clouds that roll over the ground, with earth, stones and leaves in them.
+
+**Looks**
+- **All seven trails are new:** sparks, leaves, clouds, slime, fire with smoke, ice and jewels. They follow your whole way now, without gaps.
+- **Hats sit further back** on the head.
+
+Everyone in a server needs 1.42 to see the same forest and the same time of day.
+
+Quest: the night is a dark blue veil in front of your eyes, because the game does not let a mod change its light there. The menu stays easier to read.
 
 ## New in 1.41
 **No two buildings in the Better Titan Forest are the same now.** Before, every windmill was the same windmill. All 100 of them have their own plan:

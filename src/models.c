@@ -189,6 +189,21 @@ void material_picture(void *mat, void *tex, void *glow, float repeat)
     if (glow && has(mat, "_Illum")) one_picture(mat, "_Illum", glow, 1);
 }
 
+/// A new material of one of the game's own shaders, 0 if this build does not have it.
+void *shader_material(const char *shader)
+{
+    static void *m_find_shader, *m_with;
+    if (!m_find_shader) { m_find_shader = il2_method(il2_class("UnityEngine", "Shader"), "Find", 1, "String"); m_with = il2_method(k_mat, ".ctor", 1, "Shader"); }
+    void *a[] = { il2_str(shader) }, *s = m_find_shader && m_with ? il2_call(m_find_shader, 0, a) : 0, *m = il2_alive(s) ? il2_new(k_mat) : 0, *b[] = { s };
+    if (!m) return 0;
+    il2_call(m_with, m, b);
+    keep(m);
+    return il2_alive(m) ? m : 0;
+}
+void material_tint(void *mat, float r, float g, float b, float alpha) { float c[4] = { r, g, b, alpha }; void *a[] = { il2_str("_Color"), c }; if (m_setcol && il2_alive(mat) && has(mat, "_Color")) il2_call(m_setcol, mat, a); }
+int  material_colour(void *mat, float *c) { static void *m; if (!m) m = il2_method(k_mat, "get_color", 0, 0); void *v = m && il2_alive(mat) && has(mat, "_Color") ? il2_call(m, mat, 0) : 0; if (v) memcpy(c, &UNBOX(v, Q4), 16); return v != 0; }
+/// When it is drawn: 2000 normal things, 3000 glass, more = later.
+void material_queue(void *mat, int q) { static void *m; if (!m) m = il2_method(k_mat, "set_renderQueue", 1, 0); void *a[] = { &q }; if (m && il2_alive(mat)) il2_call(m, mat, a); }
 /// Only the picture: how it repeats and its colour stay.
 void material_picture_only(void *mat, void *tex) { void *a[] = { il2_str("_MainTex"), tex }; if (il2_alive(mat) && il2_alive(tex)) il2_call(m_settex, mat, a); }
 

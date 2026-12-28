@@ -18,6 +18,10 @@ void *texture_raw(const unsigned char *rgba, int w, int h, int repeat);
 void *texture_packed(const unsigned char *data, int bytes, int w, int h, int format);    // bytes that are already packed for the headset
 void *texture_small(const unsigned char *data, int bytes, int w, int h, int format);     // the same, with all smaller copies in the bytes
 void *material_like(void *material);
+void *shader_material(const char *shader);
+void  material_tint(void *material, float r, float g, float b, float alpha);      // more than 1 is brighter than the picture
+int   material_colour(void *material, float *rgba);          // 0 = it has none
+void  material_queue(void *material, int when);
 void  material_picture_only(void *material, void *texture);
 void  tr_under(void *tr, void *parent);
 void  material_picture(void *material, void *texture, void *glow, float repeat);
