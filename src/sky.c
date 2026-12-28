@@ -23,6 +23,8 @@ static double next_word, heard_at;
 static int heard_word;
 static uint32_t veil, veil_mat, veil_mesh;
 static int veil_tried;
+static float burn, burn_want;
+void sky_burn(float much) { burn_want = much; }
 
 static float dark_at(float w) { return w < .48f ? 0 : w < .62f ? smooth((w - .48f) / .14f) : w < .88f ? 1 : 1 - smooth((w - .88f) / .12f); }
 float sky_dark(void) { return dark_now; }
@@ -72,7 +74,7 @@ static void veil_tick(void)
 {
     static void *f_eye;
     void *go = il2_held(veil), *m = il2_held(veil_mat);
-    if (dark_now < .01f) { if (il2_alive(go)) go_show(go, 0); return; }
+    if (dark_now < .01f && burn < .01f) { if (il2_alive(go)) go_show(go, 0); return; }
     if (!il2_alive(go)) {
         if (veil_tried > 5) return;
         if (!f_eye) f_eye = il2_field(il2_class("", "PlayerManager"), "centerEyeAnchor");
@@ -97,7 +99,11 @@ static void veil_tick(void)
     }
     go_show(go, 1);
     float d = dark_now, red = when > .48f && when < .62f || when > .88f ? sinf(clamp01(d) * PI) : 0;       // the light of a low sun
-    material_tint(m, .02f + .16f * red, .035f + .045f * red, .10f - .06f * red, (menu_open() ? .35f : .58f) * d);      // less while you read the menu
+    material_tint(m, .02f + .16f * red, .035f + .045f * red, .10f - .06f * red, (menu_open() ? .35f : .58f) * d);
+    if (burn >= .01f) {                                      // everything glows, and it flickers
+        float f = burn * (.85f + .15f * sinf((float)fmod(now_s(), 100) * 9) * sinf((float)fmod(now_s(), 100) * 3.7f)), a = (menu_open() ? .35f : .58f) * d;
+        material_tint(m, lerpf(.02f, .62f, f), lerpf(.035f, .17f, f), lerpf(.1f, .02f, f), a + (.30f - a * .4f) * f);
+    }      // less while you read the menu
 }
 
 // ---- birds ----
@@ -260,7 +266,7 @@ void sky_clear(void)
     for (int i = 0; i < CRICKETS; i++) gone(&cricket[i].go);
     for (int i = 0; i < 3; i++) gone(&bird_mat[i]);
     gone(&cricket_mat); gone(&veil);
-    veil_tried = had_word = 0; heard_word = -1; dark_now = 0; next_word = 0;
+    veil_tried = had_word = 0; heard_word = -1; dark_now = 0; next_word = 0; burn = burn_want = 0;
 }
 
 void sky_tick(float dt, int on)
@@ -269,6 +275,7 @@ void sky_tick(float dt, int on)
     if (!on) return;
     if (dt > .1f) dt = .1f;
     time_tick(dt);
+    burn += clampf(burn_want - burn, -dt * .5f, dt * .5f);
     veil_tick();
     if (!my_head(&me, 0) || me.y > 350) return;
     birds_tick(me, dt);

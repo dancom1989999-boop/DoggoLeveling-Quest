@@ -25,7 +25,7 @@ DATA(foresttex_bin, "foresttex.bin");
 #define HIGHS 6
 enum { E_HOUSE, E_REFILL, E_TREE, E_GROVE, KINDS };
 typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, glow, raw, packed; uint32_t mesh, lamps; } Shape;      // each building is packed on its own, and there is only one of each
-typedef struct { unsigned char kind, what, state; short cell; V3 at; float yaw; uint32_t go; int boxes; } Ent;      // state: 0 not there, 1 being built, 2 there
+typedef struct { unsigned char kind, what, state; short cell; V3 at; float yaw; uint32_t go; int boxes, felled; } Ent;      // state: 0 not there, 1 being built, 2 there
 typedef struct { int x, z, trees; uint32_t go, mesh; char shown, failed; } Cell;
 #define CELL 160.f
 #define CELLS 200
@@ -33,7 +33,8 @@ static Shape shape[MODELS];
 static int refill_shape, giant_shape = -1;
 static Ent *ents;
 static int road_n, ent_n, circle_n, solid_n, walk_n, cell_n;
-static const float *circle, *solid, *walk, *trunk, *road;   // the last one: 96 points around the path of the map. x, z, how wide, how high: the new things, and the trees of the map itself; x, z; for 8 kinds at 6 heights: height, x, z, how thick
+static float *circle;
+static const float *solid, *walk, *trunk, *road;   // the last one: 96 points around the path of the map. x, z, how wide, how high: the new things, and the trees of the map itself; x, z; for 8 kinds at 6 heights: height, x, z, how thick
 static Cell cells[CELLS];
 
 // Unpacks what zlib packed (without its own head). 1 if everything came out.
@@ -141,7 +142,6 @@ static void read_file(void)
     if (!ents) return;
     for (int i = 0; i < houses; i++) { const float *f = (const float *)(a + 4 + i * 20); ents[ent_n++] = (Ent){ E_HOUSE, *(const int32_t *)f, 0, -1, { f[1], f[2], f[3] }, f[4], 0, 0 }; }
     for (int i = 0; i < refills; i++) { const float *f = (const float *)(b + 4 + i * 16); ents[ent_n++] = (Ent){ E_REFILL, 0, 0, -1, { f[0], f[1], f[2] }, f[3], 0, 0 }; }
-    for (int i = 0; i < groves; i++) { const float *f = (const float *)(d + 4 + i * 12); ents[ent_n++] = (Ent){ E_GROVE, 0, 0, -1, { f[0], 0, f[1] }, f[2], 0, 0 }; }
     for (int i = 0; i < trees; i++) {
         const float *f = (const float *)(c + 4 + i * 16);
         int x = (int)floorf(f[1] / CELL), z = (int)floorf(f[2] / CELL), k = 0;
@@ -150,7 +150,8 @@ static void read_file(void)
         if (k >= 0) cells[k].trees++;
         ents[ent_n++] = (Ent){ E_TREE, *(const int32_t *)f, 0, k, { f[1], 0, f[2] }, f[3], 0, 0 };
     }
-    memcpy(&circle_n, p, 4); circle = (const float *)(p + 4); p += 4 + circle_n * 16;
+    for (int i = 0; i < groves; i++) { const float *f = (const float *)(d + 4 + i * 12); ents[ent_n++] = (Ent){ E_GROVE, 0, 0, -1, { f[0], 0, f[1] }, f[2], 0, 0 }; }          // after the trees, as in the PC version: the numbers of the trees go over the net
+    memcpy(&circle_n, p, 4); circle = malloc(circle_n * 16); if (circle) memcpy(circle, p + 4, circle_n * 16); else circle_n = 0; p += 4 + circle_n * 16;
     memcpy(&solid_n, p, 4); solid = (const float *)(p + 4); p += 4 + solid_n * 16;
     memcpy(&walk_n, p, 4); walk = (const float *)(p + 4); p += 4 + walk_n * 8;
     memcpy(&road_n, p, 4); road = (const float *)(p + 4); p += 4 + road_n * 8;
@@ -565,6 +566,7 @@ static int build(int whole)
     void *g = find("CentreGround/SmallTrees/SmallTrees"), *r = find("Refills/Box-Refill"), *w = find("WoodCabin");
     if (g) grove_go = il2_hold(g);
     if (r) refill_go = il2_hold(r);
+    forest_trees_back();
     for (int i = 0; i < ent_n; i++) { ents[i].state = 0; ents[i].go = 0; ents[i].boxes = 0; }
     up = 2;
     // the lodge at once, or you would fall through where the cabin was
@@ -697,6 +699,7 @@ static void *shape_mesh(Shape *s)
 static void built(Ent *e)
 {
     static const Q4 straight = { 0, 0, 0, 1 };
+    if (e->kind == E_TREE && e->felled) { e->state = 2; return; }
     if (e->kind == E_TREE) {
         void *o = cloned(bark[e->what], e->at, e->yaw, straight), *tr = o ? go_transform(o) : 0;      // its copy brings what you bump into and hook on to
         e->state = 2;
@@ -760,7 +763,7 @@ static void far_trunks(int c)
     if (v && nr && uv && t) {
         for (int i = 0; i < ent_n; i++) {
             Ent *e = &ents[i];
-            if (e->kind != E_TREE || e->cell != c || a >= vn) continue;
+            if (e->kind != E_TREE || e->cell != c || e->felled || a >= vn) continue;
             Q4 q = qturn(0, e->yaw, 0);
             for (int h = 0; h < HIGHS; h++) for (int k = 0; k <= SIDES; k++) {
                 const float *p = trunk + (e->what * HIGHS + h) * 4;
@@ -793,7 +796,7 @@ static void stream(V3 me)
         float dx = e->at.x - me.x, dz = e->at.z - me.z, d = sqrtf(dx * dx + dz * dz), r = reach(e->kind) * (e->kind == E_HOUSE && e->what == giant_shape ? 1.6f : 1);
         if (e->state == 2) { if (d > r + 60 && lost < 2 && i) { lose(e); lost++; } }
         else if (d < r && d / r < near) { near = d / r; best = e; }
-        if (e->kind == E_TREE && e->cell >= 0 && e->state == 2 && e->go) here[e->cell]++;
+        if (e->kind == E_TREE && e->cell >= 0 && e->state == 2 && (e->go || e->felled)) here[e->cell]++;
     }
     if (best) built(best);
     int made = 0;
@@ -805,6 +808,86 @@ static void stream(V3 me)
         if (c->go && want != c->shown) { c->shown = want; go_show(il2_held(c->go), want); }
     }
 }
+
+// ---- trees that the lumberjack cuts down ----
+
+int forest_tree_is(int i) { return up == 2 && i >= 0 && i < ent_n && ents[i].kind == E_TREE; }
+int forest_tree_stands(int i) { return up == 2 && i >= 0 && i < ent_n && ents[i].kind == E_TREE && !ents[i].felled; }
+/// The middle of its trunk at the ground, how thick it is there and how high it is.
+V3 forest_tree(int i, float *thick, float *high)
+{
+    const float *p = trunk + ents[i].what * HIGHS * 4, *top = p + (HIGHS - 1) * 4;
+    if (thick) *thick = p[4 + 3];
+    if (high) *high = top[0];
+    return vadd(ents[i].at, qrot(qturn(0, ents[i].yaw, 0), (V3){ p[1], 0, p[2] }));
+}
+/// The closest one that stands, at least and at most so far from here. -1 = there is none.
+int forest_tree_near(V3 p, float least, float most)
+{
+    int best = -1;
+    if (up != 2) return -1;
+    for (int i = 0; i < ent_n; i++) {
+        if (ents[i].kind != E_TREE || ents[i].felled) continue;
+        float d = flat(p, ents[i].at.x, ents[i].at.z);
+        if (d >= least && d < most) { most = d; best = i; }
+    }
+    return best;
+}
+/// Any one that stands within this distance.
+int forest_tree_any(V3 p, float most)
+{
+    int n = 0, pick = -1;
+    if (up != 2) return -1;
+    for (int i = 0; i < ent_n; i++) if (ents[i].kind == E_TREE && !ents[i].felled && flat(p, ents[i].at.x, ents[i].at.z) < most && rand() % ++n == 0) pick = i;
+    return pick;
+}
+/// It is gone, or it stands again.
+void forest_tree_fell(int i, int felled)
+{
+    if (up != 2 || i < 0 || i >= ent_n || ents[i].kind != E_TREE || ents[i].felled == felled) return;
+    Ent *e = &ents[i];
+    V3 foot = forest_tree(i, 0, 0);
+    lose(e);
+    e->felled = felled;
+    int k = -1;
+    for (int c = 0; c < circle_n; c++) if (flat(foot, circle[c * 4], circle[c * 4 + 1]) < 6 && (k < 0 || flat(foot, circle[c * 4], circle[c * 4 + 1]) < flat(foot, circle[k * 4], circle[k * 4 + 1]))) k = c;
+    if (k >= 0) circle[k * 4 + 3] = felled ? -1000 : 95;     // nobody has to walk around it any more
+    if (e->cell >= 0) { gone(&cells[e->cell].go); gone(&cells[e->cell].mesh); cells[e->cell].shown = cells[e->cell].failed = 0; }
+}
+void forest_trees_back(void) { for (int i = 0; i < ent_n; i++) if (ents[i].kind == E_TREE && ents[i].felled) forest_tree_fell(i, 0); }
+int  forest_trees_felled(int *out, int most) { int n = 0; for (int i = 0; i < ent_n && up == 2; i++) if (ents[i].kind == E_TREE && ents[i].felled && n < most) out[n++] = i; return n; }
+/// The look of this tree on its own, turning around the middle of its trunk at the ground.
+void *forest_tree_look(int i)
+{
+    if (up != 2 || i < 0 || i >= ent_n || ents[i].kind != E_TREE) return 0;
+    int w = ents[i].what;
+    const float *p = trunk + w * HIGHS * 4;
+    void *o = thing("DoggoLeveling_Felled", 0, forest_tree(i, 0, 0), 0, 0), *tr = o ? go_transform(o) : 0;
+    V3 off = { -p[1], 0, -p[2] };
+    if (!tr) return 0;
+    thing("trunk", tr, off, il2_held(bark_mesh[w]), il2_held(mats[0]));
+    if (leaf_mesh[w]) thing("leaves", tr, off, il2_held(leaf_mesh[w]), il2_held(leaf_mat));
+    tr_turn(tr, qturn(0, ents[i].yaw, 0));
+    return o;
+}
+float forest_tree_yaw(int i) { return ents[i].yaw; }
+/// It leans to that side by so many degrees. Its foot stays where it is.
+void forest_tree_lean(int i, float side, float deg)
+{
+    void *o = i >= 0 && i < ent_n && ents[i].kind == E_TREE ? il2_held(ents[i].go) : 0;
+    if (!il2_alive(o)) return;
+    Q4 tilt = qmul(qmul(qturn(0, side, 0), qturn(deg, 0, 0)), qturn(0, -side, 0));
+    V3 foot = forest_tree(i, 0, 0);
+    game_place(go_transform(o), vadd(foot, qrot(tilt, vsub(ents[i].at, foot))), qmul(tilt, qturn(0, ents[i].yaw, 0)));
+}
+/// All the trees around here shake. much 0 = they stand still again.
+void forest_shake(V3 p, float much)
+{
+    float t = (float)fmod(now_s(), 1000);
+    for (int i = 0; i < ent_n && up == 2; i++) if (ents[i].kind == E_TREE && ents[i].go && flat(p, ents[i].at.x, ents[i].at.z) < 330) forest_tree_lean(i, i * 77 % 360 + t * 40, much * sinf(t * 21 + i));
+}
+/// The giant's house: the middle of its floor, and where its door looks.
+int forest_giant(V3 *at, float *yaw) { for (int i = 0; i < ent_n && up == 2; i++) if (ents[i].kind == E_HOUSE && ents[i].what == giant_shape) { *at = ents[i].at; *yaw = ents[i].yaw; return 1; } return 0; }
 
 // ---- titans ----
 /// The new trunks and houses are not on the map that titans find their way with: they are led around them here. A list: x, z, how wide, how high.

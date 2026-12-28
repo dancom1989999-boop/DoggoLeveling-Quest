@@ -138,7 +138,7 @@ static void stop_rush(const char *why) { if (rush < 0) return; rush = -1; if (wh
 void bosses_pair(int which)
 {
     if (!may_change() || frost_here()) return;
-    if (which - 2 == B_RIPPER) { note("The Wall Ripper comes alone"); return; }
+    if (which - 2 >= B_RIPPER) { note("This one comes alone"); return; }
     pair = 1;
     frost_summon(which);
     if (!beasts_here()) { pair = 0; return; }
@@ -269,6 +269,13 @@ void frost_go(void)
 {
     V3 p;
     if (!place_of(&p, 0) || inside()) { note("Go to the normal map first"); return; }
+    V3 house;
+    float turn;
+    if (beasts_here() && forest_giant(&house, &turn) && vdist(beasts_at(), house) < 60) {      // in front of the giant's door
+        p = forest_clear(vadd(house, qrot(qturn(0, turn, 0), (V3){ 26, 0, 105 })), 4);
+        if (!teleport(p, 1)) note("Not now: you are dead or grabbed");
+        return;
+    }
     if (beasts_here()) p = beasts_at(); else if (mountain_here()) p = mountain_at(); else if (here_()) p = pos;
     V3 way = { -p.x, 0, -p.z };
     p = vadd(p, vmul(vlen(way) > 45 ? vunit(way) : (V3){ 0, 0, 1 }, mountain_here() ? 75 : 42));
@@ -304,6 +311,11 @@ void frost_summon(int which)
             if (pair || second || rush >= 0) { note("The Wall Ripper comes alone"); return; }
             p = (V3){ 0, 0, -395 };
             p.y = floor_at(p, 0);
+        }
+        if (which - 2 == B_JACK) {                           // he sleeps in the giant house of the better Titan Forest
+            float turn;
+            if (!forest_giant(&p, &turn)) { note("He lives in the Better Titan Forest. Go to the Titan Forest map and switch it on: Better levels, Titan Forest"); return; }
+            if (pair || second || rush >= 0) { note("The Giant Lumberjack comes alone"); return; }
         }
         beasts_summon(which - 2, p, head);
         return;

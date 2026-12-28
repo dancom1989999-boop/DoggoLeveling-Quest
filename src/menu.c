@@ -453,14 +453,16 @@ static const char *const boss_texts[BOSSES] = {
     "It burns, so nothing can cut it. Stand behind one of the pillars of ice: it dives at you, crashes into the ice\nand its fire goes out. Then cut the stone on its back while it lies on the ground.",
     "A memory game: its five runes light up one after the other. When it goes down on its knees, cut them\nin the same order. Three times: first 3 runes, then 4, then 5. A wrong one and it starts over.",
     "A duel: blades go through him. Stay close when he lifts his sword, and swing hard when it says NOW!\nThen you can cut him. Later there are four of him: only the real one has a shadow. Cut that one.",
-    "Only in Shiganshina. It tears the back wall in two and waits outside: first cut the glowing napes of its titans.\nThen it comes in. ONE hook into a slab on it, the OTHER into a tower of rubble, and hold on: the slab tears off.\nCut the wound under it before it is covered again." };
+    "Only in Shiganshina. It tears the back wall in two and waits outside: first cut the glowing napes of its titans.\nThen it comes in. ONE hook into a slab on it, the OTHER into a tower of rubble, and hold on: the slab tears off.\nCut the wound under it before it is covered again.",
+    "Only in the Better Titan Forest: he sleeps in the giant house. Then press Take me there.\nAxe: cut the glowing notch in both his boots, then BOTH hooks into him and pull him over.\nChainsaw: cut open his three red cans of fuel, then hit the saw: sparks set him on fire.\nIf he gets up again: pull the trees with a glowing ring down on him, with both hooks." };
 static int boss_pick;
 static void boss_next(void) { boss_pick = (boss_pick + 1) % BOSSES; if (boss_pick == 0) sure = 0; }
 static void boss_call(void) { frost_summon(boss_pick); }
 static void boss_two(void) { if (boss_pick < 2) note("Pick another one: the second is the Frost Titan"); else bosses_pair(boss_pick); }
+static void boss_third(void) { pr_put("set_jack3", (pr_get("set_jack3") + 1) % 3); }
 static void boss_page(void)
 {
-    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper" };
+    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack" };
     char s[160], k[24];
     put("%s\n\n", frost_status());
     if (frost_here() || bosses_rushing()) action(frost_dismiss, "Send it away");
@@ -468,6 +470,7 @@ static void boss_page(void)
         snprintf(s, sizeof s, "Boss<pos=40%%><color=" GOLD ">%s</color>  (%d of %d)", boss_name(boss_pick), boss_pick + 1, BOSSES);
         action(boss_next, s);
         put("<size=80%%><color=" GREY ">%s</color></size>\n", boss_texts[boss_pick]);
+        if (boss_pick == BOSSES - 1) { static const char *const third[] = { "By chance (1 of 5)", "Always", "Never" }; int v = pr_get("set_jack3"); snprintf(s, sizeof s, "His third phase<pos=40%%><color=" GOLD ">%s</color>", third[v < 0 || v > 2 ? 0 : v]); action(boss_third, s); }
         snprintf(s, sizeof s, "Hard version<pos=40%%>%s", bosses_hard() ? "<color=#FF7A6B>On</color>: twice the health, faster" : "Off");
         action(bosses_next_hard, s);
         action(boss_call, "<b>Summon it</b>");

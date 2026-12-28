@@ -2,7 +2,7 @@
 // Beasts.cs of the PC mod. Also the dangers on the ground and in the air that they, and the monsters of the dungeon, make.
 #pragma once
 #include "il2.h"
-enum { B_MONKEY, B_ROC, B_WYRM, B_WIDOW, B_KRAKEN, B_DRAGON, B_GOLEM, B_SAMURAI, B_RIPPER, BEASTS };
+enum { B_MONKEY, B_ROC, B_WYRM, B_WIDOW, B_KRAKEN, B_DRAGON, B_GOLEM, B_SAMURAI, B_RIPPER, B_JACK, BEASTS };
 void  beasts_init(void);
 void  beasts_again(void);
 void  beasts_tick(float dt);

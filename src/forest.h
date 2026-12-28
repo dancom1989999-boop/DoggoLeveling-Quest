@@ -15,4 +15,18 @@ V3   forest_around(V3 p, V3 goal, float wide, float step);   // out of trunks an
 V3   forest_clear(V3 p, float wide);
 int  forest_touch(V3 p, float wide);
 void *forest_house_material(void);
+// For the Giant Lumberjack: the trees of the new part. Everybody has the same ones, with the same numbers.
+int  forest_tree_is(int i);                                  // there is a tree with this number
+int  forest_tree_stands(int i);
+V3   forest_tree(int i, float *thick, float *high);
+int  forest_tree_near(V3 p, float least, float most);
+int  forest_tree_any(V3 p, float most);
+void forest_tree_fell(int i, int felled);
+void forest_trees_back(void);
+int  forest_trees_felled(int *out, int most);
+void *forest_tree_look(int i);
+float forest_tree_yaw(int i);
+void forest_tree_lean(int i, float side, float deg);
+void forest_shake(V3 p, float much);
+int  forest_giant(V3 *at, float *yaw);
 const char *forest_status(void);

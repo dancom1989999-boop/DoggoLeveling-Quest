@@ -113,7 +113,42 @@ S['crow']=room(seq(*[(k*.52,roar(.34,430,((0,.8),(.1,1.1),(.34,.7)),70,.9)*env(T
 S['owl']=room(seq(*[(a,(np.sin(sweep(np.interp(T(l),[0,l*.3,l],[330,392,352])))+.12*np.sin(sweep(2*np.interp(T(l),[0,l*.3,l],[330,392,352])))+band(noise(l),300,900)*.05)*env(T(l),(0,0),(l*.25,1),(l*.75,.9),(l,0))*g) for a,l,g in((0,.42,.9),(.62,.2,.6),(.9,.2,.6),(1.2,.6,1))]),1.6,.5,1)
 S['wings']=norm(seq(*[(k*.085,norm(band(noise(.07),250,2600))*np.sin(np.pi*np.minimum(1,T(.07)/.07))*(1-k*.07)) for k in range(10)]))
 S['thud']=room(seq((0,boom(.8,74,24,.7)),(.05,norm(ice(.7,46,350,2600,.5))*.35)),.6,.25)
-LOUD={'crickets':.42,'bird1':.5,'bird2':.5,'bird3':.42,'crow':.6,'owl':.6,'wings':.5,'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85}
+# ---- the Giant Lumberjack: a human voice as big as a house, his axe, his saw, and trees that fall ----
+def shout(s,f0,shape,forms,rough=34,air=.4,wide=.13):           # a throat with vowels: (Hz, how loud) for each resonance, sliding between two mouths
+    t=T(s); f=f0*env(t,*shape)*(1+.02*np.sin(2*np.pi*6.1*t)+.045*band(noise(s),1,18)*8); ph=sweep(f); buzz=sum(np.sin(ph*k+rng.uniform(0,6))/k**.62 for k in range(1,34))
+    g=1+.6*np.sin(sweep(rough*(1+.3*band(noise(s),1,9)*8)))+.35*np.sin(ph*.5); x=norm(buzz)*g*.6+norm(band(noise(s),300,5200))*air*(.4+.6*np.abs(np.sin(ph*.5))); m=env(t,(0,0),(s*.35,1),(s*.75,1),(s,.35))
+    y=sum(band(x,c*(1-wide),c*(1+wide),.1)*a*(m if hot else 1) for c,a,hot in forms); return drive(norm(y,1),3.2)
+AH=((130,.8,0),(330,.6,0),(640,1.1,1),(1050,.9,1),(2300,.42,1),(3300,.2,1)); OH=((110,1,0),(400,1.1,0),(760,.8,1),(2200,.22,1))
+S['jackyell']=room(shout(1.7,92,((0,.75),(.12,1.25),(.8,1.35),(1.7,.6)),AH)*env(T(1.7),(0,0),(.06,.9),(.5,1),(1.2,.8),(1.7,0)),1.3,.32,.7)
+S['jackrage']=room(shout(4.2,84,((0,.7),(.5,1.2),(1.2,1.85),(3,1.75),(4.2,.55)),AH,42,.6)*env(T(4.2),(0,0),(.2,.6),(1,1),(3.2,1),(4.2,0))+np.pad(roar(3,44,((0,.8),(.8,1.5),(3,.6)))*.45,(int(R*.6),int(R*4.2)-int(R*.6)-int(R*3))),1.6,.34,1)
+S['jackpain']=room(shout(1.2,112,((0,1.1),(.1,1.6),(.5,1.25),(1.2,.6)),AH,50,.6)*env(T(1.2),(0,0),(.03,1),(.5,.8),(1.2,0)),1,.32,.5)
+S['jackhuh']=room(shout(.55,86,((0,1.2),(.12,1.05),(.55,.6)),OH,24,.5)*env(T(.55),(0,0),(.02,1),(.22,.7),(.55,0)),.6,.25,.3)
+t=T(3.6); S['snore']=norm(band(noise(3.6),70,900)*(.35+.65*np.maximum(0,np.sin(sweep(27+6*np.sin(2*np.pi*.4*t))))**2)*env(t,(0,0),(.3,.5),(1.5,1),(1.75,0),(3.6,0))+band(noise(3.6),500,2600)*.5*env(t,(0,0),(2,0),(2.4,.7),(3.4,.1),(3.6,0)))
+def knock(s,fs,d,q=1): t=T(s); return sum(np.sin(2*np.pi*f*q*(1+.004*k)*t+rng.uniform(0,6))*np.exp(-t*d*(1+k*.45))*(.95**k) for k,f in enumerate(fs))
+S['chop']=room(seq((0,norm(band(noise(.05),700,9000))*np.exp(-T(.05)*70)*1.1),(0,norm(knock(.8,(96,168,287,431,690,1130,1780),9))*1.2),(0,boom(.9,150,38,1)*1.1),(.03,norm(ice(.5,26,500,3600,.35))*.35)),1.2,.34,.6)
+c=np.zeros(int(R*2.6)); a=0.
+while a<2.45:                                                   # the trunk gives way: slow cracks, then faster and faster
+    x=norm(band(noise(.09),350,5200))*np.exp(-T(.09)*rng.uniform(30,70))+norm(knock(.09,(rng.uniform(140,260),rng.uniform(400,900)),32))*.8; i=int(a*R); x=x[:len(c)-i]; c[i:i+len(x)]+=x*(.35+.65*a/2.5)*rng.uniform(.5,1); a+=max(.018,.34*(1-a/2.6)**1.6*rng.uniform(.4,1.5))
+t=T(2.6); S['treecrack']=room(norm(c)+norm(band(np.sign(np.sin(sweep(38+30*t/2.6+9*band(noise(2.6),1,6)*8)))*.7,120,1500))*.35*env(t,(0,.1),(2,1),(2.6,.2)),1,.3,.4)
+S['treerush']=norm(whoosh(2.4,1.9,90,2600)+norm(band(noise(2.4),1800,8000))*env(T(2.4),(0,0),(1.9,.5),(2.4,0)))
+S['treecrash']=room(seq((0,boom(1.9,86,20,1)*1.3),(0,norm(band(noise(1.6),50,1400))*np.exp(-T(1.6)*3.4)*1.1),(.02,norm(ice(1.7,150,260,3400,.45))*.8),(.12,boom(1.2,60,22,.6)*.8),(.1,norm(band(noise(1.9),1500,8000))*np.exp(-T(1.9)*2.2)*.35),(.55,boom(.9,48,24,.5)*.5)),1.8,.36,1)
+S['axespin']=norm(seq(*[(k*.27,whoosh(.36,.15,140,1500)*(1-.06*(k%2))) for k in range(4)]))
+def engine(s,f,rough,bite,wood=0):                              # a two-stroke: every bang is a little different
+    t=T(s); ph=np.cumsum(f)/R; n=np.floor(ph).astype(int); g=rng.uniform(1-rough,1+rough,n.max()+2)[n]; fr=ph-n; x=np.exp(-fr*5.5)*np.sin(2*np.pi*fr*2.3)*g+.5*np.exp(-fr*14)*norm(band(noise(s),500,7000))*g*bite+.25*np.sin(2*np.pi*ph*.5)
+    x=norm(x)+.5*norm(band(x,250,700))+.45*norm(band(x,1100,2600))
+    if wood: x=norm(x)+norm(band(noise(s),900,6500)*(.55+.45*np.sin(sweep(f*3))))*wood
+    return drive(norm(x,1),2.6)
+def loop(x,b=.12): m=int(b*R); y=x[m:].copy(); k=np.linspace(0,1,m); y[-m:]=y[-m:]*np.cos(k*np.pi/2)+x[:m]*np.sin(k*np.pi/2); return y
+t=T(.95); S['sawcord']=room(seq((0,norm(band(noise(.32)*np.sign(np.sin(sweep(np.linspace(60,240,len(T(.32)))))),400,6000))*env(T(.32),(0,.2),(.25,1),(.32,0))*.7),(.22,engine(.6,np.linspace(46,24,len(T(.6))),.5,.7)*env(T(.6),(0,1),(.3,.6),(.6,0)))),.5,.2,.2)
+u=T(2.2); S['sawidle']=loop(engine(2.2,58+4*np.sin(2*np.pi*1.4*u)+3*band(noise(2.2),1,8)*6,.4,.8))
+u=T(2.5); S['sawrev']=room(engine(2.5,np.interp(u,[0,.35,1.7,2.5],[62,232,250,80])+4*np.sin(2*np.pi*9*u),.18,1.1)*env(u,(0,.6),(.3,1),(1.9,1),(2.5,0)),.6,.18,.3)
+u=T(2.3); S['sawcut']=loop(engine(2.3,176+26*np.sin(2*np.pi*2.6*u)+12*band(noise(2.3),2,14)*6,.25,1.1,.85))
+c=noise(4.2)*0; [c.__setitem__(slice(i,i+m),c[i:i+m]+norm(band(noise(.05),600,8000))[:m]*np.exp(-T(.05)[:m]*rng.uniform(60,190))*rng.uniform(.15,1)**2) for i,m in((int(a),900) for a in rng.uniform(0,R*4.1,120))]
+S['woodfire']=loop(norm(band(noise(4.2),40,420)*(1+.5*band(noise(4.2),.5,6)*6))*.75+norm(c)*.8+norm(band(noise(4.2),500,3000))*.12)
+S['ignite']=room(norm(band(noise(1.9),50,1500))*env(T(1.9),(0,.1),(.1,1),(.5,.7),(1.9,0))+boom(1.9,95,26,.8)*.9,1.2,.32,.6)
+S['sparks']=norm(ice(.9,90,2300,8000,.4))+norm(band(noise(.9)*np.sign(np.sin(sweep(np.full(int(R*.9),190.)))),1500,8000))*env(T(.9),(0,1),(.4,.7),(.9,0))*.8
+for k,a in(('chop',3.2),('treecrack',2.6),('treecrash',3.4),('treerush',2),('ignite',2.4),('jackyell',1.4)): S[k]=drive(norm(S[k],1),a)      # loud: squeezed together like in a film
+LOUD={'jackhuh':.8,'snore':.8,'sawidle':.75,'sparks':.7,'axespin':.85,'crickets':.42,'bird1':.5,'bird2':.5,'bird3':.42,'crow':.6,'owl':.6,'wings':.5,'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85}
 out=struct.pack('<i',len(S)); total=0
 for k,x in S.items():
     x=fade(norm(x-np.mean(x),LOUD.get(k,.92))); u=np.sign(x)*np.log1p(255*np.abs(x))/np.log(256); u=np.round((u+1)/2*255).astype('u1')

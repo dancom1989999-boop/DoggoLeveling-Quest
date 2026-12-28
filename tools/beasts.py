@@ -676,6 +676,89 @@ for g, z in (('7', 1), ('8', -1)):                                              
 model('wallslab', 'a slab of the wall')                         # about 1 wide: what flies off when a slab is torn away
 box('b', 0, 0, 0, .5, .12, .4, SLAB, (0, 10, 0)); box('b', .3, .02, .2, .2, .1, .18, SLAB2, (0, 35, 8)); box('b', -.32, -.02, -.22, .16, .09, .2, SLAB2, (6, -20, 0))
 
+# ---- the Giant Lumberjack: 2.5 high here, 10 times that in the game. He lives in the giant house of the better Titan Forest ----
+# Groups: the usual body, 5 and 6 = the glowing notches in his boots, x = his axe, s = his chainsaw, A B C = the cans of fuel on both hips and on his back.
+SKIN, SKIN2, PLAID, PLAID2, PLAID3, JEANS, JEANS2, BOOT, BOOT2, BEARD, BEARD2, WOOL, WOOL2, STRAP, STEEL, STEEL2, HAFT, CAN, CAN2, BRASS, NOTCH, MOSS = 0xD79A72, 0xB97752, 0x9E2B25, 0x5C1816, 0xD9483A, 0x35506E, 0x263B54, 0x5A3A20, 0x3A2413, 0xA8481C, 0x7C3112, 0x3F6B3A, 0x2B4C29, 0x4A2F18, 0xB9C1CB, 0x7C8794, 0x9A6A38, 0xE0661C, 0x9C4210, 0xE3B34A, 0xFFB52E, 0x4F7A34
+model('jack', 'Giant Lumberjack'); PARENTS['jack'] = 'ulvr42315364xvsuAbBbCb'
+pivot('h', 0, 2.02, .06); pivot('t', 0, 1, -.2)
+# hips and belly, a chest like a barrel, in a checked shirt
+ball('b', 0, 1.0, 0, .34, .2, .27, JEANS); ball('b', 0, 1.26, .06, .39, .27, .35, PLAID); ball('b', 0, 1.62, 0, .49, .34, .34, PLAID); ball('b', 0, 1.84, -.06, .44, .22, .27, PLAID); ball('b', 0, 1.98, .02, .2, .14, .18, SKIN2)
+hit('b', (0, 1.0, 0), (0, 1.3, .04), .33); hit('b', (-.2, 1.62, 0), (.2, 1.62, 0), .36); hit('b', (-.22, 1.84, -.06), (.22, 1.84, -.06), .24)
+for k in range(5): y = 1.12 + k * .17; r = (.37, .4, .455, .485, .46)[k]; z = (.05, .06, .03, 0, -.03)[k]; ball('b', 0, y, z, r * 1.0, .022, (.335, .35, .345, .343, .31)[k], PLAID2)           # dark bands around him
+for s in (1, -1):
+    for x in (.12, .29): limb('b', (s * x, 1.08, .385 - x * .28), (s * x * 1.05, 1.5, .335 - x * .22), .014, PLAID3, 'b', 1); limb('b', (s * x, 1.08, -.265 + x * .2), (s * x * 1.05, 1.86, -.33 + x * .22), .014, PLAID3, 'b', 1)
+    limb('b', (s * .17, 1.06, .38), (s * .22, 1.55, .345), .032, STRAP, 'b', 1); limb('b', (s * .22, 1.55, .345), (s * .24, 1.96, .06), .032, STRAP, 'b', 1); limb('b', (s * .24, 1.96, .02), (s * .12, 1.1, -.3), .032, STRAP, 'b', 1); ball('b', s * .19, 1.16, .4, .045, .045, .02, BRASS)      # leather braces
+    ball('b', s * .2, 1.7, .22, .21, .15, .12, PLAID)
+box('b', 0, 1.02, .02, .35, .055, .29, STRAP); box('b', 0, 1.02, .31, .08, .065, .02, BRASS); box('b', 0, 1.02, .325, .045, .035, .012, STRAP)
+for k, (x, z) in enumerate(((-.3, .16), (-.35, -.02), (.33, .1))): box('b', x, .92, z, .05, .1, .06, STRAP, (0, 0, 6 if x > 0 else -6)); cone('b', x, 1.03, z, .018, .06, .018, STEEL)      # tools on his belt
+# the head: a big nose, small angry eyes, and a beard as thick as a bush with twigs and moss in it
+ball('h', 0, 2.2, .08, .19, .21, .2, SKIN); ball('h', 0, 2.16, .275, .05, .05, .06, SKIN2); ball('h', 0, 2.19, .25, .03, .06, .05, SKIN2); hit('h', (0, 2.1, .1), (0, 2.34, .08), .2)
+for s in (1, -1):
+    ball('h', s * .075, 2.245, .245, .038, .028, .025, 0xF6F1E4); ball('h', s * .073, 2.243, .264, .016, .018, .012, 0x1A1410); box('h', s * .08, 2.295, .255, .062, .02, .034, BEARD2, (12, 0, -s * 20)); ball('h', s * .19, 2.2, .06, .035, .06, .045, SKIN2)
+    ball('h', s * .11, 2.165, .225, .05, .035, .035, SKIN2); limb('h', (s * .02, 2.115, .285), (s * .16, 2.07, .22), .038, BEARD); limb('h', (s * .15, 2.075, .23), (s * .23, 2.12, .16), .024, BEARD2, 'c', 1.3)       # a moustache that turns up
+    for k in range(4): limb('h', (s * (.17 - k * .012), 2.2 - k * .05, .1 + k * .03), (s * (.24 - k * .03), 1.98 - k * .06, .16 + k * .03), .055, BEARD if k % 2 else BEARD2, 'c', 1.3)
+box('h', 0, 2.075, .27, .06, .016, .02, 0x3A1512)
+for k in range(7): a = (k - 3) * .3; limb('h', (math.sin(a) * .15, 2.06, .1 + math.cos(a) * .15), (math.sin(a) * .2, 1.72 + abs(k - 3) * .045, .17 + math.cos(a) * .16), .072, BEARD if k % 2 else BEARD2, 'c', 1.3)
+ball('h', 0, 1.99, .19, .17, .13, .12, BEARD); limb('h', (.05, 1.9, .3), (.17, 1.8, .4), .011, HAFT); limb('h', (-.08, 1.86, .3), (-.2, 1.88, .39), .01, HAFT); ball('h', -.06, 1.84, .33, .04, .025, .02, MOSS); ball('h', .1, 1.95, .3, .035, .022, .02, MOSS)
+ball('h', 0, 2.33, .05, .205, .15, .21, WOOL); ball('h', 0, 2.29, .055, .218, .05, .225, WOOL2); ball('h', 0, 2.5, .02, .06, .055, .06, PLAID3)                                          # a woollen cap
+for k in range(8): a = k * math.pi / 4; box('h', math.sin(a) * .213, 2.29, .055 + math.cos(a) * .22, .012, .045, .01, WOOL, (0, math.degrees(a), 0))
+spot(4, 'b', (0, 2.02, -.16), 4)                                                                                                        # his nape
+ball('b', 0, 2.03, -.13, .1, .07, .06, SKIN); ball('b', 0, 2.03, -.17, .06, .045, .03, 0xFF6A50)
+def jack_side(s):
+    up, fore, thigh, shin = ('r', 'v', '1', '3') if s > 0 else ('l', 'u', '2', '4'); sh, el, wr = (s * .5, 1.82, -.02), (s * .62, 1.36, 0), (s * .64, .94, .06)
+    pivot(up, *sh); pivot(fore, *el)
+    ball(up, sh[0], sh[1], sh[2], .19, .18, .19, PLAID); limb(up, sh, el, .15, PLAID); hit(up, sh, el, .16)
+    for k in range(3): disc(up, lerp(sh, el, .25 + k * .27), sh, el, .163 - k * .004, .02, PLAID2)
+    ball(fore, *el, .125, .125, .125, PLAID); disc(fore, lerp(el, wr, .16), el, wr, .145, .05, PLAID2); disc(fore, lerp(el, wr, .16), el, wr, .15, .02, PLAID3)         # rolled up sleeves
+    limb(fore, el, wr, .105, SKIN); ball(fore, s * .635, 1.17, .02, .12, .15, .12, SKIN); hit(fore, el, wr, .13)
+    for k in range(3): box(fore, s * (.735 - k * .004), 1.2 - k * .06, .02, .006, .02, .05, BEARD2, (20, 0, 0))
+    ball(fore, wr[0], wr[1] - .07, wr[2] + .01, .1, .1, .105, SKIN2); hit(fore, (wr[0], wr[1] - .06, wr[2]), (wr[0], wr[1] - .1, wr[2] + .02), .12)
+    for k in range(4): limb(fore, (s * .64 + (k - 1.5) * .045, .84, .12), (s * .64 + (k - 1.5) * .043, .82, .02), .026, SKIN2)
+    limb(fore, (s * .56, .88, .06), (s * .57, .84, .15), .028, SKIN2)
+    hp, kn, an = (s * .19, .98, 0), (s * .23, .54, .03), (s * .24, .13, -.02); pivot(thigh, *hp); pivot(shin, *kn)
+    limb(thigh, hp, kn, .175, JEANS); hit(thigh, hp, kn, .18); ball(thigh, s * .225, .56, .05, .13, .11, .12, JEANS2); box(thigh, s * .27, .72, .16, .06, .07, .01, PLAID2, (-6, s * 20, 8))
+    limb(shin, kn, an, .13, JEANS); hit(shin, kn, an, .15); disc(shin, (s * .235, .36, .01), kn, an, .165, .05, JEANS2)
+    limb(shin, (s * .235, .38, 0), (s * .24, .1, -.01), .14, BOOT); ball(shin, s * .25, .09, .12, .125, .1, .22, BOOT); box(shin, s * .25, .025, .09, .135, .028, .26, BOOT2); box(shin, s * .245, .04, -.1, .11, .04, .06, BOOT2); hit(shin, (s * .25, .08, -.06), (s * .25, .08, .26), .12)
+    ball(shin, s * .25, .1, .27, .1, .07, .08, BOOT2); disc(shin, (s * .235, .37, .01), kn, an, .16, .035, BOOT2)
+    for k in range(3): limb(shin, (s * .19, .2 + k * .045, .125), (s * .29, .22 + k * .045, .125), .011, BRASS, 'b', 1)
+    g = '5' if s > 0 else '6'; at = (s * .24, .27, 0); pivot(g, *at)                                                                      # the notch: cut like the one in a tree before it falls
+    disc(g, at, kn, an, .158, .022, NOTCH); disc(g, at, kn, an, .15, .05, 0xD26A12)
+    for k in range(6): a = k * math.pi / 3; cone(g, at[0] + math.sin(a) * .165, at[1], at[2] + math.cos(a) * .165, .022, .03, .022, 0xFFE08A, (90, math.degrees(a), 0))
+    spot(0 if s > 0 else 1, shin, at, 3.2)
+both(jack_side)
+# the axe in his right hand: two blades, a haft as long as a mast
+X = (.64, .86, .07); pivot('x', *X)
+limb('x', (X[0], X[1], -.42), (X[0], X[1], 1.36), .032, HAFT, 's', 1.05); limb('x', (X[0], X[1], -.45), (X[0], X[1], -.34), .045, STRAP, 's', 1); hit('x', (X[0], X[1], -.3), (X[0], X[1], 1.1), .06)
+for k in range(4): disc('x', (X[0], X[1], -.2 + k * .1), (X[0], X[1], 0), (X[0], X[1], 1), .042, .02, STRAP)
+box('x', X[0], X[1], 1.2, .055, .08, .13, STEEL2); ball('x', X[0], X[1], 1.38, .035, .035, .05, STEEL)
+for s in (1, -1):
+    box('x', X[0], X[1] + s * .15, 1.2, .038, .09, .11, STEEL2); box('x', X[0], X[1] + s * .27, 1.2, .024, .06, .2, STEEL); box('x', X[0], X[1] + s * .345, 1.2, .01, .03, .26, 0xE8EEF4)
+    for t in (1, -1): box('x', X[0], X[1] + s * .22, 1.2 + t * .16, .02, .075, .06, STEEL, (t * s * 38, 0, 0)); cone('x', X[0], X[1] + s * .33, 1.2 + t * .3, .012, .06, .05, 0xE8EEF4, (t * 90, 0, 0))
+    ball('x', X[0] + s * .058, X[1], 1.2, .012, .035, .035, BRASS)
+hit('x', (X[0], X[1] - .3, 1.2), (X[0], X[1] + .3, 1.2), .2)
+# the chainsaw in his left hand: an engine like a barrel, a bar with teeth, a fuel cap
+S = (-.64, .86, .07); pivot('s', *S); x, y = S[0], S[1]
+box('s', x, y - .02, .16, .115, .13, .24, CAN); box('s', x, y + .1, .1, .09, .05, .16, CAN2); box('s', x, y + .02, .16, .125, .05, .2, 0x2B2B30); limb('s', (x - .1, y + .2, .2), (x + .1, y + .2, .2), .025, 0x2B2B30); limb('s', (x - .1, y + .06, .2), (x - .1, y + .2, .2), .022, 0x2B2B30); limb('s', (x + .1, y + .06, .2), (x + .1, y + .2, .2), .022, 0x2B2B30)
+limb('s', (x, y + .02, -.1), (x, y - .02, -.3), .035, 0x2B2B30); limb('s', (x, y - .02, -.3), (x, y - .14, -.14), .03, 0x2B2B30); ball('s', x + .12, y - .02, .1, .03, .07, .07, STEEL2); cone('s', x - .12, y + .02, .02, .035, .07, .035, STEEL2, (0, 0, 80)); ball('s', x, y + .15, .02, .035, .02, .035, BRASS)
+box('s', x, y - .04, .92, .022, .1, .56, STEEL); ball('s', x, y - .04, 1.48, .024, .1, .1, STEEL); box('s', x, y - .04, .92, .03, .045, .5, STEEL2); hit('s', (x, y - .02, .1), (x, y - .04, 1.5), .13)
+for k in range(17):
+    for t in (1, -1): cone('s', x, y - .04 + t * .115, .4 + k * .068, .018, .028, .03, 0x30343C if k % 2 else 0xE8EEF4, (t * 0 + (0 if t > 0 else 180), 0, 0))
+for a in range(-2, 3): cone('s', x, y - .04 + math.sin(a * .6) * .115, 1.48 + math.cos(a * .6) * .115, .018, .028, .03, 0xE8EEF4, (90 - a * 34, 0, 0))
+# three cans of fuel, and the pipes that lead to the saw
+def can(g, at, turn, big):
+    pivot(g, *at); hit(g, (at[0], at[1] - .08, at[2]), (at[0], at[1] + .08, at[2]), .14 * big)
+    box(g, *at, .13 * big, .17 * big, .075 * big, 0xC8281E, turn); box(g, at[0], at[1], at[2], .135 * big, .02, .08 * big, 0x7A1410, turn); box(g, at[0], at[1] + .185 * big, at[2], .06 * big, .025, .035, 0x7A1410, turn); ball(g, at[0] + .07 * big, at[1] + .19 * big, at[2], .03, .025, .03, BRASS)
+    for t in (45, -45): box(g, at[0], at[1], at[2], .012, .15 * big, .083 * big, 0xF0C040, (turn[0], turn[1], turn[2] + t))
+can('A', (-.43, .98, -.02), (0, 90, 0), .95); can('B', (.43, .98, -.02), (0, 90, 0), .95); can('C', (0, 1.52, -.42), (0, 0, 0), 1.45)
+limb('b', (0, 1.76, -.4), (-.3, 1.72, -.3), .02, 0x2B2B30); limb('b', (-.3, 1.72, -.3), (-.45, 1.3, -.2), .02, 0x2B2B30)
+spot(2, 'b', (-.43, .98, -.02), 3.6); spot(3, 'b', (0, 1.52, -.42), 4)
+model('jlog', 'a log')                                           # lies along z, 2 long and 1 thick: the code makes it as big as it has to be
+limb('b', (0, 0, -1), (0, 0, 1), .5, 0x4A3A2C, 's', 1.0); part('c', 'b', (0, 0, 0), (.5, 1, .5), (90, 0, 0), 0x4A3A2C)
+for k in range(9): a = k * 2 * math.pi / 9; box('b', math.sin(a) * .47, math.cos(a) * .47, 0, .07, .05, .97, 0x3A2C20 if k % 2 else 0x5B4836, (0, 0, -math.degrees(a)))
+for z in (1, -1): ball('b', 0, 0, z * .98, .46, .46, .03, 0xC89A62); ball('b', 0, 0, z * 1.0, .3, .3, .02, 0xA87A46); ball('b', 0, 0, z * 1.015, .13, .13, .015, 0xD9B27C)
+model('jnotch', 'a tree he has notched')                         # a ring of light around a trunk, 1 wide: that tree is ready to fall
+for k in range(14): a = k * 2 * math.pi / 14; box('b', math.sin(a) * 1.03, 0, math.cos(a) * 1.03, .2, .07, .05, 0xFFB52E if k % 2 else 0xFF6A1E, (0, math.degrees(a), 0)); cone('b', math.sin(a) * 1.12, .0, math.cos(a) * 1.12, .05, .22, .05, 0xFFE08A, (0, math.degrees(a), 0))
+
 # ---- the Wall Ripper's own titans. They come in through the hole. 3 high here; the code makes them 14 to 22 m. Cut the glowing nape. ----
 # Groups: b body, h head, l and u left arm (upper, fore), r and v right arm, 1 and 3 left leg (thigh, shin), 2 and 4 right leg.
 def wallborn(name, title, wide, slabs):
@@ -766,7 +849,7 @@ if len(sys.argv) > 3:
     txt = ['# Made by tools/beasts.py. parent <model> <pairs: part, the part it hangs on>; hit <model> <part> <from> <to> <how thick>; spot <model> <which> <part> <where> <how far a blade reaches it>']
     inc = ['// Made by tools/beasts.py: which part hangs on which, where hooks and blades can touch, and the weak spots. In the model\'s own size, seen from the part\'s turning point.',
            'typedef struct { char g; float a[3], b[3], r; } Hit;', 'typedef struct { char g; float at[3], reach; } Weak;']
-    for m in ('monkey', 'jtree', 'roc', 'wyrmseg', 'wyrmtail', 'wyrmhead', 'spider', 'wyvern', 'golem', 'samurai', 'kraken', 'ripper', 'wallborn', 'wallbrute'):
+    for m in ('monkey', 'jtree', 'roc', 'wyrmseg', 'wyrmtail', 'wyrmhead', 'spider', 'wyvern', 'golem', 'samurai', 'kraken', 'ripper', 'jack', 'wallborn', 'wallbrute'):
         if m in PARENTS: txt.append(f'parent {m} {PARENTS[m]}')
         inc.append(f'static const char parents_{m}[] = "{PARENTS.get(m, "")}";')
         inc.append(f'static const Hit hits_{m}[] = {{')

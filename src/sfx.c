@@ -7,7 +7,7 @@
 #include <string.h>
 
 #define RATE 22050
-#define VOICES 14
+#define VOICES 22
 #define SOUNDS 64
 __asm__(".section .rodata\n.global sounds_pak\n.hidden sounds_pak\nsounds_pak:\n.incbin \"" SRC "/sounds.pak\"\n.previous\n");
 extern const unsigned char sounds_pak[];

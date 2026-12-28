@@ -177,8 +177,12 @@ m.box((0,H+.08,-3.4),(5,.08,1.6),PLANK,m=2.2)                                   
 RZ,RY=-.5,H+5.6
 for sg,z1 in((1,4.7),(-1,-5.7)):                                                                                 # the big roof
     y1=RY-(abs(z1-RZ))*(RY-H)/4.75
-    m.slab((-12.8,RY,RZ),(25.6,0,0),(0,y1-RY,z1-RZ),.16,SHINGLE,DARK,2.4)
-    for x in(-12,-8.5,-5,-1.7,1.7,5,8.5,12): m.log((x,y1+.02,z1+(.2 if sg<0 else -.2)),(x,RY-.12,RZ),.1,LOG,6,0)
+    if sg>0: m.slab((-12.8,RY,RZ),(25.6,0,0),(0,y1-RY,z1-RZ),.16,SHINGLE,DARK,2.4)
+    else:                                                       # at the back the map room has a roof of its own: there the big one ends over the wall between them
+        for xa in(-12.8,5.1): m.slab((xa,RY,RZ),(7.7,0,0),(0,y1-RY,z1-RZ),.16,SHINGLE,DARK,2.4)
+        m.slab((-5.1,RY,RZ),(10.2,0,0),(0,-4.45*(RY-H)/4.75,-4.45),.16,SHINGLE,DARK,2.4); m.box((0,H+.2,-5),(5,.22,.12),DARK,m=2,hit=0)
+    for x in(-12,-8.5,-5,-1.7,1.7,5,8.5,12):
+        k=(4.4/5.2 if sg<0 and abs(x)<4 else 1); a,b=A(x,RY-.12,RZ),A(x,y1+.02,z1+(.2 if sg<0 else -.2)); m.log(tuple(a+(b-a)*k),(x,RY-.12,RZ),.1,LOG,6,0)
 m.log((-13,RY+.05,RZ),(13,RY+.05,RZ),.17,DARK,7,0)
 m.slab((-12.8,H+.35,4.3),(25.6,0,0),(0,-.95,3.8),.14,SHINGLE,DARK,2.4)                                               # the porch
 PY=H+.35-.95*(7.2-4.3)/3.8                                       # the porch roof is this high over its posts
@@ -233,9 +237,12 @@ for i in range(5): m.box((8.1+i*.5,.72+.63*(i%3==0),-.08),(.1,.09,.09),[METAL,RO
 for i in range(4): m.log((6+i*.45,2.6,3.6),(6+i*.45,2.25,3.6),.02,ROPE,4,0); m.log((6+i*.45,2.25,3.6),(6+i*.45,2.08,3.6),.13,METAL,8,0)
 # back: the map room
 m.table(0,-7.4,1.8,.9); m.box((0,.86,-7.4),(1.6,.008,.75),PAPER,hit=0,m=0); m.lantern(1.35,1.02,-7); m.box((0,1.75,-9.25),(1.3,.75,.02),PAPER,hit=0,m=0,up=1); m.shelf(-4.55,-6.2,90,.8); m.shelf(4.55,-6.2,-90,.8); m.bench(0,-8.6,1.5,.17); m.lantern(0,2.6,-7.4); m.crate(4.3,0,-8.8,.4,14); m.barrel(-4.3,0,-8.9)
-m.slab((-5.7,H+.3,-9.9),(11.4,0,0),(0,1.55,4.3),.15,SHINGLE,DARK,2.4)
+BS=1.55/4.3; m.slab((-5.7,H+.3,-9.9),(11.4,0,0),(0,7.2*BS,7.2),.15,SHINGLE,DARK,2.4)      # up to where it meets the big roof
+for x in(-4.7,-1.6,1.6,4.7): m.log((x,H+.2,-9.6),(x,H+.2+6.7*BS,-2.9),.09,LOG,6,0)
 for sg in(1,-1):                                                # the sides under the back roof
-    for k in range(8): y=H+(k+.5)*.2; z0=max(-9.4,-9.9+(y-H-.3+.1)*4.3/1.55); m.box((sg*5,y,(z0-5)/2),(.08,.1,(-5-z0)/2),DARK,hit=0)
+    for k in range(14):
+        y=H+(k+.5)*.2; z0=max(-9.4,-9.9+(y-H-.3+.05)/BS); z1=max(-4.95,RZ-(RY-y)*4.75/(RY-H)+.1)
+        if z1>z0+.05: m.box((sg*5,y,(z0+z1)/2),(.08,.1,(z1-z0)/2),DARK,hit=0,m=2)
     m.solid((sg*5,H+.6,-7),(.1,.6,1.9))
 for x,y,z,w,n in((0,0,-2.6,1,'spawn'),(1,0,3,1,'hall'),(-8,0,-1,1,'bunks'),(8.6,0,-1.4,1,'armoury'),(9.6,0,1.9,1,'kitchen'),(-2.6,0,-7,1,'maps'),(0,H+.16,-3.2,1,'gallery'),(-8,H+.16,0,1,'loft left'),(8,H+.16,0,1,'loft right'),(-14.5,H+.16,-.5,1,'balcony'),(-8,0,5.6,1,'porch')): m.room(x*m.sc,y,z*m.sc,w,n)
 # upstairs: more beds, chests, a lookout

@@ -6,6 +6,7 @@
 #include "forest.h"
 #include "ruins.h"
 #include "rip.h"
+#include "sky.h"
 #include "frost.h"
 #include "game.h"
 #include "quality.h"
@@ -22,7 +23,7 @@
 
 #include "beasthits.inc"
 
-enum { A_ARRIVE, A_HURT, A_ROAR, A_1, A_2, A_3, A_4, A_5, A_6, ACTS };
+enum { A_ARRIVE, A_HURT, A_ROAR, A_1, A_2, A_3, A_4, A_5, A_6, A_7, A_8, A_9, A_10, A_11, A_12, A_13, A_14, A_15, A_16, A_17, A_18, A_19, A_20, ACTS };
 #define CORE 4
 #define SEGS 12
 // Monkey King: slam, bananas, leap, spin, swinging through his trees.  Storm Roc: dive, feathers, lightning, gust.
@@ -32,7 +33,9 @@ enum { A_ARRIVE, A_HURT, A_ROAR, A_1, A_2, A_3, A_4, A_5, A_6, ACTS };
 static const float length[BEASTS][ACTS] = {
     { 6.2f, 2, 2.6f, 2.6f, 3.2f, 2.4f, 1.9f, 6.6f, 3.6f }, { 4, 6, 2, 3.4f, 2.6f, 3.6f, 2.6f, 0, 6 }, { 3.8f, 5, 2, 3.8f, 3, 4.2f, 3, 0, 4.2f }, { 4.5f, 2.2f, 2, 2.4f, 2.4f, 2.6f, 3, 0, 5.4f },
     { 4, 2.2f, 2, 2.8f, 3.2f, 2.8f, 2.4f, 4.4f, 3.6f }, { 4, 9, 2, 3.4f, 3.4f, 4.4f, 2.8f, 0, 6 }, { 4, 3, 2.6f, 2.8f, 3.6f, 3, 2.4f, 6, 17 }, { 3, 6, 2.4f, 2.6f, 2.4f, 2.8f, 3, 8, 0 },
-    { 17.5f, 3, 5, 3.6f, 4.2f, 3.9f, 7.5f, 4.4f, 6 } };
+    { 17.5f, 3, 5, 3.6f, 4.2f, 3.9f, 7.5f, 4.4f, 6 },
+    // the lumberjack: arrive, -, roar, throw, spear, spin, split, logs, chop | rage, rush, kick, frenzy, spray, drop | wobble, felled, burn | inferno, cross, waves, rain, crushed
+    { 15.5f, 3, 2.8f, 6.6f, 5.2f, 4.4f, 3.2f, 4.4f, 5.4f, 9.6f, 4.4f, 4.6f, 5.3f, 4.1f, 4, 9, 8.8f, 8.6f, 7, 7.2f, 4.6f, 4.4f, 4.6f } };
 // The four from here on are not beaten by cutting weak spots one after the other. Each has its own way:
 // Kraken: nothing cuts it. It spits barrels of powder; hit one and it flies back into its mouth. Arms that slam, arms from under you, a whirl, a dive.
 // Ember Dragon: it burns, so nothing cuts it. Stand behind a pillar of ice: it dives into that, lies on the ground, and its stone can be cut.
@@ -77,6 +80,9 @@ static const Beast kinds[BEASTS] = {
     { "Wall Ripper", "ripper", "Something huge is behind the back wall of Shiganshina! Get away from the wall", "", "Wound hit!",
       "", "The Wall Ripper is furious! It tears new slabs out of the wall, and more titans come", "The Wall Ripper got you",
       M_RIPPER, M_FILLRED, 26, 86, .35f, 22, 40, "bhtlr12uv345678", parents_ripper, hits_ripper, spots_ripper, B_MONKEY },
+    { "Giant Lumberjack", "jack", "Something snores in the giant house, far out in the forest.. The Giant Lumberjack is waking up!", "", "Notch hit!",
+      "", "The Giant Lumberjack is furious!", "The Giant Lumberjack got you",
+      M_JACK, M_FILLRED, 10, 28, .8f, 5, 13, "bhlr12uv3456xsABC", parents_jack, hits_jack, spots_jack, B_MONKEY },
 };
 #define LIKE (K->like)
 #define LEGS (kind == B_WIDOW)                               // its weak spots are whole legs
@@ -104,7 +110,7 @@ static float hdist(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static V3 ahead(float turn) { return qrot(qturn(0, turn, 0), (V3){ 0, 0, 1 }); }
 float floor_at(V3 p, float near) { float y, far = near - gy + 80; return ground((V3){ p.x, near + 40, p.z }, far > 120 ? far : 120, near, &y) ? y : near; }      // from high up too: never in mid air
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
-static int most(int i) { if (OWN) return i < CORE ? 1 : kind == B_GOLEM ? 3 : (int)((kind == B_RIPPER ? 30000 : 9000) * strength + .5f); return (int)((i == CORE ? 9000 : 1500) * strength + .5f); }
+static int most(int i) { if (OWN) return i < CORE ? 1 : kind == B_GOLEM ? 3 : (int)((kind == B_RIPPER ? 30000 : kind == B_JACK ? 18000 : 9000) * strength + .5f); return (int)((i == CORE ? 9000 : 1500) * strength + .5f); }
 static int guards_left(void) { int n = 0; for (int i = 0; i < CORE; i++) n += health[i] > 0; return n; }
 static int alive(void) { return on && il2_alive(il2_held(root)); }
 int beasts_here(void) { return on; }
@@ -391,6 +397,9 @@ static void send_state(int sure)
     net_msg(sure, 0, "beast", "ivfIffifviv", kind, pos, (double)yaw, health, 5, (double)strength, now_s() - born, act, now_s() - act_at, aim, seq, home);
 }
 
+static void jk_wake(float t, V3 *p, float *turn_);
+static void jack_weaken(void);
+static void jack_dying(void);
 static void own_start(void);
 static void begin(int a, V3 to)
 {
@@ -408,7 +417,7 @@ static void begin(int a, V3 to)
 void beasts_summon(int which, V3 where, V3 caller)
 {
     kind = which;
-    if (which != B_RIPPER) where = forest_clear(where, 9);
+    if (which != B_RIPPER && which != B_JACK) where = forest_clear(where, 9);
     home = where;
     V3 out = { where.x - caller.x, 0, where.z - caller.z };
     out = vlen(out) > 2 ? vunit(out) : (V3){ 0, 0, 1 };
@@ -427,6 +436,7 @@ void beasts_summon(int which, V3 where, V3 caller)
     if (which == B_WYRM || which == B_KRAKEN || which == B_GOLEM) pos = shown = vup(home, which != B_WYRM ? -22 : -10);
     yaw = facing = yaw_of(vmul(out, -1));
     if (which == B_RIPPER) { pos = shown = (V3){ 0, home.y, -560 }; yaw = facing = 0; }           // outside, behind the back wall
+    if (which == B_JACK) { jk_wake(0, &pos, &yaw); shown = pos; facing = yaw; }                      // asleep in his house
     drop(&root);
     fell_trees();
     begin(A_ARRIVE, home);
@@ -437,6 +447,7 @@ void beasts_summon(int which, V3 where, V3 caller)
 void beasts_weaken(int percent)
 {
     if (!am_host || !on) return;
+    if (kind == B_JACK) { jack_weaken(); return; }
     if (kind == B_GOLEM) { if (percent > 50) health[CORE] = 1; } else
     for (int i = OWN ? CORE : 0; i < 5; i++) if (health[i] > 0) { health[i] = (int)(health[i] * (100ll - percent) / 100); if (health[i] < 1) health[i] = 1; }
     send_state(1);
@@ -912,7 +923,7 @@ static void pose(float dt)
         turn('r', 0, open, 0); turn('l', 0, -open, 0); turn('1', -open, 0, 0); turn('2', open, 0, 0);
         break; }
     }
-    if (dying) { float k = clamp01((float)(now_s() - dying) / 3.5f); roll += 80 * k * (kind != B_WYRM); lift -= K->wide * .17f * k * k; pitch += 20 * k; }
+    if (dying) { float k = clamp01((float)(now_s() - dying) / 3.5f); if (kind == B_JACK) k = 0; roll += 80 * k * (kind != B_WYRM); lift -= K->wide * .17f * k * k; pitch += 20 * k; }
     if (kind == B_WYRM) {
         V3 way = trail_n > 1 ? vsub(trail[0], trail[1]) : ahead(facing);
         if (tr) game_place(tr, shown, vlen(way) > .05f ? qlook(way) : qturn(0, facing, 0));
@@ -1003,6 +1014,7 @@ int beasts_touches(V3 p)
 
 #include "beasts2.inc"
 #include "beasts3.inc"
+#include "beasts4.inc"
 
 void beasts_tick(float dt)
 {
@@ -1014,12 +1026,13 @@ void beasts_tick(float dt)
     if (dying) {
         if (now_s() - dying > 4) { remove_it(); return; }
         if (alive() || il2_alive(il2_held(root))) pose(dt);
+        if (kind == B_JACK && il2_alive(il2_held(root))) jack_dying();
         void *tr = go_transform(il2_held(bar));
         if (tr) game_scale(tr, (V3){ .001f, .001f, .001f });
         return;
     }
     if (!on) return;
-    static const float wide[BEASTS] = { 5, 6, 4, 5, 7, 6, 6, 2.2f, 0 };       // trees and houses of the better Titan Forest are in their way too
+    static const float wide[BEASTS] = { 5, 6, 4, 5, 7, 6, 6, 2.2f, 0, 0 };       // trees and houses of the better Titan Forest are in their way too
     if (am_host) {
         V3 was = pos;
         lead(dt);
@@ -1033,7 +1046,9 @@ void beasts_tick(float dt)
     }
     V3 before = shown;
     shown = vdist(shown, pos) > (kind == B_KRAKEN ? 8 : kind == B_SAMURAI && (act == A_3 || act == A_5) ? 5 : 60) ? pos : vlerp(shown, pos, 1 - expf(-10 * dt));
-    facing += angle_to(facing, yaw) * (1 - expf(-8 * dt));
+    float since = act >= 0 ? (float)(now_s() - act_at) : 0;     // while it whirls around, nothing turns it back
+    int whirls = kind == B_MONKEY ? act == A_4 && since > .4f && since < 1.4f : kind == B_KRAKEN ? act == A_4 && since > .9f && since < 1.8f : kind == B_JACK && act == A_3 && since > .8f && since < 3.7f;
+    if (!whirls) facing += angle_to(facing, yaw) * (1 - expf(-8 * dt));
     moved = lerpf(moved, vdist(shown, before) / fmaxf(dt, .001f), 6 * dt);
     static double next_crash;
     if (moved > 12 && wide[kind] > 0 && now_s() > next_crash && forest_shown() == 2 && forest_touch(shown, wide[kind] + .8f)) {      // it runs into something: bark and stones fly
@@ -1079,6 +1094,7 @@ void beasts_tick(float dt)
 int beasts_message(int from, int host, void **d, int n)
 {
     if (ripper_message(from, host, d, n)) return 1;
+    if (jack_message(from, host, d, n)) return 1;
     if (il2_text_is(d[0], "beast")) {
         if (!host || am_host || now_s() < quiet || n < 12 || !il2_is(d[11], "Vector3") || !il2_is(d[1], "Int32") || !il2_is(d[2], "Vector3") || !il2_is(d[3], "Single") || !il2_is(d[4], "Int32[]") || !il2_is(d[5], "Single")
             || !il2_is(d[6], "Single") || !il2_is(d[7], "Int32") || !il2_is(d[8], "Single") || !il2_is(d[9], "Vector3") || !il2_is(d[10], "Int32")) return 1;
@@ -1096,6 +1112,7 @@ int beasts_message(int from, int host, void **d, int n)
         strength = clampf(s, .5f, 20);
         memcpy(health, il2_items(d[4]), sizeof health);
         if (first) for (int i = 0; i < 5; i++) had[i] = health[i] > 0;
+        if (first && k == B_JACK) jack_gone();
         if (q != seq) {
             seq = q;
             act = a;
