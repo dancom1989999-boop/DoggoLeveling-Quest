@@ -24,8 +24,8 @@ DATA(foresttex_bin, "foresttex.bin");
 #define TYPES 8
 #define HIGHS 6
 enum { E_HOUSE, E_REFILL, E_TREE, E_GROVE, KINDS };
-typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, glow, raw, packed; uint32_t mesh, lamps; unsigned char *open; V3 *spot; int spots; } Shape;      // each building is packed on its own, and there is only one of each
-typedef struct { unsigned char kind, what, state; short cell; V3 at; float yaw; uint32_t go; int boxes, felled; uint32_t look, under; signed char far, lit, mist; } Ent;      // state: 0 not there, 1 being built, 2 there. look: what is seen of a tree, or the lamps of a house. far: nobody can see it now
+typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, glow, raw, packed; uint32_t mesh, lamps; unsigned char *open; V3 *spot; int spots, tiny; uint32_t small; float wide, low, high; } Shape;      // each building is packed on its own, and there is only one of each
+typedef struct { unsigned char kind, what, state; short cell; V3 at; float yaw; uint32_t go; int boxes, felled; uint32_t look, under; signed char far, lit, mist, bare; uint32_t few; } Ent;      // state: 0 not there, 1 being built, 2 there. look: what is seen of a tree, or the lamps of a house. far: nobody can see it now
 typedef struct { int x, z, trees; uint32_t go, mesh, crowns; char shown, failed, near; } Cell;
 #define CELL 160.f
 #define CELLS 200
@@ -736,7 +736,7 @@ static int build(int whole)
 
 static int all_there;                                        // every thing of the map is built: only what can be seen changes from now on
 static void cell_gone(Cell *c) { gone(&c->go); gone(&c->mesh); gone(&c->crowns); c->shown = c->failed = 0; all_there = 0; }
-static void ent_gone(Ent *e) { gone(&e->go); forget(&e->look); forget(&e->under); e->state = e->boxes = 0; e->far = e->lit = e->mist = 0; all_there = 0; }
+static void ent_gone(Ent *e) { gone(&e->go); forget(&e->look); forget(&e->under); forget(&e->few); e->bare = 0; e->state = e->boxes = 0; e->far = e->lit = e->mist = 0; all_there = 0; }
 static void lose(Ent *e)
 {
     ent_gone(e);
@@ -791,7 +791,7 @@ static void clear(int same_level)
     free_barrier();
     for (int i = 0; i < ent_n; i++) lose(&ents[i]);
     for (int i = 0; i < cell_n; i++) cell_gone(&cells[i]);
-    for (int i = 0; i < MODELS; i++) { gone(&shape[i].mesh); gone(&shape[i].lamps); }
+    for (int i = 0; i < MODELS; i++) { gone(&shape[i].mesh); gone(&shape[i].lamps); gone(&shape[i].small); }
     // titans that still walk towards them keep them: they stay where they are until the level ends
     for (int i = 0; i < GUIDES; i++) forget(&guide[i].tr);
     guide_n = 0;
@@ -835,6 +835,26 @@ static void find_spots(Shape *s, const V3 *v, int n)
     if (s->spot) memcpy(s->spot, at, k * sizeof *at);
 }
 static void lamps_of(const Ent *e, const Shape *s) { for (int i = 0; i < s->spots; i++) sky_lamp(vadd(e->at, qrot(qturn(0, e->yaw, 0), s->spot[i])), 1.6f); }
+/// Mugs, books, legs of chairs: a shape of their own, only drawn when you are near.
+static void small_part(Shape *s, const V3 *v, const V3 *n, const float *uv, const float *c, const int *t)
+{
+    int *at = malloc(s->vn * sizeof *at), *q = malloc(s->tiny * sizeof *q), k = 0;
+    V3 *sv = malloc(s->tiny * sizeof *sv), *sn = malloc(s->tiny * sizeof *sn);
+    float *su = malloc(s->tiny * 2 * sizeof *su), *sc = malloc(s->tiny * 3 * sizeof *sc);
+    if (at && q && sv && sn && su && sc) {
+        memset(at, -1, s->vn * sizeof *at);
+        for (int i = 0; i < s->tiny; i++) {
+            int o = t[i];
+            if (at[o] < 0) { at[o] = k; sv[k] = v[o]; sn[k] = n[o]; memcpy(su + k * 2, uv + o * 2, 8); if (c) memcpy(sc + k * 3, c + o * 3, 12); k++; }
+            q[i] = at[o];
+        }
+        void *m = mesh_raw(sv, sn, su, k, q, s->tiny);
+        if (m && c) corner_light(m, sc, k);
+        if (m) only_once(m);
+        gone(&s->small); s->small = m ? il2_hold(m) : 0;
+    }
+    free(at); free(q); free(sv); free(sn); free(su); free(sc);
+}
 static void *shape_mesh(Shape *s)
 {
     void *m = il2_held(s->mesh);
@@ -860,9 +880,12 @@ static void *shape_mesh(Shape *s)
         for (int i = 0; i < s->vn; i++) n[i] = (V3){ (signed char)p[i] / 127.f, (signed char)p[s->vn + i] / 127.f, (signed char)p[s->vn * 2 + i] / 127.f };
         if (s->bn && !s->box && (s->box = malloc(s->bn * 40))) memcpy(s->box, p + s->vn * 3, s->bn * 40);
         int body = s->tn - s->glow, a = 0;
-        m = mesh_raw(v, n, uv, s->vn, t, body);
+        s->low = 1e9f; s->high = -1e9f; s->wide = 0;
+        for (int i = 0; i < s->vn; i++) { float r = hypotf(v[i].x, v[i].z); if (r > s->wide) s->wide = r; if (v[i].y < s->low) s->low = v[i].y; if (v[i].y > s->high) s->high = v[i].y; }
+        m = mesh_raw(v, n, uv, s->vn, t, body - s->tiny);
         float *c = m && shaded() ? shape_light(s, v, n) : 0;
         if (c) corner_light(m, c, s->vn);
+        if (m && s->tiny > 0) small_part(s, v, n, uv, c, t + body - s->tiny);
         free(c);
         if (m) only_once(m);
         if (m && s->glow > 0 && !il2_alive(il2_held(s->lamps))) {      // its lamps and windows are a shape of their own
@@ -930,6 +953,8 @@ static void built(Ent *e)
         e->go = il2_hold(o);
         void *la = il2_alive(il2_held(s->lamps)) ? thing("lamps", go_transform(o), (V3){ 0, 0, 0 }, il2_held(s->lamps), il2_held(mats[3])) : 0;
         if (la) e->look = il2_hold(la);
+        void *few = il2_alive(il2_held(s->small)) ? thing("small", go_transform(o), (V3){ 0, 0, 0 }, il2_held(s->small), il2_held(mats[2])) : 0;
+        if (few) e->few = il2_hold(few);
         lamps_of(e, s);
         tr_turn(go_transform(o), qturn(0, e->yaw, 0));
         return;

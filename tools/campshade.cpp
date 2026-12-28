@@ -40,7 +40,7 @@ int main(int argc, char **argv)
     int n; memcpy(&n, &d[4], 4); size_t p = 8;
     struct Shape { char name[13]; int h[4], raw; float step; std::vector<unsigned char> b; }; std::vector<Shape> all(n);
     for (auto &s : all) {
-        int z[2]; memset(s.name, 0, 13); memcpy(s.name, &d[p], 12); memcpy(s.h, &d[p + 12], 16); memcpy(&s.step, &d[p + 28], 4); memcpy(z, &d[p + 32], 8);
+        int z[2]; memset(s.name, 0, 13); memcpy(s.name, &d[p], 12); memcpy(s.h, &d[p + 12], 16); s.h[3] &= 0xffff; memcpy(&s.step, &d[p + 28], 4); memcpy(z, &d[p + 32], 8);
         s.raw = z[0]; s.b.resize(z[0]); z_stream q{}; q.next_in = &d[p + 40]; q.avail_in = z[1]; q.next_out = s.b.data(); q.avail_out = z[0]; inflateInit2(&q, -15); if (inflate(&q, Z_FINISH) != Z_STREAM_END) return 3; inflateEnd(&q);
         p += 40 + (z[1] + 3) / 4 * 4;
     }

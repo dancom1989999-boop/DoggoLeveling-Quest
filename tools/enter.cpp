@@ -42,7 +42,7 @@ int main(int argc,char**argv){
         float V=.3f;int ny=(int)((hi[1]-ground+6)/V);std::vector<char> air((size_t)nx*nz*ny,0);std::queue<size_t> a;
         auto id=[&](int i,int y,int k){return((size_t)i*nz+k)*ny+y;};
         auto freeat=[&](int i,int y,int k){float b=ground+y*V+.02f;return clear(i,k,b,b+1.95f);};
-        for(int i=0;i<nx;i++)for(int k=0;k<nz;k++)for(int y:{0,ny-1})if((y==ny-1||!i||!k||i==nx-1||k==nz-1)&&freeat(i,y,k)){size_t n=id(i,y,k);if(!air[n]){air[n]=1;a.push(n);}}
+        if(!getenv("ONFOOT"))for(int i=0;i<nx;i++)for(int k=0;k<nz;k++)for(int y:{0,ny-1})if((y==ny-1||!i||!k||i==nx-1||k==nz-1)&&freeat(i,y,k)){size_t n=id(i,y,k);if(!air[n]){air[n]=1;a.push(n);}}
         while(!a.empty()){size_t n=a.front();a.pop();int y=n%ny,c=n/ny,i=c/nz,k=c%nz;for(int d=0;d<6;d++){int x=i+(d==0)-(d==1),z=k+(d==2)-(d==3),w=y+(d==4)-(d==5);if(x<0||z<0||w<0||x>=nx||z>=nz||w>=ny)continue;size_t e=id(x,w,z);if(!air[e]&&freeat(x,w,z)){air[e]=1;a.push(e);}}}
         for(auto&m:ms){all++;int i0=(int)((m.p[0]-ox)/S),k0=(int)((m.p[2]-oz)/S),far=(int)(.75f/S);bool w=false,fly=false;
             for(int i=i0-far;i<=i0+far;i++)for(int k=k0-far;k<=k0+far;k++){if(i<0||k<0||i>=nx||k>=nz)continue;for(size_t j=0;j<fl[i*nz+k].size();j++)if(on[i*nz+k][j]&&fabsf(fl[i*nz+k][j]-m.p[1])<.35f)w=true;for(int y=std::max(0,(int)((m.p[1]-ground)/V)-1);y<=(int)((m.p[1]-ground)/V)+2&&y<ny;y++)if(air[id(i,y,k)])fly=true;}

@@ -79,7 +79,7 @@ static int camp_read(void)
 /// The light on the corners of a house of the camp: a low yellow sun, a lot of light from the sky, and lamps. The numbers are those of the PC version.
 static int camp_light(const Shape *s, const V3 *v, const V3 *n, float *rgb)
 {
-    static const float deep[3] = { .17f, .17f, .18f }, sky[3] = { .50f, .51f, .53f }, sun[3] = { .70f, .65f, .52f }, lamp[3] = { .9f, .58f, .28f };
+    static const float deep[3] = { .30f, .29f, .28f }, sky[3] = { .54f, .54f, .55f }, sun[3] = { .70f, .65f, .52f }, lamp[3] = { .9f, .58f, .28f };
     int which = (int)(s - shape) - camp_look.first, h[3];
     if (!camp_look.n || which < 0 || which >= camp_look.n) return 0;
     const unsigned char *p = camp_shade + 8;
@@ -311,6 +311,7 @@ static void ways_tick(V3 me)
     }
 }
 /// How far away things of this shape can be told from the mist. The low ones have only the misty ground behind them; high ones stand against the sky and are always drawn, but not on the two lowest levels.
+static int utgard_clear(void);
 static float camp_seen(const Ent *e) { return e->kind != E_REFILL && camp_reach[e->what - camp_look.first] < 300 ? 390 : quality() < 2 ? 380 : 1e9f; }
 /// Everything stands. What still changes: what the mist hides, how much of the mist is on it, and its lamps at night.
 static void camp_see(Ent *e, int i, V3 me)
@@ -320,10 +321,17 @@ static void camp_see(Ent *e, int i, V3 me)
     int leaves = e->kind == E_HOUSE && !strncmp(shape[e->what].name, "leaves", 6);
     float d = flat(me, e->at.x, e->at.z);
     int far = d > camp_seen(e) + (e->far ? 0 : 20);
+    if (e->few) {
+        static const float seen[] = { 8, 12, 18, 24, 30, 38 };
+        const Shape *s = &shape[e->what];
+        float by = d - s->wide, up = me.y - e->at.y, dy = up > s->high ? up - s->high : up < s->low ? s->low - up : 0, most = seen[quality()] + (e->bare ? 0 : 4);
+        int bare = far || (by > 0 ? by * by : 0) + dy * dy > most * most;
+        if (bare != e->bare) { e->bare = bare; go_show(il2_held(e->few), !bare); }
+    }
     if (far != e->far) { e->far = far; shown(go, !far); go_show(lamp, !far); if (far && e->under) go_show(il2_held(e->under), 0); if (!far) e->mist = -1; }
     if (far) return;
     if (!leaves && camp_plain) {                             // near: one shape. In the mist: two. Deep in the mist: one again
-        int deep = e->mist == 2 ? d > 235 : d > 250, mist = deep ? 2 : d > (e->mist == 1 ? 42 : 50);
+        int deep = e->mist == 2 ? d > 235 : d > 250, mist = deep ? 2 : d > (utgard_clear() ? e->mist == 1 ? 62 : 70 : e->mist == 1 ? 42 : 50);      // the mist of Utgard begins further away
         if (mist != e->mist) {
             e->mist = mist;
             paint_on(go, il2_held(mist == 2 ? camp_plain : mist ? camp_mist[0] : mats[2]));

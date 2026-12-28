@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.51.0 - test version
+# DoggoLeveling for Quest (standalone) 1.52.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,28 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.51 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.52 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.51.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.52.0, test version)
+
+## New in 1.52
+
+**Utgard, made better after a look at it in the real game**
+
+* **Greywatch stands straight.** The bell tower no longer leans, all roofs are whole, the gate doors hang straight, and the whole yard is paved.
+* **Nothing lies around in odd places any more:** no fallen chairs, loose planks, heaps of earth, or carts and tents on top of the walls of the old keep.
+* **By day the mountains and trees are no longer white.**
+* **Faster:** near buildings are drawn once instead of twice, and small things like mugs, books and chair legs are only drawn when you are near.
+* **Foxwood Camp:** the shaded sides and the insides of the houses are brighter, and flags no longer hang over the windows. The gap in the back wall of the office is closed, no logs or bookcases block the back doors, no bunk is stuck in a chimney, and the drill yard has no grid and no stray stone strips.
+* **Stairs:** in the office of the camp you can really go upstairs now (a ceiling was in the way), and in the castle's great hall the stairs to the gallery are free.
+* **Mountains:** no more stripes like curtains, in the camp and around the castle.
+* **Campfires:** real pointed flames instead of a glowing cube, in every map.
+
+Everyone in a server needs 1.52, because the walls of Utgard have changed.
 
 ## New in 1.51
 
@@ -34,7 +49,7 @@ Not the same as on PC: no flames and sparks around the blades, no titan rain, an
 * **Training** has its own page like the Titan Forest: Foxwood Camp (off, small, whole), day and night, and "Only the better look".
 * **Utgard** is new, with two maps of its own to choose from:
   * **The old keep:** the castle of the game with new pictures for stone, wood and ground, furnished rooms, a yard, woods and mountains.
-  * **Greywatch:** a bigger fortress of its own design in the place of the castle: a gate, a wall you can walk on, a leaning bell tower, a great hall, a library, bedrooms, a kitchen, and rope bridges between the towers.
+  * **Greywatch:** a bigger fortress of its own design in the place of the castle: a gate, a wall you can walk on, a tall bell tower, a great hall, a library, bedrooms, a kitchen, and rope bridges between the towers.
   * "Only the better look" works here too, just for you and on every server.
 * **Day and night** on all three maps. The host chooses it.
 * **The whole map is loaded** when it starts, so nothing appears in front of you any more. If it gets slow, choose the small camp or lower graphics.

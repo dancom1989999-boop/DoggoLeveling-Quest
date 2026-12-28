@@ -290,6 +290,10 @@ static void open_tick(V3 me)
 {
     float red = low_sun(), night = place == 3 ? 0 : dark_now, light = place == 3 ? 1 - dark_now : 0;
     for (int i = 0; i < far_n; i++) material_tint(il2_held(fars[i].mat), lerpf(1, .62f, night), lerpf(1, .65f, night), lerpf(1, .76f, night), 1);
+    if (place == 3) {                                        // the light of day is drawn over them as well: without this they were white
+        float k = lerpf(.36f, 1.15f, light), l = light * (menu_open() ? .45f : 1), r = 1 + .533f * l, g = 1 + .517f * l, b = 1 + .449f * l;
+        for (int i = 0; i < far_n; i++) material_tint(il2_held(fars[i].mat), k / (r * r), k / (g * g), k * 1.04f / (b * b), 1);
+    }
     if (place < 2) return;
     static const Q4 straight = { 0, 0, 0, 1 };
     void *t = sky_put(S_DOME, fmaxf(place == 3 ? light : dark_now, red) < .01f ? 0 : 1, 1, 1, 1);

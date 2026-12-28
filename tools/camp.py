@@ -27,11 +27,11 @@ def planks(m,x0,z0,x1,z1,h,holes=(),y=0.,tile=PLANK,foot=.55):      # a wall; ho
         t=L*k/n
         if not any(q[0]-.1<t<q[1]+.1 for q in holes): bit(t-.11,t+.11,0,h,DARK,.17,0)
     bit(0,L,h-.16,h,DARK,.17,0)
-def hall(m,hx,hz,h,rise,front=(),back=(),left=(),right=(),over=.9,floor=.12,beams=1,chim=None,tile=SHINGLE):      # a house: its long side along x. front looks to +z. holes: middle, half width, bottom, top
+def hall(m,hx,hz,h,rise,front=(),back=(),left=(),right=(),over=.9,floor=.12,beams=1,chim=None,tile=SHINGLE,roof=1):      # a house: its long side along x. front looks to +z. holes: middle, half width, bottom, top
     c=lambda w,L:[(L+q[0]-q[1],L+q[0]+q[1],q[2],q[3]) for q in w]
     m.box((0,floor-.3,0),(hx,.3,hz),PLANK,m=2.2)
     planks(m,-hx,hz,hx,hz,h,c(front,hx)); planks(m,-hx,-hz,hx,-hz,h,c(back,hx)); planks(m,-hx,-hz,-hx,hz,h,c(left,hz)); planks(m,hx,-hz,hx,hz,h,c(right,hz))
-    gable(m,-hx,hx,h,hz,rise,tile,over,0,1)
+    if roof: gable(m,-hx,hx,h,hz,rise,tile,over,0,1)
     if beams:
         n=max(2,round(hx*2/4))
         for k in range(1,n): x=-hx+2*hx*k/n; m.log((x,h-.1,-hz),(x,h-.1,hz),.12,DARK,6,0); m.log((x,h-.1,0),(x,h+rise-.1,0),.09,DARK,5,0)
@@ -62,12 +62,12 @@ for i in range(4):                                              # where the cade
     m=new('barrack%d'%i); r=np.random.default_rng(i+20); hx=9.
     hall(m,hx,4.2,3.,2.5,[DOOR(-3 if i%2 else 3)]+[WIN(x) for x in((-6.5,.5,3.5,6.8) if i%2 else(-6.8,-3.5,-.5,6.5))],[WIN(x) for x in(-6,-2,2,6)],[WIN(0)],[DOOR(0)] if i%2 else [WIN(0)],chim=(hx-1.2 if i%2==0 else -hx+1.2,-3.4))
     dx=-3 if i%2 else 3; steps(m,dx,4.3)
-    for k,x in enumerate((-7.2,-4.4,-1.6,1.6,4.4) if i%2 else(-4.4,-1.6,1.2,4.2,7.)): m.bed(x,-3.3,.12); 
+    for k,x in enumerate((-4.4,-1.6,1.6,4.4,7.2) if i%2 else(-7.2,-4.4,-1.6,1.2,4.2)): m.bed(x,-3.3,.12); 
     for x in((1.6,4.4,7.) if i%2 else(-7.2,-4.4,-1.4)): m.bed(x,3.3,.12)
     m.table(0,0,1.7,.5,.78,PLANK,.12); m.bench(0,.95,1.6,.17,.12); m.bench(0,-.95,1.6,.17,.12); m.lantern(-.8,1.12,0); m.box((.6,.94,.1),(.32,.012,.22),PAPER,(0,20,0),0,0)
     for x in(-5,0,5): m.lantern(x,2.35,0)
-    clutter(m,r,[(-7.8 if i%2 else 7.6,1.4)],.12); m.shelf(5.6 if i%2 else -6.,-.2,90,.9,1.8,.12)
-    m.box((dx,2.75,4.75),(1.3,.05,.6),SHINGLE,(18,0,0),0); m.lantern(dx+1.1,2.2,4.5); m.banner(-hx+2.2,2.95,4.45,0,.45,1.5); clutter(m,r,[(-hx+.9 if i%2==0 else hx-.9,5.),(hx+1.,U(r,-2,2))]); m.bench(0,5.1,1.2,.2)
+    clutter(m,r,[(-7.8 if i%2 else 7.6,1.4)],.12); m.shelf(-6.,-.2,90,.9,1.8,.12)
+    m.box((dx,2.75,4.75),(1.3,.05,.6),SHINGLE,(18,0,0),0); m.lantern(dx+1.1,2.2,4.5); m.banner(5.15 if i%2 else -5.15,2.95,4.45,0,.45,1.5); clutter(m,r,[(-hx+.9 if i%2==0 else hx-.9,5.),(hx+1.,U(r,-2,2)*.2-2.9)]); m.bench(0,5.1,1.2,.2)
     if i==1: [m.log((x,0,6.6),(x,2.,6.6),.06,LOG,5,0) for x in(-8,0)]; m.log((-8,1.9,6.6),(0,1.9,6.6),.02,ROPE,4,0); [m.box((x,1.45,6.6),(.42,.42,.015),[CANVAS,FLAG][k%2],hit=0,m=1.5) for k,x in enumerate((-7,-5.6,-4.2,-2.6,-1.2))]
     m.room(0,.14,1.6,1,'barrack'); done(m,11,[(-5,0,6),(5,0,6),(0,0,6)])
 m=new('mess'); hx,hz=11.,6.                                     # where they eat
@@ -80,12 +80,11 @@ for x in(-8,-3,2,7): m.lantern(x,2.7,0); m.log((x,2.9,0),(x,3.5,0),.015,ROPE,4,0
 for a in(1,-1): m.banner(a*2.4,3.4,6.3,0,.7,2.2); m.torch(a*1.9,0,7.2)
 m.table(-6,9.4,1.6,.6); m.bench(-6,10.4,1.5,.18); m.bench(-6,8.4,1.5,.18); clutter(m,np.random.default_rng(3),[(9.8,7.2),(6.8,7.),(-11.9,-3),(3,-7.3)]); m.room(0,.14,3.9,1,'mess'); done(m,14,[(-6,0,8),(6,0,8),(0,0,8),(-6,9.4,2.5)])
 m=new('office'); hx,hz=7.,5.                                    # the house of the instructors: two floors, and a bell on the roof
-hall(m,hx,hz,3.2,.01,[DOOR(0,.9),WIN(-4.5,.8),WIN(4.5,.8)],[WIN(-4),WIN(4)],[WIN(0,.8)],[WIN(0,.8)],beams=0,over=.05,tile=PLANK); steps(m,0,5.1,1.6)
-hole=(3.2,-3.6)
+hall(m,hx,hz,3.2,.01,[DOOR(0,.9),WIN(-4.5,.8),WIN(4.5,.8)],[WIN(-4),WIN(4)],[WIN(0,.8)],[WIN(0,.8)],beams=0,over=.05,tile=PLANK,roof=0); steps(m,0,5.1,1.6)
 planks(m,-hx-.5,hz+.5,hx+.5,hz+.5,3.,[(1.4,2.8,.9,2.1),(6.8,8.2,.0,2.3),(12.2,13.6,.9,2.1)],3.35,CANVAS,.02); planks(m,-hx-.5,-hz-.5,hx+.5,-hz-.5,3.,[(3,4.4,.9,2.1),(10.6,12,.9,2.1)],3.35,CANVAS,.02)
 for g in(1,-1): planks(m,g*(hx+.5),-hz-.5,g*(hx+.5),hz+.5,3.,[(4.6,6.4,.9,2.1)],3.35,CANVAS,.02)
-m.box((-2.2,3.25,0),(5.3,.1,5.5),PLANK,m=2.2); m.box((5.3,3.25,2.7),(2.2,.1,2.8),PLANK,m=2.2); m.box((6.9,3.25,-2.8),(.6,.1,2.7),PLANK,m=2.2)
-stairs(m,(4.6,.12,-4.6),(4.6,3.35,-.1),.85); m.rail((3.3,3.35,-5.3),(3.3,3.35,-.1)); 
+m.box((-2.2,3.25,0),(5.3,.1,5.5),PLANK,m=2.2); m.box((5.3,3.25,3.3),(2.2,.1,2.2),PLANK,m=2.2); m.box((6.9,3.25,-2.2),(.6,.1,3.3),PLANK,m=2.2); m.box((4.7,3.25,-5.2),(1.6,.1,.3),PLANK,m=2.2)
+stairs(m,(4.6,.12,-3.8),(4.6,3.35,1.1),.85); m.rail((3.25,3.35,-5.3),(3.25,3.35,1.0)); m.rail((6.2,3.35,-5.3),(6.2,3.35,1.0)); 
 gable(m,-hx-.5,hx+.5,6.35,hz+.5,3.6,SHINGLE,.9,0,1)
 m.box((0,3.3,6.6),(2.6,.1,1.2),PLANK,m=2.); m.rail((-2.5,3.4,7.7),(2.5,3.4,7.7)); [m.log((a*2.4,0,7.6),(a*2.4,3.3,7.6),.14,DARK,7) for a in(1,-1)]; [m.rail((a*2.5,3.4,5.6),(a*2.5,3.4,7.7),1.1,1.) for a in(1,-1)]
 for a in(1,-1):
@@ -94,7 +93,7 @@ cone(m,0,12.1,0,1.9,1.9,SHINGLE,4); m.log((-1,11.95,0),(1,11.95,0),.09,DARK,6,0)
 m.table(-3.6,-1.4,1.3,.7,.8,DARK,.12); m.box((-3.6,.95,-1.4),(.6,.012,.42),PAPER,(0,8,0),0,0); m.bench(-3.6,-2.6,.9,.2,.12); m.lantern(-2.6,1.15,-1.7); m.shelf(-5.9,2.6,90,1.6,2.3,.12); m.shelf(-2,-4.6,0,1.6,2.3,.12); m.box((-6.85,2.,-1.5),(.03,.7,1.),PAPER,(0,0,0),0,0); m.lantern(0,2.6,1.5)
 m.table(-4,1.,1.4,.7,.8,DARK,3.35); m.box((-4,4.18,1.),(.9,.012,.6),PAPER,(0,-12,0),0,0); m.bed(-5.6,-4.3,3.35,0); m.shelf(1.,-5.1,0,1.4,2.2,3.35); m.lantern(-1,5.8,0); m.lantern(-3.2,4.5,1.3); m.blades(5.9,3.35,4.9,180,6)
 for a in(1,-1): m.banner(a*1.7,3.05,5.25,0,.6,1.9); m.torch(a*3.,0,7.9)
-m.room(0,.14,2.6,1,'office'); m.room(-1.5,3.4,2.6,0,'office up'); done(m,12,[(-3,0,8),(3,0,8),(0,6.5,4)])
+m.room(0,.14,2.6,1,'office'); m.room(-1.5,3.4,2.6,1,'office up'); done(m,12,[(-3,0,8),(3,0,8),(0,6.5,4)])
 m=new('stable'); hx,hz=10.,4.5                                  # open on one side
 m.box((0,-.17,0),(hx,.2,hz),DIRT,m=2.4); planks(m,-hx,-hz,hx,-hz,3.2,[(3,4.2,1.3,2.2),(9.4,10.6,1.3,2.2),(15.8,17,1.3,2.2)]); planks(m,-hx,-hz,-hx,hz,3.2); planks(m,hx,-hz,hx,hz,3.2); gable(m,-hx,hx,3.2,hz,2.8,THATCH,1.1,0,1)
 for x in(-10,-6,-2,2,6,10): m.log((x,0,hz),(x,3.2,hz),.16,DARK,7); m.log((x,0,.4),(x,3.4,.4),.12,DARK,6)
@@ -128,7 +127,6 @@ m=new('parade')                                                # the platform in
 m.box((0,.6,0),(4.2,.12,2.6),PLANK,m=2.2); [m.log((x,0,z),(x,.55,z),.14,DARK,6) for x in(-3.8,0,3.8) for z in(-2.2,2.2)]; [m.box((x,.32,z),(.04 if abs(x)>4 else 4.1,.28,2.5 if abs(x)>4 else .04),DARK) for x,z in((4.15,0),(-4.15,0),(0,-2.55),(0,2.55))]
 stairs(m,(0,0,-4.6),(0,.72,-2.6),1.); m.rail((-4.1,.72,-2.5),(-1.3,.72,-2.5)); m.rail((1.3,.72,-2.5),(4.1,.72,-2.5)); m.box((0,1.25,1.7),(.5,.55,.3),DARK); m.box((0,1.84,1.65),(.55,.05,.38),PLANK,(-12,0,0),0); m.box((0,1.9,1.62),(.3,.01,.22),PAPER,(-12,0,0),0,0)
 for a in(1,-1): m.log((a*6.4,0,0),(a*6.4,11 if a>0 else 9,0),.17,LOG,8); m.banner(a*6.4+1.3,10.6 if a>0 else 8.6,0,0,1.25,3.4); m.box((a*6.4,.3,0),(.6,.35,.6),STONE); m.torch(a*4.8,0,2.6)
-for z in(12,18,24): [m.box((x,.03,z),(.5,.03,.08),STONE,hit=0) for x in range(-12,13,3)]
 done(m,9,[(0,0,5),(6.4,0,2),(-6.4,0,2)])
 m=new('gate')                                                  # the way in
 for a in(1,-1):
@@ -309,10 +307,10 @@ def way(pts,half,closed=0,fade=2.2):
         for o,al,u in((-half-fade,.0,.0),(-half,1.,.14),(half,1.,.86),(half+fade,.0,1.)): e=.0 if i in(0,len(C)-1) else 1.; GV.append(c+sd*o*wob); GU.append((u,s/(half*2.2))); GC.append(al*e)
         if i: 
             for k in range(3): p=a0+(i-1)*4+k; GT.extend([p,p+4,p+5,p,p+5,p+1])
-def yard(x,z,rx,rz,turn=0,al=.9):                               # squares of 6 m whose picture is mirrored from one to the next, so it has no seams
-    c=6.; nx,nz=math.ceil(rx/c)+1,math.ceil(rz/c)+1; a0=len(GV); q=euler(0,turn); w=2*nx+1
+def yard(x,z,rx,rz,turn=0,al=.9):                               # squares whose picture is mirrored from one to the next, so it has no seams; only the part between the ruts, and aslant: else you see a grid from above
+    c=3.5; nx,nz=math.ceil(rx/c)+1,math.ceil(rz/c)+1; a0=len(GV); q=euler(0,turn); w=2*nx+1
     for k in range(-nz,nz+1):
-        for i in range(-nx,nx+1): p=A(i*c,0,k*c); d=math.hypot(p[0]/rx,p[2]/rz)*(1+.08*math.sin(i*1.3+x)+.08*math.sin(k*1.7+z)); GV.append(A(x,0,z)+q@p); GU.append((.24 if i%2 else .76,k*.42)); GC.append(al*max(0,min(1,(1.12-d)/.3)))
+        for i in range(-nx,nx+1): p=A(i*c,0,k*c); d=math.hypot(p[0]/rx,p[2]/rz)*(1+.08*math.sin(i*1.3+x)+.08*math.sin(k*1.7+z)); GV.append(A(x,0,z)+q@p); GU.append((.41 if i%2 else .59,k*.18+.15*i+.12*math.sin(i*.7)+.09*math.sin(k*.45+i*.3))); GC.append(al*max(0,min(1,(1.12-d)/.3)))
     for k in range(2*nz):
         for i in range(2*nx):
             a=a0+k*w+i
@@ -397,9 +395,20 @@ def fill():
         places.append((ID['leavesb%d'%int(R.integers(0,2))],x,0.,z,U(R,0,360)))
     globals()[NOW+'_ways']()
     gp=np.array(GV)[np.array(GC)>.3]; bush=(ID['leavesb0'],ID['leavesb1']); places=[p for p in places if p[0] not in bush or np.hypot(gp[:,0]-p[1],gp[:,2]-p[3]).min()>5]
+def changed():                                                  # a map that was worked on in Blender (unblend.py): its things stand where they stand there
+    global places,circles,refills,taken,bad
+    f=os.environ.get('BLEND'+NOW.upper())
+    if not f: return
+    mine=refills; was=[p for p in places if not M[p[0]].name.startswith(('leaves','wood')) or M[p[0]].name=='woodyard']
+    places=[]; circles=[]; refills=[]; taken=[]; b0=bad; [put(M[i].name,x,z,w,0) for i,x,y,z,w in was]; bad=b0; fixed=[r for r in mine if not any(abs(r[0]-q[0])+abs(r[2]-q[2])<.01 for q in refills)]
+    places=[]; circles=[]; refills=[]
+    for n,x,y,z,w in pickle.load(open(f,'rb')):
+        if n.startswith('leaves'): places.append((ID[n],x,y,z,w)); continue
+        k,b0=len(places),bad; put(n,x,z,w,0); bad=b0 if n=='lamp' else bad; places[k:]=[(ID[n],x,y,z,w)]
+    refills+=fixed
 LAYS=[]
 for NOW in('whole','small'):
-    places=[]; circles=[]; refills=[]; taken=[]; GV=[]; GU=[]; GC=[]; GT=[]; XR=(-462,462) if NOW=='whole' else (-420,-60); globals()[NOW](); LINE0=LINE; fill(); LAYS.append((places,refills,circles,GV,GU,GC,GT)); print(NOW,len(places),'things')
+    places=[]; circles=[]; refills=[]; taken=[]; GV=[]; GU=[]; GC=[]; GT=[]; XR=(-462,462) if NOW=='whole' else (-420,-60); globals()[NOW](); LINE0=LINE; fill(); changed(); LAYS.append((places,refills,circles,GV,GU,GC,GT)); print(NOW,len(places),'things')
 assert not bad,'%d things stand in the way'%bad
 # ---- far away: hills and mountains, one row behind the other ----
 BV=[]; BC=[]; BT=[]
@@ -407,10 +416,10 @@ def ridge(rad,base,high,n,seed,low,top,snow=0):
     r=np.random.default_rng(seed); ph=r.uniform(0,6.3,9); am=1/np.arange(1,10)**.85; a0=len(BV)
     fr=np.array([2,3,5,8,13,21,34,55,89]); f=lambda a:sum(am[i]*math.sin(fr[i]*a+ph[i]) for i in range(9))/2.2
     for k in range(n):
-        a=2*math.pi*k/n; h=base+high*max(0,.5+.5*f(a))**1.3; x,z=math.cos(a)*rad,math.sin(a)*rad; sl=f(a+.012)-f(a-.012); sh=max(-.13,min(.13,sl*.35))
-        for y,c in((-12,low),(h*.45,[(p+q)/2 for p,q in zip(low,top)]),(h*.8,top),(h,[min(1,q+.25*snow*(h>base+high*.62)) for q in top])): BV.append((x,y,z)); BC.append([max(0,min(1,q*(1+sh*(y>0)))) for q in c])
-        b0=a0+((k+1)%n)*4
-        for j in range(3): p,q=a0+k*4+j,b0+j; BT.extend([p,p+1,q+1,p,q+1,q])
+        a=2*math.pi*k/n; h=base+high*max(0,.5+.5*f(a))**1.3; x,z=math.cos(a)*rad,math.sin(a)*rad; fold=lambda y:.055*math.tanh(sum(am[i]*math.cos(fr[i]*(a+(.05+.02*(i%2))*y)+ph[i]) for i in range(2,6))*1.1)
+        for y,c in((-12,low),(h*.25,[p*.75+q*.25 for p,q in zip(low,top)]),(h*.5,[(p+q)/2 for p,q in zip(low,top)]),(h*.78,top),(h,[min(1,q+.25*snow*(h>base+high*.62)) for q in top])): BV.append((x,y,z)); BC.append([max(0,min(1,q*(1+fold(y/h)*(y>0)*min(1,y/h*1.6)))) for q in c])
+        b0=a0+((k+1)%n)*5
+        for j in range(4): p,q=a0+k*5+j,b0+j; BT.extend([p,p+1,q+1,p,q+1,q])
 ridge(930,150,250,260,1,(.52,.56,.55),(.50,.55,.62),1); ridge(830,85,150,260,2,(.47,.51,.45),(.40,.47,.48)); ridge(720,42,62,300,3,(.42,.46,.34),(.31,.38,.29)); ridge(610,24,26,340,4,(.38,.41,.28),(.24,.30,.19))
 
 # ==== write ====

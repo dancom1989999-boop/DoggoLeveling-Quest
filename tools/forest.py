@@ -416,10 +416,13 @@ def wagon(m,x,z,turn,cover=1,L=2.3,load=0):
         m.solid((L*.1,1.5,0),(L,.38,.8))
     for a in(1,-1): m.log((L,1,a*.4),(L+2.3,.4,a*.4),.06,LOG,5,0)
     m.at()
+def flames(m,x,y,z,big=1.):                                      # tongues of fire: pointed, each leaning another way
+    m.log((x,y,z),(x+.06*big,y+.95*big,z+.03*big),.27*big,GLOW,7,0,1.,.02)
+    for k in range(7): a=k*.8976+.3; h=(.62,.45,.72,.5,.66,.4,.56)[k]*big; c,s=math.cos(a)*big,math.sin(a)*big; m.log((x+c*.3,y,z+s*.3),(x+c*(.34+.09*(k%2)),y+h,z+s*(.34+.09*(k%2))),.17*big,GLOW,5,0,1.,.02)
 def campfire(m,x,z,pot=1,big=1.):
     for k in range(9): a=2*math.pi*k/9; m.box((x+math.cos(a)*1.05*big,.12,z+math.sin(a)*1.05*big),(.24,.2,.2),STONE,(k*20,k*70,0),0,1.2)
     for k in range(5): a=k*1.26; m.log((x+math.cos(a)*.75*big,.08,z+math.sin(a)*.75*big),(x-math.cos(a)*.1,.75*big,z-math.sin(a)*.1),.09,DARK,6,0)
-    m.box((x,.42*big,z),(.26*big,.36*big,.26*big),GLOW,(0,45,0),0,0); m.box((x,.75*big,z),(.14*big,.3*big,.14*big),GLOW,(0,10,0),0,0); m.solid((x,.3,z),(.8,.3,.8))
+    flames(m,x,.1,z,big); m.solid((x,.3,z),(.8,.3,.8))
     if pot:
         for a in(1,-1): m.log((x+a*1.5,0,z),(x+a*1.5,1.9,z),.06,LOG,5,0)
         m.log((x-1.6,1.8,z),(x+1.6,1.8,z),.05,DARK,5,0); m.log((x,1.8,z),(x,1.45,z),.02,ROPE,4,0); m.log((x,1.45,z),(x,1.1,z),.24,METAL,9,0)

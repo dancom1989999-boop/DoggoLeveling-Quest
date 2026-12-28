@@ -60,6 +60,7 @@ static void ut_ask(void)
 }
 
 // ---- what is in the files ----
+static int utgard_clear(void) { return utgard_up != 0; }
 static int ut_read(void)
 {
     const unsigned char *p = utgard_pak + 4;
@@ -73,7 +74,7 @@ static int ut_read(void)
     for (int i = 0; i < n; i++) {
         float step;
         memcpy(h, p + 12, 16); memcpy(&step, p + 28, 4); memcpy(z, p + 32, 8);
-        shape[ut_first + i] = (Shape){ (const char *)p, p + 40, 0, step, h[0], h[1], h[2], h[3], z[0], z[1], 0, 0, 0, 0, 0 };
+        shape[ut_first + i] = (Shape){ (const char *)p, p + 40, 0, step, h[0], h[1], h[2], h[3] & 0xffff, z[0], z[1], 0, 0, 0, 0, 0, (h[3] >> 16) * 3 };
         p += 40 + (z[1] + 3) / 4 * 4;
     }
     ut_reach = (const float *)p; p += n * 4;
@@ -182,7 +183,7 @@ static int ut_look_build(void)
     swap("TallTreeTrunk", tex_on(plain), 0);
     swap("TallTreeLeaves", tex_on(leaf), 1);
     ut_moor();
-    trunks_brighter(plain, 2.4f, 2.4f, 2.7f);                // as on Training: our picture is much darker
+    trunks_brighter(plain, 1.5f, 1.5f, 1.7f);                // as on Training: our picture is much darker
     if (!floor_go[0]) { ut_look_why = "The ground could not be made"; return -1; }
     ut_look = 1; ut_look_why = "";
     ut_coarse = coarse();
@@ -382,7 +383,7 @@ static void ut_clear(int same_level)
     float was = here ? ut_below(me) : 0;
     ut_hidden = ut_full = 0;
     for (int i = 0; ut_l && i < ut_l->n; i++) { Ent *e = &ut_l->list[i]; if (e->go) go_show(il2_held(e->go), 0); ent_gone(e); }      // off first: what is taken away stays solid until the end of the frame
-    for (int i = ut_first; i < ut_first + ut_n; i++) { gone(&shape[i].mesh); gone(&shape[i].lamps); free(shape[i].box); free(shape[i].open); shape[i].box = 0; shape[i].open = 0; }
+    for (int i = ut_first; i < ut_first + ut_n; i++) { gone(&shape[i].mesh); gone(&shape[i].lamps); gone(&shape[i].small); free(shape[i].box); free(shape[i].open); shape[i].box = 0; shape[i].open = 0; }
     for (int i = 0; ut_l && i < ut_l->ways; i++) { gone(&ut_l->way[i].go); gone(&ut_l->way[i].mesh); ut_l->way[i].shown = 0; }
     if (ut_l) {
         for (int i = 0; i < refill_look_n; i++) gone(&refill_looks[i]);
