@@ -315,7 +315,7 @@ static void swap(const char *path, void *old, int to)        // the game's own m
     material_picture_only(m, il2_held(tex[to]));
 }
 
-/// This map has almost no light for new things: all of it was painted on before. So their colours are made much stronger instead.
+/// The light on new things in this map is flat, about half, from every side. The numbers here are what is left to set.
 static void stronger(void *m, float r, float g, float b)
 {
     for (int i = 0; i < tint_n; i++) if (il2_held(tints[i].mat) == m) return;
@@ -338,7 +338,7 @@ static void new_floor(void *plain)
     void *g = material_like(plain), *all = m_terrains ? il2_call(m_terrains, 0, 0) : 0;
     if (!g || !il2_alive(il2_held(tex[3]))) return;
     material_picture_only(g, il2_held(tex[3]));
-    material_tint(g, 10.5f, 13.6f, 15.6f, 1);
+    material_tint(g, 1.15f, 1.15f, 1.15f, 1);
     mats[1] = il2_hold(g);
     V3 *v = malloc(VN * sizeof *v), *n = malloc(VN * sizeof *n);
     float *uv = malloc(VN * 2 * sizeof *uv);
@@ -466,10 +466,10 @@ static int build(int whole)
     swap("MiddleGround/MiddleGroundTrees/MiddleGroundLeaves", old_leaf, 1);
     mats[0] = il2_hold(plain);
     void *h = material_like(plain), *l = material_like(plain);
-    if (h) { material_picture_only(h, il2_held(tex[2])); material_tint(h, 11.5f, 15.3f, 17.8f, 1); mats[2] = il2_hold(h); }
-    if (l) { material_picture_only(l, il2_held(tex[2])); material_tint(l, 24, 29, 30, 1); material_queue(l, 3700); mats[3] = il2_hold(l); }      // after the dark of the night: lamps and windows shine
+    if (h) { material_picture_only(h, il2_held(tex[2])); material_tint(h, 1.6f, 1.53f, 1.4f, 1); mats[2] = il2_hold(h); }
+    if (l) { material_picture_only(l, il2_held(tex[2])); material_tint(l, 2.6f, 2.5f, 2.3f, 1); material_queue(l, 3700); mats[3] = il2_hold(l); }      // after the dark of the night: lamps and windows shine
     new_floor(plain);
-    stronger(plain, 10, 13, 14.5f);
+    stronger(plain, .9f, .83f, .74f);
     air_forest(1);
     up = 1;
     why = "";

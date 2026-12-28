@@ -97,7 +97,7 @@ static void veil_tick(void)
     }
     go_show(go, 1);
     float d = dark_now, red = when > .48f && when < .62f || when > .88f ? sinf(clamp01(d) * PI) : 0;       // the light of a low sun
-    material_tint(m, .02f + .16f * red, .035f + .045f * red, .10f - .06f * red, (menu_open() ? .4f : .70f) * d);      // less while you read the menu
+    material_tint(m, .02f + .16f * red, .035f + .045f * red, .10f - .06f * red, (menu_open() ? .35f : .58f) * d);      // less while you read the menu
 }
 
 // ---- birds ----
@@ -150,7 +150,7 @@ static void birds_tick(V3 me, float dt)
         if (i >= n) { if (il2_alive(go)) go_show(go, 0); continue; }
         if (!il2_alive(go)) {
             int c = i % 5 == 4 ? 2 : i % 2;
-            void *mesh = bird_shape(), *mat = tinted(&bird_mat[c], c == 0 ? 3 : c == 1 ? 9 : 22, c == 0 ? 4 : c == 1 ? 10 : 28, c == 0 ? 5.5f : c == 1 ? 9 : 32);
+            void *mesh = bird_shape(), *mat = tinted(&bird_mat[c], c == 0 ? .35f : c == 1 ? .8f : 2.1f, c == 0 ? .42f : c == 1 ? .8f : 2.3f, c == 0 ? .6f : c == 1 ? .85f : 3);
             go = mesh && mat ? thing("DoggoLeveling_Bird", 0, me, mesh, mat) : 0;
             if (!go) return;
             il2_drop(b->go);
@@ -218,7 +218,7 @@ static void crickets_tick(V3 me, float dt)
                 m = mesh_raw(v, nn, uv, a, t, b);
                 il2_drop(cricket_mesh); cricket_mesh = m ? il2_hold(m) : 0;
             }
-            void *mat = tinted(&cricket_mat, 9, 17, 6);
+            void *mat = tinted(&cricket_mat, .9f, 1.5f, .6f);
             go = m && mat ? thing("DoggoLeveling_Cricket", 0, me, m, mat) : 0;
             if (!go) return;
             il2_drop(cricket[i].go);

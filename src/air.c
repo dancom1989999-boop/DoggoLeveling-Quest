@@ -32,7 +32,7 @@ void air_add(const Air *a)
 
 static unsigned earth(float light)                           // the colour of the ground here
 {
-    float f = (in_forest ? .72f : .85f) * light;
+    float f = (in_forest ? .5f : .85f) * light;
     int r = (int)(168 * f), g = (int)(146 * f), b = (int)(118 * f);
     return (unsigned)r << 24 | (unsigned)g << 16 | (unsigned)b << 8;
 }
@@ -66,7 +66,7 @@ void air_dust(V3 p, float size)
         if (i % 4 == 0 && size > 7) beast_bit(rand() % 3 ? M_BROCK : M_LUMP, vup(p, .6f), way, rnd(1.4f, 2.2f), rnd(.12f, .3f) * fminf(2.6f, size * .13f), .04f, 1);
         else air_add(&(Air){ AIR_CLOUD + rand() % 6, 0, vup(p, .4f), way, rnd(.7f, 1.3f), rnd(.4f, 1.1f) + size * .025f, .5f, 3, .5f, 15, earth(.32f) | 250 });
     }
-    if (in_forest) for (int i = 0; i < bitsn / 2; i++) air_add(&(Air){ rand() % 3 ? AIR_BROWNLEAF : AIR_LEAF, 0, vadd(vup(p, 1), vmul(rball(), size * .3f)), vup(vmul(rball(), 3 + size * .3f), 3 + size * .2f), rnd(2.2f, 4), rnd(.35f, .65f), .3f, rnd(-5, 5), 1.6f, 3.2f, 0xB4AA96FF });
+    if (in_forest) for (int i = 0; i < bitsn / 2; i++) air_add(&(Air){ rand() % 3 ? AIR_BROWNLEAF : AIR_LEAF, 0, vadd(vup(p, 1), vmul(rball(), size * .3f)), vup(vmul(rball(), 3 + size * .3f), 3 + size * .2f), rnd(2.2f, 4), rnd(.35f, .65f), .3f, rnd(-5, 5), 1.6f, 3.2f, 0x80786AFF });
 }
 
 int air_bit(int model, V3 at, V3 way, float life, float from, float to)
@@ -81,7 +81,7 @@ int air_bit(int model, V3 at, V3 way, float life, float from, float to)
         return 1;
     }
     if (model == M_BURST) { air_flame(at, way, fmaxf(big, .5f) * 1.15f, life); return 1; }
-    if (model == M_BFLUFF) { air_smoke(at, way, fmaxf(big, .6f) * 1.5f, life * 1.2f, in_forest ? 0x9098A096 : 0xE4EAF096); return 1; }
+    if (model == M_BFLUFF) { air_smoke(at, way, fmaxf(big, .6f) * 1.5f, life * 1.2f, in_forest ? 0x6C727896 : 0xE4EAF096); return 1; }
     if (model == M_FOG && big < 3 && to < from) { air_smoke(at, way, from * 1.6f, life * 1.6f, 0xD8EAF490); return 1; }
     if (model == M_FOG) { air_smoke(at, way, fmaxf(big, 1) * 1.4f, life * 1.3f, 0xCFE4F2A0); return 1; }
     if (model == M_BSPARK) {
@@ -89,7 +89,7 @@ int air_bit(int model, V3 at, V3 way, float life, float from, float to)
         air_add(&(Air){ AIR_GLOW, 1, at, way, life * .6f, fmaxf(from, .25f) * 1.6f, .05f, 0, .6f, 9, 0xFF9A3070 });
         return 1;
     }
-    if (model == M_BLEAF) { air_add(&(Air){ rand() % 2 ? AIR_LEAF : AIR_BROWNLEAF, 0, at, way, life * 1.8f, fmaxf(big, .3f) * 1.3f, fmaxf(big, .3f), rnd(-5, 5), 1.5f, 3.4f, in_forest ? 0x9A9A8CFF : 0xFFFFFFFF }); return 1; }
+    if (model == M_BLEAF) { air_add(&(Air){ rand() % 2 ? AIR_LEAF : AIR_BROWNLEAF, 0, at, way, life * 1.8f, fmaxf(big, .3f) * 1.3f, fmaxf(big, .3f), rnd(-5, 5), 1.5f, 3.4f, in_forest ? 0x7A7A6EFF : 0xFFFFFFFF }); return 1; }
     return 0;
 }
 
@@ -117,7 +117,7 @@ void air_trail(int which, V3 a, V3 b, unsigned *dice)
             if (k % 2 == 0) air_add(&(Air){ AIR_STAR, 1, p, vadd(drag, vup(vmul(rball(), 2.4f), .8f)), rnd(.7f, 1.3f), rnd(.5f, 1), .3f, rnd(-6, 6), .8f, 4, 0xFFE9A8FF });
             break;
         case 2:                                              // leaves that tumble in the wind
-            if (k % 2 == 0) air_add(&(Air){ k % 4 ? AIR_LEAF : AIR_BROWNLEAF, 0, p, vadd(drag, vmul(rball(), 1.3f)), rnd(1.4f, 2.4f), rnd(.16f, .3f), .14f, rnd(-6, 6), 1.5f, 1.6f, in_forest ? 0xB4B4A6FF : 0xFFFFFFFF });
+            if (k % 2 == 0) air_add(&(Air){ k % 4 ? AIR_LEAF : AIR_BROWNLEAF, 0, p, vadd(drag, vmul(rball(), 1.3f)), rnd(1.4f, 2.4f), rnd(.16f, .3f), .14f, rnd(-6, 6), 1.5f, 1.6f, in_forest ? 0x8A8A7EFF : 0xFFFFFFFF });
             if (k % 3 == 0) air_add(&(Air){ AIR_GLOW, 0, p, drag, .6f, .4f, .8f, 0, 1.5f, 0, 0x7FB04A30 });
             break;
         case 3:                                              // clouds

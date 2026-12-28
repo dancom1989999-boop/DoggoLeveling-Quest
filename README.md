@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.42.0 - test version
+# DoggoLeveling for Quest (standalone) 1.42.1 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -23,7 +23,10 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.42.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.42.1, test version)
+
+## New in 1.42.1
+The Better Titan Forest was burned white in 1.42.0: the floor, the houses and the new trees were about twelve times too bright. They fit the dark forest now, and the birds, the dust and the night were set again to match. Players with 1.42.0 and 1.42.1 can play together.
 
 ## New in 1.42
 **Titan Forest has its own page** in *Better levels*, with everything about that map on it.
@@ -31,7 +34,6 @@ Not the same as on PC: no flames and sparks around the blades, no titan rain, an
 - **Only the better look:** a second switch, for you alone. Better bark, leaves and floor on the old map, without the new places. It works on every server, also when the host does not have the mod.
 
 **The forest**
-- **Light.** This map has nearly no light for new things, so the houses and trees of 1.39 to 1.41 were almost black in the game. Now they are lit, darker inside and in corners, and warm near lamps.
 - **A new floor:** earth, roots, moss and fallen leaves, for the whole map.
 - **Day and night.** A day takes 14 minutes and is the same for everyone. At night lamps and windows shine. The host can also choose always day or always night.
 - **Birds** fly in flocks between the trunks and sing by day. **Crickets** sing, more of them at night, and a few hop around your feet. At night there are fireflies and an owl.
