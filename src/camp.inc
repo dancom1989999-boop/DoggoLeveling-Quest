@@ -171,7 +171,7 @@ static void camp_flat(Way *w, uint32_t *mat, int picture, float y)
     free(v); free(n); free(uv); free(c);
 }
 /// The highest tops would be behind the end of what can be seen, and the stars before them.
-static void hills_nearer(const Way *w) { void *o = il2_held(w->go); if (il2_alive(o)) game_scale(go_transform(o), (V3){ .93f, .93f, .93f }); }
+static void hills_nearer(const Way *w) { void *o = il2_held(w->go); if (il2_alive(o)) { game_scale(go_transform(o), (V3){ .66f, .66f, .66f }); game_place(go_transform(o), (V3){ -10, 0, 65 }, (Q4){ 0, 0, 0, 1 }); } }      // around the middle of the map, and they stay there: so small that the highest top is not behind the end of what can be seen
 /// The better look: other pictures for the trees of the map and a new meadow over the old ground. It needs nobody else.
 static struct { uint32_t mat, old; } other_shader;
 /// The game's trunks here have their light in a picture of their own, but their material knows no colour. This one of the game's shaders knows both.
@@ -351,8 +351,6 @@ static void camp_stream(V3 me)
     }
     for (int k = 0; k < 48 && k < camp_n; k++) { camp_next_ent = (camp_next_ent + 1) % camp_n; camp_see(&camp[camp_next_ent], camp_next_ent, me); }
     ways_tick(me);
-    void *o = il2_held(camp_hills.go);
-    if (il2_alive(o)) game_place(go_transform(o), (V3){ me.x, 0, me.z }, (Q4){ 0, 0, 0, 1 });      // always equally far away
 }
 static void camp_again(void)
 {
