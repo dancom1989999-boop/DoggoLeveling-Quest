@@ -28,7 +28,7 @@ Not the same as on PC: no flames and sparks around the blades, no titan rain, an
 ## New in 1.56
 
 * **Training grounds, the edge of the map:** the mountains have pointed tops and no more upright stripes, and the hills stand in the same mist as the trees of the camp, so trees far away no longer stand pale in front of bright green.
-* **The mountains stand still:** they belong to the map now and no longer move along with you.
+* **The mountains stand still, in a wide ring:** they belong to the map now and no longer move along with you. In the training grounds you see 1500 m far for that.
 * **Darker leaves** on the trees and bushes, without the light streaks.
 * **The dummy range** has a wall of pointed trunks behind it instead of the grey slab, with round boards to aim at, straw bales, a lane for each dummy, lanterns and the flag of the camp.
 

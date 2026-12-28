@@ -55,7 +55,7 @@ me=mesh('meadow',gv,gt,gu,(GRASS,),col=gc); C['Ground'].objects.link(bpy.data.ob
 G=[D['WAYS'][lay]] if keep else [(D['GV'],D['GU'],D['GC'],D['GT'])]
 for gv,gu,gc,gt in G:
     gv=np.array(gv,float); gv[:,1]+=.02; me=mesh('ways',gv,gt,np.array(gu),(ROAD,),col=np.repeat(np.array(gc,float).reshape(-1,1),3,1)); C['Ground'].objects.link(bpy.data.objects.new('ways',me))
-if len(D['BV']): me=mesh('mountains',D['BV'],D['BT'],mats=(FAR,),col=np.asarray(D['BC'],float)**2.2); C['Far away'].objects.link(bpy.data.objects.new('mountains',me))
+if len(D['BV']): me=mesh('mountains',np.asarray(D['BV'],float)+(np.array([-10.,0,65.]) if 'small' not in sys.argv[2:3] and not os.environ.get('GAMEFOREST') and 'SHE' in D else 0),D['BT'],mats=(FAR,),col=np.asarray(D['BC'],float)**2.2)      # the camp's mountains stand around the middle of the map, as in the game; C['Far away'].objects.link(bpy.data.objects.new('mountains',me))
 if forest:
     TY=['ThickTree1','ThickTree2','ThickTree3','ThickTree4','SkinnyTree1','SkinnyTree2','SkinnyTree3','SkinnyTree4']; TM=[]
     for k in range(8):

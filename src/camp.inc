@@ -171,7 +171,30 @@ static void camp_flat(Way *w, uint32_t *mat, int picture, float y)
     free(v); free(n); free(uv); free(c);
 }
 /// The highest tops would be behind the end of what can be seen, and the stars before them.
-static void hills_nearer(const Way *w) { void *o = il2_held(w->go); if (il2_alive(o)) { game_scale(go_transform(o), (V3){ .66f, .66f, .66f }); game_place(go_transform(o), (V3){ -10, 0, 65 }, (Q4){ 0, 0, 0, 1 }); } }      // around the middle of the map, and they stay there: so small that the highest top is not behind the end of what can be seen
+/// The game's eyes end at about 1000 m. The mountains stand up to 1300 m from the far corner of the map, so here the eyes see further. Put back when the map goes.
+#define FAR_SEE 1500.f
+static uint32_t far_cam; static float far_was, far_next;
+static void *m_cam_main, *m_far_get, *m_far_set;
+static void near_again(void)
+{
+    void *c = far_cam ? il2_held(far_cam) : 0;
+    if (il2_alive(c) && m_far_set) { void *v = il2_call(m_far_get, c, 0); if (v && UNBOX(v, float) == FAR_SEE) { float f = far_was; void *a[] = { &f }; il2_call(m_far_set, c, a); } }
+    if (far_cam) il2_drop(far_cam);
+    far_cam = 0;
+}
+static void see_far(void)
+{
+    if (now_s() < far_next) return;
+    far_next = now_s() + .25f;
+    if (!m_cam_main) { void *k = il2_class("UnityEngine", "Camera"); m_cam_main = il2_method(k, "get_main", 0, 0); m_far_get = il2_method(k, "get_farClipPlane", 0, 0); m_far_set = il2_method(k, "set_farClipPlane", 1, 0); }
+    if (!m_cam_main || !m_far_get || !m_far_set) return;
+    void *c = il2_call(m_cam_main, 0, 0), *v = il2_alive(c) ? il2_call(m_far_get, c, 0) : 0;
+    if (!v || UNBOX(v, float) >= FAR_SEE) return;
+    if (!far_cam || il2_held(far_cam) != c) { near_again(); far_cam = il2_hold(c); far_was = UNBOX(v, float); }
+    float f = FAR_SEE; void *a[] = { &f };
+    il2_call(m_far_set, c, a);
+}
+static void hills_nearer(const Way *w) { void *o = il2_held(w->go); if (il2_alive(o)) game_place(go_transform(o), (V3){ -10, 0, 65 }, (Q4){ 0, 0, 0, 1 }); }      // wide around the middle of the map, and they stay there: see_far lets the eyes reach them from every corner
 /// The better look: other pictures for the trees of the map and a new meadow over the old ground. It needs nobody else.
 static struct { uint32_t mat, old; } other_shader;
 /// The game's trunks here have their light in a picture of their own, but their material knows no colour. This one of the game's shaders knows both.
@@ -212,6 +235,7 @@ static int look_build(void)
 }
 static void camp_clear(void)
 {
+    near_again();
     if (camp_up) sky_place(0);
     for (int i = 0; i < camp_n; i++) ent_gone(&camp[i]);
     for (int i = camp_look.first; i < camp_look.first + camp_look.n; i++) { gone(&shape[i].mesh); gone(&shape[i].lamps); free(shape[i].box); free(shape[i].open); shape[i].box = 0; shape[i].open = 0; }
@@ -351,6 +375,7 @@ static void camp_stream(V3 me)
     }
     for (int k = 0; k < 48 && k < camp_n; k++) { camp_next_ent = (camp_next_ent + 1) % camp_n; camp_see(&camp[camp_next_ent], camp_next_ent, me); }
     ways_tick(me);
+    see_far();
 }
 static void camp_again(void)
 {
