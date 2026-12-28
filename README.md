@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.53.0 - test version
+# DoggoLeveling for Quest (standalone) 1.54.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,20 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.53 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.54 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.53.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.54.0, test version)
+
+## New in 1.54
+
+* **Bushes are round and green from every side.** They were flat pictures stuck through each other, which showed as dark slits. Camp and Utgard.
+* **The three bridge towers of the camp stand in a corner now**, so each hanging bridge leaves through the middle of a side instead of through a corner post. The rails are open where a bridge or the ladder comes in, posts hold the bridge ropes, and the block they cut hangs in a frame instead of lying on the beams.
+
+Everyone in a server needs 1.54.
 
 ## New in 1.53
 

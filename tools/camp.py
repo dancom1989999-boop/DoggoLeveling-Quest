@@ -192,11 +192,18 @@ for i in range(4):                                              # tall frames to
     for k in range(3): x=(k-1)*w*.52; ys=np.linspace(H*.32,H,4 if i%2 else 3); y1=ys[1+(k+i)%(len(ys)-1)]; y1=ys[-2] if y1==ys[-1] and (k-1)*(-1)**i>0 else y1; yy=y1-.67; e=d*(1-.14*y1/H)+.7; m.log((x,yy+1.2,-e),(x,yy+1.2,e),.2,DARK,6,1); tu=90*(k%2)+U(r,-20,20); [(lambda o:m.log((x,yy+1.2,o[2]),(x+o[0],yy+.72,o[2]),.03,ROPE,4,0))(euler(0,tu)@A(a,0,0)) for a in(-.9,.9)]; target(m,x,yy,0,.85,tu)
     m.banner(w*.9+1.,H+1.6,d*.86,0,.9,3.4); clutter(m,r,[(w+2.4,0),(-w-2.2,d*.4)]); m.room(0,y+.16,0,0,'swing deck'); done(m,max(w,d)+3,[(sx*w,sz*d,2.) for sx in(1,-1) for sz in(1,-1)])
 m=new('bridges')                                               # three high posts with hanging bridges between them
-Ps=[(-17,0,9.),(3,8,13.),(18,-6,17.)]
-for k,(x,z,P) in enumerate(Ps): frame(m,P,2.5,1.9,2.6,x,z,5); deck(m,P,2.5,None,x,z,0); m.lantern(x,P+2.2,z); m.log((x-2,P+2.55,z),(x+2,P+2.55,z),.11,DARK,6,0); [m.log((x+a*1.92,P+2.55,z-2.1),(x+a*1.92,P+2.55,z+2.1),.11,DARK,6,0) for a in(1,-1)]; target(m,x,P+3.27,z,.7,k*40)
-ladder(m,-17,0,9.9,4.2,2.6); m.solid((-17,4.8,3.5),(.5,4.8,.06),(-9,0,0))
-for a,b in((0,1),(1,2)): p,q=A(Ps[a][0],Ps[a][2],Ps[a][1]),A(Ps[b][0],Ps[b][2],Ps[b][1]); f=(q-p)*A(1,0,1); f/=np.linalg.norm(f); bridge(m,p+f*2.6,q-f*2.6,1.2,.9)
-m.room(3,13.1,8.8,0,'bridge deck'); done(m,24,[(x,z,4) for x,z,_ in Ps])
+Ps=[(-14,8,9.),(6,8,13.),(6,-12,17.)]                           # in a corner: every bridge leaves through the middle of a side, between two legs
+GAPS=[{(1,0)},{(-1,0),(0,-1)},{(0,1)}]                          # where a bridge comes in; the first one has its ladder at +z
+for k,(x,z,P) in enumerate(Ps):
+    frame(m,P,2.5,1.9,2.6,x,z,5); deck(m,P,2.5,None,x,z,2); m.lantern(x,P+2.2,z); m.log((x-2.1,P+2.55,z),(x+2.1,P+2.55,z),.11,DARK,6,0); [m.log((x+a*1.92,P+2.55,z-2.1),(x+a*1.92,P+2.55,z+2.1),.11,DARK,6,0) for a in(1,-1)]; [m.log((x-2.1,P+2.55,z+a*1.92),(x+2.1,P+2.55,z+a*1.92),.11,DARK,6,0) for a in(1,-1)]
+    for sx,sz in((1,0),(-1,0),(0,1),(0,-1)):                    # a rail on every side, open where a bridge or the ladder is
+        e=A(sx,0,sz)*2.5; t=A(-sz,0,sx); o=A(x,P,z)+e; g=1.02 if (sx,sz) in GAPS[k] else .62 if k==0 and (sx,sz)==(0,1) else 0
+        if g: m.rail(o-t*2.5,o-t*g); m.rail(o+t*g,o+t*2.5)
+        else: m.rail(o-t*2.5,o+t*2.5)
+    [m.log((x+a*.7,P+2.55,z),(x+a*.55,P+3.3,z),.07,DARK,5,0) for a in(1,-1)]; m.log((x-.75,P+3.3,z),(x+.75,P+3.3,z),.07,DARK,5,0); [m.log((x+a*.4,P+3.3,z),(x+a*.4,P+2.95,z),.02,ROPE,4,0) for a in(1,-1)]; target(m,x,P+2.62+.0,z,.36,90*k)      # what they cut hangs in a frame
+ladder(m,-14,0,9.9,8+4.2,8+2.6); m.solid((-14,4.8,8+3.5),(.5,4.8,.06),(-9,0,0))
+for a,b in((0,1),(1,2)): p,q=A(Ps[a][0],Ps[a][2],Ps[a][1]),A(Ps[b][0],Ps[b][2],Ps[b][1]); f=(q-p)*A(1,0,1); f/=np.linalg.norm(f); bridge(m,p+f*2.5,q-f*2.5,1.4,.9)
+m.room(6,13.1,8,0,'bridge deck'); done(m,24,[(x,z,4) for x,z,_ in Ps])
 m=new('beams')                                                 # first part of the course: beams, posts and swinging logs
 for k in range(3): z=-6+k*6; y=[.7,1.3,2.][k]; m.log((-9,y,z),(9,y,z),.19,LOG,8); [m.log((x,0,z-.35),(x,y,z),.1,DARK,6,0) for x in(-8,0,8)]; [m.log((x,0,z+.35),(x,y,z),.1,DARK,6,0) for x in(-8,0,8)]
 for k in range(9): x=-8+k*2; y=.5+.35*(k%4); m.log((x,-.2,3-(k%2)*1.1),(x,y,3-(k%2)*1.1),.3,LOG,9)
@@ -305,11 +312,18 @@ for i in range(WOODS):
             leafcard(l,c,ex,ey,(q+k)%2,up); leafcard(l,c+A(0,s*.12,0),A(math.cos(a),.1,math.sin(a))*s*1.,A(0,1,0)*s*(.5 if pine else .72),(q+k+1)%2,up)
     done(m,24,[(x,z,1.3) for x,z in pts])
 
+def bush(m,x,z,s,r):                                           # a round body of leaves, so it is green from every side, and two cards whose leaves stand out around it
+    c=A(x,0,z); n=7; ph=U(r,0,6.28); uc,vc,ur,vr=.40,.30,.21,.17; ring=[]; b=len(m.v)
+    for j,(q,h,uq) in enumerate(((.93,-.08,1.),(1.,.3,.74),(.72,.7,.42),(0,.94,0))):
+        for i in range(n if q else 1):
+            a=ph+2*math.pi*(i+.5*j)/n; w=1+U(r,-.13,.13); p=c+A(math.cos(a)*q*s*w,h*s*(1+U(r,-.08,.08)),math.sin(a)*q*s*w); o=p-c-A(0,.15*s,0); m.v.append(p); m.n.append(o/np.linalg.norm(o)); m.u.append((uc+math.cos(a)*uq*ur,vc+math.sin(a)*uq*vr))
+    def tri(i,j,k):
+        P=[m.v[b+i],m.v[b+j],m.v[b+k]]; g=np.cross(P[1]-P[0],P[2]-P[0]); m.t.extend([b+i,b+j,b+k] if np.dot(g,sum(P)/3-c-A(0,.2*s,0))>0 else [b+i,b+k,b+j])
+    for i in range(n): j=(i+1)%n; tri(i,j,n+i); tri(j,n+j,n+i); tri(n+i,n+j,2*n+i); tri(n+j,2*n+j,2*n+i); tri(2*n+i,2*n+j,3*n)
+    for q in range(3): a=ph+q*2.094+.5; o=A(math.cos(a),0,math.sin(a)); leafcard(m,c+o*s*.97+A(0,s*.13,0),A(-o[2],0,o[0])*s*.7,(A(0,.5,0)+o*.85)*s*.2,q%2,o*.3+A(0,.95,0))      # low leaves around its foot, so it does not end in a line
 for i in range(2):                                              # bushes and high grass
     l=new('leavesb%d'%i); r=np.random.default_rng(i+400)
-    for k in range(5):
-        x,z=U(r,-3,3),U(r,-3,3); s=U(r,.8,1.7)
-        for q in range(4): a=q*.8+U(r,-.2,.2); c=A(x,s*.55,z); leafcard(l,c,A(math.cos(a),0,math.sin(a))*s,A(0,.62,0)*s,q%2,A(math.cos(a)*.4,.9,math.sin(a)*.4))
+    for k in range(4): bush(l,U(r,-3,3),U(r,-3,3),U(r,.6,1.15),r)
     done(l,4,[])
 # ==== where everything stands ====
 FACT=pickle.load(open(sys.argv[1],'rb'))

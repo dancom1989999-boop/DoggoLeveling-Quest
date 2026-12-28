@@ -29,6 +29,7 @@ def mesh(n,v,t,u=None,mats=(HOUSE,),col=None,which=None):
     if u is not None: me.uv_layers.new(name='UVMap').data.foreach_set('uv',np.asarray(u,float)[ix].ravel().astype('f'))
     if col is not None: a=me.color_attributes.new('Col','FLOAT_COLOR','POINT'); a.data.foreach_set('color',np.c_[np.asarray(col,float),np.ones(len(col))].ravel().astype('f'))
     if which is not None: me.polygons.foreach_set('material_index',np.asarray(which,'i'))
+    if n.startswith('leaves'): me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
     me.validate(); return me
 def coll(n): c=bpy.data.collections.new(n); sc.collection.children.link(c); return c
 C={k:coll(k) for k in('Buildings','Trees','Rocks and hills','Ground','Far away')}; BIG=3000 if forest else 700; ME={}

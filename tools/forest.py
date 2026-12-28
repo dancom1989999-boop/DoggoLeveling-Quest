@@ -389,6 +389,7 @@ def bridge(m,a,b,sag=1.3,w=1.):
     q=max(5,round(L/3.5))
     for k in range(q):
         p0,p1=at(k/q),at((k+1)/q); e=p1-p0; l=np.linalg.norm(e); pit=-math.degrees(math.asin(e[1]/l)); m.solid((p0+p1)/2-A(0,.05,0),(w,.05,l/2+.05),(pit,yaw,0))
+        if k==0: [(m.log(a+sd*s_*w-A(0,.1,0),a+sd*s_*w+A(0,1.25,0),.075,DARK,6,0),m.log(b+sd*s_*w-A(0,.1,0),b+sd*s_*w+A(0,1.25,0),.075,DARK,6,0)) for s_ in(1,-1)]      # a post at each end holds the ropes
         for s_ in(1,-1): o=sd*s_*w; m.log(p0+o+A(0,1.1,0),p1+o+A(0,1.1,0),.05,ROPE,5,0,1.); m.log(p0+o,p0+o+A(0,1.1,0),.03,ROPE,4,0,1.); m.log(p0+o,p1+o,.045,ROPE,4,0,1.); m.solid((p0+p1)/2+o+A(0,.55,0),(.04,.55,l/2),(pit,yaw,0))
 def broken(m,r,x0,z0,x1,z1,h,low,th=.9,windows=0):              # a wall whose top is broken off
     a,b=A(x0,0,z0),A(x1,0,z1); L=np.linalg.norm(b-a); n=max(2,round(L/2.2)); yaw=math.degrees(math.atan2(x1-x0,z1-z0))
@@ -517,6 +518,7 @@ def frame(m,P,a,b,top=4.2,ox=0,oz=0,steps=5,rl=.36,stone=0,stop=None):      # fo
 def deck(m,P,w,d=None,ox=0,oz=0,gap=1):
     d=d or w; m.box((ox,P-.12,oz),(w,.12,d),PLANK,m=2.2)
     for i in range(5): m.log((ox-w,P-.35,oz+(i-2)*d*.44),(ox+w,P-.35,oz+(i-2)*d*.44),.15,DARK,6,0)
+    if gap==2: return                                           # the rails are made by whoever asked
     for a,b in(((-w,-d),(w,-d)),((w,-d),(w,d)),((w,d),(1.2,d)),((-1.2,d),(-w,d)),((-w,d),(-w,-d))) if gap else (((-w,-d),(w,-d)),((w,-d),(w,d)),((w,d),(-w,d)),((-w,d),(-w,-d))): m.rail((ox+a[0],P,oz+a[1]),(ox+b[0],P,oz+b[1]))
 
 @kind(12,3)

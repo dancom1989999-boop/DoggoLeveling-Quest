@@ -946,9 +946,18 @@ for i in range(WOODS):                                          # dark, crooked 
             if q<(8 if pine else 6): m.log(b-A(0,s*.25,0),c,.09,DARK,4,0,3.,.03,0)
             tilt=-.55 if pine else U(r,-.3,.4); ex=A(-sin(a),0,cos(a))*s*1.1; ey=A(cos(a)*sin(-tilt),cos(tilt),sin(a)*sin(-tilt))*s*(.62 if pine else .8); up=A(cos(a)*.5,.86,sin(a)*.5)
             leafcard(l,c,ex,ey,(q+k)%2,up); leafcard(l,c+A(0,s*.12,0),A(cos(a),.1,sin(a))*s,A(0,1,0)*s*(.5 if pine else .72),(q+k+1)%2,up)
+def bush(m,x,z,s,r):                                           # a round body of leaves, so it is green from every side, and two cards whose leaves stand out around it
+    c=A(x,0,z); n=7; ph=U(r,0,6.28); uc,vc,ur,vr=.40,.30,.21,.17; ring=[]; b=len(m.v)
+    for j,(q,h,uq) in enumerate(((.93,-.08,1.),(1.,.3,.74),(.72,.7,.42),(0,.94,0))):
+        for i in range(n if q else 1):
+            a=ph+2*math.pi*(i+.5*j)/n; w=1+U(r,-.13,.13); p=c+A(math.cos(a)*q*s*w,h*s*(1+U(r,-.08,.08)),math.sin(a)*q*s*w); o=p-c-A(0,.15*s,0); m.v.append(p); m.n.append(o/np.linalg.norm(o)); m.u.append((uc+math.cos(a)*uq*ur,vc+math.sin(a)*uq*vr))
+    def tri(i,j,k):
+        P=[m.v[b+i],m.v[b+j],m.v[b+k]]; g=np.cross(P[1]-P[0],P[2]-P[0]); m.t.extend([b+i,b+j,b+k] if np.dot(g,sum(P)/3-c-A(0,.2*s,0))>0 else [b+i,b+k,b+j])
+    for i in range(n): j=(i+1)%n; tri(i,j,n+i); tri(j,n+j,n+i); tri(n+i,n+j,2*n+i); tri(n+j,2*n+j,2*n+i); tri(2*n+i,2*n+j,3*n)
+    for q in range(3): a=ph+q*2.094+.5; o=A(math.cos(a),0,math.sin(a)); leafcard(m,c+o*s*.97+A(0,s*.13,0),A(-o[2],0,o[0])*s*.7,(A(0,.5,0)+o*.85)*s*.2,q%2,o*.3+A(0,.95,0))      # low leaves around its foot, so it does not end in a line
 for i in range(2):                                              # bushes
     l=new('leavesb%d'%i); r=rnd(i+560)
-    for k in range(6): a=k*1.05; s=U(r,.7,1.3); c=A(cos(a)*U(r,.2,1.5),s*.62,sin(a)*U(r,.2,1.5)); leafcard(l,c,A(-sin(a),0,cos(a))*s*1.2,A(0,1,0)*s*.75,k%2,A(cos(a)*.4,.9,sin(a)*.4))
+    for k in range(4): a=k*1.6; bush(l,cos(a)*U(r,.6,1.9),sin(a)*U(r,.6,1.9),U(r,.55,1.05),r)
 
 # ==== layout 0: the old keep. The castle of the game itself, lived in and mended by the last people who were there ====
 # Nothing is put down by eye: a thing only gets a place where the triangles of the castle leave it room, where a floor carries it, and where doors and stairs stay free.
