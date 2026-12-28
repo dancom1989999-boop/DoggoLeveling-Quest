@@ -14,7 +14,7 @@ static float drift(float t, float rate, float hold, int which)
 
 /// When it is mad: every third thing or so is quiet, and that is worse.
 static const int things[16] = { C_STARE, C_SPRINT, C_FLAIL, C_STALK, C_BACK, C_PUPPET, C_LOOM, C_GALLOP, C_FREEZE, C_STARE, C_CRAB, C_SPIN, C_STALK, C_CLUTCH, C_DRUNK, C_LOOM };
-static int does(int slot, int id) { return hash((uint32_t)(slot * 13 + id * 57 + 3)) < .62f ? C_PLAIN : things[(int)(hash((uint32_t)(slot * 7 + id * 131)) * 15.999f)]; }
+static int does(int slot, int id) { return hash((uint32_t)(slot * 13 + id * 57 + 3)) < .4f ? C_PLAIN : things[(int)(hash((uint32_t)(slot * 7 + id * 131)) * 15.999f)]; }
 int crazy_mode(int id, double time, float *in)
 {
     double at = time + (id % 97) * .37;

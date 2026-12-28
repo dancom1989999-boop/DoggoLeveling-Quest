@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.47.0 - test version
+# DoggoLeveling for Quest (standalone) 1.48.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
@@ -17,13 +17,21 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.47 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.48 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.47.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.48.0, test version)
+
+## New in 1.48
+
+- **Super Abnormals are crazier again:** more than half of the time now, and faster when they sprint, gallop and spin.
+- **They have their normal colours back.** Only the rare scary ones are pale with black hair.
+- **No text any more** when one is near or when it dances. You have to spot them yourself.
+
+Everyone in a server needs 1.48, or you don't see the same moves.
 
 ## New in 1.47
 

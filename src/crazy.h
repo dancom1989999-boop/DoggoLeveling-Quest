@@ -2,7 +2,7 @@
 #pragma once
 #include "vec.h"
 enum { C_FLAIL, C_SPRINT, C_FREEZE, C_SPIN, C_BACK, C_CRAB, C_CLUTCH, C_DRUNK, C_GALLOP, C_PUPPET, C_STARE, C_STALK, C_LOOM, CRAZY, C_DANCE = CRAZY, C_EAT, C_CHEW, C_PLAIN };
-/// C_PLAIN: most of the time it is a titan like any other, so you can hit it.
+/// C_PLAIN: every now and then it is a titan like any other, so you can hit it.
 /// Angles: forwards, round, to the side. Arms and legs are directions: x to its right, y up, z forwards. [0] left, [1] right; [0] upper, [1] lower part.
 /// look: how much its face follows you. jaw: how far its mouth is open. reach: the hand that holds somebody, 1 = in front of its face, 2 = in its mouth.
 typedef struct { V3 hips, chest, head, arm[2][2], leg[2][2]; float look, jaw, reach; } Crazy;

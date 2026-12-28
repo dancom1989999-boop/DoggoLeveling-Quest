@@ -35,13 +35,13 @@ static uint32_t h_spawner;
 
 typedef struct {
     void *o; uint32_t hold;                                  // it stays where it is in memory
-    int kind, id, super, told, fast, mode, stopped, hands, chased, dressed, no_looks, began, looked_off[3];
+    int kind, id, super, fast, mode, stopped, hands, chased, dressed, no_looks, began, looked_off[3];
     float wait, run, tall, side;                             // wait: it can't see me yet, but notices me within this distance
     V3 going; float speed;                                   // which way it walks; how fast it was before it was stopped
     int off;                                                 // its feet were not its own while it danced
     double danced, seen, looked, born, dance, next_laugh, eats, ate;      // since when it holds somebody, and since when it chews
     int scary, side_, then, holds, masked, sang; float pace, set, turning;          // the one with the face; which hand; it dances afterwards; it is me it holds; how fast, and what I told the game
-    Crazy now_, speed_; uint32_t mouth, teeth; V3 arm_[5]; float lift, lift_v;
+    Crazy now_, speed_; uint32_t mouth, teeth; V3 arm_[5], points[8]; float lift, lift_v;
     // its body
     uint32_t bone[BONES]; Q4 was[BONES], wrote[BONES], hips_rest, chest_rest; V3 hips_was, hips_wrote, last; float high, walked, stride, mad, arms;
     V3 at, feet, nape; float yaw;
@@ -393,12 +393,12 @@ static void act(Titan *t, float dt)
     V3 way = t->going;
     float mine = yaw_of(game_forward(tr)), ahead = way.x * way.x + way.z * way.z > .5f ? yaw_of(way) : mine, want = mine, to = mine, most = 0;
     int still = mode == C_FREEZE || mode == C_STARE || mode == C_LOOM;
-    float fast = still ? 0 : t->run * (mode == C_SPRINT ? 1.4f : mode == C_GALLOP ? 1.25f : mode == C_STALK ? .4f : mode == C_PUPPET || mode == C_CLUTCH || mode == C_DRUNK ? .7f : .85f);
+    float fast = still ? 0 : t->run * (mode == C_SPRINT ? 1.6f : mode == C_GALLOP ? 1.45f : mode == C_STALK ? .4f : mode == C_PUPPET || mode == C_CLUTCH || mode == C_DRUNK ? .8f : 1);
     t->pace += (fast - t->pace) * (1 - expf(-3 * dt));       // it speeds up and slows down, it never jumps from one to the other
     if (still && t->pace < .8f) halt(t);
     else { t->stopped = 0; t->set = t->pace; put_float(m_speed, a, t->pace); }
     switch (mode) {
-    case C_SPIN: hands(t); want = mine + t->side * 300 * smooth(in / 1.2f) * smooth(((float)CRAZY_SLOT - in) / 1.2f) * dt; break;      // spins on while it runs
+    case C_SPIN: hands(t); want = mine + t->side * 400 * smooth(in / 1.2f) * smooth(((float)CRAZY_SLOT - in) / 1.2f) * dt; break;      // spins on while it runs
     case C_BACK: hands(t); to = ahead + 180; most = 240; break;                                                                        // backwards
     case C_CRAB: hands(t); to = ahead + 90 * t->side; most = 240; break;                                                               // sideways
     case C_STARE: case C_LOOM: { void *q = quarry(t); if (q) { V3 d = vsub(game_pos(q), t->feet); hands(t); to = yaw_of(d); most = 90; } break; }      // it turns slowly with you
@@ -432,7 +432,6 @@ static void super_tick(float dt)
         if (!t->dressed && now - t->born > .8 && far < 260) dress(t);
         if (t->scary && !t->masked && t->dressed > 0) mask(t);
         if (t->then && now > t->ate + CHEWS) { t->then = 0; dance(t); }
-        if (!t->told && far < 95 && sees(t, head)) { t->told = 1; tell(t->scary ? "SUPER ABNORMAL! Don't let it see you" : "SUPER ABNORMAL! It is completely mad"); }
         if (moving_me()) act(t, dt); else if (t->stopped || t->hands || t->set > 0 || t->dance > 0) wake(t);      // I am not the host any more
     }
 }
@@ -487,7 +486,7 @@ static void stretch(Titan *t)
     for (int i = 0; i < 5; i++) put_v(m_set_lpos, bone(t, longer[i]), vmul(t->arm_[i], k[i / 2]));
     for (int i = 0; i < 2; i++) put_v(m_grow, bone(t, HAND + i * 3), (V3){ k[3], k[3], k[3] });
 }
-/// Finds its bones, and gives it its look: pale and dead, with black hair. -1 = it is not built like the others.
+/// Finds its bones, and gives a scary one its look: pale and dead, with black hair. -1 = it is not built like the others.
 static void dress(Titan *t)
 {
     static const char *const nails[5] = { "Thumb4", "Index4", "Middle4", "Ring4", "Pinky4" };
@@ -519,13 +518,13 @@ static void dress(Titan *t)
     t->high = fmaxf(.5f, 1.143f * (vdist(bat(t, UPLEG), bat(t, LEG)) + vdist(bat(t, LEG), bat(t, FOOT))));      // from its legs, so it may be sitting now
     for (int i = 0; i < 5; i++) t->arm_[i] = get_v(m_lpos, bone(t, longer[i]));
     t->dressed = 1;
-    if (!t->bone[JAW]) return;                               // another kind of titan
+    if (!t->scary || !t->bone[JAW]) return;                  // the others look like any titan
     void *skin = il2_ref(t->o, kinds[t->kind].skin), *mats = il2_alive(skin) && m_mats ? il2_call(m_mats, skin, 0) : 0;
     keep = mats ? il2_hold(mats) : 0;
     for (int i = 0; i < il2_count(mats); i++) { void *m = il2_items(mats)[i]; if (il2_alive(m)) { if (i == 0 && il2_count(mats) > 1) material_tint(m, .05f, .045f, .05f, 1); else material_tint(m, .5f, .59f, .63f, 1); } }
     il2_drop(keep);
     float none = 0;
-    if (t->scary && il2_alive(skin) && m_shape) for (int i = 0; i < 3; i++) { void *w[] = { &i, &none }; il2_call(m_shape, skin, w); }      // the face was made for this head
+    if (il2_alive(skin) && m_shape) for (int i = 0; i < 3; i++) { void *w[] = { &i, &none }; il2_call(m_shape, skin, w); }      // the face was made for this head
 }
 /// The face: black holes for eyes, and a mouth that is much too big.
 static void mask(Titan *t)
@@ -567,6 +566,20 @@ static void put_body(Titan *t, const Crazy *c, float k, float arms, float dt)
         int r = ARM + i * 3, l = UPLEG + i * 3;
         aim_bone(t, r, r + 1, qrot(q, c->arm[i][0]), arms); aim_bone(t, r + 1, r + 2, qrot(q, c->arm[i][1]), arms);
         aim_bone(t, l, l + 1, qrot(q, c->leg[i][0]), k); aim_bone(t, l + 1, l + 2, qrot(q, c->leg[i][1]), k); aim_bone(t, l + 2, TOE + i, toes, k * .8f);
+    }
+    static const int parts[8] = { ARM, FOREARM, ARM + 3, FOREARM + 3, UPLEG, LEG, UPLEG + 3, LEG + 3 };
+    Q4 back = qinv(q);
+    for (int i = 0; i < 8; i++) {                            // no arm or leg turns faster than this, however far apart two moves are: else it could flip over
+        V3 is = qrot(back, vunit(vsub(bat(t, parts[i] + 1), bat(t, parts[i]))));
+        float off = acosf(clampf(vdot(is, t->points[i]), -1, 1)) * 180 / PI, most = (i < 4 ? 400 / fmaxf(arms, .2f) : 800 / fmaxf(k, .2f)) * dt;      // less so while the game moves it
+        if (t->began && off > most) {
+            V3 axis = vcross(t->points[i], is);
+            if (vlen(axis) < 1e-3f) axis = vcross(t->points[i], fabsf(t->points[i].y) < .9f ? (V3){ 0, 1, 0 } : (V3){ 1, 0, 0 });
+            axis = vmul(vunit(axis), sinf(most * PI / 360));
+            is = vunit(qrot((Q4){ axis.x, axis.y, axis.z, cosf(most * PI / 360) }, t->points[i]));
+            aim_bone(t, parts[i], parts[i] + 1, qrot(q, is), 1);
+        }
+        t->points[i] = is;
     }
     if (c->reach > .01f && t->bone[GRAB + t->side_]) {       // the hand that holds somebody
         int r = ARM + t->side_ * 3, g = GRAB + t->side_;
@@ -649,7 +662,7 @@ void titans_late(void)
         int mode = crazy_mode(t->id, clock, &in), dances = now < t->danced, holds = t->eats > 0, chews = now < t->ate + CHEWS, own = dances || holds || chews, busy = 0;
         int grabs = far < t->high * 2.3f || il2_bool(t->o, k->attack), quiet = mode == C_STARE || mode == C_STALK || mode == C_LOOM;      // so its hands still find you, and you its nape
         for (int j = 0; j < 3; j++) busy |= il2_bool(t->o, k->calm[j]);                                              // it reaches down, kneels or can't see: that is the game's
-        float want = holds ? now < t->eats + EATS : own ? 1 : busy || mode == C_PLAIN ? 0 : grabs && !quiet ? .4f : 1;
+        float want = holds ? now < t->eats + EATS : own ? 1 : busy || mode == C_PLAIN ? 0 : grabs && !quiet ? .55f : 1;
         t->mad += clampf(want - t->mad, -dt, dt);
         t->arms += clampf((grabs && !own ? .25f : 1) - t->arms, -dt * 2.5f, dt * 2.5f);
         looks(t, t->mad > .5f && t->arms > .5f);
@@ -705,7 +718,6 @@ static void dance(Titan *t)
     let_go(t);
     place(t);
     t->at = t->feet; t->yaw = yaw_of(game_forward(game_transform(t->o)));
-    tell("The Super Abnormal dances!");
     if (moving_me()) t->dance = now_s() + DANCE;
 }
 /// It has got somebody (0 in its left hand, 1 in the right one), it has eaten him (2, 3 and then it dances), or it let him go (4).
