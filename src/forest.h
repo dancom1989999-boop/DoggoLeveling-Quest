@@ -14,6 +14,13 @@ int  camp_looks(void);                                       // only the better 
 void camp_next_look(void);
 const char *camp_look_status(void);
 const char *camp_status(void);
+int  utgard_wanted(void);                                    // the better Utgard map. 1 the game's castle made better, 2 Greywatch, a bigger one of our own
+int  utgard_shown(void);
+void utgard_switch(void);
+int  utgard_looks(void);                                     // only the better look, for you alone
+void utgard_next_look(void);
+const char *utgard_look_status(void);
+const char *utgard_status(void);
 int  forest_here(void);                                      // the same as forest_shown, but only the forest
 int  forest_shown(void);                                     // 0 no, 1 only the better look, 2 all of it
 int  forest_mine(void);                                      // I decide: the host, or alone

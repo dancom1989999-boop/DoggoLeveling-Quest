@@ -20,13 +20,13 @@ DATA(forest_pak, "forest.pak");
 DATA(foresttex_bin, "foresttex.bin");
 
 // ---- what is in the file: tools/forest.py wrote it ----
-#define MODELS 200
+#define MODELS 255
 #define TYPES 8
 #define HIGHS 6
 enum { E_HOUSE, E_REFILL, E_TREE, E_GROVE, KINDS };
-typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, glow, raw, packed; uint32_t mesh, lamps; } Shape;      // each building is packed on its own, and there is only one of each
-typedef struct { unsigned char kind, what, state; short cell; V3 at; float yaw; uint32_t go; int boxes, felled; } Ent;      // state: 0 not there, 1 being built, 2 there
-typedef struct { int x, z, trees; uint32_t go, mesh; char shown, failed; } Cell;
+typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, glow, raw, packed; uint32_t mesh, lamps; unsigned char *open; V3 *spot; int spots; } Shape;      // each building is packed on its own, and there is only one of each
+typedef struct { unsigned char kind, what, state; short cell; V3 at; float yaw; uint32_t go; int boxes, felled; uint32_t look, under; signed char far, lit, mist; } Ent;      // state: 0 not there, 1 being built, 2 there. look: what is seen of a tree, or the lamps of a house. far: nobody can see it now
+typedef struct { int x, z, trees; uint32_t go, mesh, crowns; char shown, failed, near; } Cell;
 #define CELL 160.f
 #define CELLS 200
 static Shape shape[MODELS];
@@ -146,7 +146,7 @@ static void read_file(void)
         const float *f = (const float *)(c + 4 + i * 16);
         int x = (int)floorf(f[1] / CELL), z = (int)floorf(f[2] / CELL), k = 0;
         while (k < cell_n && (cells[k].x != x || cells[k].z != z)) k++;
-        if (k == cell_n) { if (cell_n == CELLS) k = -1; else cells[cell_n++] = (Cell){ x, z, 0, 0, 0, 0, 0 }; }
+        if (k == cell_n) { if (cell_n == CELLS) k = -1; else cells[cell_n++] = (Cell){ x, z, 0, 0, 0, 0, 0, 0, 0 }; }
         if (k >= 0) cells[k].trees++;
         ents[ent_n++] = (Ent){ E_TREE, *(const int32_t *)f, 0, k, { f[1], 0, f[2] }, f[3], 0, 0 };
     }
@@ -167,6 +167,7 @@ static char where[60];
 static const char *why = "";
 enum { TEXTURES = 6, OWN = 5, MATS = 6 };               // the last picture is the meadow of the Training map
 static uint32_t tex[TEXTURES], mats[MATS];                   // bark, leaves, houses, floor, path, meadow. The materials: bark, floor, houses, lamps, more floor, path
+static uint32_t trunk_mat;                                  // for new trunks: they have no light painted on, so they are darker than the picture
 static uint32_t bark[TYPES], bark_mesh[TYPES], leaf_mesh[TYPES], leaf_mat, grove_go, refill_go;
 typedef struct { uint32_t mat, old; int to; } Swap;
 static Swap swaps[10];
@@ -263,8 +264,8 @@ static void ask_room(void)
     room_says = il2_is(v, "Int32") ? UNBOX(v, int32_t) == 1 : -1;
     if (room_says < 0 && am_host && in_room && pr_get("set_forest") == 1) { room_put("dgForest", net_int(1), 0, 0); room_says = 1; }      // a new server, and the host has it on
 }
-static int camp_up;
-int forest_shown(void) { return camp_up ? 2 : up; }          // the camp has the same rules for bosses: around its houses
+static int camp_up, utgard_up;
+int forest_shown(void) { return camp_up || utgard_up ? 2 : up; }      // the camp and the keep have the same rules for bosses: around its houses
 int forest_here(void) { return up; }
 int forest_mine(void) { return am_host || !in_room; }        // may I switch it
 int forest_looks(void) { return pr_get("set_forest_look") == 1; }
@@ -324,7 +325,74 @@ static void swap(const char *path, void *old, int to)        // the game's own m
     material_picture_only(m, il2_held(tex[to]));
 }
 
-/// The light on new things in this map is flat, about half, from every side. The numbers here are what is left to set.
+// ---- light on new things ----
+// The game's trunks and grounds have shaders that know only their picture: no colour, no light. The one shader of the headset's game that does picture x corner
+// colour x colour is "Particles/Standard Unlit", so the light is painted on the corners of our shapes. In the mist it gets black, not the colour of the mist:
+// right for the forest, where the mist is almost black. On a map with bright mist (camp.inc) a black shape that knows the mist goes below what stands in it.
+static int shaded(void) { static int is; if (!is) { void *m = il2_method(il2_class("UnityEngine", "Material"), "SetShaderPassEnabled", 2, 0) ? shader_material("Particles/Standard Unlit") : 0; is = m ? 1 : -1; if (m) game_destroy(m); } return is > 0; }
+static void mat_number(void *mat, const char *what, float v)
+{
+    static void *m;
+    if (!m) m = il2_method(il2_class("UnityEngine", "Material"), "SetFloat", 2, "String,Single");
+    void *a[] = { il2_str(what), &v };
+    if (m && il2_alive(mat)) il2_call(m, mat, a);
+}
+/// Picture x corner colour x 2 x this colour: corners are half as bright as meant, so light can go up to twice the picture. add: only adds itself to what is there.
+static void *corner_material(void *picture, float r, float g, float b, int add)
+{
+    void *k = il2_class("UnityEngine", "Material"), *pass = il2_method(k, "SetShaderPassEnabled", 2, 0), *m = pass && il2_alive(picture) ? shader_material("Particles/Standard Unlit") : 0;
+    if (!m) return 0;
+    unsigned char no = 0;
+    void *a[] = { il2_str("Always"), &no };                  // its first step copies the whole picture on the screen: only needed for hot air
+    il2_call(pass, m, a);
+    mat_number(m, "_SrcBlend", 1); mat_number(m, "_DstBlend", add); mat_number(m, "_ZWrite", !add); mat_number(m, "_Cull", 2);
+    material_picture_only(m, picture);
+    material_tint(m, r * 2, g * 2, b * 2, 1);
+    material_queue(m, add ? 2001 : 2000);
+    return m;
+}
+static void *mat_on(void *go);
+static void *plain_mat(void) { void *m = il2_held(mats[0]); return il2_alive(m) ? m : mat_on(find("TallTreeTrunk")); }
+/// Only the picture, as bright as it is, and the right mist: like the game's own trunks.
+static void *picture_material(void *picture, int queue)
+{
+    void *m = shader_material("Mobile/Unlit (Supports Lightmap)");
+    if (!m) m = material_like(plain_mat());
+    if (m) { material_picture_only(m, picture); material_queue(m, queue); }
+    return m;
+}
+/// The material for shapes with light on their corners. Without that shader: only the picture.
+static void *shaded_material(void *picture, float r, float g, float b) { void *m = corner_material(picture, r, g, b, 0); return m ? m : picture_material(picture, 2000); }
+/// The light on the corners of a shape: red, green, blue, each half of what is meant. In bytes: there are a million corners.
+static void corner_light(void *mesh, const float *rgb, int n)
+{
+    static void *k, *m;
+    if (!m) { k = il2_class("UnityEngine", "Color32"); m = il2_method(il2_class("UnityEngine", "Mesh"), "set_colors32", 1, 0); }
+    void *all = k && m && il2_alive(mesh) ? il2_array(k, n) : 0;
+    if (!all) return;
+    unsigned char *o = (unsigned char *)il2_items(all);
+    for (int i = 0; i < n; i++, o += 4, rgb += 3) { for (int q = 0; q < 3; q++) o[q] = (unsigned char)(clamp01(rgb[q]) * 255 + .5f); o[3] = 255; }
+    void *a[] = { all };
+    il2_call(m, mesh, a);
+}
+/// The shape goes to the graphics chip and is not kept twice: the whole map stays loaded now.
+static void only_once(void *mesh)
+{
+    static void *m;
+    if (!m) m = il2_method(il2_class("UnityEngine", "Mesh"), "UploadMeshData", 1, 0);
+    unsigned char yes = 1;
+    void *a[] = { &yes };
+    if (m && il2_alive(mesh)) il2_call(m, mesh, a);
+}
+static void paint_on(void *go, void *mat)
+{
+    static void *m;
+    if (!m) m = il2_method(il2_class("UnityEngine", "Renderer"), "set_sharedMaterial", 1, 0);
+    void *a[] = { mat }, *r = comp(go, t_rend);
+    if (m && r && il2_alive(mat)) il2_call(m, r, a);
+}
+
+/// The game's own material with another colour, if it knows one.
 static void stronger(void *m, float r, float g, float b)
 {
     for (int i = 0; i < tint_n; i++) if (il2_held(tints[i].mat) == m) return;
@@ -426,15 +494,14 @@ static void new_floor(void *plain)
 {
     enum { SIDE = 60, VN = SIDE * SIDE * 4, TN = SIDE * SIDE * 6 };
     const float big = 48;
-    void *g = material_like(plain);
-    if (!g || !il2_alive(il2_held(tex[3]))) return;
-    material_picture_only(g, il2_held(tex[3]));
-    material_tint(g, 1.15f, 1.15f, 1.15f, 1);
+    (void)plain;
+    void *g = il2_alive(il2_held(tex[3])) ? shaded_material(il2_held(tex[3]), .74f, .74f, .74f) : 0;
+    if (!g) return;
     mats[1] = il2_hold(g);
     V3 *v = malloc(VN * sizeof *v), *n = malloc(VN * sizeof *n);
-    float *uv = malloc(VN * 2 * sizeof *uv);
+    float *uv = malloc(VN * 2 * sizeof *uv), *c = malloc(VN * 3 * sizeof *c);
     int *t = malloc(TN * sizeof *t), a = 0, b = 0;
-    if (v && n && uv && t) {
+    if (v && n && uv && t && c) {
         for (int i = 0; i < SIDE * SIDE; i++) {
             int o = a, f[6] = { o, o + 1, o + 2, o, o + 2, o + 3 };
             for (int k = 0; k < 4; k++, a++) {               // every square has its own corners: the headset is not exact enough for big numbers in pictures
@@ -442,18 +509,27 @@ static void new_floor(void *plain)
                 float ny = .52f + .48f * (.6f * bumps(x * .43f, z * .43f) + .4f * bumps(x * 1.1f + 9, z * 1.1f + 4));
                 v[a] = (V3){ (x - SIDE / 2) * big, 0, (z - SIDE / 2) * big };
                 n[a] = (V3){ sqrtf(1 - ny * ny), ny, 0 };
+                c[a * 3] = c[a * 3 + 1] = c[a * 3 + 2] = ny * .5f;
                 uv[a * 2] = k > 1 ? 5 : 0; uv[a * 2 + 1] = k == 1 || k == 2 ? 5 : 0;
             }
             memcpy(t + b, f, sizeof f); b += 6;
         }
         void *m = mesh_raw(v, n, uv, VN, t, TN), *o = m ? thing("DoggoLeveling_Floor", 0, (V3){ 0, .04f, 0 }, m, g) : 0;
+        if (m) corner_light(m, c, VN);
         if (o) { floor_go[0] = il2_hold(o); floor_mesh[0] = il2_hold(m); }
     }
-    free(v); free(n); free(uv); free(t);
+    free(v); free(n); free(uv); free(t); free(c);
     if (floor_go[0] && quality() > 1) floor_layer(1, .65f, 13.3f, 3, .35f, .95f, .055f);
     if (floor_go[0] && quality() > Q_GOOD) floor_layer(2, -1.24f, 7.3f, 11, 0, .7f, .065f);
     if (floor_go[0]) floor_road();
     no_terrain();
+}
+static uint32_t white_tex;
+static void *white_picture(void)
+{
+    static const unsigned char px[16] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255 };
+    if (!il2_alive(il2_held(white_tex))) { void *t = texture_raw(px, 2, 2, 1); il2_drop(white_tex); white_tex = t ? il2_hold(t) : 0; }
+    return il2_held(white_tex);
 }
 /// The meadow of the Training map. The picture is pushed a little here and there, so you can't see where it begins again.
 static void meadow(void *plain)
@@ -464,11 +540,10 @@ static void meadow(void *plain)
     if (!g) return;
     mats[1] = il2_hold(g);
     material_picture_only(g, il2_held(tex[5]));
-    material_tint(g, 1.22f, 1.18f, 1.24f, 1);                // about as bright as the old ground
     V3 *v = malloc(VN * sizeof *v), *n = malloc(VN * sizeof *n);
-    float *uv = malloc(VN * 2 * sizeof *uv);
+    float *uv = malloc(VN * 2 * sizeof *uv), *c = malloc(VN * 3 * sizeof *c);
     int *t = malloc(TN * sizeof *t), a = 0, b = 0;
-    if (v && n && uv && t) {
+    if (v && n && uv && t && c) {
         for (int i = 0; i < SIDE * SIDE; i++) {
             int o = a, f[6] = { o, o + 1, o + 2, o, o + 2, o + 3 };
             for (int k = 0; k < 4; k++, a++) {
@@ -476,6 +551,7 @@ static void meadow(void *plain)
                 float ny = .80f + .20f * (.6f * bumps(x * .33f, z * .33f) + .4f * bumps(x * .9f + 9, z * .9f + 4));
                 v[a] = (V3){ (x - SIDE / 2) * big, 0, (z - SIDE / 2) * big };
                 n[a] = (V3){ 0, ny, sqrtf(1 - ny * ny) };
+                c[a * 3] = 1.22f * ny - 1; c[a * 3 + 1] = 1.18f * ny - 1; c[a * 3 + 2] = 1.24f * ny - 1;      // about as bright as the old ground
                 uv[a * 2] = (k > 1) + .42f * bumps(x * .47f + 3, z * .47f); uv[a * 2 + 1] = up_ + .42f * bumps(x * .47f, z * .47f + 21);
             }
             memcpy(t + b, f, sizeof f); b += 6;
@@ -483,8 +559,21 @@ static void meadow(void *plain)
         void *m = mesh_raw(v, n, uv, VN, t, TN), *o = m ? thing("DoggoLeveling_Floor", 0, (V3){ 0, 0, 0 }, m, g) : 0;
         if (m) floor_mesh[0] = il2_hold(m);
         if (o) floor_go[0] = il2_hold(o);
+        // the ground itself has only its picture and the mist. This sheet over it makes it brighter, here more and there less: what is there x (1 + corner). In the mist it does nothing
+        void *k = corner_material(il2_held(tex[5]), .5f, .5f, .5f, 1);
+        if (o && k) {
+            void *w = white_picture();
+            material_picture_only(k, w); mat_number(k, "_SrcBlend", 2); material_queue(k, 2450);
+            void *m2 = w ? mesh_raw(v, n, uv, VN, t, TN) : 0;
+            if (m2) {
+                floor_mesh[1] = il2_hold(m2); mats[4] = il2_hold(k);
+                corner_light(m2, c, VN);
+                void *o2 = thing("DoggoLeveling_Floor", 0, (V3){ 0, .03f, 0 }, m2, k);
+                if (o2) floor_go[1] = il2_hold(o2);
+            }
+        }
     }
-    free(v); free(n); free(uv); free(t);
+    free(v); free(n); free(uv); free(t); free(c);
     no_terrain();
 }
 static void no_floor(void) { for (int i = 0; i < 4; i++) { gone(&floor_go[i]); gone(&floor_mesh[i]); } }
@@ -572,6 +661,7 @@ static void titans_far(void *pm)                             // the host's titan
 }
 
 static void built(Ent *e);
+static int all_there;
 static int build(int whole)
 {
     static const char *const types[TYPES] = { "ThickTree1", "ThickTree2", "ThickTree3", "ThickTree4", "SkinnyTree1", "SkinnyTree2", "SkinnyTree3", "SkinnyTree4" };
@@ -600,9 +690,10 @@ static int build(int whole)
     swap("OuterGround/OuterGroundTrees/OuterGroundLeaves", old_leaf, 1);
     swap("MiddleGround/MiddleGroundTrees/MiddleGroundLeaves", old_leaf, 1);
     mats[0] = il2_hold(plain);
-    void *h = material_like(plain), *l = material_like(plain);
-    if (h) { material_picture_only(h, il2_held(tex[2])); material_tint(h, 1.6f, 1.53f, 1.4f, 1); mats[2] = il2_hold(h); }
-    if (l) { material_picture_only(l, il2_held(tex[2])); material_tint(l, 2.6f, 2.5f, 2.3f, 1); material_queue(l, 3700); mats[3] = il2_hold(l); }      // after the dark of the night: lamps and windows shine
+    void *h = shaded_material(il2_held(tex[2]), 1, .96f, .88f), *l = shaded_material(il2_held(tex[2]), .95f, .88f, .76f), *b = shaded_material(il2_held(tex[0]), .23f, .23f, .23f);      // the last two have white corners: half of it is meant
+    if (h) mats[2] = il2_hold(h);
+    if (b) trunk_mat = il2_hold(b);
+    if (l) { material_queue(l, 3700); mats[3] = il2_hold(l); }      // after the dark of the night: lamps and windows shine
     new_floor(plain);
     stronger(plain, .9f, .83f, .74f);
     air_forest(1);
@@ -621,8 +712,10 @@ static int build(int whole)
     if (g) grove_go = il2_hold(g);
     if (r) refill_go = il2_hold(r);
     forest_trees_back();
-    for (int i = 0; i < ent_n; i++) { ents[i].state = 0; ents[i].go = 0; ents[i].boxes = 0; }
+    for (int i = 0; i < ent_n; i++) { ents[i].state = 0; ents[i].go = ents[i].look = 0; ents[i].boxes = 0; ents[i].far = 0; }
+    all_there = 0;
     up = 2;
+    sky_place(1);
     // the lodge at once, or you would fall through where the cabin was
     if (ents[0].kind == E_HOUSE) {
         while (ents[0].state < 2) { int before = ents[0].boxes, st = ents[0].state; built(&ents[0]); if (ents[0].boxes == before && ents[0].state == st) break; }
@@ -641,17 +734,20 @@ static int build(int whole)
     return 1;
 }
 
+static int all_there;                                        // every thing of the map is built: only what can be seen changes from now on
+static void cell_gone(Cell *c) { gone(&c->go); gone(&c->mesh); gone(&c->crowns); c->shown = c->failed = 0; all_there = 0; }
+static void ent_gone(Ent *e) { gone(&e->go); forget(&e->look); forget(&e->under); e->state = e->boxes = 0; e->far = e->lit = e->mist = 0; all_there = 0; }
 static void lose(Ent *e)
 {
-    gone(&e->go); e->state = 0; e->boxes = 0;
-    if (e->kind == E_HOUSE) { gone(&shape[e->what].mesh); gone(&shape[e->what].lamps); free(shape[e->what].box); shape[e->what].box = 0; }      // nobody else uses it
+    ent_gone(e);
+    if (e->kind == E_HOUSE) { free(shape[e->what].open); shape[e->what].open = 0; gone(&shape[e->what].mesh); gone(&shape[e->what].lamps); free(shape[e->what].box); shape[e->what].box = 0; }      // nobody else uses it
 }
 
 static void count_back(void);
-static void camp_again(void);
+static void camp_again(void), utgard_again(void);
 void forest_again(void)
 {
-    camp_again();
+    camp_again(); utgard_again();
     static int was = -1;
     if (was != coarse()) {                                   // the pictures in another size
         uint32_t old[TEXTURES];
@@ -661,6 +757,7 @@ void forest_again(void)
             pictures(0, OWN);
             for (int i = 0; i < swap_n; i++) { void *m = il2_held(swaps[i].mat), *t = il2_held(tex[swaps[i].to]); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); }
             static const int of[MATS] = { 0, 3, 2, 2, 3, 4 };
+            material_picture_only(il2_held(trunk_mat), il2_held(tex[0]));
             for (int i = 1; i < MATS; i++) { void *m = il2_held(mats[i]), *t = il2_held(tex[of[i]]); if (il2_alive(m) && il2_alive(t)) material_picture_only(m, t); }
         }
         for (int i = 0; i < TEXTURES; i++) gone(&old[i]);
@@ -671,12 +768,13 @@ void forest_again(void)
     no_floor();
     gone(&mats[1]);
     new_floor(il2_held(mats[0]));
-    for (int i = 0; i < cell_n; i++) { gone(&cells[i].go); gone(&cells[i].mesh); cells[i].shown = cells[i].failed = 0; }      // the far trunks come back one square after the other
+    for (int i = 0; i < cell_n; i++) cell_gone(&cells[i]);   // the far trunks come back one square after the other
+    if (up == 2) sky_again();
 }
 static void clear(int same_level)
 {
     undo_look();
-    sky_clear();
+    if (up == 2) sky_place(0);
     air_forest(0);
     if (same_level && up == 2) {
         for (int i = 0; i < stretch_n; i++) { void *t = il2_held(stretch[i].tr); if (il2_alive(t)) game_scale(t, stretch[i].was); }      // whoever stands outside is sent back by the game itself
@@ -692,29 +790,63 @@ static void clear(int same_level)
     stretch_n = refill_look_n = 0;
     free_barrier();
     for (int i = 0; i < ent_n; i++) lose(&ents[i]);
-    for (int i = 0; i < cell_n; i++) { gone(&cells[i].go); gone(&cells[i].mesh); cells[i].shown = cells[i].failed = 0; }
+    for (int i = 0; i < cell_n; i++) cell_gone(&cells[i]);
     for (int i = 0; i < MODELS; i++) { gone(&shape[i].mesh); gone(&shape[i].lamps); }
     // titans that still walk towards them keep them: they stay where they are until the level ends
     for (int i = 0; i < GUIDES; i++) forget(&guide[i].tr);
     guide_n = 0;
     for (int i = 0; i < TYPES; i++) { forget(&bark[i]); forget(&bark_mesh[i]); forget(&leaf_mesh[i]); }
     forget(&mats[0]); for (int i = 1; i < MATS; i++) gone(&mats[i]);
+    gone(&trunk_mat);
     forget(&counter[0]); forget(&counter[1]); next_count = 0;
     forget(&leaf_mat); forget(&grove_go); forget(&refill_go); forget(&cabin); forget(&old_follow);
     up = 0;
 }
 
 // ---- one thing after the other, the nearest first ----
+/// Unpacks a shape. The big ones take a while on the headset, so this is a step of its own, one frame before the rest. 1 = something was done.
+static int shape_open(Shape *s)
+{
+    if (s->open || il2_alive(il2_held(s->mesh))) return 0;
+    s->open = malloc(s->raw);
+    if (s->open && !unpack(s->data, s->packed, s->open, s->raw)) { free(s->open); s->open = 0; }
+    return s->open != 0;
+}
+static int camp_light(const Shape *s, const V3 *v, const V3 *n, float *rgb), ut_light(const Shape *s, const V3 *v, const V3 *n, float *rgb);
+/// How bright each corner is. For the forest tools/forest.py put it into the normals, from .04 to .92. The camp has its own file.
+static float *shape_light(const Shape *s, const V3 *v, const V3 *n)
+{
+    float *c = strncmp(s->name, "leaves", 6) ? malloc(s->vn * 3 * sizeof *c) : 0;      // leaves have the game's own material
+    if (c && !camp_light(s, v, n, c) && !ut_light(s, v, n, c)) for (int i = 0; i < s->vn; i++) c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = .5f * (.48f + .44f * n[i].y);
+    return c;
+}
+/// Where its lamps and windows are: what lies close together is one.
+static void find_spots(Shape *s, const V3 *v, int n)
+{
+    V3 at[24]; int many[24], k = 0;
+    for (int i = 0; i + 2 < n; i += 3) {
+        V3 p = vmul(vadd(vadd(v[i], v[i + 1]), v[i + 2]), 1 / 3.f);
+        int j = 0;
+        while (j < k && vdist(at[j], p) > 1.3f) j++;
+        if (j == 24) continue;
+        if (j == k) { at[k] = p; many[k++] = 1; } else { at[j] = vmul(vadd(vmul(at[j], many[j]), p), 1.f / (many[j] + 1)); many[j]++; }
+    }
+    free(s->spot); s->spot = malloc(k * sizeof *at + 1); s->spots = s->spot ? k : 0;
+    if (s->spot) memcpy(s->spot, at, k * sizeof *at);
+}
+static void lamps_of(const Ent *e, const Shape *s) { for (int i = 0; i < s->spots; i++) sky_lamp(vadd(e->at, qrot(qturn(0, e->yaw, 0), s->spot[i])), 1.6f); }
 static void *shape_mesh(Shape *s)
 {
     void *m = il2_held(s->mesh);
     if (il2_alive(m)) return m;
+    shape_open(s);
     V3 *v = malloc(s->vn * sizeof *v), *n = malloc(s->vn * sizeof *n);
     float *uv = malloc(s->vn * 2 * sizeof *uv);
     int *t = malloc(s->tn * sizeof *t);
-    unsigned char *raw = malloc(s->raw);
+    unsigned char *raw = s->open;
+    s->open = 0;
     m = 0;
-    if (v && n && uv && t && raw && s->raw == s->vn * 13 + s->tn * 2 + s->bn * 40 && unpack(s->data, s->packed, raw, s->raw)) {
+    if (v && n && uv && t && raw && s->raw == s->vn * 13 + s->tn * 2 + s->bn * 40) {
         const unsigned char *p = raw;
         for (int c = 0; c < 6; c++) {                        // x of all corners, then y..: each is the step from the one before, first the low bytes, then the high ones
             int many = c < 5 ? s->vn : s->tn;
@@ -729,6 +861,10 @@ static void *shape_mesh(Shape *s)
         if (s->bn && !s->box && (s->box = malloc(s->bn * 40))) memcpy(s->box, p + s->vn * 3, s->bn * 40);
         int body = s->tn - s->glow, a = 0;
         m = mesh_raw(v, n, uv, s->vn, t, body);
+        float *c = m && shaded() ? shape_light(s, v, n) : 0;
+        if (c) corner_light(m, c, s->vn);
+        free(c);
+        if (m) only_once(m);
         if (m && s->glow > 0 && !il2_alive(il2_held(s->lamps))) {      // its lamps and windows are a shape of their own
             uint32_t keep = il2_hold(m);
             for (int i = body; i < s->tn; i++) {              // each corner on its own: they are few
@@ -736,6 +872,7 @@ static void *shape_mesh(Shape *s)
                 a++;
             }
             for (int i = 0; i < a; i++) t[i] = i;
+            find_spots(s, v, a);
             void *l = mesh_raw(v, n, uv, a, t, a);
             forget(&s->lamps); s->lamps = l ? il2_hold(l) : 0;
             il2_drop(keep);
@@ -756,8 +893,12 @@ static void built(Ent *e)
         if (!o) return;
         e->go = il2_hold(o);
         shown(o, 0);
-        thing("trunk", tr, (V3){ 0, 0, 0 }, il2_held(bark_mesh[e->what]), il2_held(mats[0]));
-        if (leaf_mesh[e->what]) thing("leaves", tr, (V3){ 0, 0, 0 }, il2_held(leaf_mesh[e->what]), il2_held(leaf_mat));
+        void *look = thing("look", tr, (V3){ 0, 0, 0 }, 0, 0), *lt = look ? go_transform(look) : 0;      // goes out of sight on its own: what you bump into stays
+        if (!lt) return;
+        e->look = il2_hold(look);
+        thing("trunk", lt, (V3){ 0, 0, 0 }, il2_held(bark_mesh[e->what]), il2_held(trunk_mat));
+        if (leaf_mesh[e->what]) thing("leaves", lt, (V3){ 0, 0, 0 }, il2_held(leaf_mesh[e->what]), il2_held(leaf_mat));
+        if (e->cell >= 0 && cells[e->cell].go) { go_show(look, 0); e->far = 1; }      // the whole square changes at once, see stream
         return;
     }
     if (e->kind == E_GROVE) { void *o = cloned(grove_go, e->at, e->yaw, straight); e->state = 2; e->go = o ? il2_hold(o) : 0; return; }
@@ -766,7 +907,9 @@ static void built(Ent *e)
         void *root = thing("DoggoLeveling_Refill", 0, e->at, shape_mesh(&shape[refill_shape]), il2_held(mats[2])), *tr = root ? go_transform(root) : 0, *src = il2_held(refill_go);
         if (!root) return;
         e->go = il2_hold(root);
-        if (il2_alive(il2_held(shape[refill_shape].lamps))) thing("lamps", tr, (V3){ 0, 0, 0 }, il2_held(shape[refill_shape].lamps), il2_held(mats[3]));
+        void *la = il2_alive(il2_held(shape[refill_shape].lamps)) ? thing("lamps", tr, (V3){ 0, 0, 0 }, il2_held(shape[refill_shape].lamps), il2_held(mats[3])) : 0;
+        if (la) e->look = il2_hold(la);
+        lamps_of(e, &shape[refill_shape]);
         void *q = il2_alive(src) ? il2_call(m_turn, go_transform(src), 0) : 0;
         void *o = q ? cloned(refill_go, vup(e->at, .8f), 0, UNBOX(q, Q4)) : 0, *ot = o ? go_transform(o) : 0;
         if (ot) {
@@ -785,7 +928,9 @@ static void built(Ent *e)
         e->state = o ? 1 : 2;
         if (!o) return;
         e->go = il2_hold(o);
-        if (il2_alive(il2_held(s->lamps))) thing("lamps", go_transform(o), (V3){ 0, 0, 0 }, il2_held(s->lamps), il2_held(mats[3]));
+        void *la = il2_alive(il2_held(s->lamps)) ? thing("lamps", go_transform(o), (V3){ 0, 0, 0 }, il2_held(s->lamps), il2_held(mats[3])) : 0;
+        if (la) e->look = il2_hold(la);
+        lamps_of(e, s);
         tr_turn(go_transform(o), qturn(0, e->yaw, 0));
         return;
     }
@@ -801,6 +946,44 @@ static void built(Ent *e)
     if (e->boxes >= s->bn || !tr || !s->box) e->state = 2;
 }
 
+/// Three heaps of leaves for each tree of a far square, about where its real leaves are. The last kind of tree has none.
+static void far_crowns(int c, void *under)
+{
+    static const signed char heap[TYPES - 1][3][4] = {       // x, height, z, how wide
+        { { -1, 71, 18, 17 }, { -29, 72, -10, 16 }, { 1, 41, -24, 12 } }, { { -5, 35, -7, 21 }, { -7, 68, 19, 11 }, { 1, 47, -19, 13 } }, { { 10, 29, 7, 9 }, { 12, 69, -9, 18 }, { -17, 50, -6, 13 } },
+        { { -20, 68, 0, 11 }, { 15, 69, -16, 17 }, { 10, 70, 18, 16 } }, { { 5, 71, -2, 19 }, { -18, 71, -10, 12 }, { -3, 47, -14, 14 } }, { { -8, 34, -5, 14 }, { -5, 73, -2, 22 }, { -7, 48, 11, 9 } },
+        { { 8, 29, 3, 7 }, { -7, 58, 11, 9 }, { -12, 48, -8, 11 } } };
+    enum { PER = 3 * 12, IDX = 3 * 18 };
+    int n = cells[c].trees, a = 0, b = 0;
+    V3 mid = { (cells[c].x + .5f) * CELL, 0, (cells[c].z + .5f) * CELL }, *v = malloc(n * PER * sizeof *v), *nr = malloc(n * PER * sizeof *nr);
+    float *uv = malloc(n * PER * 2 * sizeof *uv);
+    int *t = malloc(n * IDX * sizeof *t);
+    if (v && nr && uv && t) {
+        for (int i = 0; i < ent_n; i++) {
+            Ent *e = &ents[i];
+            if (e->kind != E_TREE || e->cell != c || e->felled || e->what >= TYPES - 1 || a + PER > n * PER) continue;
+            Q4 q = qturn(0, e->yaw, 0);
+            for (int h = 0; h < 3; h++) {
+                const signed char *k = heap[e->what][h];
+                V3 at = vsub(vadd(e->at, qrot(q, (V3){ k[0], k[1], k[2] })), mid);
+                float w = k[3];
+                for (int f = 0; f < 3; f++) {                // two that stand crossed, one that lies on them
+                    float g = (h * 40 + i * 17 % 90 + f * 90) * PI / 180;
+                    V3 x = f < 2 ? (V3){ cosf(g) * w, 0, sinf(g) * w } : (V3){ w, w * .15f, 0 }, y = f < 2 ? (V3){ 0, w * .62f, 0 } : (V3){ 0, w * .1f, w };
+                    int o = a, six[6] = { o, o + 1, o + 2, o, o + 2, o + 3 };
+                    for (int j = 0; j < 4; j++, a++) {
+                        v[a] = vadd(at, vadd(vmul(x, j > 1 ? 1 : -1), vmul(y, j == 1 || j == 2 ? 1 : -1))); nr[a] = (V3){ 0, 1, 0 };
+                        uv[a * 2] = j > 1 ? .80f : .03f; uv[a * 2 + 1] = j == 1 || j == 2 ? .56f : .04f;      // the big heap in our picture of the leaves
+                    }
+                    memcpy(t + b, six, sizeof six); b += 6;
+                }
+            }
+        }
+        void *m = a ? mesh_raw(v, nr, uv, a, t, b) : 0;
+        if (m) { cells[c].crowns = il2_hold(m); thing("crowns", under, (V3){ 0, 0, 0 }, m, il2_held(leaf_mat)); }
+    }
+    free(v); free(nr); free(uv); free(t);
+}
 /// The trunks of one square of the forest, as plain as from far away, in one shape.
 static void far_trunks(int c)
 {
@@ -825,36 +1008,66 @@ static void far_trunks(int c)
                 a++;
             }
         }
-        void *m = mesh_raw(v, nr, uv, a, t, b), *o = m ? thing("DoggoLeveling_Far", 0, mid, m, il2_held(mats[0])) : 0;
-        if (o) { cells[c].mesh = il2_hold(m); cells[c].go = il2_hold(o); cells[c].shown = 1; cells[c].failed = 0; }
+        void *m = mesh_raw(v, nr, uv, a, t, b), *o = m ? thing("DoggoLeveling_Far", 0, mid, m, il2_held(trunk_mat)) : 0;
+        if (o) { cells[c].mesh = il2_hold(m); cells[c].go = il2_hold(o); cells[c].shown = 1; cells[c].failed = 0; if (quality()) far_crowns(c, go_transform(o)); }
     }
     free(v); free(nr); free(uv); free(t);
 }
 
-/// How far away it is still there: every house and every refill always, on the whole map. Trees further away than this are the plain trunks of far_trunks.
-static float reach(int kind) { static const float r[KINDS] = { 0, 0, 230, 210 }; static const float f[] = { .6f, .75f, .9f, 1, 1.25f, 1.55f }; return kind == E_HOUSE || kind == E_REFILL ? 1e9f : kind == E_GROVE && quality() == 0 ? 0 : r[kind] * f[quality()]; }
+/// The whole map is built as soon as it stands, the nearest first, a little in every frame, and nothing is taken away again. What changes is only
+/// how a square of trees is drawn: the game's own trees with all their leaves near you, further away its trunks and simple crowns in two shapes.
+/// All 652 trees in full would be 1200 things to draw, too many for the headset. Houses, refills and groves are drawn on the whole map.
+static float tree_reach(void) { static const float f[] = { 140, 175, 210, 230, 290, 360 }; return f[quality()]; }
+static float grove_reach(void) { return quality() < 2 ? 200 : 1e9f; }
+#define BUDGET .004                                          // seconds of a frame
+#define STEPS 60
+/// Has this frame done enough? Asked after every step.
+static int enough(double began, int *steps) { return ++*steps >= STEPS || now_s() - began > BUDGET; }
 
+static float cell_far(const Cell *c, V3 me) { float x = fabsf(me.x - (c->x + .5f) * CELL) - CELL / 2, z = fabsf(me.z - (c->z + .5f) * CELL) - CELL / 2; return hypotf(fmaxf(x, 0), fmaxf(z, 0)); }
+
+static void stream_build(V3 me)
+{
+    double began = now_s();
+    int steps = 0;
+    do {
+        Ent *best = 0;
+        int cell = -1;
+        float near = 1e9f, first = 1e9f;
+        for (int i = 0; i < ent_n; i++) {
+            Ent *e = &ents[i];
+            if (e->state == 2 || (e->kind == E_GROVE && !quality())) continue;
+            float d = flat(me, e->at.x, e->at.z);
+            if (d < near) { near = d; best = e; }
+        }
+        for (int i = 0; i < cell_n; i++) if (!cells[i].go && !cells[i].failed) { float d = cell_far(&cells[i], me); if (d < first) { first = d; cell = i; } }
+        if (cell >= 0 && (!best || first * .4f < near)) far_trunks(cell);      // these are quick and fill the whole view, so they come early
+        else if (!best) { all_there = 1; say("the whole forest is there"); return; }
+        else if (best->kind != E_HOUSE || best->state || !shape_open(&shape[best->what])) built(best);
+    } while (!enough(began, &steps));
+}
 static void stream(V3 me)
 {
+    static double next_look;
     static unsigned char here[CELLS];
+    if (!all_there) stream_build(me);
+    if (now_s() < next_look) return;
+    next_look = now_s() + .15;
     memset(here, 0, sizeof here);
-    Ent *best = 0;
-    float near = 1e9f;
-    int lost = 0;
-    for (int i = 0; i < ent_n; i++) {
-        Ent *e = &ents[i];
-        float dx = e->at.x - me.x, dz = e->at.z - me.z, d = sqrtf(dx * dx + dz * dz), r = reach(e->kind);
-        if (e->state == 2) { if (d > r + 60 && lost < 2 && i) { lose(e); lost++; } }
-        else if (d < r && d < near) { near = d; best = e; }        // the nearest first, so the houses far away come last
-        if (e->kind == E_TREE && e->cell >= 0 && e->state == 2 && (e->go || e->felled)) here[e->cell]++;
-    }
-    if (best) built(best);
-    int made = 0;
+    float most = tree_reach(), grove = grove_reach();
+    for (int i = 0; i < ent_n; i++) if (ents[i].kind == E_TREE && ents[i].cell >= 0 && ents[i].state == 2) here[ents[i].cell]++;
     for (int i = 0; i < cell_n; i++) {
         Cell *c = &cells[i];
-        int want = here[i] < c->trees;                       // on the whole map
-        if (want && !c->go && !c->failed && !made) { far_trunks(i); made = 1; }
+        c->near = cell_far(c, me) < most + (c->near ? 25 : 0);
+        int want = !(c->near && here[i] >= c->trees);
         if (c->go && want != c->shown) { c->shown = want; go_show(il2_held(c->go), want); }
+    }
+    for (int i = 0; i < ent_n; i++) {
+        Ent *e = &ents[i];
+        if (e->kind == E_GROVE && e->go) { int far = flat(me, e->at.x, e->at.z) > grove + (e->far ? 0 : 40); if (far != e->far) { e->far = far; go_show(il2_held(e->go), !far); } }
+        if (e->kind != E_TREE || !e->look) continue;
+        int far = e->cell >= 0 && cells[e->cell].go && cells[e->cell].shown;      // the tree or its square: never both, never none
+        if (far != e->far) { e->far = far; go_show(il2_held(e->look), !far); }
     }
 }
 
@@ -901,7 +1114,7 @@ void forest_tree_fell(int i, int felled)
     int k = -1;
     for (int c = 0; c < circle_n; c++) if (flat(foot, circle[c * 4], circle[c * 4 + 1]) < 6 && (k < 0 || flat(foot, circle[c * 4], circle[c * 4 + 1]) < flat(foot, circle[k * 4], circle[k * 4 + 1]))) k = c;
     if (k >= 0) circle[k * 4 + 3] = felled ? -1000 : 95;     // nobody has to walk around it any more
-    if (e->cell >= 0) { gone(&cells[e->cell].go); gone(&cells[e->cell].mesh); cells[e->cell].shown = cells[e->cell].failed = 0; }
+    if (e->cell >= 0) cell_gone(&cells[e->cell]);
 }
 void forest_trees_back(void) { for (int i = 0; i < ent_n; i++) if (ents[i].kind == E_TREE && ents[i].felled) forest_tree_fell(i, 0); }
 int  forest_trees_felled(int *out, int most) { int n = 0; for (int i = 0; i < ent_n && up == 2; i++) if (ents[i].kind == E_TREE && ents[i].felled && n < most) out[n++] = i; return n; }
@@ -914,7 +1127,7 @@ void *forest_tree_look(int i)
     void *o = thing("DoggoLeveling_Felled", 0, forest_tree(i, 0, 0), 0, 0), *tr = o ? go_transform(o) : 0;
     V3 off = { -p[1], 0, -p[2] };
     if (!tr) return 0;
-    thing("trunk", tr, off, il2_held(bark_mesh[w]), il2_held(mats[0]));
+    thing("trunk", tr, off, il2_held(bark_mesh[w]), il2_held(trunk_mat));
     if (leaf_mesh[w]) thing("leaves", tr, off, il2_held(leaf_mesh[w]), il2_held(leaf_mat));
     tr_turn(tr, qturn(0, ents[i].yaw, 0));
     return o;
@@ -952,15 +1165,20 @@ static V3 past(const float *c, int n, V3 p, V3 goal, float wide, float step, int
     }
     return p;
 }
+static V3 ut_through(V3 *p, V3 goal, float wide, float step, int touch);
 static V3 around(V3 p, V3 goal, float wide, float step)
 {
+    if (utgard_up == 2) wide = fminf(wide, 5);               // the gate is 15 metres wide
+    if (utgard_up == 2) goal = ut_through(&p, goal, wide, step, 1);
     for (int k = 0, hit = 1; k < 3 && hit; k++) { hit = 0; p = past(circle, circle_n, p, goal, wide, k ? 0 : step, &hit); }      // again: out of one it may be in the next
     return p;
 }
 /// The same for bosses and birds, with the trees of the map itself. Not for something under the ground.
 V3 forest_around(V3 p, V3 goal, float wide, float step)
 {
-    if ((up != 2 && !camp_up) || p.y < -5) return p;
+    if ((up != 2 && !camp_up && !utgard_up) || p.y < -5) return p;
+    if (utgard_up == 2) wide = fminf(wide, 5);
+    if (utgard_up == 2 && step > 0) goal = ut_through(&p, goal, wide, step, 0);
     for (int k = 0, hit = 1; k < 4 && hit; k++) { hit = 0; p = past(circle, circle_n, p, goal, wide, k ? 0 : step, &hit); p = past(solid, solid_n, p, goal, wide, k ? 0 : step, &hit); }
     return p;
 }
@@ -1039,11 +1257,14 @@ static void lead_titans(void)
 }
 
 #include "camp.inc"
+#include "utgard.inc"
 
 void forest_tick(float dt)
 {
     if (!started) { if (!game_player()) return; init(); }
     camp_tick();
+    utgard_tick();
+    sky_tick(dt);                                            // on whichever map stands
     const char *map = map_name();
     if (strcmp(where, map)) { if (up) clear(0); snprintf(where, sizeof where, "%s", map); tried = 0; next_try = now_s() + 1; why = ""; }
     if (up && !il2_alive(il2_held(bark[0]))) { clear(0); next_try = now_s() + 1; tried = 0; }      // the same map once more
@@ -1063,7 +1284,6 @@ void forest_tick(float dt)
     V3 me;
     if (up != 2) return;
     if (my_place(&me)) stream(me);
-    sky_tick(dt, 1);
     if (am_host || !in_room) {
         if (!old_follow && game_player()) titans_far(game_player());      // also when the host has left and now it is me
         guides(dt);

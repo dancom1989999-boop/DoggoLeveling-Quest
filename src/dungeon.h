@@ -11,6 +11,7 @@ const char *dungeon_status(void);
 void dungeon_clear(void);                                    // the room is rebuilt or gone: its monsters too
 void dungeon_begin(int players);                             // host
 void dungeon_end(void);
+void dungeon_left(void);
 int  dungeon_tick_host(float dt);                            // 0 = it is over
 void dungeon_tick(float dt);
 void dungeon_attack(int id, int kind, V3 from, V3 to);

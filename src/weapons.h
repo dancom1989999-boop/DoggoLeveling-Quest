@@ -3,7 +3,7 @@
 #include "il2.h"
 void weapons_init(void);
 void weapons_tick(float dt);
-void boom_seen(V3 from, V3 dir);                             // another player's throw: only a picture here
+void boom_seen(int by, V3 from, V3 dir, float far);                             // another player's throw: only a picture here
 void spear_seen(int actor, V3 at, V3 speed);
 void spear_seen_stuck(int actor, V3 at);
 void spear_seen_hit(int actor, V3 at, float size);

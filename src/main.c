@@ -17,6 +17,7 @@
 #include "models.h"
 #include "quality.h"
 #include "mountain.h"
+#include "rebels.h"
 #include "net.h"
 #include "pets.h"
 #include "players.h"
@@ -380,6 +381,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     frost_init();
     beasts_init();
     mountain_init();
+    rebels_init();
     titans_init();
     menu_init();
     pr_load(DATA);

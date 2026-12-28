@@ -159,7 +159,24 @@ S['giggle']=room(g*(1+.25*np.sin(2*np.pi*11*T(1.42))),.6,.2,.16)
 t=T(2.3); ph=np.cumsum(31-17*(t/2.3)**.7+3*np.sin(2*np.pi*.9*t))/R; click=np.exp(-(ph%1)*9)*(.75+.25*np.sin(ph*4.1)); S['rattle']=room(norm(sum(band(click*noise(2.3),c*.8,c*1.25)*g for c,g in((210,1),(560,.8),(1150,.45),(2600,.2)))+np.sin(sweep(52-9*t))*click*.7)*env(t,(0,0),(.12,.8),(1.3,1),(2.3,0)),.7,.3)
 # teeth close on something
 S['bite']=drive(norm(seq((0,norm(band(noise(.05),700,5200))*np.exp(-T(.05)*70)),(.012,norm(ice(.42,60,500,3600,.5))),(0,boom(.22,120,45,.3)*.8),(.09,norm(band(noise(.3),180,900))*env(T(.3),(0,0),(.03,1),(.3,0))*.7),(.2,norm(ice(.3,45,400,2600,.5))*.5))),1.6)
-LOUD={'jackhuh':.8,'snore':.8,'sawidle':.75,'sparks':.7,'axespin':.85,'crickets':.42,'bird1':.5,'bird2':.5,'bird3':.42,'crow':.6,'owl':.6,'wings':.5,'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85,'giggle':.9}
+# ---- Captain Rusk: she speaks without words, she yells, her soldiers shout, blades and a pistol ----
+EH=((150,.8,0),(520,1,1),(1700,.7,1),(2500,.35,1)); UH=((130,1,0),(560,1,0),(1150,.55,1),(2400,.2,1)); OO=((120,1,0),(330,1,0),(820,.5,1),(2200,.14,1))
+g=np.zeros(int(R*2.05)); a=.02
+for f0,l,v in((168,.17,AH),(150,.12,EH),(176,.2,OO),(158,.13,UH),(0,.12,AH),(186,.16,EH),(164,.13,AH),(150,.15,UH),(140,.1,EH),(128,.3,OO)):      # syllables with other mouths, falling at the end of the line
+    if f0:
+        x=shout(l+.05,f0,((0,.96),(l*.4,1.06),(l+.05,.86)),v,21,.22,.16)*env(T(l+.05),(0,0),(.025,1),(l*.7,.85),(l+.05,0)); i=int(a*R); x=x[:len(g)-i]; g[i:i+len(x)]+=x; h=norm(band(noise(.04),1800,6000))*env(T(.04),(0,0),(.01,1),(.04,0))*.16; j=max(0,i-300); g[j:j+len(h)]+=h
+    a+=l+.02
+S['rkspeech']=room(g,.8,.26,.2)
+S['rkyell']=room(shout(1.05,205,((0,.8),(.1,1.35),(.55,1.42),(1.05,.7)),AH,38,.5)*env(T(1.05),(0,0),(.04,.95),(.6,1),(1.05,0)),1.2,.34,.55)
+c=np.zeros(int(R*2.1))
+for k in range(16):                                            # many throats, none exactly together
+    l=rng.uniform(1,1.55); x=shout(l,rng.uniform(105,235),((0,.8),(.18,1.2),(l*.6,1.15),(l,.7)),(AH,OH)[k%2],rng.uniform(26,48),.5,.15)*env(T(l),(0,0),(.12,1),(l*.7,.9),(l,0)); i=int(rng.uniform(0,.5)*R); x=x[:len(c)-i]; c[i:i+len(x)]+=x*rng.uniform(.5,1)
+S['crowdyell']=drive(norm(room(c,1.4,.4,.5),1),1.5)
+S['gunshot']=drive(norm(room(seq((0,norm(band(noise(.09),500,9000))*np.exp(-T(.09)*55)*1.2),(0,boom(.35,210,46,1)),(.004,norm(band(noise(.3),120,1800))*np.exp(-T(.3)*17)*.8)),1.1,.3,.55),1),2.6)
+S['swordswing']=whoosh(.35,.13,500,5200)
+t=T(.5); S['swordclang']=room(end(sum(np.sin(2*np.pi*f*t+k)*np.exp(-t*d)*g for k,(f,d,g) in enumerate(((1130,9,.7),(1890,11,1),(2760,13,.8),(3910,17,.6),(5320,22,.45))))+norm(band(noise(.5),2500,9000))*np.exp(-t*60)*1.4),.4,.16)
+S['soldhurt']=room(shout(.32,176,((0,1.25),(.06,1.1),(.32,.62)),UH,30,.6,.15)*env(T(.32),(0,0),(.015,1),(.16,.7),(.32,0)),.4,.18,.13)
+LOUD={'rkspeech':.8,'swordswing':.6,'swordclang':.5,'soldhurt':.7,'jackhuh':.8,'snore':.8,'sawidle':.75,'sparks':.7,'axespin':.85,'crickets':.42,'bird1':.5,'bird2':.5,'bird3':.42,'crow':.6,'owl':.6,'wings':.5,'step':.75,'ripgrowl':.75,'strain':.6,'hordegrowl':.7,'flame':.6,'potbreak':.6,'growl':.7,'breath':.6,'beam':.55,'charge':.6,'tink':.4,'throw':.7,'spikes':.7,'sizzle':.5,'beep':.45,'go':.5,'buy':.5,'pop':.6,'reload':.4,'rumble':.85,'giggle':.9}
 out=struct.pack('<i',len(S)); total=0
 for k,x in S.items():
     x=fade(norm(x-np.mean(x),LOUD.get(k,.92))); u=np.sign(x)*np.log1p(255*np.abs(x))/np.log(256); u=np.round((u+1)/2*255).astype('u1')

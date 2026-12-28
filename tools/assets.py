@@ -27,7 +27,7 @@ def cols(p):
     for q in p['parts']:
         if q[-1] not in l: l.append(q[-1])
     return l
-pets=parse(ART+'/pets.txt'); frost=parse(ART+'/frost.txt')[0]; mountain=parse(ART+'/mountain.txt')[0]; beasts=parse(ART+'/beasts.txt')
+pets=parse(ART+'/pets.txt'); frost=parse(ART+'/frost.txt')[0]; mountain=parse(ART+'/mountain.txt')[0]; beasts=parse(ART+'/beasts.txt'); rebels=parse(ART+'/rebels.txt')
 def simple(i,parts): return dict(id=i,name=i,moves='walk',price=0,need=0,piv={},parts=parts)
 extra=[simple('spike',[('c','b',[0,2.1,0,.75,2.4,.75,0,0,0],0xC6E8F8),('c','b',[.8,1.1,.3,.45,1.4,.45,8,0,-20],0xF4FBFF),('c','b',[-.7,1,-.4,.45,1.3,.45,-10,0,22],0x35F2FF)]),
        simple('icicle',[('c','b',[0,0,0,.8,3,.8,0,0,0],0xC6E8F8)]),simple('snowball',[('s','b',[0,0,0,1.7,1.7,1.7,0,0,0],0xF4FBFF)]),simple('shard',[('b','b',[0,0,0,.5,.5,.5,0,0,0],0xC6E8F8)]),
@@ -57,7 +57,7 @@ GUNS={'pistol':[(0,.04,.05,.016,.028,.07,0x2B3142),(0,.055,.15,.011,.011,.05,0x8
  'rifle':[(0,.045,.08,.022,.032,.16,0x2B3142),(0,.055,.36,.01,.01,.14,0x8A94A6),(0,-.04,.12,.014,.055,.024,0x1C2130),(0,-.03,0,.016,.05,.022,0x1C2130),(0,.035,-.17,.02,.026,.1,0x2B3142),(0,.045,.27,.02,.022,.07,0x3A4254)],
  'sniper':[(0,.045,.1,.02,.03,.2,0x3A4254),(0,.055,.55,.008,.008,.28,0x8A94A6),(0,.1,.1,.013,.013,.09,0x1C2130),(0,.078,.04,.006,.012,.008,0x1C2130),(0,.078,.16,.006,.012,.008,0x1C2130),(0,-.03,0,.016,.05,.022,0x1C2130),(0,.03,-.2,.022,.032,.12,0x3A4254),(0,.055,.84,.014,.014,.03,0x1C2130)]}
 for nm,boxes in GUNS.items(): extra.append(simple(nm,[B(*v) for v in boxes]))
-extra+=beasts
+extra+=beasts+rebels
 with open(OUT+'/models.inc','w') as o:
     o.write('// Made by tools/assets.py\n')
     allm=pets+[frost,mountain]+extra

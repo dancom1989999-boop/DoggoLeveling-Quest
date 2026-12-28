@@ -2,7 +2,8 @@
 // through, a course of beams, walls, nets and ropes. The middle stays open: tools/camp.py keeps everything away from the places of the bosses, from where
 // titans begin, and from the line of the female titan. Part of forest.c: it uses the same shapes, pictures and materials. The two are never there together.
 DATA(camp_pak, "camp.pak");
-typedef struct { float x, z; int vn, tn; const float *v; const int32_t *t; uint32_t go, mesh; int shown; } Way;
+DATA(camp_shade, "campshade.bin");                             // the light on its houses: tools/campshade.cpp wrote it
+typedef struct { float x, z; int vn, tn; const float *v; const int32_t *t; uint32_t go, mesh; int shown; V3 seen; } Way;
 #define WAYS 90
 typedef struct { Ent *list; Way *way; const float *circle, *trees; int n, ways, circles, tree_n; } Layout;
 static Layout camp_layout[2];                               // the whole one, the small one
@@ -13,7 +14,8 @@ static const float *camp_reach, *camp_circle, *camp_trees;
 static float *forest_circle_was;
 static const float *forest_solid_was;
 static int camp_n, camp_ways, camp_circles, camp_tree_n, camp_tried, camp_says = -1, circle_n_was, solid_n_was;
-static uint32_t camp_ground, camp_far;
+static uint32_t camp_ground, camp_far, camp_mist[2], camp_plain, camp_glow[4];      // below what stands in the mist, and what is added to it; without light; lamps at night in four strengths
+static int camp_all, camp_next_ent;                         // everything is built
 static double camp_next, camp_push;
 static const char *camp_why = "", *look_why = "";
 static int look_up, look_tried;
@@ -71,6 +73,32 @@ static int camp_read(void)
     camp_reach = (const float *)p; p += n * 4;
     for (int i = 0; i < 2; i++) if (!(p = camp_layout_at(p, &camp_layout[i], first))) return 0;
     camp_mesh_at(p, &camp_hills, 6);
+    return 1;
+}
+
+/// The light on the corners of a house of the camp: a low yellow sun, a lot of light from the sky, and lamps. The numbers are those of the PC version.
+static int camp_light(const Shape *s, const V3 *v, const V3 *n, float *rgb)
+{
+    static const float deep[3] = { .17f, .17f, .18f }, sky[3] = { .50f, .51f, .53f }, sun[3] = { .70f, .65f, .52f }, lamp[3] = { .9f, .58f, .28f };
+    int which = (int)(s - shape) - camp_look.first, h[3];
+    if (!camp_look.n || which < 0 || which >= camp_look.n) return 0;
+    const unsigned char *p = camp_shade + 8;
+    int32_t many;
+    memcpy(&many, camp_shade + 4, 4);
+    unsigned char *raw = 0;
+    if (many == camp_look.n) {
+        for (int i = 0; i < which; i++) { memcpy(h, p, 12); p += 12 + (h[2] + 3) / 4 * 4; }
+        memcpy(h, p, 12);
+        if (h[0] == s->vn && h[1] == s->vn * 3 && (raw = malloc(h[1])) && !unpack(p + 12, h[2], raw, h[1])) { free(raw); raw = 0; }
+    }
+    unsigned char at[3] = { 0, 0, 0 };
+    for (int i = 0; i < s->vn; i++, rgb += 3) {
+        float open, lit, warm = 0;
+        if (raw) { for (int q = 0; q < 3; q++) at[q] = (unsigned char)(at[q] + raw[q * s->vn + i]); open = at[0] / 252.f; lit = at[1] / 252.f; warm = at[2] / 252.f; }
+        else { open = .55f + .32f * n[i].y - .1f * clamp01(1 - v[i].y / 2); lit = .26f * hypotf(n[i].x, n[i].z) + .56f * fmaxf(0, n[i].y); }      // the file is of another camp.pak: simple light
+        for (int q = 0; q < 3; q++) rgb[q] = .5f * (deep[q] + sky[q] * open + sun[q] * lit + lamp[q] * warm);
+    }
+    free(raw);
     return 1;
 }
 
@@ -137,13 +165,34 @@ static void camp_flat(Way *w, uint32_t *mat, int picture, float y)
             w->mesh = il2_hold(m);
             mesh_colours(m, c, w->vn);
             void *o = thing("DoggoLeveling_Ground", 0, (V3){ w->x, y, w->z }, m, il2_held(*mat));
-            if (o) { w->go = il2_hold(o); w->shown = 1; }
+            if (o) { w->go = il2_hold(o); w->shown = 1; w->seen = (V3){ 0, -9, 0 }; }
         }
     }
     free(v); free(n); free(uv); free(c);
 }
+/// The highest tops would be behind the end of what can be seen, and the stars before them.
+static void hills_nearer(const Way *w) { void *o = il2_held(w->go); if (il2_alive(o)) game_scale(go_transform(o), (V3){ .93f, .93f, .93f }); }
 /// The better look: other pictures for the trees of the map and a new meadow over the old ground. It needs nobody else.
-static void look_clear(void) { undo_look(); gone(&mats[1]); look_up = 0; }
+static struct { uint32_t mat, old; } other_shader;
+/// The game's trunks here have their light in a picture of their own, but their material knows no colour. This one of the game's shaders knows both.
+static void trunks_brighter(void *mat, float r, float g, float b)
+{
+    void *k = il2_class("UnityEngine", "Material"), *get = il2_method(k, "get_shader", 0, 0), *set = il2_method(k, "set_shader", 1, 0), *old = get && set ? il2_call(get, mat, 0) : 0;
+    void *m = il2_alive(old) ? shader_material("Legacy Shaders/Diffuse") : 0, *sh = m ? il2_call(get, m, 0) : 0, *a[] = { sh };
+    if (il2_alive(sh)) {
+        other_shader.mat = il2_hold(mat); other_shader.old = il2_hold(old);
+        il2_call(set, mat, a);
+        material_tint(mat, r, g, b, 1);
+    }
+    if (m) game_destroy(m);
+}
+static void look_clear(void)
+{
+    void *m = il2_held(other_shader.mat), *a[] = { il2_held(other_shader.old) };
+    if (il2_alive(m) && il2_alive(a[0])) il2_call(il2_method(il2_class("UnityEngine", "Material"), "set_shader", 1, 0), m, a);
+    forget(&other_shader.mat); forget(&other_shader.old);
+    undo_look(); gone(&mats[1]); gone(&mats[4]); look_up = 0;
+}
 static int look_build(void)
 {
     void *pm = game_player(), *scene = pm ? il2_ref(pm, f_scene) : 0;
@@ -155,22 +204,24 @@ static int look_build(void)
     swap("TallTreeTrunk", tex_on(plain), 0);
     swap("TallTreeLeaves", tex_on(leaf), 1);
     meadow(plain);
-    stronger(plain, .80f, .78f, .70f);                      // the game's own colour is a strong brown
+    trunks_brighter(plain, 2.4f, 2.4f, 2.7f);                // our picture is much darker than the one these trunks had
     if (!floor_go[0]) { look_why = "The meadow could not be made"; return -1; }
     look_up = 1;
     look_why = "";
     return 1;
 }
-static void camp_lose(Ent *e) { gone(&e->go); e->state = 0; e->boxes = 0; }
 static void camp_clear(void)
 {
-    for (int i = 0; i < camp_n; i++) camp_lose(&camp[i]);
-    for (int i = camp_look.first; i < camp_look.first + camp_look.n; i++) { gone(&shape[i].mesh); gone(&shape[i].lamps); free(shape[i].box); shape[i].box = 0; }
+    if (camp_up) sky_place(0);
+    for (int i = 0; i < camp_n; i++) ent_gone(&camp[i]);
+    for (int i = camp_look.first; i < camp_look.first + camp_look.n; i++) { gone(&shape[i].mesh); gone(&shape[i].lamps); free(shape[i].box); free(shape[i].open); shape[i].box = 0; shape[i].open = 0; }
     gone(&shape[refill_shape].mesh); gone(&shape[refill_shape].lamps);
     for (int i = 0; i < camp_ways; i++) { gone(&camp_way[i].go); gone(&camp_way[i].mesh); camp_way[i].shown = 0; }
     gone(&camp_hills.go); gone(&camp_hills.mesh);
     gone(&camp_ground); gone(&camp_far); gone(&camp_look.mat);
-    gone(&mats[2]); gone(&mats[3]);
+    gone(&mats[2]); gone(&mats[3]); gone(&camp_mist[0]); gone(&camp_mist[1]); gone(&camp_plain);
+    for (int i = 0; i < 4; i++) gone(&camp_glow[i]);
+    camp_all = camp_next_ent = 0;
     forget(&refill_go);
     if (camp_up) { circle = forest_circle_was; circle_n = circle_n_was; solid = forest_solid_was; solid_n = solid_n_was; }
     camp_up = 0;
@@ -185,9 +236,23 @@ static int camp_build(int size)
     void *plain = mat_on(find("TallTreeTrunk")), *leaf = mat_on(find("TallTreeLeaves"));
     if (!il2_alive(il2_held(tex[1])) || !il2_alive(il2_held(tex[2])) || !il2_alive(il2_held(tex[4]))) { camp_why = "Its pictures could not be made on this device"; return -1; }
     if (!plain || !leaf) { camp_why = "Waiting for the trees of this map"; return 0; }
-    void *h = material_like(plain), *l = material_like(plain), *g = material_like(leaf);
-    if (h) { mats[2] = il2_hold(h); material_picture_only(h, il2_held(tex[2])); material_tint(h, .80f, .86f, .84f, 1); }      // the light here is yellow from the sun and a bit red from the side
-    if (l) { mats[3] = il2_hold(l); material_picture_only(l, il2_held(tex[2])); material_tint(l, 1.5f, 1.5f, 1.4f, 1); }
+    void *h = shaded_material(il2_held(tex[2]), 1, 1, 1), *l = picture_material(il2_held(tex[2]), 2000), *g = material_like(leaf);
+    if (h) mats[2] = il2_hold(h);
+    if (l) mats[3] = il2_hold(l);                            // lamps by day: the picture and the mist
+    if (shaded()) {                                          // what stands in the mist: a black shape that knows the mist, and the lit one added to it. Deep in the mist: only the picture
+        static const unsigned char black[16] = { 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255 };
+        void *add = corner_material(il2_held(tex[2]), 1, 1, 1, 1), *low, *t, *deep;
+        if (add) camp_mist[0] = il2_hold(add);
+        if ((low = add ? shader_material("Unlit/Texture") : 0)) camp_mist[1] = il2_hold(low);
+        if (low && (t = texture_raw(black, 2, 2, 1))) { material_picture_only(low, t); material_queue(low, 2000); }
+        if ((deep = low ? picture_material(il2_held(tex[2]), 2000) : 0)) camp_plain = il2_hold(deep);
+    }
+    for (int i = 0; i < 4; i++) {                            // lamps at night: no mist colours them, so they get weaker with the distance
+        void *m = shader_material("Sprites/Default");
+        if (!m) break;
+        camp_glow[i] = il2_hold(m); material_picture_only(m, il2_held(tex[2])); material_queue(m, 3700);
+        material_tint(m, 1.45f, 1.25f, .95f, (const float[]){ 1, .7f, .4f, .18f }[i]);
+    }
     if (g) { camp_look.mat = il2_hold(g); material_picture_only(g, il2_held(tex[1])); }
     if (!h || !l || !g) { camp_why = "Its materials could not be made"; return -1; }
     void *r = find("Refills/Box-Refill");
@@ -195,9 +260,13 @@ static int camp_build(int size)
     if (r) refill_go = il2_hold(r);
     for (int i = 0; i < camp_ways; i++) camp_flat(&camp_way[i], &camp_ground, 1, .05f);
     camp_flat(&camp_hills, &camp_far, 0, 0);
+    hills_nearer(&camp_hills);
     forest_circle_was = circle; circle_n_was = circle_n; forest_solid_was = solid; solid_n_was = solid_n;
     circle = (float *)camp_circle; circle_n = camp_circles; solid = camp_trees; solid_n = camp_tree_n;
     camp_up = size;
+    camp_all = 0;
+    sky_place(2);
+    sky_far(il2_held(camp_hills.go), il2_held(camp_hills.mesh), il2_held(camp_far));
     camp_why = "";
     say("Foxwood Camp stands: size %d, %d things, %d circles", size, camp_n, camp_circles);
     tell("Welcome to Foxwood Camp. The road west leads to the houses");
@@ -213,25 +282,73 @@ static void camp_make(Ent *e)
     e->go = il2_hold(o);
     tr_turn(go_transform(o), qturn(0, e->yaw, 0));
 }
+#define MIST 300.f                                           // from here on there is only mist
+/// No mist reaches the ways, so they get thinner the way the ground gets misty: they are never suddenly there.
+static void way_fade(Way *w, V3 me)
+{
+    float *c = malloc(w->vn * 4 * sizeof *c), most = 0;
+    if (!c) return;
+    for (int i = 0; i < w->vn; i++) {
+        const float *f = w->v + i * 6;
+        float a = f[5] * clamp01((MIST - hypotf(f[0] - me.x, f[2] - me.z)) / 280);
+        c[i * 4] = .80f; c[i * 4 + 1] = .78f; c[i * 4 + 2] = .70f; c[i * 4 + 3] = a;
+        most = fmaxf(most, a);
+    }
+    int want = most > .004f;
+    if (want) mesh_colours(il2_held(w->mesh), c, w->vn);
+    if (want != w->shown) { w->shown = want; go_show(il2_held(w->go), want); }
+    w->seen = me;
+    free(c);
+}
+static void ways_tick(V3 me)
+{
+    static int next;
+    for (int i = 0, done = 0; i < camp_ways && done < 3; i++) {
+        Way *w = &camp_way[next = (next + 1) % camp_ways];
+        if (!w->go || (w->seen.y > -1 && hypotf(w->seen.x - me.x, w->seen.z - me.z) < 3)) continue;
+        way_fade(w, me);
+        done++;
+    }
+}
+/// How far away things of this shape can be told from the mist. The low ones have only the misty ground behind them; high ones stand against the sky and are always drawn, but not on the two lowest levels.
+static float camp_seen(const Ent *e) { return e->kind != E_REFILL && camp_reach[e->what - camp_look.first] < 300 ? 390 : quality() < 2 ? 380 : 1e9f; }
+/// Everything stands. What still changes: what the mist hides, how much of the mist is on it, and its lamps at night.
+static void camp_see(Ent *e, int i, V3 me)
+{
+    void *go = il2_held(e->go), *lamp = il2_held(e->look);
+    if (e->state != 2 || !go) return;
+    int leaves = e->kind == E_HOUSE && !strncmp(shape[e->what].name, "leaves", 6);
+    float d = flat(me, e->at.x, e->at.z);
+    int far = d > camp_seen(e) + (e->far ? 0 : 20);
+    if (far != e->far) { e->far = far; shown(go, !far); go_show(lamp, !far); if (far && e->under) go_show(il2_held(e->under), 0); if (!far) e->mist = -1; }
+    if (far) return;
+    if (!leaves && camp_plain) {                             // near: one shape. In the mist: two. Deep in the mist: one again
+        int deep = e->mist == 2 ? d > 235 : d > 250, mist = deep ? 2 : d > (e->mist == 1 ? 42 : 50);
+        if (mist != e->mist) {
+            e->mist = mist;
+            paint_on(go, il2_held(mist == 2 ? camp_plain : mist ? camp_mist[0] : mats[2]));
+            if (mist == 1 && !e->under) { void *u = thing("mist", go_transform(go), (V3){ 0, 0, 0 }, il2_held(shape[e->kind == E_REFILL ? refill_shape : e->what].mesh), il2_held(camp_mist[1])); e->under = u ? il2_hold(u) : 0; }
+            if (e->under) go_show(il2_held(e->under), mist == 1);
+        }
+    }
+    if (lamp && camp_glow[3]) {                              // in the evening one after the other is lit
+        int lit = sky_dark() < .2f + (i * 37 % 40) * .01f + (e->lit ? -.05f : 0) ? 0 : d < 120 ? 1 : d < 190 ? 2 : d < 260 ? 3 : 4;
+        if (lit != e->lit) { e->lit = lit; paint_on(lamp, il2_held(lit ? camp_glow[lit - 1] : mats[3])); }
+    }
+}
 static void camp_stream(V3 me)
 {
-    static const float f[] = { .55f, .75f, 1, 1, 1.15f, 1.3f };
-    Ent *best = 0;
-    float near = 1e9f;
-    int lost = 0;
-    for (int i = 0; i < camp_n; i++) {
-        Ent *e = &camp[i];
-        float d = flat(me, e->at.x, e->at.z), r = e->kind == E_REFILL ? 330 : camp_reach[e->what - camp_look.first];
-        if (r < 300) r *= f[quality()];
-        if (e->state) { if (d > r + 40 && lost < 2) { camp_lose(e); lost++; continue; } }
-        if (e->state != 2 && d < r && d < near) { near = d; best = e; }
+    double began = now_s();
+    for (int steps = 0; !camp_all;) {                        // the whole camp as soon as it stands, the nearest first
+        Ent *best = 0;
+        float near = 1e9f;
+        for (int i = 0; i < camp_n; i++) { float d = flat(me, camp[i].at.x, camp[i].at.z); if (camp[i].state != 2 && d < near) { near = d; best = &camp[i]; } }
+        if (!best) { camp_all = 1; say("the whole camp is there"); break; }
+        if (best->state || !shape_open(&shape[best->kind == E_REFILL ? refill_shape : best->what])) { camp_make(best); if (best->state == 2) camp_see(best, (int)(best - camp), me); }
+        if (enough(began, &steps)) break;
     }
-    if (best) camp_make(best);
-    for (int i = 0; i < camp_ways; i++) {                    // the mist does not dim them, so from far away they are not there
-        Way *w = &camp_way[i];
-        int want = flat(me, w->x, w->z) < 210;
-        if (w->go && want != w->shown) { w->shown = want; go_show(il2_held(w->go), want); }
-    }
+    for (int k = 0; k < 48 && k < camp_n; k++) { camp_next_ent = (camp_next_ent + 1) % camp_n; camp_see(&camp[camp_next_ent], camp_next_ent, me); }
+    ways_tick(me);
     void *o = il2_held(camp_hills.go);
     if (il2_alive(o)) game_place(go_transform(o), (V3){ me.x, 0, me.z }, (Q4){ 0, 0, 0, 1 });      // always equally far away
 }

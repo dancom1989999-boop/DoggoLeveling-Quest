@@ -192,7 +192,7 @@ static void hears(int who, int what)
 /// Host: someone bought this door.
 void zombie_door(int i, int who)
 {
-    if (!am_host) { net_msg(1, 0, "zdoor", "i", i); return; }
+    if (!am_host) { net_msg(1, 0, "dundoor", "i", i); return; }
     if (i < 0 || i > 2 || arena_room() >> i & 1) return;
     arena_room_put(arena_room() | 1 << i);
     char s[90];
@@ -217,6 +217,16 @@ void dungeon_begin(int players)
     my_health = 0;
     arms_new_game();
     start_room(1);
+}
+
+/// The host is gone and I am the new one: their game is over.
+void dungeon_left(void)
+{
+    if (on || seen_phase == 2) return;
+    for (int i = 0; i < MON; i++) if (view[i].id) gone(&view[i]);
+    seen_phase = 2;
+    seen_room = 0;
+    net_msg(1, 0, "dunover", "i", 0);
 }
 
 void dungeon_end(void)
@@ -785,9 +795,9 @@ int dungeon_message(int from, int host, void **d, int n)
         return 1;
     }
     if (il2_text_is(d[0], "dunhurt")) { if (am_host && net_allowed(from, NET_KO, 2)) lose_heart(from); return 1; }
-    if (il2_text_is(d[0], "dunclear")) { if (host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Boolean") && net_allowed(from, NET_WIN, 5)) dungeon_cleared(UNBOX(d[1], int32_t), UNBOX(d[2], unsigned char) != 0); return 1; }
-    if (il2_text_is(d[0], "zdoor")) { if (am_host && on && mode() == 1 && n > 1 && il2_is(d[1], "Int32")) zombie_door(UNBOX(d[1], int32_t), from); return 1; }
-    if (il2_text_is(d[0], "dunchest")) { if (host && !am_host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Vector3") && vlen(UNBOX(d[2], V3)) < 40 && net_allowed(from, NET_GO, 4)) rooms_chest(UNBOX(d[1], int32_t), UNBOX(d[2], V3)); return 1; }
+    if (il2_text_is(d[0], "dunclear")) { if (host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Boolean") && UNBOX(d[1], int32_t) >= 1 && UNBOX(d[1], int32_t) <= (mode() ? 999 : LAST_ROOM) && net_allowed(from, NET_WIN, 5)) dungeon_cleared(UNBOX(d[1], int32_t), UNBOX(d[2], unsigned char) != 0); return 1; }
+    if (il2_text_is(d[0], "dundoor") || il2_text_is(d[0], "zdoor")) { if (am_host && on && mode() == 1 && n > 1 && il2_is(d[1], "Int32")) zombie_door(UNBOX(d[1], int32_t), from); return 1; }
+    if (il2_text_is(d[0], "dunchest")) { if (host && !am_host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Vector3") && vlen(UNBOX(d[2], V3)) < 40 && net_allowed(from, NET_CHEST, 4)) rooms_chest(UNBOX(d[1], int32_t), UNBOX(d[2], V3)); return 1; }
     if (il2_text_is(d[0], "dunbuy")) { if (am_host && n > 1 && il2_is(d[1], "Int32") && net_allowed(from, NET_GO, .5)) hears(from, UNBOX(d[1], int32_t)); return 1; }
     if (il2_text_is(d[0], "dunover")) { if (host) seen_phase = 2, seen_room = 0; return 1; }
     return 0;

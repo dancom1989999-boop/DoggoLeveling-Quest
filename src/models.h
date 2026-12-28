@@ -32,6 +32,9 @@ V3    pivot_of(int model, char group);
 void *thing(const char *name, void *parent, V3 at, void *mesh, void *material);
 void *mesh_raw(const V3 *v, const V3 *n, const float *uv, int vn, const int *t, int tn);    // a shape from plain numbers; nothing keeps it
 void *simple_thing(int model);
+/// All these parts of a model in one shape, each put and turned like this: one thing to draw instead of ten. Nothing keeps it.
+void *mesh_posed(int model, const char *groups, const V3 *at, const Q4 *turn);
+void  go_mesh(void *go, void *mesh);                         // another shape for something made with thing()
 int   flesh_of(char group, void **mesh, void **material);    // the Frost Titan's smooth body
 void *go_transform(void *go);
 void  go_show(void *go, int on);

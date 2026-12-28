@@ -634,8 +634,20 @@ static int leader(void)
     return t[0] == t[1] ? -1 : t[0] > t[1] ? 0 : 1;
 }
 
+/// The host has left in the middle of a game and I am the host now: nobody leads it any more, so it is over for everyone.
+static void take_over(void)
+{
+    if (running >= 0) return;
+    dodge_end(); paint_end(); ctf_end(); dungeon_left(); sport_end(); royale_end();
+    void *f = room_prop("dgxFight"), *k = room_prop("dgKills"), *l = room_prop("dgLava");
+    if ((il2_is(f, "Int32") && UNBOX(f, int32_t) > 0) || (il2_is(k, "Int32") && UNBOX(k, int32_t) > 0) || (il2_is(l, "Int32") && UNBOX(l, int32_t) > 0)) { publish(); all("The host has left. The game is over"); }
+}
+
 static void slow(void)
 {
+    static int guest;                                        // I was in this server, and somebody else was the host
+    if (am_host && guest) take_over();
+    guest = in_room && !am_host;
     size_tick();
     place_tick();
     if (!am_host) { waiting = -1; if (running >= 0) { running = -1; reset(); } return; }
@@ -808,7 +820,7 @@ void fight_message(int from, void **d, int n)
         if (running == G_ROYALE) royale_out(from);
         if (by == my_actor) tell("You got %s!", person_name(from));
     } else if (il2_text_is(d[0], "blades")) { if (net_allowed(from, NET_GAME, 2)) { for (int i = 0; i < 6; i++) repair_blades(); fair_helped(); } }
-    else if (il2_text_is(d[0], "gas")) { if (net_allowed(from, NET_GAME, 2)) { add_gas(200); fair_helped(); } }
+    else if (il2_text_is(d[0], "gas")) { if (net_allowed(from, NET_GAS, 2)) { add_gas(200); fair_helped(); } }
     else if (il2_text_is(d[0], "pvp")) {
         V3 me;
         if (fight_max <= 0 || hp <= 0 || me_out || now_s() < next_hurt || dead_or_grabbed() || !people[k].plays || !foes(from, my_actor) || !my_head(&me, 0) || !people[k].seen || vdist(me, people[k].head) > 8) return;
@@ -850,10 +862,10 @@ void games_tick(float dt)
 int games_message(int from, int host, void **d, int n)
 {
     (void)n;
-    if (il2_text_is(d[0], "gamekill")) { if (am_host && net_allowed(from, NET_GAME, .3)) race_kill(from); return 1; }
+    if (il2_text_is(d[0], "gamekill")) { if (am_host && net_few(from, NET_KILLS, 6, 1.8)) race_kill(from); return 1; }
     if (il2_text_is(d[0], "royalout")) { if (am_host && net_allowed(from, NET_GAME, 2)) royale_out(from); return 1; }
     if (il2_text_is(d[0], "lavaout")) { if (am_host && net_allowed(from, NET_GAME, 2)) lava_gone(from); return 1; }
     if (!il2_text_is(d[0], "gamewon")) return 0;
-    if (host && net_allowed(from, NET_WIN, 30)) pr_won_game();
+    if (host && net_allowed(from, NET_GAMEWON, 30)) pr_won_game();
     return 1;
 }

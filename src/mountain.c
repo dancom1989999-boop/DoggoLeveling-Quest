@@ -270,12 +270,12 @@ static void damage(int spot, int amount, int by)
 int mountain_message(int from, int host, void **d, int n)
 {
 #define IS(i, t) (n > (i) && il2_is(d[i], t))
-    if (il2_text_is(d[0], "mounthit")) { if (am_host && IS(1, "Int32") && IS(2, "Int32") && net_allowed(from, NET_HIT, .1)) damage(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t), from); return 1; }
+    if (il2_text_is(d[0], "mounthit")) { if (am_host && IS(1, "Int32") && IS(2, "Int32") && net_few(from, NET_HITS, 4, .4)) damage(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t), from); return 1; }
     if (il2_text_is(d[0], "mount")) {
         if (!host || am_host || n < 7 || !IS(1, "Int32") || !IS(2, "Int32[]") || !IS(3, "Single") || !IS(4, "Single") || !IS(5, "Single") || !IS(6, "Boolean") || il2_count(d[2]) != 5) return 1;
         int view = UNBOX(d[1], int32_t), first = view != id;
         if (view <= 0 || (view == gone_id && now_s() - gone_at < 30) || over) return 1;
-        if (first) { if (id) remove_it(); start(view, clampf(UNBOX(d[4], float), 0, 3600)); }
+        if (first) { if (id) remove_it(); start(view, clampf(UNBOX(d[4], float), 0, 3600)); placed = 1; }       // the host has put it in its place, also if I am the host later
         heard = now_s();
         strength = clampf(UNBOX(d[3], float), .5f, 20);
         size = clampf(UNBOX(d[5], float), 1, 12);
@@ -287,7 +287,7 @@ int mountain_message(int from, int host, void **d, int n)
     if (il2_text_is(d[0], "mountatk")) { if (host && mountain_here() && IS(1, "Int32") && UNBOX(d[1], uint32_t) < KINDS) begin(UNBOX(d[1], int32_t)); return 1; }
     if (il2_text_is(d[0], "mountdead")) { if (host && id && !over) die(); return 1; }
     if (il2_text_is(d[0], "mountgone")) { if (host && id) remove_it(); return 1; }
-    if (il2_text_is(d[0], "mountwin")) { if (host && net_allowed(from, NET_WIN, 4)) pr_won_boss("mountain", "Mountain Titan"); return 1; }
+    if (il2_text_is(d[0], "mountwin")) { if (host && net_allowed(from, NET_BOSSWON + 1, 4)) pr_won_boss("mountain", "Mountain Titan"); return 1; }
     return 0;
 }
 

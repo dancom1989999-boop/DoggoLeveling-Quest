@@ -497,6 +497,30 @@ void *mesh_of(int id, char group)
     return m;
 }
 
+/// All these parts in one shape, each put and turned like this. Nothing keeps it: whoever asks for it holds it.
+void *mesh_posed(int id, const char *groups, const V3 *at, const Q4 *turn)
+{
+    static V3 *v, *n;
+    static V2 *uv;
+    static int *t, vmax, tmax;
+    int vn = 0, tn = 0;
+    if (!models_ok) return 0;
+    for (int k = 0; groups[k]; k++) {
+        if (!shape_of(id, groups[k])) continue;
+        if (vn + mk.vn > vmax) { vmax = (vn + mk.vn) * 2; v = realloc(v, vmax * sizeof *v); n = realloc(n, vmax * sizeof *n); uv = realloc(uv, vmax * sizeof *uv); }
+        if (tn + mk.tn > tmax) { tmax = (tn + mk.tn) * 2; t = realloc(t, tmax * sizeof *t); }
+        if (!v || !n || !uv || !t) { vmax = tmax = 0; return 0; }
+        for (int i = 0; i < mk.vn; i++) { v[vn + i] = vadd(at[k], qrot(turn[k], mk.v[i])); n[vn + i] = qrot(turn[k], mk.n[i]); uv[vn + i] = mk.uv[i]; }
+        for (int i = 0; i < mk.tn; i++) t[tn + i] = mk.t[i] + vn;
+        vn += mk.vn; tn += mk.tn;
+    }
+    mk.vn = mk.tn = 0;
+    if (!vn || !room(vn, tn)) return 0;
+    memcpy(mk.v, v, vn * sizeof *v); memcpy(mk.n, n, vn * sizeof *n); memcpy(mk.uv, uv, vn * sizeof *uv); memcpy(mk.t, t, tn * sizeof *t);
+    mk.vn = vn; mk.tn = tn;
+    return build_mesh();
+}
+
 /// The smooth body: only the right side is stored.
 int flesh_shape(char group)
 {
@@ -575,6 +599,14 @@ void *thing(const char *name, void *parent, V3 at, void *mesh, void *material)
     if (il2_alive(f)) il2_call(m_setmesh, f, a);
     if (il2_alive(r)) il2_call(m_setmat, r, b);
     return go;
+}
+
+void go_mesh(void *go, void *mesh)
+{
+    static void *m_get;
+    if (!m_get) m_get = il2_method(il2_class("UnityEngine", "GameObject"), "GetComponent", 1, "Type");
+    void *a[] = { t_filter }, *f = il2_alive(go) && il2_alive(mesh) ? il2_call(m_get, go, a) : 0, *b[] = { mesh };
+    if (il2_alive(f)) il2_call(m_setmesh, f, b);
 }
 
 void *simple_thing(int id)

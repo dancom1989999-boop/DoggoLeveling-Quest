@@ -5,6 +5,7 @@
 #include "frost.h"
 #include "game.h"
 #include "net.h"
+#include "players.h"
 #include "progress.h"
 #include <math.h>
 #include <stdio.h>
@@ -245,7 +246,7 @@ static int fired(int w)
 
 #define FLIGHT 1.6f
 #define TARGETS 48
-typedef struct { uint32_t go; V3 from, dir; float age, far, wide; int seeks, dungeon, mine, hits, count; uint32_t titan[TARGETS], nape[TARGETS]; } Throw;
+typedef struct { uint32_t go; V3 from, dir; float age, far, wide; int seeks, dungeon, mine, by, hits, count; uint32_t titan[TARGETS], nape[TARGETS]; } Throw;
 static Throw throws[10];
 static double next_throw, next_spear;
 
@@ -256,19 +257,19 @@ static void throw_end(Throw *t)
     memset(t, 0, sizeof *t);
 }
 
-static void launch(V3 from, V3 dir, int mine)
+static Throw *launch(V3 from, V3 dir, int mine)
 {
     Throw *t = 0;
     for (int i = 0; i < 10 && !t; i++) if (!throws[i].go) t = &throws[i];
     void *go = t ? blade_shape(1.2f, 1.5f) : 0;
-    if (!go) return;
+    if (!go) return 0;
     t->go = il2_hold(go);
     t->from = from;
     t->dir = unit(dir);
     t->mine = mine;
     t->far = 45;
     t->wide = 3.5f;
-    if (!mine) return;
+    if (!mine) return t;
     t->far *= 1 + .1f * pr_perk("boomfar");
     t->wide *= 1 + .1f * pr_perk("boomwide");
     t->dungeon = dungeon_fight();
@@ -277,6 +278,7 @@ static void launch(V3 from, V3 dir, int mine)
     int n = game_titans(all, TARGETS);
     for (int i = 0; i < n; i++) { t->titan[i] = il2_hold(all[i]); t->nape[i] = il2_hold(nape_of(all[i])); }
     t->count = n;
+    return t;
 }
 
 /// The monster of the dungeon closest to where I point.
@@ -313,6 +315,8 @@ static void fly(Throw *t, float dt, void *hand)
     if (f >= 1 || !il2_alive(il2_held(t->go))) { throw_end(t); return; }
     V3 origin = t->from;
     if (t->mine && hand) origin = add(t->from, mul(sub(game_pos(hand), t->from), f));
+    int who = t->mine ? -1 : person_of(t->by);              // back to where they are now
+    if (who >= 0 && people[who].seen && dist(people[who].head, t->from) < 60) { V3 h = people[who].head; h.y -= .4f; origin = add(t->from, mul(sub(h, t->from), f)); }
     V3 at = add(origin, mul(t->dir, sinf(f * 3.14159265f) * t->far));
     float spin = t->age * 1500 * .0174533f / 2;
     move(t->go, at, (Q4){ 0, sinf(spin), 0, cosf(spin) });
@@ -330,7 +334,13 @@ static void fly(Throw *t, float dt, void *hand)
     }
 }
 
-void boom_seen(V3 from, V3 dir) { if (fine(from) && fine(dir)) launch(from, dir, 0); }
+void boom_seen(int by, V3 from, V3 dir, float far)
+{
+    Throw *t = fine(from) && fine(dir) ? launch(from, dir, 0) : 0;
+    if (!t) return;
+    t->by = by;
+    if (far > 1 && far < 120) t->far = far;
+}
 
 // ---- the spears ----
 
@@ -502,8 +512,11 @@ void weapons_tick(float dt)
         next_throw = now_s() + 3 - .3 * pr_perk("boomwait");
         fair_shot("the boomerang");
         V3 at = game_pos(hand), dir = game_forward(hand);
-        launch(at, dir, 1);
-        net_throw(at, dir);
+        Throw *t = launch(at, dir, 1);
+        V3 goal;                                             // the others see it fly as far as mine, and to what it is going to bend to
+        float far = t ? t->far : 45;
+        if (t && (t->dungeon ? monster_there(at, t->dir, 17, &goal) : frost_aim(at, t->dir, far * 1.1f, &goal))) { dir = unit(sub(goal, at)); far = dist(goal, at); }
+        net_throw(at, dir, far);
     }
     if (s && can && now_s() > next_spear) {
         next_spear = now_s() + 2;

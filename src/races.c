@@ -18,6 +18,7 @@ static Course mine, track, theirs[24];
 static int theirs_of[24], shown, redraw, racing, alone, my_course, id, starter, at, count_, made, reached[24], reached_of[24], results_n, players_;
 static float best, radius;
 static double go_, next, resend;
+static int again;
 static char results[160], map[60];
 static uint32_t drawn[110];
 static int drawn_n;
@@ -217,11 +218,11 @@ void races_tick(void)
     if (strcmp(map, map_name())) races_scene();
     int now = in_room ? people_n : 0;
     if (now != players_) {
-        if (now > players_ && shown) resend = now_s() + 6;   // someone new hasn't seen my checkpoints
+        if (now > players_ && shown) { resend = now_s() + 4; again = 1; }      // someone new hasn't seen my checkpoints. Twice, as they may still be loading the level
         players_ = now;
         for (int i = 0; i < 24; i++) if (theirs_of[i] && person_of(theirs_of[i]) < 0) { theirs_of[i] = 0; redraw = 1; }
     }
-    if (resend > 0 && now_s() > resend) { resend = 0; if (shown) share(0); }
+    if (resend > 0 && now_s() > resend) { resend = again ? now_s() + 11 : 0; again = 0; if (shown) share(0); }
     if (redraw && !racing) draw();
 }
 

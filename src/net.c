@@ -9,6 +9,7 @@
 #include "arena.h"
 #include "games.h"
 #include "players.h"
+#include "pets.h"
 #include "races.h"
 #include "progress.h"
 #include "weapons.h"
@@ -98,7 +99,7 @@ void net_extras_to(const char *what, int to) { void *d[] = { il2_str(what) }; ra
 /// The host's line of text, also for players with Doggo Extras.
 void net_say(const char *s) { void *d[] = { il2_str("say"), il2_str(s) }; raise_event(163, d, 2, 1, 0); }
 
-void net_throw(V3 from, V3 dir) { void *d[] = { net_v3(from), net_v3(dir) }; net_send(d, 2, 1, 0); }
+void net_throw(V3 from, V3 dir, float far) { void *d[] = { net_v3(from), net_v3(dir), net_float(far) }; net_send(d, 3, 1, 0); }
 void net_spear(V3 at, V3 speed) { void *d[] = { il2_str("spear"), net_v3(at), net_v3(speed) }; net_send(d, 3, 1, 0); }
 void net_spear_stuck(V3 at) { void *d[] = { il2_str("spearstuck"), net_v3(at) }; net_send(d, 2, 1, 0); }
 void net_spear_hit(V3 at, float size) { void *d[] = { il2_str("spearhit"), net_v3(at), net_float(size) }; net_send(d, 3, 1, 0); }
@@ -117,6 +118,8 @@ int net_allowed(int actor, int what, double wait)
     seen[i].next[what] = now_s() + wait;
     return 1;
 }
+
+int net_few(int actor, int what, int many, double wait) { for (int i = 0; i < many; i++) if (net_allowed(actor, what + i, wait)) return 1; return 0; }
 
 static void say_text(void *str)
 {
@@ -143,7 +146,7 @@ static void on_event(void *self, void *ev, void *m)
     int n = il2_count(data);
     void **d = il2_items(data);
 #define IS_V3(i) (n > (i) && il2_is(d[i], "Vector3"))
-    if (code == EVENT && IS_V3(0) && IS_V3(1)) { if (net_allowed(from, NET_THROW, 1)) boom_seen(UNBOX(d[0], V3), UNBOX(d[1], V3)); return; }
+    if (code == EVENT && IS_V3(0) && IS_V3(1)) { if (net_allowed(from, NET_THROW, 1)) boom_seen(from, UNBOX(d[0], V3), UNBOX(d[1], V3), n > 2 && il2_is(d[2], "Single") ? UNBOX(d[2], float) : 45); return; }
     if (n < 1 || !il2_is(d[0], "String")) return;
     int k = person_of(from), host = k >= 0 && people[k].master;
     if (code == 163) {                                       // Doggo Extras: only the host's text
@@ -151,7 +154,7 @@ static void on_event(void *self, void *ev, void *m)
         else fight_message(from, d, n);
         return;
     }
-    if (frost_message(from, host, d, n) || arena_message(from, host, d, n) || games_message(from, host, d, n) || races_message(from, host, d, n) || admin_message(from, host, d, n) || titans_message(from, d, n) || extra_message(from, d, n) || !IS_V3(1)) return;
+    if (pets_message(from, d, n) || frost_message(from, host, d, n) || arena_message(from, host, d, n) || games_message(from, host, d, n) || races_message(from, host, d, n) || admin_message(from, host, d, n) || titans_message(from, d, n) || extra_message(from, d, n) || !IS_V3(1)) return;
     V3 at = UNBOX(d[1], V3);
     if (il2_text_is(d[0], "spear") && IS_V3(2)) { if (net_allowed(from, NET_SPEAR, .5)) spear_seen(from, at, UNBOX(d[2], V3)); }
     else if (il2_text_is(d[0], "spearstuck")) spear_seen_stuck(from, at);

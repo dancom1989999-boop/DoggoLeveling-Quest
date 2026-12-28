@@ -10,6 +10,7 @@
 #include "models.h"
 #include "pets.h"
 #include "progress.h"
+#include "rebels.h"
 #include "vec.h"
 
 const char *const quality_names[QUALITIES] = { "Worse", "Bad", "Fair", "Good", "Very good", "The best" };
@@ -58,6 +59,7 @@ void quality_set(int q)
     beasts_again();
     frost_again();
     dungeon_again();
+    rebels_again();
     pets_again();
     arena_again();
     forest_again();

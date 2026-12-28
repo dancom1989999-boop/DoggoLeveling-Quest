@@ -85,8 +85,10 @@ static void zombie_shop(void)
         for (int h = 0; h < 2; h++) {
             if (!hand_ok[h] || fabsf(hand[h].x - d.x) > 1.9f || fabsf(hand[h].z - d.z) > 1.9f) continue;
             near_ = 100 + i;
-            if (!trigger(h) || was_pull[h]) continue;
+            static double door_at[3];                        // it takes a moment until it is open: don't pay twice
+            if (!trigger(h) || was_pull[h] || now_s() < door_at[i]) continue;
             if (!zombie_pay(gate[i].price)) { tell("You have %s points, the door costs %s", num(zombie_cash()), num(gate[i].price)); continue; }
+            door_at[i] = now_s() + 2;
             sfx_me("buy", .8f);
             zombie_door(i, my_actor);
         }
@@ -588,7 +590,7 @@ int party_message(int from, int host, void **d, int n)
         return 1;
     }
     if (il2_text_is(d[0], "skick")) { if (am_host && IS(1, "Vector3") && IS(2, "Vector3") && net_allowed(from, NET_SHOT, .15)) kicked(from, UNBOX(d[1], V3), UNBOX(d[2], V3)); return 1; }
-    if (il2_text_is(d[0], "parkgo")) { if (host && IS(1, "Int32") && UNBOX(d[1], int32_t) >= 1 && UNBOX(d[1], int32_t) <= 3 && net_allowed(from, NET_GO, 3)) { arena_send_to(arena_spot(UNBOX(d[1], int32_t) - 1, my_actor % 10)); } return 1; }
+    if (il2_text_is(d[0], "parkgo")) { if (host && IS(1, "Int32") && UNBOX(d[1], int32_t) >= 1 && UNBOX(d[1], int32_t) <= 3 && net_allowed(from, NET_PARK, 3)) { arena_send_to(arena_spot(UNBOX(d[1], int32_t) - 1, my_actor % 10)); } return 1; }
     if (il2_text_is(d[0], "parkdone")) {
         if (!IS(1, "Int32") || !IS(2, "Single") || !net_allowed(from, NET_DONE, 5)) return 1;
         int c = UNBOX(d[1], int32_t);

@@ -1,7 +1,8 @@
 // Can people get into every room? A body of the game's own size (2 m high, half a metre wide, steps of 0.3 m) goes through the boxes you bump into.
-// Reads /tmp/rooms.bin of forest.py. Two ways: on foot from outside, and through the air with the hooks.   g++ -O3 -march=native -o enter enter.cpp
+// Reads the rooms.bin of forest.py or camp.py ($ROOMS). Two ways: on foot from outside, and through the air with the hooks.   g++ -O3 -march=native -o enter enter.cpp
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <cmath>
 #include <vector>
 #include <queue>
@@ -14,7 +15,7 @@ static bool span(const Box&b,float x,float z,float&lo,float&hi){          // whe
     for(int i=0;i<3;i++){float d=b.R[1][i],q=b.R[0][i]*o[0]+b.R[1][i]*o[1]+b.R[2][i]*o[2];if(fabsf(d)<1e-6f){if(fabsf(q)>b.h[i])return false;continue;}float a=(-b.h[i]-q)/d,e=(b.h[i]-q)/d;if(a>e)std::swap(a,e);t0=std::max(t0,a);t1=std::min(t1,e);}
     if(t0>t1)return false;lo=t0;hi=t1;return true;}
 int main(int argc,char**argv){
-    FILE*f=fopen("/tmp/rooms.bin","rb");char nm[13]={0};int h[2],bad=0,all=0;float ground;
+    const char*from=getenv("ROOMS");FILE*f=fopen(from?from:"/tmp/rooms.bin","rb");if(!f)return 1;char nm[13]={0};int h[2],bad=0,all=0;float ground;
     while(fread(nm,1,12,f)==12){
         fread(h,4,2,f);fread(&ground,4,1,f);bs.clear();
         for(int i=0;i<h[0];i++){float q[10];fread(q,4,10,f);Box b;memcpy(b.c,q,12);memcpy(b.h,q+3,12);float x=q[6],y=q[7],z=q[8],w=q[9];float R[3][3]={{1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)},{2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)},{2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)}};memcpy(b.R,R,36);bs.push_back(b);}

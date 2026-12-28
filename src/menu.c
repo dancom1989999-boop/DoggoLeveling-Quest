@@ -53,9 +53,9 @@
 #define BLUE "#6BC5FF"
 
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
-enum { HOME, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, LEVELS, FOREST, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+enum { HOME, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, LEVELS, FOREST, TRAINING, UTGARD, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better levels", "Titan Forest", "Weapons", "Fight perks", "Reward perks",
+static const char *const titles[PAGES] = { "Home", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
 #define GROUPS 7
 static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings" };
@@ -391,10 +391,18 @@ static void perk_page(int from, int to)
 static int list_n, list_first;
 static void list(int n) { list_n = n; list_first = row - SHOW / 2; if (list_first > n - SHOW) list_first = n - SHOW; if (list_first < 0) list_first = 0; }
 
+static void setting(void (*what)(void), const char *name, const char *value);
+#define PET_ROWS 2                                           // the lines above the list
 static void pet_page(void)
 {
-    put("<color=" GREY ">They follow you. Players with this mod see each other's pets.</color>\n\n");
-    list(PETS);
+    char s[60];
+    put("<color=" GREY ">They follow you. Everyone with this mod sees your pet where you see it.</color>\n\n");
+    snprintf(s, sizeof s, "%s  <size=80%%>%d degrees</size>", pet_side(pet_angle()), pet_angle());
+    setting(pet_next_angle, "Where it stays around me", s);
+    snprintf(s, sizeof s, "%d%%", pet_percent());
+    setting(pet_next_size, "How big it is", s);
+    put("\n");
+    list(PETS + PET_ROWS);
     for (int i = 0; i < PETS; i++) {
         const Model *m = &models[i];
         if (i < list_first || i >= list_first + SHOW) { rows++; continue; }
@@ -454,7 +462,8 @@ static const char *const boss_texts[BOSSES] = {
     "A memory game: its five runes light up one after the other. When it goes down on its knees, cut them\nin the same order. Three times: first 3 runes, then 4, then 5. A wrong one and it starts over.",
     "A duel: blades go through him. Stay close when he lifts his sword, and swing hard when it says NOW!\nThen you can cut him. Later there are four of him: only the real one has a shadow. Cut that one.",
     "Only in Shiganshina. It tears the back wall in two and waits outside: first cut the glowing napes of its titans.\nThen it comes in. ONE hook into a slab on it, the OTHER into a tower of rubble, and hold on: the slab tears off.\nCut the wound under it before it is covered again.",
-    "Only in the Better Titan Forest: he sleeps in the giant house. Then press Take me there.\nAxe: cut the glowing notch in both his boots, then BOTH hooks into him and pull him over.\nChainsaw: cut open his three red cans of fuel, then hit the saw: sparks set him on fire.\nIf he gets up again: pull the trees with a glowing ring down on him, with both hooks." };
+    "Only in the Better Titan Forest: he sleeps in the giant house. Then press Take me there.\nAxe: cut the glowing notch in both his boots, then BOTH hooks into him and pull him over.\nChainsaw: cut open his three red cans of fuel, then hit the saw: sparks set him on fire.\nIf he gets up again: pull the trees with a glowing ring down on him, with both hooks.",
+    "Only on Training, in Foxwood Camp. She gives a speech, points at one of you, and all her soldiers come.\nOne cut or one bullet each: your flare gun is a pistol now. Then she fights herself: jump away from her lunge,\nor shoot the three buckles off her coat. Hit her while she staggers." };
 static int boss_pick;
 static void boss_next(void) { boss_pick = (boss_pick + 1) % BOSSES; if (boss_pick == 0) sure = 0; }
 static void boss_call(void) { frost_summon(boss_pick); }
@@ -462,7 +471,7 @@ static void boss_two(void) { if (boss_pick < 2) note("Pick another one: the seco
 static void boss_third(void) { pr_put("set_jack3", (pr_get("set_jack3") + 1) % 3); }
 static void boss_page(void)
 {
-    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack" };
+    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk" };
     char s[160], k[24];
     put("%s\n\n", frost_status());
     if (frost_here() || bosses_rushing()) action(frost_dismiss, "Send it away");
@@ -470,7 +479,7 @@ static void boss_page(void)
         snprintf(s, sizeof s, "Boss<pos=40%%><color=" GOLD ">%s</color>  (%d of %d)", boss_name(boss_pick), boss_pick + 1, BOSSES);
         action(boss_next, s);
         put("<size=80%%><color=" GREY ">%s</color></size>\n", boss_texts[boss_pick]);
-        if (boss_pick == BOSSES - 1) { static const char *const third[] = { "By chance (1 of 5)", "Always", "Never" }; int v = pr_get("set_jack3"); snprintf(s, sizeof s, "His third phase<pos=40%%><color=" GOLD ">%s</color>", third[v < 0 || v > 2 ? 0 : v]); action(boss_third, s); }
+        if (boss_pick == 11) { static const char *const third[] = { "By chance (1 of 5)", "Always", "Never" }; int v = pr_get("set_jack3"); snprintf(s, sizeof s, "His third phase<pos=40%%><color=" GOLD ">%s</color>", third[v < 0 || v > 2 ? 0 : v]); action(boss_third, s); }
         snprintf(s, sizeof s, "Hard version<pos=40%%>%s", bosses_hard() ? "<color=#FF7A6B>On</color>: twice the health, faster" : "Off");
         action(bosses_next_hard, s);
         action(boss_call, "<b>Summon it</b>");
@@ -655,13 +664,15 @@ static void arena_page(void)
 }
 
 static void open_forest(void) { page = FOREST; row = 0; next_draw = 0; }
+static void open_training(void) { page = TRAINING; row = 0; next_draw = 0; }
+static void open_utgard(void) { page = UTGARD; row = 0; next_draw = 0; }
 static void level_page(void)
 {
     put("Maps of the game, made better. Each one has its own page.\n\n");
     setting(open_forest, "<b>Titan Forest</b>", forest_here() == 2 ? "ON" : forest_here() == 1 ? "Better look" : forest_wanted() ? "ON, go to that map" : "Off");
-    setting(camp_switch, forest_mine() ? "<b>Training: Foxwood Camp</b>" : "<color=" GREY ">Training: Foxwood Camp</color>", camp_status());
-    setting(camp_next_look, "Training: only the better look, for me", camp_look_status());
-    put("\n<size=85%%><color=" GREY ">Foxwood Camp comes in two sizes. If the whole one gets slow, take the small one.\nOnly the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
+    setting(open_training, "<b>Training: Foxwood Camp</b>", camp_status());
+    setting(open_utgard, "<b>Utgard</b>", utgard_wanted() ? utgard_status() : utgard_looks() ? "Better look" : "Off");
+    put("\n<size=85%%><color=" GREY ">Only the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
 }
 static void forest_page(void)
 {
@@ -674,6 +685,23 @@ static void forest_page(void)
     setting(forest_next_limit, MINE("Titans at once"), mine ? s : "The host decides");
     setting(sky_next, MINE("Day and night"), sky_status());
     put("\n<size=85%%><color=" GREY ">The forest goes on far behind its old edge: villages, mills, towers, ruins, one giant house,\nrefill stations, birds, crickets, and nights with lamps and fireflies. A day takes 14 minutes.\nTitans walk around in all of it. If it gets slow, choose fewer of them.\n\n%s\n\"Only the better look\" changes just the trees, the leaves and the floor, and only you see it.\nIt works on every server, also when the host does not have the mod.</color></size>\n", mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch the forest, its titans and its nights.");
+}
+
+static void training_page(void)
+{
+    int mine = forest_mine();
+    setting(camp_switch, MINE("<b>Foxwood Camp</b>"), camp_status());
+    setting(camp_next_look, "Only the better look, for me", camp_look_status());
+    setting(sky_next, MINE("Day and night"), sky_status());
+    put("\n<size=85%%><color=" GREY ">A camp in the woods around the field: barracks, a mess hall, stables, a smithy, frames to swing\nthrough and a course of beams, walls and nets. At night its lamps are lit, under stars and a moon.\nIt comes in two sizes. If the whole one gets slow, take the small one.\n\n%s\n\"Only the better look\" changes just the trees and the meadow, and only you see it.\nIt works on every server, also when the host does not have the mod.</color></size>\n", mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch the camp and its nights.");
+}
+static void utgard_page(void)
+{
+    int mine = forest_mine();
+    setting(utgard_switch, MINE("<b>The map</b>"), utgard_status());
+    setting(utgard_next_look, "Only the better look, for me", utgard_look_status());
+    setting(sky_next, MINE("Day and night"), sky_status());
+    put("\n<size=85%%><color=" GREY ">The old keep: the castle you know, with new stone, furniture and a wild moor around it.\nGreywatch: a much bigger fortress in its place, with walls, halls and towers to swing through.\nWhen the map changes under your feet, you are brought to the top of the tower.\n\n%s\n\"Only the better look\" changes just the pictures and the ground, and only you see it.\nIt works on every server, also when the host does not have the mod.</color></size>\n", mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch the map and its nights.");
 }
 
 static void race_alone(void) { race_start(0); }
@@ -866,6 +894,8 @@ static void draw(void)
     else if (page == ARENAS) arena_page();
     else if (page == LEVELS) level_page();
     else if (page == FOREST) forest_page();
+    else if (page == TRAINING) training_page();
+    else if (page == UTGARD) utgard_page();
     else if (page == PAINTGUNS) gun_page();
     else if (page == DUNGEON) dungeon_page();
     else if (page == GEAR) gear_page();
@@ -903,7 +933,7 @@ static void choose(void)
         else if (row) pr_buy_weapon("own_spear", "The thunder spears are", "Fire them with the buttons shown here");
         else pr_buy_weapon("own_boomerang", "The boomerang is", "Throw it with the buttons shown here");
     }
-    else if (page == PET_PAGE) pet_use(row);
+    else if (page == PET_PAGE) { if (row >= PET_ROWS) pet_use(row - PET_ROWS); }
     else if (page == QUEST_PAGE) quest_choose(was);
     else if (page == STYLE) style_choose();
     else if (page == FRIENDS) friend_choose(was);

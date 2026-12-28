@@ -427,8 +427,8 @@ void arms_tick(float dt)
         if (theirs[k].kind != q->arm) { drop(&theirs[k].go[0]); drop(&theirs[k].go[1]); theirs[k].kind = q->arm; }
         V3 hand;
         Q4 look;
-        if (w > 0 && w < ARMS && person_hand(i, w == BOW ? 0 : 1, &hand, &look)) { void *tr = show(&theirs[k].go[0], arms[w].model); if (tr) game_place(tr, hand, look); }
-        if (q->arm >= 10 && person_hand(i, 0, &hand, &look)) { void *tr = show(&theirs[k].go[1], M_W_SHIELD); if (tr) game_place(tr, hand, look); }
+        if (w > 0 && w < ARMS && person_hand(i, (w == BOW) == q->left, &hand, &look)) { void *tr = show(&theirs[k].go[0], arms[w].model); if (tr) game_place(tr, hand, look); }
+        if (q->arm >= 10 && person_hand(i, q->left, &hand, &look)) { void *tr = show(&theirs[k].go[1], M_W_SHIELD); if (tr) game_place(tr, hand, look); }
     }
 }
 
@@ -450,7 +450,7 @@ int arms_message(int from, void **d, int n)
     }
     if (il2_text_is(d[0], "dunheal")) {
         V3 head;
-        if (!A_FIGHTS(arena_kind()) || n < 2 || !il2_is(d[1], "Vector3") || !net_allowed(from, NET_BRING, 7)) return 1;
+        if (!A_FIGHTS(arena_kind()) || n < 2 || !il2_is(d[1], "Vector3") || !net_allowed(from, NET_HEAL, 7)) return 1;
         V3 at = UNBOX(d[1], V3);
         if (!vfine(at) || vlen(at) > 60) return 1;
         at = vadd(at, arena_place());

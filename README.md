@@ -1,7 +1,7 @@
-# DoggoLeveling for Quest (standalone) 1.50.0 - test version
+# DoggoLeveling for Quest (standalone) 1.51.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
-- Levels, XP, coins, 20 perks, challenges and 196 awards for your titan kills
+- Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
 - Shop: boomerang, thunder spears, 14 custom blades, 14 custom capes, 25 pets, 109 handles and grips
 - Eleven bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
   the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai
@@ -17,13 +17,42 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.50 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.51 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.50.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.51.0, test version)
+
+## New in 1.51
+
+**All buildings of the camp and the Titan Forest were repaired.** Roofs and walls no longer flicker, roofs and flags can be seen from both sides, lanterns and signs no longer float, invisible walls that stuck out are gone, and roads no longer run through fences. Houses also have real light and shade now: before, they looked flat.
+
+**Better levels: three maps, each with its own page**
+
+* **Training** has its own page like the Titan Forest: Foxwood Camp (off, small, whole), day and night, and "Only the better look".
+* **Utgard** is new, with two maps of its own to choose from:
+  * **The old keep:** the castle of the game with new pictures for stone, wood and ground, furnished rooms, a yard, woods and mountains.
+  * **Greywatch:** a bigger fortress of its own design in the place of the castle: a gate, a wall you can walk on, a leaning bell tower, a great hall, a library, bedrooms, a kitchen, and rope bridges between the towers.
+  * "Only the better look" works here too, just for you and on every server.
+* **Day and night** on all three maps. The host chooses it.
+* **The whole map is loaded** when it starts, so nothing appears in front of you any more. If it gets slow, choose the small camp or lower graphics.
+
+**A new boss: Captain Rusk** (Training only, menu: *Bosses*). She gives a speech to her soldiers at the parade ground, stops, points at you and yells, and then all of them run at you.
+
+* Cut the soldiers with your blades, or shoot: your flare gun is a pistol while the fight lasts, with 8 shots.
+* A soldier raises the sword before every strike. Move away in time.
+* When all of them are down, she fights herself. Watch for her red line, let her lunge miss, or shoot the three buckles of her coat. Only then can you hurt her.
+* More players, more soldiers. If Foxwood Camp is off, the small camp is switched on for the fight.
+
+**Everybody sees the same**
+
+* **Pets are in the same place for everyone**, and just as big.
+* **You choose where your pet is:** anywhere in a full circle around you (menu: *Pets*).
+* Fixed between players: zombie doors between PC and Quest, cuts with both blades on bosses, games that went on after the host had left, things that late joiners did not see, and more.
+
+Everyone in a server needs 1.51.
 
 ## New in 1.50
 

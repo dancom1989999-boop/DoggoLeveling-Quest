@@ -1131,14 +1131,14 @@ int beasts_message(int from, int host, void **d, int n)
         return 1;
     }
     if (il2_text_is(d[0], "beasthit")) {
-        if (am_host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Int32") && net_allowed(from, NET_HIT, .1)) { if (OWN) own_heard(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t), from); else damage(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t), from); }
+        if (am_host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Int32") && net_few(from, NET_HITS, 4, .4)) { if (OWN) own_heard(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t), from); else damage(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t), from); }
         return 1;
     }
     if (il2_text_is(d[0], "beastbar")) { if (host && !am_host && n > 1 && il2_is(d[1], "Int32")) barrel_back(UNBOX(d[1], int32_t), 0); return 1; }
     if (il2_text_is(d[0], "beastdead")) { if (host && on) die(); return 1; }
     if (il2_text_is(d[0], "beastgone")) { if (host) remove_it(); return 1; }
     if (il2_text_is(d[0], "beastwin")) {
-        if (host && n > 1 && il2_is(d[1], "Int32") && net_allowed(from, NET_WIN, 4)) { int k = UNBOX(d[1], int32_t); if (k >= 0 && k < BEASTS) pr_won_boss(kinds[k].stat, kinds[k].name); }
+        if (host && n > 1 && il2_is(d[1], "Int32") && UNBOX(d[1], uint32_t) < BEASTS) { int k = UNBOX(d[1], int32_t); if (net_allowed(from, NET_BOSSWON + 2 + k, 4)) pr_won_boss(kinds[k].stat, kinds[k].name); }
         return 1;
     }
     return 0;

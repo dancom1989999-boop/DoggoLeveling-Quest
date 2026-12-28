@@ -177,6 +177,17 @@ void ruins_tick(void)
     V3 me = { 0, 0, 0 };
     int have = my_place(&me), boss = frost_here();
     if (strcmp(where, map_name()) || !il2_alive(il2_held(things[0].go))) { forget(); return; }
+    static int players;                                      // who came later sees them all standing: tell them which are down
+    static double tell_all_;
+    if (people_n > players && am_host) tell_all_ = now_s() + 10;
+    players = in_room ? people_n : 0;
+    if (tell_all_ > 0 && now_s() > tell_all_) {
+        float f[24];
+        int n = 0;
+        tell_all_ = 0;
+        for (int i = 0; i < n_ && n < 24 && boss && am_host; i++) if (things[i].back > 0) { f[n++] = things[i].at.x; f[n++] = things[i].at.y; f[n++] = things[i].at.z; }
+        if (n) net_msg(1, 0, "beastruin", "F", f, n);
+    }
     for (int i = 0; i < n_; i++) {
         Thing *t = &things[i];
         if (t->back <= 0) continue;

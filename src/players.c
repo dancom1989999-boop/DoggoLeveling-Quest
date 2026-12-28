@@ -93,6 +93,8 @@ static void look(void)
         void *props = il2_call(m_props, p, 0), *v;
         q->has_mod = q->mine || prop(props, "dgLeveling") != 0;
         text_of(prop(props, "dgPet"), q->pet, sizeof q->pet);
+        q->pet_at = il2_is(v = prop(props, "dgPetAt"), "Int32") ? (int)clampf((float)UNBOX(v, int32_t), 0, 359) : 30;
+        q->pet_size = il2_is(v = prop(props, "dgPetSize"), "Int32") ? (int)clampf((float)UNBOX(v, int32_t), 50, 200) : 100;
         if (il2_is(v = prop(props, "dgHandle"), "Int32")) q->handle = UNBOX(v, int32_t);
         if (il2_is(v = prop(props, "dgGrip"), "Int32")) q->grip = UNBOX(v, int32_t);
         if (il2_is(v = prop(props, "dgBlade"), "Int32")) q->blade = UNBOX(v, int32_t);
