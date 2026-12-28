@@ -152,7 +152,7 @@ def soft(t,c,h,tile,lift=.35,n=(7,4),m=1.6,seed=0):                # a mattress 
     bm.verts.index_update(); bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
     if sum(f.normal.y for f in bm.faces)<0: [f.normal_flip() for f in bm.faces]
     t.mesh(bm,tile,m,1,at=c)
-top=cloth(26,30,.72,.8,None,40,block=[((0,0,-.12),(.45,1.0,.12))],drop=.05)[::6 if LITE else 3,::13 if 0 else 2 if not LITE else 4]          # rows along the bed
+top=cloth(26,30,.72,.8,None,40,block=[((0,0,-.12),(.45,1.0,.12))],drop=.05)[::6 if LITE else 4,::4 if LITE else 3]          # rows along the bed
 def cover(t,y,x0=.25,turn=0,sx=1.,wide=1.):                         # x along the bed
     P=np.stack([top[...,1]*sx+x0,np.maximum(top[...,2],-.21)+y+.012,top[...,0]*wide],2); sheet(t,P,'FLAG',0,(0,1),(0,1),1,flip=1)
 for nm,two in(('bed',0),('bunk',1)):
@@ -271,6 +271,22 @@ for k in range(8): a=2*pi*k/8; x,z=math.cos(a)*.85,math.sin(a)*.85; t.lathe([(.0
 t=Thing('sack'); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=1 if LITE else 2,radius=1.)
 for v in bm.verts: y=v.co.y; q=1+.12*mathutils.noise.noise(v.co*1.7); v.co=V3((v.co.x*.3*q*(1-.25*max(0,y)),max(-.33,y*.42)+.33,v.co.z*.24*q*(1-.25*max(0,y))))
 bm.verts.index_update(); t.mesh(bm,'CANVAS',.9,1); t.lathe([(.07,.7),(.05,.76),(.09,.84),(0,.83)],6,'CANVAS',.4); t.tube([(math.cos(a)*.062,.755,math.sin(a)*.062) for a in np.arange(6)*pi/3],.012,3,'ROPE',1)
+# ---- leaves: real shapes, no flat pictures ----
+def leafuv(c,f=None):                                             # the picture of the leaves laid around a shape without a seam: the top in its middle, the rim on a circle, below the same again
+    d=V3(c).normalized() if V3(c).length>1e-6 else V3((0,1,0)); g=math.acos(max(-1,min(1,d.y))); r=g/(pi/2) if g<pi/2 else (pi-g)/(pi/2); p=math.atan2(d.z,d.x); return(.5+.48*r*math.cos(p),.5+.48*r*math.sin(p))
+for k in range(3):                                               # a clump of leaves: a ball with bumps and points, 1 m around its middle
+    t=Thing('crown%d'%k); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=1 if LITE else 2,radius=1.)
+    for i,v in enumerate(bm.verts): n=mathutils.noise.noise(v.co*1.6+V3((k*5.3,k*1.7,0))); v.co*=1+.22*n+(.0 if LITE else .13*((i*7+k)%3-1)); v.co.y*=.9
+    bm.verts.index_update(); t.mesh(bm,'LEAVES',1.,1,leafuv)
+for k in range(3):                                               # a smaller clump with fewer faces, for the sides of a tree
+    t=Thing('twig%d'%k); bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=1,radius=1.)
+    for i,v in enumerate(bm.verts): n=mathutils.noise.noise(v.co*1.6+V3((k*3.1+9,k*2.7,4))); v.co*=1+.24*n; v.co.y*=.9
+    bm.verts.index_update(); t.mesh(bm,'LEAVES',1.,1,leafuv)
+t=Thing('tier')                                                  # one ring of a fir: a pointed hat with a ragged rim, 1 wide and 1 high, closed below
+n_=7 if LITE else 11; bm=bmesh.new(); top=bm.verts.new((0,1,0)); low=bm.verts.new((0,.3,0)); rim=[]
+for i in range(n_*2): a=pi*i/n_; r=(1. if i%2==0 else .78)*(1+.06*math.sin(i*2.3)); rim.append(bm.verts.new((math.cos(a)*r,(-.02 if i%2==0 else .1),math.sin(a)*r)))
+for i in range(n_*2): j=(i+1)%(n_*2); bm.faces.new([rim[i],top,rim[j]]); bm.faces.new([rim[j],low,rim[i]])
+bm.verts.index_update(); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); t.mesh(bm,'LEAVES',1.,1,leafuv)
 out={}
 for n,s in KIT.items(): out[n]=dict(v=np.array([tuple(q) for q in s.v],'f8'),n=np.array([tuple(q) for q in s.n],'f8'),u=np.clip(np.array(s.u,'f8'),0,1),t=np.array(s.t,int),p=np.array(s.p,int),tile=s.tile); q=out[n]; print('%-9s %5d corners %5d triangles  %s %s'%(n,len(q['v']),len(q['t']),q['v'].min(0).round(2),q['v'].max(0).round(2)))
 # which way round: the game shows the side where cross(b-a, c-a) looks along the normal

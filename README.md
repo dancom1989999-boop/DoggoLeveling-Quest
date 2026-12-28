@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.54.0 - test version
+# DoggoLeveling for Quest (standalone) 1.55.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,25 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.54 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.55 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.54.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.55.0, test version)
+
+## New in 1.55
+
+* **Trees and bushes of Foxwood Camp and Utgard are real shapes now**, not flat pictures of leaves stuck through each other: round clumps on the leaf trees, pointed rings on the firs, round bushes. They are lit like the houses and look the same from every side, also from below.
+* **The four swing frames of the camp are finished properly:** a brace under every beam, joists under the deck, rails all round, a roof and rails on the high deck, a rope net from the ground to the deck and ropes with knots to climb.
+* **The meadow no longer shows where its picture repeats:** the bare patch and the blotches are gone from the picture, and the ground is a little more yellow here and more blue there.
+* **The mountains belong to the place now:** flat faces lit from one side like everything else, wooded hills with firs on their crests close by, bare rock and snow far away.
+* **Titans walk around everything that is as high as their knees:** the swing frames, the bars, the gate, the shooting range and the rest were only fenced off at their corner posts. Open doors are solid.
+* **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
+* A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
+
+Everyone in a server needs 1.55.
 
 ## New in 1.54
 

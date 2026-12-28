@@ -4,6 +4,7 @@
 import numpy as np, math, os, pickle, struct, sys, zlib
 from settle import settle, hang
 LOG,PLANK,DARK,SHINGLE,STONE,CANVAS,METAL,ROPE,THATCH,PAPER,BOOKS,GLOW,DIRT,RINGS,WINDOW,FLAG=range(16)
+LEAVES=PAPER; PAPER=CANVAS                                       # where the paper was in the picture, there are leaves now (leafpatch.py); a sheet of paper is drawn with the cloth
 def euler(x=0,y=0,z=0):
     x,y,z=(math.radians(a) for a in(x,y,z)); cx,sx,cy,sy,cz,sz=math.cos(x),math.sin(x),math.cos(y),math.sin(y),math.cos(z),math.sin(z)
     return np.array([[cy,0,sy],[0,1,0],[-sy,0,cy]])@np.array([[1,0,0],[0,cx,-sx],[0,sx,cx]])@np.array([[cz,-sz,0],[sz,cz,0],[0,0,1]])
@@ -166,7 +167,7 @@ class Model:
         for i in range(n): u=(i-(n-1)/2)*.24; s.kit('sword',*P(u,0,.09),turn+(i*37%9-4))
     def banner(s,x,y,z,turn=0,w=.6,h=1.8): o=euler(0,turn)@A(0,0,.065); s.kit('banner',x+o[0],y,z+o[2],turn,(w/.6,h/1.8,1))
 def tilename(t): return ([k for k in KITTILES if globals()[k]==t] or ['STONE'])[0]
-KITTILES='PLANK DARK LOG STONE CANVAS METAL ROPE PAPER GLOW FLAG SHINGLE THATCH'.split()
+KITTILES='LEAVES PLANK DARK LOG STONE CANVAS METAL ROPE GLOW FLAG SHINGLE THATCH'.split()
 class Wide(Model):                                              # the same plan with more floor: walls and roofs grow, furniture keeps its size and only moves
     sc=1.
     def _do(s,f,*a,**k):

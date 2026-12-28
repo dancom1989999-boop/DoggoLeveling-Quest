@@ -930,8 +930,16 @@ def leafcard(m,c,ex,ey,k,n):
     for side in(1,-1):
         Q,Z=(P,T) if side>0 else (P[::-1],T[::-1]); a=len(m.v); [(m.v.append(p),m.n.append(n),m.u.append(t)) for p,t in zip(Q,Z)]; m.t+=[a,a+1,a+2,a,a+2,a+3]
 WOODS=4; WPT=[]
-for i in range(WOODS):                                          # dark, crooked trees of the moor. The trunks are one model, the leaves another
-    m=new('wood%d'%i); l=new('leaves%d'%i); r=rnd(i+540); pts=[]
+def crown(m,r,spine,H,pine):                                    # the leaves of one tree: real shapes. spine(t): where the trunk is at the part t of its height
+    if pine:
+        for j in range(4): t=j/3; R=H*(.2*(1-t)+.075); m.kit('tier',*spine(min(.97,.36+.17*j)),U(r,0,360),(R,H*(.3-.03*j),R))
+        return
+    top=spine(.86); m.kit('crown%d'%int(r.integers(0,3)),*top,U(r,0,360),(H*.24,H*.19,H*.24))
+    for q in range(3):
+        a=q*2.094+U(r,-.4,.4); t=.56+.08*q; s=H*U(r,.14,.18); b=spine(t); c_=b+A(cos(a),0,sin(a))*H*.17+A(0,H*.03,0)
+        m.log(b-A(0,s*.5,0),c_,.1,DARK,4,0,3.,.04,0); m.kit('twig%d'%((q+int(H))%3),*c_,U(r,0,360),(s*1.15,s*.85,s*1.15),rot=(U(r,-15,15),U(r,0,360),U(r,-15,15)))
+for i in range(WOODS):                                          # dark, crooked trees of the moor: trunk and leaves are one model
+    m=new('wood%d'%i); r=rnd(i+540); pts=[]
     while len(pts)<8:
         p=(U(r,-17,17),U(r,-17,17))
         if math.hypot(*p)<18 and all(math.hypot(p[0]-q[0],p[1]-q[1])>7 for q in pts): pts.append(p)
@@ -941,23 +949,10 @@ for i in range(WOODS):                                          # dark, crooked 
         for q in range(3): m.log(P[q],P[q+1],w*[1,.75,.5][q],LOG,7,1,4.,w*[.75,.5,.15][q],0)
         for q in range(4): a=q*1.57+U(r,-.4,.4); m.log((x+cos(a)*w*2.8,-.1,z+sin(a)*w*2.8),(x,w*2.2,z),w*.3,LOG,5,0,2.,w*.42,0)
         pine=k%2==0; spine=lambda t:P[1]+(P[2]-P[1])*(t-.3)/.32 if t<.62 else P[2]+(P[3]-P[2])*(t-.62)/.35
-        for q in range(9 if pine else 7):
-            t=q/(8 if pine else 6); a=q*2.4+U(r,-.3,.3); yy=.32+.66*t if pine else .5+.47*t; s=H*((.24*(1-t)+.05) if pine else (.19+.06*sin(t*3.1))); off=s*(.45 if pine else .6)*(1-t*.6); b=spine(min(.97,yy)); c=b+A(cos(a)*off,0,sin(a)*off)
-            if q<(8 if pine else 6): m.log(b-A(0,s*.25,0),c,.09,DARK,4,0,3.,.03,0)
-            tilt=-.55 if pine else U(r,-.3,.4); ex=A(-sin(a),0,cos(a))*s*1.1; ey=A(cos(a)*sin(-tilt),cos(tilt),sin(a)*sin(-tilt))*s*(.62 if pine else .8); up=A(cos(a)*.5,.86,sin(a)*.5)
-            leafcard(l,c,ex,ey,(q+k)%2,up); leafcard(l,c+A(0,s*.12,0),A(cos(a),.1,sin(a))*s,A(0,1,0)*s*(.5 if pine else .72),(q+k+1)%2,up)
-def bush(m,x,z,s,r):                                           # a round body of leaves, so it is green from every side, and two cards whose leaves stand out around it
-    c=A(x,0,z); n=7; ph=U(r,0,6.28); uc,vc,ur,vr=.40,.30,.21,.17; ring=[]; b=len(m.v)
-    for j,(q,h,uq) in enumerate(((.93,-.08,1.),(1.,.3,.74),(.72,.7,.42),(0,.94,0))):
-        for i in range(n if q else 1):
-            a=ph+2*math.pi*(i+.5*j)/n; w=1+U(r,-.13,.13); p=c+A(math.cos(a)*q*s*w,h*s*(1+U(r,-.08,.08)),math.sin(a)*q*s*w); o=p-c-A(0,.15*s,0); m.v.append(p); m.n.append(o/np.linalg.norm(o)); m.u.append((uc+math.cos(a)*uq*ur,vc+math.sin(a)*uq*vr))
-    def tri(i,j,k):
-        P=[m.v[b+i],m.v[b+j],m.v[b+k]]; g=np.cross(P[1]-P[0],P[2]-P[0]); m.t.extend([b+i,b+j,b+k] if np.dot(g,sum(P)/3-c-A(0,.2*s,0))>0 else [b+i,b+k,b+j])
-    for i in range(n): j=(i+1)%n; tri(i,j,n+i); tri(j,n+j,n+i); tri(n+i,n+j,2*n+i); tri(n+j,2*n+j,2*n+i); tri(2*n+i,2*n+j,3*n)
-    for q in range(3): a=ph+q*2.094+.5; o=A(math.cos(a),0,math.sin(a)); leafcard(m,c+o*s*.97+A(0,s*.13,0),A(-o[2],0,o[0])*s*.7,(A(0,.5,0)+o*.85)*s*.2,q%2,o*.3+A(0,.95,0))      # low leaves around its foot, so it does not end in a line
-for i in range(2):                                              # bushes
-    l=new('leavesb%d'%i); r=rnd(i+560)
-    for k in range(4): a=k*1.6; bush(l,cos(a)*U(r,.6,1.9),sin(a)*U(r,.6,1.9),U(r,.55,1.05),r)
+        crown(m,r,spine,H,pine)
+for i in range(2):
+    l=new('shrub%d'%i); r=rnd(i+560)
+    for q in range(4): a=q*1.6; s=U(r,.55,1.05); l.kit('crown%d'%(q%3),cos(a)*U(r,.6,1.9),s*.38,sin(a)*U(r,.6,1.9),U(r,0,360),(s,s*.62,s))
 
 # ==== layout 0: the old keep. The castle of the game itself, lived in and mended by the last people who were there ====
 # Nothing is put down by eye: a thing only gets a place where the triangles of the castle leave it room, where a floor carries it, and where doors and stairs stay free.
@@ -1215,11 +1210,11 @@ for l in(0,1):
             if not open_land(x,z,need) or any(math.hypot(x-t[0],z-t[1])<(need+t[2])*gap for t in taken) or road(x,z)<need*.8+3: continue
             nm=names[n%len(names)]; yaw=U(r,0,360); put(l,nm,x,z,yaw); taken.append((x,z,need)); n+=1
             if nm.startswith('wood'):
-                put(l,'leaves'+nm[4:],x,z,yaw); e=euler(0,yaw)
+                e=euler(0,yaw)
                 for a_,b_ in WPT[int(nm[4:])]: p=e@A(a_,0,b_); CIRC[l].append((x+p[0],z+p[2],1.2,40.))
             elif circ: CIRC[l].append((x,z,circ,12.))
         return n
-    print('land:',some(['hill2','hill1'],7,24.,190,330,19.),some(['hill0','hill1'],7,17.,150,320,13.),some(['wood%d'%i for i in range(WOODS)],46 if l else 33,19.,135,330,None,.95),some(['o_field'],2,12.,125,190,10.),some(['o_hut'],2,6.,115,200,4.),some(['o_wood'],2,6.,110,190,4.),some(['o_stones0','o_stones1'],9,13.,110,230,2.),some(['o_dogs'],1,2.5,100,140),some(['rocks%d'%i for i in range(4)],34,6.,110,300,4.),some(['leavesb0','leavesb1'],50,2.,100,230))
+    print('land:',some(['hill2','hill1'],7,24.,190,330,19.),some(['hill0','hill1'],7,17.,150,320,13.),some(['wood%d'%i for i in range(WOODS)],46 if l else 33,19.,135,330,None,.95),some(['o_field'],2,12.,125,190,10.),some(['o_hut'],2,6.,115,200,4.),some(['o_wood'],2,6.,110,190,4.),some(['o_stones0','o_stones1'],9,13.,110,230,2.),some(['o_dogs'],1,2.5,100,140),some(['rocks%d'%i for i in range(4)],34,6.,110,300,4.),some(['shrub0','shrub1'],50,2.,100,230))
 # ---- far away: hills and mountains, one row behind the other ----
 BV=[]; BC=[]; BT=[]
 def ridge(rad,base,high,n,seed,low,top,snow=0):
@@ -1258,7 +1253,7 @@ for m in M:
     raw+=np.round(nn*127).astype('i1').T.tobytes(); b=np.array(m.b,'<f4').reshape(-1,10); raw+=b.tobytes(); z=pack(raw)
     o+=struct.pack('<12s4if2i',m.name.encode(),len(v),len(t),len(b),glow|small//3<<16,step,len(raw),len(z))+z+b'\0'*(-len(z)%4); cost.append((len(v),len(b))); print('%-11s %6d corners %4d boxes %5d KB'%(m.name,len(v),len(b),len(z)//1024),v.min(0).round(1),v.max(0).round(1))
 def table(rows,f): return struct.pack('<i',len(rows))+b''.join(struct.pack(f,*r) for r in rows)
-REACH=lambda n:170. if n.startswith(('leavesb','rocks','lamp')) else 330.
+REACH=lambda n:170. if n.startswith(('shrub','rocks','lamp')) else 330.
 o+=b''.join(struct.pack('<f',REACH(m.name)) for m in M)       # from how far away it is needed. The mist of this map ends at 300
 def flat(Q,extra,T): return struct.pack('<2i',len(Q),len(T))+(np.column_stack([np.array(Q),extra]).astype('<f4').tobytes() if len(Q) else b'')+np.array(T,'<i4').tobytes()
 for l in(0,1):

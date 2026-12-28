@@ -18,7 +18,8 @@ def dress(m,a,d,q,holes,L,y):                                    # shutters and 
             u=((q[0]+q[1])/2-L/2)*0+(q[1] if e*g>0 else q[0]); lo,hi=(u,u+2*sw+.12) if e*g>0 else (u-2*sw-.12,u)
             if lo<.12 or hi>L-.12 or any(p is not q and p[0]-.12<hi and p[1]+.12>lo for p in holes): continue
             v=(5+(k*(3 if e>0 else 7))%16)*e; o=euler(0,t-v)@A(e*sw,0,0); p=mid+x*e*(w+.09)+out*.15+A(0,y+q[2]-.03,0)+o; m.kit('shutter',*p,t-v,(e*sw/.3,h+.06,1))
-    elif q[3]>2 and w<1.1: p=mid-x*w+out*.13+A(0,y+q[2]+.02,0); m.kit('door',*p,t-(100+k%22),(2*w/1.5,(q[3]-q[2]-.03)/2.28,1))
+    elif q[3]>2 and w<1.1:
+        p=mid-x*w+out*.13+A(0,y+q[2]+.02,0); g_=t-(100+k%22); m.kit('door',*p,g_,(2*w/1.5,(q[3]-q[2]-.03)/2.28,1)); o_=euler(0,g_)@A(w,0,0); m.solid(p+o_+A(0,(q[3]-q[2])/2,0),(w,(q[3]-q[2])/2,.05),(0,g_,0))
 def planks(m,x0,z0,x1,z1,h,holes=(),y=0.,tile=PLANK,foot=.55):      # a wall; holes: from, to, bottom, top along it
     a,b=A(x0,0,z0),A(x1,0,z1); L=np.linalg.norm(b-a); d=(b-a)/L; yaw=math.degrees(math.atan2(d[0],d[2])); p=0
     def bit(u,v,lo,hi,t,th=.09,hit=1):
@@ -190,6 +191,28 @@ for i in range(4):                                              # tall frames to
     y=H*.32+.45; m.box((0,y,0),(w*.55,.14,d*.955),PLANK,m=2.4); m.rail((-w*.55,y+.1,-d*.85),(-w*.55,y+.1,d*.85)); m.rail((w*.55,y+.1,-d*.85),(w*.55,y+.1,d*.85)); ladder(m,0,0,y+.9,d*.955+1.9,d*.955+.42); m.solid((0,y/2,d*.955+1.2),(.5,y/2,.06),(-math.degrees(math.atan(1.48/(y+.9))),0,0)); m.torch(w*.5,y+.14,d*.8)
     m.box(((-1)**i*w*.5,H+.45,0),(3.2,.14,d*.86),PLANK,m=2.4)
     for k in range(3): x=(k-1)*w*.52; ys=np.linspace(H*.32,H,4 if i%2 else 3); y1=ys[1+(k+i)%(len(ys)-1)]; y1=ys[-2] if y1==ys[-1] and (k-1)*(-1)**i>0 else y1; yy=y1-.67; e=d*(1-.14*y1/H)+.7; m.log((x,yy+1.2,-e),(x,yy+1.2,e),.2,DARK,6,1); tu=90*(k%2)+U(r,-20,20); [(lambda o:m.log((x,yy+1.2,o[2]),(x+o[0],yy+.72,o[2]),.03,ROPE,4,0))(euler(0,tu)@A(a,0,0)) for a in(-.9,.9)]; target(m,x,yy,0,.85,tu)
+    ys=np.linspace(H*.32,H,4 if i%2 else 3)
+    for y_ in ys:                                               # a short brace under every beam where it meets a post
+        for sx in(1,-1):
+            for sz in(1,-1):
+                px,pz=sx*w*(1-.1*y_/H),sz*d*(1-.14*y_/H); lo=lambda dy:(sx*w*(1-.1*(y_-dy)/H),y_-dy,sz*d*(1-.14*(y_-dy)/H))
+                m.log(lo(2.6),(px-sx*2.6,y_-.1,pz),.16,DARK,5,0); m.log(lo(2.1),(px,y_+.4,pz-sz*2.6),.16,DARK,5,0)
+    for x in np.arange(-w*.55+.9,w*.55,2.1): m.log((x,y-.26,-d*.93),(x,y-.26,d*.93),.12,DARK,5,0)          # the deck lies on joists
+    for g in(1,-1):                                             # rails at its ends, open where the ladder comes up
+        if g>0: m.rail((-w*.55,y+.1,d*.9),(-.75,y+.1,d*.9)); m.rail((.75,y+.1,d*.9),(w*.55,y+.1,d*.9))
+        else: m.rail((-w*.55,y+.1,-d*.9),(w*.55,y+.1,-d*.9))
+    m.torch(-w*.5,y+.14,-d*.8)
+    px=(-1)**i*w*.5; hz=d*.86                                    # the high deck: rails along it and a roof over it
+    for g in(1,-1): m.rail((px+g*3.1,H+.55,-hz+.3),(px+g*3.1,H+.55,hz-.3)); [m.log((px+g*2.9,H+.5,sz*(hz-.5)),(px+g*2.9,H+3.25,sz*(hz-.5)),.13,DARK,6,0) for sz in(1,-1)]; m.log((px+g*2.9,H+3.2,-hz+.2),(px+g*2.9,H+3.2,hz-.2),.12,DARK,6,0)
+    [m.log((px-3.1,H+3.2,sz*(hz-.5)),(px+3.1,H+3.2,sz*(hz-.5)),.12,DARK,6,0) for sz in(1,-1)]
+    m.at(px,0,0,90); gable(m,-hz+.1,hz-.1,H+3.3,3.0,1.5,[SHINGLE,THATCH][i%2],.5); m.at(); m.lantern(px,H+2.75,0); m.log((px-2.9,H+3.2,0),(px+2.9,H+3.2,0),.1,DARK,5,0)
+    nx=-w*.55; top=A(nx,y+.1,0); foot=A(nx-3.4,.05,0)           # a net of rope from the ground to the deck
+    for z_ in np.linspace(-3,3,7): m.log(foot+A(0,0,z_),top+A(0,0,z_),.035,ROPE,4,0,1.)
+    for t_ in np.linspace(0,1,9): p_=foot+(top-foot)*t_; m.log(p_+A(0,0,-3),p_+A(0,0,3),.035,ROPE,4,0,1.)
+    for z_ in(-3.1,3.1): m.log(foot+A(0,-.3,z_),foot+A(0,.5,z_),.09,DARK,5,0)
+    m.log(top+A(0,-.05,-3.2),top+A(0,-.05,3.2),.09,DARK,5,0); m.solid((foot+top)/2,(np.linalg.norm(top-foot)/2,.05,3.),(0,0,math.degrees(math.atan2(top[1]-foot[1],top[0]-foot[0]))))
+    for k_,x_ in enumerate((-w*.3,w*.34)):                      # ropes to climb, with knots
+        z_=-d*(1-.14)*1.; m.log((x_,H,z_),(x_,2.2,z_),.045,ROPE,5,0,1.); [m.kit('rock0',x_,q_,z_,0,(.09,.07,.09),tiles={'STONE':'ROPE'}) for q_ in np.arange(3.,H-1,2.4)]
     m.banner(w*.9+1.,H+1.6,d*.86,0,.9,3.4); clutter(m,r,[(w+2.4,0),(-w-2.2,d*.4)]); m.room(0,y+.16,0,0,'swing deck'); done(m,max(w,d)+3,[(sx*w,sz*d,2.) for sx in(1,-1) for sz in(1,-1)])
 m=new('bridges')                                               # three high posts with hanging bridges between them
 Ps=[(-14,8,9.),(6,8,13.),(6,-12,17.)]                           # in a corner: every bridge leaves through the middle of a side, between two legs
@@ -296,35 +319,52 @@ def leafcard(m,c,ex,ey,k,n):
     x0,y0,x1,y1=LEAF[k]; P=[c-ex-ey,c-ex+ey,c+ex+ey,c+ex-ey]; T=[(x0,y0),(x0,y1),(x1,y1),(x1,y0)]
     for side in(1,-1):
         Q,V=(P,T) if side>0 else (P[::-1],T[::-1]); a=len(m.v); [(m.v.append(p),m.n.append(n),m.u.append(t)) for p,t in zip(Q,V)]; m.t+=[a,a+1,a+2,a,a+2,a+3]
+def crown(m,r,spine,H,pine):                                    # the leaves of one tree: real shapes. spine(t): where the trunk is at the part t of its height
+    if pine:
+        for j in range(4): t=j/3; R=H*(.21*(1-t)+.075); m.kit('tier',*spine(.36+.17*j),U(r,0,360),(R,H*(.3-.03*j),R))
+        return
+    top=spine(.84); m.kit('crown%d'%int(r.integers(0,3)),*top,U(r,0,360),(H*.25,H*.2,H*.25))
+    for q in range(3):
+        a=q*2.094+U(r,-.4,.4); t=.56+.07*q; s=H*U(r,.14,.18); b=spine(t); c_=b+A(math.cos(a),0,math.sin(a))*H*.17+A(0,H*.03,0)
+        m.log(b-A(0,s*.5,0),c_,.1,DARK,4,0,3.,.04,0); m.kit('twig%d'%((q+int(H))%3),*c_,U(r,0,360),(s*1.15,s*.85,s*1.15),rot=(U(r,-15,15),U(r,0,360),U(r,-15,15)))
 for i in range(WOODS):
-    m=new('wood%d'%i); l=new('leaves%d'%i); r=np.random.default_rng(i+200); pts=[]
+    m=new('wood%d'%i); r=np.random.default_rng(i+200); pts=[]
     while len(pts)<11:
         p=(U(r,-22,22),U(r,-22,22))
         if math.hypot(*p)<23 and all(math.hypot(p[0]-q[0],p[1]-q[1])>8.5 for q in pts): pts.append(p)
     for k,(x,z) in enumerate(pts):
         H=U(r,15,30); lean=A(U(r,-1.5,1.5),0,U(r,-1.5,1.5)); w=H*.021+.12; m.log((x,-.5,z),A(x,H*.55,z)+lean*.5,w,LOG,8,1,5.,w*.7,0); m.log(A(x,H*.55,z)+lean*.5,A(x,H,z)+lean,w*.7,LOG,7,1,5.,w*.2,0)
         for q in range(4): a=q*1.57+U(r,-.4,.4); m.log((x+math.cos(a)*w*2.6,-.1,z+math.sin(a)*w*2.6),(x,w*2.4,z),w*.3,LOG,5,0,2.,w*.4,0)
-        pine=k%3==0
-        for q in range(9 if pine else 8):
-            t=q/(8 if pine else 7); a=q*2.4+U(r,-.3,.3); y=H*(.34+.68*t) if pine else H*(.5+.5*t); s=H*((.25*(1-t)+.05) if pine else (.2+.06*math.sin(t*3.1))); off=s*(.45 if pine else .55)*(1-t*.6); c=A(x+math.cos(a)*off,y,z+math.sin(a)*off)+lean*(y/H)
-            if q<(8 if pine else 6): m.log(A(x,y-s*.25,z)+lean*(y/H),c,.09,DARK,4,0,3.,.03,0)
-            tilt=-.55 if pine else U(r,-.3,.4); ex=A(-math.sin(a),0,math.cos(a))*s*1.1; ey=A(math.cos(a)*math.sin(-tilt)*1.,math.cos(tilt),math.sin(a)*math.sin(-tilt))*s*(.62 if pine else .8); up=A(math.cos(a)*.5,.86,math.sin(a)*.5)
-            leafcard(l,c,ex,ey,(q+k)%2,up); leafcard(l,c+A(0,s*.12,0),A(math.cos(a),.1,math.sin(a))*s*1.,A(0,1,0)*s*(.5 if pine else .72),(q+k+1)%2,up)
+        crown(m,r,lambda t:A(x,H*t,z)+lean*t,H,k%3==0)
     done(m,24,[(x,z,1.3) for x,z in pts])
 
-def bush(m,x,z,s,r):                                           # a round body of leaves, so it is green from every side, and two cards whose leaves stand out around it
-    c=A(x,0,z); n=7; ph=U(r,0,6.28); uc,vc,ur,vr=.40,.30,.21,.17; ring=[]; b=len(m.v)
-    for j,(q,h,uq) in enumerate(((.93,-.08,1.),(1.,.3,.74),(.72,.7,.42),(0,.94,0))):
-        for i in range(n if q else 1):
-            a=ph+2*math.pi*(i+.5*j)/n; w=1+U(r,-.13,.13); p=c+A(math.cos(a)*q*s*w,h*s*(1+U(r,-.08,.08)),math.sin(a)*q*s*w); o=p-c-A(0,.15*s,0); m.v.append(p); m.n.append(o/np.linalg.norm(o)); m.u.append((uc+math.cos(a)*uq*ur,vc+math.sin(a)*uq*vr))
-    def tri(i,j,k):
-        P=[m.v[b+i],m.v[b+j],m.v[b+k]]; g=np.cross(P[1]-P[0],P[2]-P[0]); m.t.extend([b+i,b+j,b+k] if np.dot(g,sum(P)/3-c-A(0,.2*s,0))>0 else [b+i,b+k,b+j])
-    for i in range(n): j=(i+1)%n; tri(i,j,n+i); tri(j,n+j,n+i); tri(n+i,n+j,2*n+i); tri(n+j,2*n+j,2*n+i); tri(2*n+i,2*n+j,3*n)
-    for q in range(3): a=ph+q*2.094+.5; o=A(math.cos(a),0,math.sin(a)); leafcard(m,c+o*s*.97+A(0,s*.13,0),A(-o[2],0,o[0])*s*.7,(A(0,.5,0)+o*.85)*s*.2,q%2,o*.3+A(0,.95,0))      # low leaves around its foot, so it does not end in a line
-for i in range(2):                                              # bushes and high grass
-    l=new('leavesb%d'%i); r=np.random.default_rng(i+400)
-    for k in range(4): bush(l,U(r,-3,3),U(r,-3,3),U(r,.6,1.15),r)
+for i in range(2):                                              # bushes: real shapes as well
+    l=new('shrub%d'%i); r=np.random.default_rng(i+400)
+    for k in range(4): x,z,s=U(r,-3,3),U(r,-3,3),U(r,.6,1.15); l.kit('crown%d'%(k%3),x,s*.38,z,U(r,0,360),(s,s*.62,s))
     done(l,4,[])
+def rotq(q,v): u=np.array(q[:3]); return v+2*np.cross(u,np.cross(u,v)+q[3]*v)
+def titan_room(m):                                              # circles for all that a titan would walk through: every solid part that stands higher than 1.8 m and begins below 11 m, if no circle has it yet
+    need,circ,ref=OUT[m.name]; circ=list(circ); cells=set(); S=1.5
+    for b in m.b:
+        ctr,h=np.array(b[:3]),np.array(b[3:6]); P=np.array([ctr+rotq(b[6:10],h*np.array([sx,sy,sz])) for sx in(-1,1) for sy in(-1,1) for sz in(-1,1)])
+        if P[:,1].max()<1.8 or P[:,1].min()>11: continue
+        nx,nz=max(1,int(2*h[0]/S)+1),max(1,int(2*h[2]/S)+1)
+        for i in range(nx+1):
+            for k in range(nz+1): p=ctr+rotq(b[6:10],h*np.array([2*i/nx-1,0,2*k/nz-1])); cells.add((round(p[0]/S),round(p[2]/S)))
+    free=lambda q:all(math.hypot(q[0]*S-a,q[1]*S-b_)>c_+.4 for a,b_,c_ in circ); todo={q for q in cells if free(q)}; added=0
+    while todo:
+        q=max(todo,key=lambda q:sum((q[0]+i,q[1]+k) in todo for i in(-2,-1,0,1,2) for k in(-2,-1,0,1,2))); best=1.2
+        for rad in(2.5,4.,6.):                                  # as big as it may be without reaching far over what stands there
+            n_=round(rad/S); disk=[(q[0]+i,q[1]+k) for i in range(-n_,n_+1) for k in range(-n_,n_+1) if i*i+k*k<=n_*n_]
+            if sum(d in cells for d in disk)>=.5*len(disk): best=rad
+        circ.append((q[0]*S,q[1]*S,best)); added+=1; todo={t for t in todo if math.hypot((t[0]-q[0])*S,(t[1]-q[1])*S)>best+.4}
+    for i in range(len(circ)):                                  # no pocket between two of them that a titan (3 m wide to each side) walks into and cannot leave
+        for k in range(i):
+            a,b=circ[i],circ[k]; d=math.hypot(a[0]-b[0],a[1]-b[1]); g=d-a[2]-b[2]
+            if added and .05<g<6.6:
+                t=(a[2]+g/2)/d; circ.append((a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,g/2+.6)); added+=1
+    OUT[m.name]=(need,circ,ref); return added
+print('circles for titans added:',{m.name:n for m in M if m.name in OUT and not m.name.startswith(('wood','fence','lamp','rest','shrub','knoll')) and (n:=titan_room(m))})
 # ==== where everything stands ====
 FACT=pickle.load(open(sys.argv[1],'rb'))
 def dense(c): c=np.array(c)[:,[0,2]]; return np.concatenate([c+(np.roll(c,-1,0)-c)*t for t in np.linspace(0,1,4,endpoint=False)])
@@ -348,7 +388,6 @@ def put(name,x,z,yaw,strict=1):
         if strict and math.hypot(x-t[0],z-t[1])<(need+t[2])*.82 : print('!',name,'and',t[3],'stand too close: %.1f of %.1f'%(math.hypot(x-t[0],z-t[1]),(need+t[2])*.82)); bad+=1
     taken.append((x,z,need,name)) if strict else None
     places.append((ID[name],x,0.,z,yaw))
-    if name.startswith('wood') and name!='woodyard': places.append((ID['leaves'+name[4:]],x,0.,z,yaw))
     for a,b,c,t in ref: p=q@A(a,b,c); refills.append((x+p[0],b,z+p[2],yaw+t))
 # ---- the ways: flat stripes and yards of earth, softer at their edges ----
 def way(pts,half,closed=0,fade=2.2):
@@ -445,11 +484,11 @@ def fill():
 
     for _ in range(4000):
         x,z=U(R,-335,350),U(R,-60,320)
-        if sum(1 for p in places if p[0] in(ID['leavesb0'],ID['leavesb1']))>=BUSH: break
+        if sum(1 for p in places if p[0] in(ID['shrub0'],ID['shrub1']))>=BUSH: break
         if not inside(x,z) or np.hypot(SHE[:,0]-x,SHE[:,1]-z).min()<9 or math.hypot(x-70,z-136)<44 or any(math.hypot(x-q[0],z-q[1])<q[2] for q in SKIP) or any(math.hypot(x-t[0],z-t[1])<t[2]*.9+3 for t in taken): continue
-        places.append((ID['leavesb%d'%int(R.integers(0,2))],x,0.,z,U(R,0,360)))
+        places.append((ID['shrub%d'%int(R.integers(0,2))],x,0.,z,U(R,0,360)))
     globals()[NOW+'_ways']()
-    gp=np.array(GV)[np.array(GC)>.3]; bush=(ID['leavesb0'],ID['leavesb1']); places=[p for p in places if p[0] not in bush or np.hypot(gp[:,0]-p[1],gp[:,2]-p[3]).min()>5]
+    gp=np.array(GV)[np.array(GC)>.3]; bush=(ID['shrub0'],ID['shrub1']); places=[p for p in places if p[0] not in bush or np.hypot(gp[:,0]-p[1],gp[:,2]-p[3]).min()>5]
 def changed():                                                  # a map that was worked on in Blender (unblend.py): its things stand where they stand there
     global places,circles,refills,taken,bad
     f=os.environ.get('BLEND'+NOW.upper())
@@ -467,15 +506,33 @@ for NOW in('whole','small'):
 assert not bad,'%d things stand in the way'%bad
 # ---- far away: hills and mountains, one row behind the other ----
 BV=[]; BC=[]; BT=[]
-def ridge(rad,base,high,n,seed,low,top,snow=0):
-    r=np.random.default_rng(seed); ph=r.uniform(0,6.3,9); am=1/np.arange(1,10)**.85; a0=len(BV)
-    fr=np.array([2,3,5,8,13,21,34,55,89]); f=lambda a:sum(am[i]*math.sin(fr[i]*a+ph[i]) for i in range(9))/2.2
+SUN_=A(.42,.74,.52)/np.linalg.norm(A(.42,.74,.52))
+def ridge(rad,base,high,n,seed,low,top,snow=0,trees=0,rock=0.):   # a ring of mountains in flat faces, as everything here is: each face has one colour, lit from one side. trees: firs on its crest. rock: how bare its upper part is
+    r=np.random.default_rng(seed); ph=r.uniform(0,6.3,9); am=1/np.arange(1,10)**.85; fr=np.array([2,3,5,8,13,21,34,55,89]); f=lambda a:sum(am[i]*math.sin(fr[i]*a+ph[i]) for i in range(9))/2.2
+    T=(0,.16,.36,.58,.8,1.); G=[]; Hs=[]
     for k in range(n):
-        a=2*math.pi*k/n; h=base+high*max(0,.5+.5*f(a))**1.3; x,z=math.cos(a)*rad,math.sin(a)*rad; fold=lambda y:.055*math.tanh(sum(am[i]*math.cos(fr[i]*(a+(.05+.02*(i%2))*y)+ph[i]) for i in range(2,6))*1.1)
-        for y,c in((-12,low),(h*.25,[p*.75+q*.25 for p,q in zip(low,top)]),(h*.5,[(p+q)/2 for p,q in zip(low,top)]),(h*.78,top),(h,[min(1,q+.25*snow*(h>base+high*.62)) for q in top])): BV.append((x,y,z)); BC.append([max(0,min(1,q*(1+fold(y/h)*(y>0)*min(1,y/h*1.6)))) for q in c])
-        b0=a0+((k+1)%n)*5
-        for j in range(4): p,q=a0+k*5+j,b0+j; BT.extend([p,p+1,q+1,p,q+1,q])
-ridge(930,150,250,260,1,(.52,.56,.55),(.50,.55,.62),1); ridge(830,85,150,260,2,(.47,.51,.45),(.40,.47,.48)); ridge(720,42,62,300,3,(.42,.46,.34),(.31,.38,.29)); ridge(610,24,26,340,4,(.38,.41,.28),(.24,.30,.19))
+        a=2*math.pi*k/n; h=base+high*max(0,.5+.5*f(a))**1.3; Hs.append(h); col=[]
+        for j,t in enumerate(T):                                # it leans back as it rises, with spurs and gullies that run down its side
+            spur=sum(am[i]*math.cos(fr[i]*(a+.02*t)+ph[i]*1.7) for i in range(3,8))*.5; q=rad-h*(.75*(1-t)**1.25)+h*.16*spur*math.sin(math.pi*min(1,t*1.15))+r.uniform(-1,1)*h*.025*(0<j<5)
+            col.append(A(math.cos(a)*q,-12 if j==0 else h*t*(1+.05*spur*(j<5)),math.sin(a)*q))
+        G.append(col)
+    snowline=base+high*.66; C0=A(*low); C1=A(*top); ROCK=A(.47,.47,.50); SNOW=A(.90,.93,.97)
+    def tri(P,t,k):
+        a_=len(BV); g=np.cross(P[1]-P[0],P[2]-P[0]); g/=max(1e-9,np.linalg.norm(g)); m_=sum(P)/3; g=g if np.dot(g,A(m_[0],0,m_[2]))<0 else -g; lit=.72+.34*max(0,np.dot(g,SUN_))+.08*g[1]
+        col=C0+(C1-C0)*t; steep=1-abs(g[1]); col=col+(ROCK-col)*min(1,rock*max(0,t-.35)*2.2*(.4+steep))
+        if snow and m_[1]>snowline+high*.1*math.sin(k*1.7+seed)+high*.06*math.sin(k*.37): col=SNOW*(1 if g[1]>.25 else .9)
+        col=np.clip(col*lit*(1+.05*math.sin(k*12.9898+t*78.233)),0,1); BV.extend(map(tuple,P)); BC.extend([list(col)]*3); BT.extend([a_,a_+1,a_+2])
+    for k in range(n):
+        A0,A1=G[k],G[(k+1)%n]
+        for j in range(5):
+            t=(T[j]+T[j+1])/2; P=[A0[j],A0[j+1],A1[j+1],A1[j]]
+            if (k+j)%2: tri([P[0],P[1],P[2]],t,k); tri([P[0],P[2],P[3]],t,k)
+            else: tri([P[0],P[1],P[3]],t,k); tri([P[1],P[2],P[3]],t,k)
+        for q in range(trees):                                  # firs stand on the crest, and a few lower down
+            t_=r.uniform(0,1); lvl=5 if q==0 else int(r.integers(3,5)); p=A0[lvl]+(A1[lvl]-A0[lvl])*t_; d=A1[lvl]-A0[lvl]; d=d/np.linalg.norm(d)*r.uniform(2.4,4.2); hh=r.uniform(7,13)*(1 if q==0 else .8); col=list(np.clip(C1*r.uniform(.52,.7),0,1)); a_=len(BV)
+            BV.extend([tuple(p-d-A(0,1.5,0)),tuple(p+A(0,hh,0)),tuple(p+d-A(0,1.5,0))]); BC.extend([col]*3); BT.extend([a_,a_+1,a_+2])
+
+ridge(930,150,250,200,1,(.45,.52,.56),(.50,.55,.64),1,0,.9); ridge(830,85,150,200,2,(.36,.46,.41),(.41,.47,.50),0,0,.7); ridge(720,42,62,230,3,(.29,.41,.26),(.25,.36,.27),0,1,.15); ridge(610,24,26,260,4,(.27,.40,.19),(.21,.33,.17),0,2)      # far: bare rock and snow. Nearer: wooded hills in the green of the camp's own trees
 
 # ==== write ====
 def pack(raw): c=zlib.compressobj(9,zlib.DEFLATED,-15); return c.compress(raw)+c.flush()
@@ -496,7 +553,7 @@ for m in M:
     raw+=np.round(nn*127).astype('i1').T.tobytes(); b=np.array(m.b,'<f4').reshape(-1,10); raw+=b.tobytes(); z=pack(raw)
     o+=struct.pack('<12s4if2i',m.name.encode(),len(v),len(t),len(b),glow,step,len(raw),len(z))+z+b'\0'*(-len(z)%4); total+=len(v); print('%-10s %6d corners %4d boxes %5d KB'%(m.name,len(v),len(b),len(z)//1024),v.min(0).round(1),v.max(0).round(1))
 def table(rows,f): return struct.pack('<i',len(rows))+b''.join(struct.pack(f,*r) for r in rows)
-REACH=lambda n:150. if n.startswith(('lamp','rest','leavesb')) else 250. if n.startswith(('fence','knoll','supply')) else 330.
+REACH=lambda n:150. if n.startswith(('lamp','rest','shrub')) else 250. if n.startswith(('fence','knoll','supply')) else 330.
 o+=b''.join(struct.pack('<f',REACH(m.name)) for m in M)       # from how far away it is there. The mist of this map ends at 300
 def flat(V,extra,T): return struct.pack('<2i',len(V),len(T))+np.column_stack([np.array(V),extra]).astype('<f4').tobytes()+np.array(T,'<i4').tobytes()
 for places,refills,circles,GV,GU,GC,GT in LAYS:

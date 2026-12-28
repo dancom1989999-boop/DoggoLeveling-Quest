@@ -34,6 +34,7 @@ static int refill_shape, giant_shape = -1;
 static Ent *ents;
 static int road_n, ent_n, circle_n, solid_n, walk_n, cell_n;
 static float *circle;
+static const float *mid_of;                                 // whose middles are worked out: see middles()
 static const float *solid, *walk, *trunk, *road;   // the last one: 96 points around the path of the map. x, z, how wide, how high: the new things, and the trees of the map itself; x, z; for 8 kinds at 6 heights: height, x, z, how thick
 static Cell cells[CELLS];
 
@@ -151,6 +152,7 @@ static void read_file(void)
         ents[ent_n++] = (Ent){ E_TREE, *(const int32_t *)f, 0, k, { f[1], 0, f[2] }, f[3], 0, 0 };
     }
     for (int i = 0; i < groves; i++) { const float *f = (const float *)(d + 4 + i * 12); ents[ent_n++] = (Ent){ E_GROVE, 0, 0, -1, { f[0], 0, f[1] }, f[2], 0, 0 }; }          // after the trees, as in the PC version: the numbers of the trees go over the net
+    mid_of = 0;
     memcpy(&circle_n, p, 4); circle = malloc(circle_n * 16); if (circle) memcpy(circle, p + 4, circle_n * 16); else circle_n = 0; p += 4 + circle_n * 16;
     memcpy(&solid_n, p, 4); solid = (const float *)(p + 4); p += 4 + solid_n * 16;
     memcpy(&walk_n, p, 4); walk = (const float *)(p + 4); p += 4 + walk_n * 8;
@@ -551,8 +553,9 @@ static void meadow(void *plain)
                 float ny = .80f + .20f * (.6f * bumps(x * .33f, z * .33f) + .4f * bumps(x * .9f + 9, z * .9f + 4));
                 v[a] = (V3){ (x - SIDE / 2) * big, 0, (z - SIDE / 2) * big };
                 n[a] = (V3){ 0, ny, sqrtf(1 - ny * ny) };
-                c[a * 3] = 1.22f * ny - 1; c[a * 3 + 1] = 1.18f * ny - 1; c[a * 3 + 2] = 1.24f * ny - 1;      // about as bright as the old ground
-                uv[a * 2] = (k > 1) + .42f * bumps(x * .47f + 3, z * .47f); uv[a * 2 + 1] = up_ + .42f * bumps(x * .47f, z * .47f + 21);
+                float hue = .6f * bumps(x * .21f + 40, z * .21f + 7) + .4f * bumps(x * .57f + 2, z * .57f + 60) - .5f;      // here a little more yellow, there more blue: no two places alike
+                c[a * 3] = 1.22f * ny * (1 + .22f * hue) - 1; c[a * 3 + 1] = 1.18f * ny * (1 + .05f * hue) - 1; c[a * 3 + 2] = 1.24f * ny * (1 - .28f * hue) - 1;      // about as bright as the old ground
+                uv[a * 2] = (k > 1) + .42f * bumps(x * .47f + 3, z * .47f) + .8f * bumps(x * .19f + 70, z * .19f + 5); uv[a * 2 + 1] = up_ + .42f * bumps(x * .47f, z * .47f + 21) + .8f * bumps(x * .19f + 11, z * .19f + 90);
             }
             memcpy(t + b, f, sizeof f); b += 6;
         }
@@ -1188,12 +1191,35 @@ int forest_giant(V3 *at, float *yaw) { for (int i = 0; i < ent_n && up == 2; i++
 
 // ---- titans ----
 /// The new trunks and houses are not on the map that titans find their way with: they are led around them here. A list: x, z, how wide, how high.
+/// In the camp many circles stand so close that nobody passes between them: a house with its porch and corner posts. Each of them alone would send
+/// a walker its own way around, and between two of them he would be sent back and forth for ever. So all that hang together have one middle, and
+/// the way around is chosen with that one.
+static int mid_n; static float *mid;
+static int mid_root(int *up, int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; }
+static const float *middles(const float *c, int n)
+{
+    if (c == mid_of && n == mid_n) return mid;
+    free(mid); mid = malloc(n * 8 + 8); mid_of = c; mid_n = n;
+    int *up = malloc(n * 4 + 4); float *sum = calloc(n * 3 + 3, 4);
+    if (!mid || !up || !sum) { free(up); free(sum); free(mid); mid = 0; mid_of = 0; return 0; }
+    for (int i = 0; i < n; i++) up[i] = i;
+    for (int i = 0; i < n; i++) for (int k = 0; k < i; k++) {
+        float dx = c[i * 4] - c[k * 4], dz = c[i * 4 + 1] - c[k * 4 + 1], r = c[i * 4 + 2] + c[k * 4 + 2] + 6.6f;
+        if (dx * dx + dz * dz < r * r) up[mid_root(up, i)] = mid_root(up, k);
+    }
+    for (int i = 0; i < n; i++) { float *s = sum + mid_root(up, i) * 3, w = c[i * 4 + 2] * c[i * 4 + 2]; s[0] += c[i * 4] * w; s[1] += c[i * 4 + 1] * w; s[2] += w; }
+    for (int i = 0; i < n; i++) { const float *s = sum + mid_root(up, i) * 3; mid[i * 2] = s[0] / s[2]; mid[i * 2 + 1] = s[1] / s[2]; }
+    free(up); free(sum);
+    return mid;
+}
 static V3 past(const float *c, int n, V3 p, V3 goal, float wide, float step, int *hit)
 {
-    for (; n--; c += 4) {
+    const float *m = camp_up && c == circle && step > 0 ? middles(c, n) : 0;
+    for (int i = 0; n--; c += 4, i++) {
         float dx = p.x - c[0], dz = p.z - c[1], r = c[2] + wide, d2 = dx * dx + dz * dz;
         if (d2 >= r * r || p.y > c[3]) continue;
         float d = sqrtf(d2), a = d > .01f ? atan2f(dz, dx) : 0, side = (goal.x - c[0]) * dz - (goal.z - c[1]) * dx;     // on which side the way is shorter
+        if (m) side = (goal.x - m[i * 2]) * (p.z - m[i * 2 + 1]) - (goal.z - m[i * 2 + 1]) * (p.x - m[i * 2]);
         a += (side > 0 ? -1 : 1) * step / r;
         p.x = c[0] + cosf(a) * r; p.z = c[1] + sinf(a) * r;
         *hit = 1;

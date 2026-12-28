@@ -1,6 +1,6 @@
 # The whole kit side by side in a Blender file.   python3 kitview.py kit.pkl atlas.jpg out.blend [picture.jpg]
 import bpy, pickle, sys, math, mathutils, numpy as np
-K=pickle.load(open(sys.argv[1],'rb')); TILES='LOG PLANK DARK SHINGLE STONE CANVAS METAL ROPE THATCH PAPER BOOKS GLOW DIRT RINGS WINDOW FLAG'.split()
+K=pickle.load(open(sys.argv[1],'rb')); TILES='LOG PLANK DARK SHINGLE STONE CANVAS METAL ROPE THATCH LEAVES BOOKS GLOW DIRT RINGS WINDOW FLAG'.split()
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 def mat(n,glow):
     m=bpy.data.materials.new(n); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=.85; i=t.nodes.new('ShaderNodeTexImage'); i.image=bpy.data.images.load(sys.argv[2],check_existing=True); i.image.pack(); g=t.nodes.new('ShaderNodeVectorMath'); g.operation='SCALE'; g.inputs[3].default_value=1.7; t.links.new(i.outputs[0],g.inputs[0]); t.links.new(g.outputs[0],b.inputs['Base Color'])
