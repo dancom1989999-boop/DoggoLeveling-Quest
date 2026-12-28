@@ -336,7 +336,7 @@ static void ways_tick(V3 me)
 }
 /// How far away things of this shape can be told from the mist. The low ones have only the misty ground behind them; high ones stand against the sky and are always drawn, but not on the two lowest levels.
 static int utgard_clear(void);
-static float camp_seen(const Ent *e) { return e->kind != E_REFILL && camp_reach[e->what - camp_look.first] < 300 ? 390 : quality() < 2 ? 380 : 1e9f; }
+static float camp_seen(const Ent *e) { (void)e; return quality() < 2 ? 380 : 1e9f; }      // the whole map is always there, also what stands deep in the mist. Only the two lowest levels leave that out
 /// Everything stands. What still changes: what the mist hides, how much of the mist is on it, and its lamps at night.
 static void camp_see(Ent *e, int i, V3 me)
 {
