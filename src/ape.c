@@ -116,7 +116,7 @@ static float worn[5];                                        // what each limb t
 static uint32_t called[CALLED];
 static int called_n;
 // what I see
-static uint32_t root, bar, fill, rock, joint[24], look_mat[5], look_tex[5], bump_tex[4], skin_mesh[4], skin_go[4], skin_va[4], skin_na[4], rock_mesh;
+static uint32_t root, rock, joint[24], look_mat[5], look_tex[5], bump_tex[4], skin_mesh[4], skin_go[4], skin_va[4], skin_na[4], rock_mesh;
 static V3 shown, hip_now, hip_was;
 static float syaw, move_time, blend_for, old_time, head_w, left_w, right_w, mouth_;
 static double blend_at, next_skin, safe_until, next_thrown, talk_at;
@@ -150,8 +150,7 @@ void ape_again(void)                                         // the shapes go, h
 {
     for (int i = 0; i < 4; i++) { drop(&skin_mesh[i]); il2_drop(skin_go[i]); skin_go[i] = 0; il2_drop(skin_va[i]); il2_drop(skin_na[i]); skin_va[i] = skin_na[i] = 0; }
     for (int i = 0; i < 24; i++) { il2_drop(joint[i]); joint[i] = 0; }
-    il2_drop(fill); fill = 0;
-    drop(&bar); drop(&rock); drop(&root);
+    drop(&rock); drop(&root);
     for (int i = 0; i < 10; i++) if (fly[i].used) fly_gone(i);
     il2_drop(face); il2_drop(speaker); face = speaker = 0;
     for (int i = 0; i < BONES; i++) { il2_drop(bone_go[i]); bone_go[i] = 0; }
@@ -439,8 +438,6 @@ static int cue(int n, double when) { double t = now_s() - act_at; if (t < when |
 static void won(void)
 {
     phase_at = now_s();
-    il2_drop(fill); fill = 0;
-    drop(&bar);
     sound(S_DEAD_, "death", 1, .8f);
     pr_won_boss("ape", "Beast Titan");
 }
@@ -1273,10 +1270,4 @@ void ape_tick(float dt)
     flying(dt, me);
     if (!ape_here() || !phase) return;
     if (have && !inside()) { catches(me); if (!ape_here()) return; blades(); }
-    if (!ape_here() || !models_ready() || !have) return;
-    if (!il2_alive(il2_held(bar))) { il2_drop(bar); il2_drop(fill); bar = frost_bar(&fill); }
-    void *b = go_transform(il2_held(bar)), *f = go_transform(il2_held(fill));
-    V3 p = vup(key_at(HEAD), 5);
-    if (b) game_place(b, p, qlook(vsub(p, me)));
-    if (f) game_scale(f, (V3){ clampf(part01, .001f, 1), 1, 1 });
 }
