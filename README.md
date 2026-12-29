@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.70.0 - test version
+# DoggoLeveling for Quest (standalone) 1.71.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,11 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.70.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.71.0, test version)
+
+## New in 1.71.0
+* **Crystal Caverns looks new.** All 236 pillars are crystals now, each one grown differently round the same trunk, with small crystals at their feet, on the walls and under the ceiling, and a branching crown where the old pillars widen. The walls are dark rock with fine blue veins. Only you see it, on every server. You hook and hit the same pillars as always; the small crystals are only there to look at. It has the same switch as Shiganshina, under Better levels.
+* On the PC the cavern is darker too, so the crystals glow. The Quest version of the game does not let a mod change the light, so there it stays as bright as it was.
 
 ## New in 1.70.0
 * **Shiganshina looks new.** Every house has beams, windows, shutters, doors, flowers, tiles and broken plaster now, nine of the house shapes in two different looks. The wall is made of stone blocks, and the castle, the bridges, the towers, the streets and the grass are new too. Only you see it, it works on every server, and every shape is still the game's own, so nothing plays differently. The Wall Ripper tears the new wall and throws the new houses. Switch it off under Better levels > Shiganshina.

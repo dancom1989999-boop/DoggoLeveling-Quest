@@ -1,16 +1,26 @@
-// The new look of Shiganshina: new pictures for everything that stands there, made by us (tools/paint.py and townpack.py). Only what you see changes, and only for you:
+// The new look of Shiganshina and Crystal Caverns: new pictures for everything that stands there, made by us (tools/paint.py and townpack.py). Only what you see changes, and only for you:
 // every shape you walk on, hook or break stays the game's own. So it works on every server and with every boss, also while the Wall Ripper tears the wall and throws
 // the houses: he takes them as they are. Part of forest.c. The same as Town.cs of the PC version.
 DATA(towntex_bin, "towntex.bin");
 DATA(townwall_pak, "townwall.pak");
+DATA(crystals_pak, "crystals.pak");
 typedef struct { const char *mat, *pic; int kinds; } TownSwap;          // a material of the game, our picture for it. More than one kind: a house gets one by its place
 static const TownSwap town_swaps[] = {
     { "House_01_LOD1", "house01_", 2 }, { "House_02_LOD1", "house02_", 2 }, { "House_03_LOD1", "house03_", 2 }, { "House_05_LOD1", "house05_", 2 }, { "House_06_LOD1", "house06_", 2 },
     { "House_07_LOD1", "house07_", 2 }, { "House_09_LOD1", "house09_", 2 }, { "House_10_LOD1", "house10_", 2 }, { "House_11_LOD1", "house11_", 2 },
     { "House_04_LOD1", "house04_", 1 }, { "House_08_LOD1", "house08_", 1 }, { "House_13_LOD1", "house13_", 1 }, { "Castle", "castle_", 1 }, { "Bridge", "bridge_", 1 }, { "Tower2", "tower_", 1 } };
 #define TOWN_SWAPS (int)(sizeof town_swaps / sizeof *town_swaps)
-static const struct { const char *old, *pic; float size; } town_ground[] = { { "Dirt04", "dirt", 7 }, { "grass01", "grass", 6 }, { "cobblestone_floor_03_diff_2k", "cobble", 6 }, { "coast_sand_rocks_02_diff_2k", "dirt", 8 }, { "GrassShigOuter", "grass", 7 } };
+static const struct { const char *old, *pic; float size; } town_ground[] = { { "Dirt04", "dirt", 7 }, { "grass01", "grass", 6 }, { "cobblestone_floor_03_diff_2k", "cobble", 6 }, { "coast_sand_rocks_02_diff_2k", "dirt", 8 }, { "GrassShigOuter", "grass", 7 },
+    { "Floor", "cave_floor", 15 }, { "ColumnFloor001", "cave_floor", 15 } };
 #define TOWN_GROUND 5
+static const struct { const char *mat, *pic; float repeat; } cave_swaps[] = { { "Wall", "cave_rock", 23 }, { "Floor", "cave_floor", 6 }, { "Brick", "cave_brick", 9 }, { "Trapdoor", "cave_planks", 5 }, { "Wood", "cave_planks", 6 } };
+#define CAVE_SWAPS 5
+#define CAVE_THINGS 120
+#define CAVE_PIECES 64
+static struct { uint32_t rend, old; } cave_r[CAVE_THINGS];             // things with more than one material
+static uint32_t cave_go[CAVE_PIECES], cave_mesh[CAVE_PIECES];
+static int cave_n, cave_pieces;
+static unsigned char *cave_raw;
 #define TOWN_THINGS 1500
 #define TOWN_MINE 40
 static struct { uint32_t rend, old; signed char what, mine; } town_r[TOWN_THINGS];      // what: which line of the table; mine: which of my materials it has now, -1 none
@@ -19,7 +29,7 @@ static uint32_t town_tex[TOWN_MINE], town_mat[TOWN_MINE], town_go, town_mesh, to
 static int town_n, town_ln, town_mn, town_tn, town_step, town_up, town_done, town_tried, town_read;
 static double town_next;
 static char town_where[60];
-static void *m_town_name, *m_town_set, *m_town_data, *m_town_layers, *m_town_get, *m_town_put, *m_town_size, *m_town_resize, *m_town_scale;
+static void *m_town_name, *m_town_set, *m_town_data, *m_town_layers, *m_town_get, *m_town_put, *m_town_size, *m_town_resize, *m_town_scale, *m_town_all, *m_town_put_all;
 
 int town_looks(void) { return pr_option("set_town_look", 1) == 1; }
 void town_next_look(void)
@@ -27,9 +37,9 @@ void town_next_look(void)
     int on = !town_looks();
     pr_put("set_town_look", on ? 1 : 2);
     town_next = 0; town_tried = 0;
-    note(on ? "The new look of Shiganshina: ON, for you alone" : "The new look of Shiganshina: off");
+    note(on ? "The new look of Shiganshina and Crystal Caverns: ON, for you alone" : "The new look of Shiganshina and Crystal Caverns: off");
 }
-const char *town_status(void) { return !town_looks() ? "Off" : town_up ? town_done ? "ON" : "Being painted.." : "ON, in Shiganshina"; }
+const char *town_status(void) { return !town_looks() ? "Off" : town_up ? town_done ? "ON" : "Being painted.." : "ON"; }
 
 static void *town_pic(const char *name)
 {
@@ -64,7 +74,7 @@ static int town_text(void *t, char *s, int room)
     return n;
 }
 
-static void town_look(void)                                  // everything that gets a new picture
+static void town_ready(void)
 {
     if (!m_town_name) {
         void *ob = il2_class("UnityEngine", "Object"), *re = il2_class("UnityEngine", "Renderer"), *td = il2_class("UnityEngine", "TerrainData"), *tl = il2_class("UnityEngine", "TerrainLayer");
@@ -77,7 +87,14 @@ static void town_look(void)                                  // everything that 
         m_town_put = il2_method_or(tl, "set_diffuseTexture", 1, "UnityEngine.TerrainLayer::set_diffuseTexture", IC_SETO);
         m_town_size = il2_method_or(tl, "get_tileSize", 0, "UnityEngine.TerrainLayer::get_tileSize_Injected", IC_GETV3);
         m_town_resize = il2_method_or(tl, "set_tileSize", 1, "UnityEngine.TerrainLayer::set_tileSize_Injected", IC_SETV3);
+        m_town_all = il2_method(re, "get_sharedMaterials", 0, 0);
+        m_town_put_all = il2_method(re, "set_sharedMaterials", 1, 0);
     }
+}
+
+static void town_look(void)                                  // everything that gets a new picture
+{
+    town_ready();
     void *a[] = { t_rend }, *all = m_objects && t_rend && m_mat && m_town_name && m_town_set ? il2_call(m_objects, 0, a) : 0;
     uint32_t keep = all ? il2_hold(all) : 0;
     for (int i = 0; i < il2_count(all) && town_n < TOWN_THINGS; i++) {
@@ -213,8 +230,125 @@ static int town_paint(void)
     return 1;
 }
 
+// ---- Crystal Caverns: many things there share one shape with several materials, and every pillar becomes a crystal of its own round the same trunk ----
+static void cave_paint(int k)
+{
+    static void *k_mat;
+    if (!k_mat) k_mat = il2_class("UnityEngine", "Material");
+    void *a[] = { t_rend }, *all = m_objects && t_rend && m_town_all && m_town_put_all ? il2_call(m_objects, 0, a) : 0;
+    uint32_t keep = all ? il2_hold(all) : 0;
+    void *mat = 0;
+    for (int i = 0; i < il2_count(all); i++) {
+        void *r = il2_items(all)[i], *ms = il2_alive(r) ? il2_call(m_town_all, r, 0) : 0, *fresh = 0;
+        int n = il2_count(ms), j = 0;
+        if (n < 1 || n > 32) continue;
+        uint32_t keep_ms = il2_hold(ms), keep_new = 0;
+        for (int m = 0; m < n; m++) {
+            char s[40];
+            void *was = il2_items(ms)[m];
+            if (!il2_alive(was) || !town_text(il2_call(m_town_name, was, 0), s, sizeof s)) continue;
+            char *e = strstr(s, " (Inst");
+            if (e) *e = 0;
+            if (strcmp(s, cave_swaps[k].mat)) continue;
+            if (!mat) {
+                void *pic = town_pic(cave_swaps[k].pic), *base = k == 1 && il2_alive(il2_held(town_mat[1])) ? il2_held(town_mat[1]) : was;      // the floor's own material shines like water with a picture that has no alpha
+                mat = pic && town_mn < TOWN_MINE ? material_like(base) : 0;
+                if (!mat) { il2_drop(keep_ms); il2_drop(keep_new); il2_drop(keep); return; }
+                town_mat[town_mn++] = il2_hold(mat);
+                material_picture_only(mat, pic);
+                material_map(mat, "_BumpMap", 0);
+                float size[2] = { cave_swaps[k].repeat, cave_swaps[k].repeat }; void *b[] = { size };
+                if (m_town_scale) il2_call(m_town_scale, mat, b);
+            }
+            if (!fresh) {
+                if (!(fresh = il2_array(k_mat, n))) break;
+                keep_new = il2_hold(fresh);
+                for (int x = 0; x < n; x++) il2_items(fresh)[x] = il2_items(ms)[x];
+            }
+            il2_items(fresh)[m] = mat;
+        }
+        if (fresh) {
+            while (j < cave_n && il2_held(cave_r[j].rend) != r) j++;
+            if (j == cave_n && cave_n < CAVE_THINGS) { cave_r[j].rend = il2_hold(r); cave_r[j].old = il2_hold(ms); cave_n++; }
+            void *b[] = { fresh };
+            if (j < cave_n) il2_call(m_town_put_all, r, b);
+        }
+        il2_drop(keep_ms); il2_drop(keep_new);
+    }
+    il2_drop(keep);
+}
+
+/// One crystal piece. The pack: how many, then place and corners of each, then for each x, y, z and the picture, first all low halves and then all high halves.
+static int cave_piece(int g)
+{
+    int32_t many, n, at;
+    float c[3];
+    memcpy(&many, cave_raw, 4);
+    if (g >= many || g >= CAVE_PIECES) return 0;
+    at = 4 + many * 16;
+    for (int i = 0; i < g; i++) { memcpy(&n, cave_raw + 4 + i * 16 + 12, 4); at += n * 10; }
+    memcpy(c, cave_raw + 4 + g * 16, 12);
+    memcpy(&n, cave_raw + 4 + g * 16 + 12, 4);
+    const unsigned char *d = cave_raw + at;
+    V3 *v = malloc(n * sizeof *v), *nn = malloc(n * sizeof *nn);
+    float *uv = malloc(n * 2 * sizeof *uv);
+    int *t = malloc(n * sizeof *t);
+    if (v && nn && uv && t) {
+#define PART(p, i) (float)(short)(d[(p) * n + (i)] | d[(5 + (p)) * n + (i)] << 8)
+        for (int i = 0; i < n; i++) { v[i] = (V3){ PART(0, i) / 256, PART(1, i) / 256, PART(2, i) / 256 }; uv[i * 2] = PART(3, i) / 2048; uv[i * 2 + 1] = PART(4, i) / 2048; t[i] = i; }
+#undef PART
+        for (int i = 0; i + 2 < n; i += 3) { V3 f = vcross(vsub(v[i + 1], v[i]), vsub(v[i + 2], v[i])); nn[i] = nn[i + 1] = nn[i + 2] = vlen(f) > 1e-9f ? vunit(f) : (V3){ 0, 1, 0 }; }
+        void *m = mesh_raw(v, nn, uv, n, t, n), *o = m ? thing("DoggoLeveling_Crystals", 0, (V3){ c[0], c[1], c[2] }, m, il2_held(town_mat[0])) : 0;
+        if (m) cave_mesh[g] = il2_hold(m);
+        if (o) { cave_go[g] = il2_hold(o); go_show(o, 0); }  // all of them at once, when the last one is there
+    }
+    free(v); free(nn); free(uv); free(t);
+    return g + 1 < many;
+}
+
+static int cavern(void)
+{
+    int k = town_step++;
+    if (k == 0) { town_ready(); town_mn = 1; return 0; }
+    if (--k < CAVE_SWAPS) { cave_paint(k); return 0; }
+    k -= CAVE_SWAPS;
+    if (k < 2) { town_floor(TOWN_GROUND + k); return 0; }
+    if (k == 2) {
+        void *r = comp(find("Columns1"), t_rend), *ms = r && m_town_all ? il2_call(m_town_all, r, 0) : 0, *like = il2_count(ms) ? il2_items(ms)[il2_count(ms) - 1] : 0;
+        void *mat = il2_alive(like) ? material_like(like) : 0, *pic;
+        if (!mat) return 1;
+        town_mat[0] = il2_hold(mat);
+        if (!(pic = town_pic("cave_crystal"))) return 1;
+        material_picture_only(mat, pic);
+        material_map(mat, "_BumpMap", 0);
+        if ((pic = town_pic("cave_glow"))) material_map(mat, "_EmissionMap", pic);
+        float one[2] = { 1, 1 }; void *a[] = { one };
+        if (m_town_scale) il2_call(m_town_scale, mat, a);
+        int32_t raw;
+        memcpy(&raw, crystals_pak, 4);
+        cave_raw = malloc(raw);
+        if (!cave_raw || !unpack(crystals_pak + 4, 1 << 24, cave_raw, raw)) { free(cave_raw); cave_raw = 0; return 1; }
+        return 0;
+    }
+    if (cave_raw && cave_piece(cave_pieces++)) return 0;
+    free(cave_raw); cave_raw = 0;
+    int there = 0;
+    for (int i = 0; i < cave_pieces && i < CAVE_PIECES; i++) { void *o = il2_held(cave_go[i]); if (il2_alive(o)) { go_show(o, 1); there++; } }
+    if (there < cave_pieces) { for (int i = 0; i < CAVE_PIECES; i++) { gone(&cave_go[i]); gone(&cave_mesh[i]); } say("the new crystals: %d of %d, so the old ones stay", there, cave_pieces); cave_pieces = 0; return 1; }
+    static const char *const old[] = { "Columns1", "Columns2" };
+    for (int i = 0; i < 2; i++) { unsigned char no = 0; void *a[] = { &no }, *r = comp(find(old[i]), t_rend); if (r) { town_old[i] = il2_hold(r); il2_call(m_rend_on, r, a); } }
+    return 1;
+}
+
 static void town_down(void)
 {
+    for (int i = 0; i < cave_n; i++) {
+        void *r = il2_held(cave_r[i].rend), *old = il2_held(cave_r[i].old), *a[] = { old };
+        if (il2_alive(r) && old) il2_call(m_town_put_all, r, a);
+        il2_drop(cave_r[i].rend); il2_drop(cave_r[i].old);
+    }
+    for (int i = 0; i < CAVE_PIECES; i++) { gone(&cave_go[i]); gone(&cave_mesh[i]); }
+    free(cave_raw); cave_raw = 0; cave_n = cave_pieces = 0;
     for (int i = 0; i < town_n; i++) {
         void *r = il2_held(town_r[i].rend), *old = il2_held(town_r[i].old), *a[] = { old };
         if (town_r[i].mine >= 0 && il2_alive(r) && il2_alive(old)) il2_call(m_town_set, r, a);
@@ -236,13 +370,13 @@ static void town_tick(void)
     const char *map = map_name();
     if (strcmp(town_where, map)) { town_down(); snprintf(town_where, sizeof town_where, "%s", map); town_tried = 0; town_next = now_s() + 1.5; }
     if (now_s() < town_next) return;
-    int want = town_looks() && strstr(map, "Shiganshina") != 0;
+    int cave = strstr(map, "CrystalCaves") != 0, want = town_looks() && (cave || strstr(map, "Shiganshina") != 0);
     if (town_up && !want) { if (rip_wall_open()) return; town_down(); }          // not while the wall is in pieces
     if (!want) { town_next = now_s() + .5; return; }
-    if (town_done) { town_next = now_s() + .3; if (town_n && !il2_alive(il2_held(town_r[0].rend))) { town_down(); town_next = now_s() + 1.5; return; } town_watch(); return; }      // the same map once more
+    if (town_done) { town_next = now_s() + .3; if ((town_n && !il2_alive(il2_held(town_r[0].rend))) || (cave_n && !il2_alive(il2_held(cave_r[0].rend)))) { town_down(); town_next = now_s() + 1.5; return; } town_watch(); return; }      // the same map once more
     V3 at;
     if (rip_wall_open() || !my_place(&at)) { town_next = now_s() + 1; return; }
     town_next = now_s() + .08;
     town_up = 1;
-    if (town_paint()) { town_done = 1; if (!town_n) say("the new look of Shiganshina: nothing to paint was found"); }
+    if (cave ? cavern() : town_paint()) { town_done = 1; if (!town_n && !cave_n) say("the new look of %s: nothing to paint was found", map); }
 }

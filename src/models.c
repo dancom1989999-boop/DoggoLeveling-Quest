@@ -280,6 +280,9 @@ static void *build_mesh(void)
 }
 
 /// A shape from plain numbers, for the wall of Shiganshina. Nothing keeps it: whoever asks for it holds it.
+/// Another picture of a material: "_BumpMap", "_EmissionMap" .. No picture is allowed too.
+void material_map(void *mat, const char *name, void *tex) { void *a[] = { il2_str(name), tex }; if (il2_alive(mat)) il2_call(m_settex, mat, a); }
+
 void *mesh_raw(const V3 *v, const V3 *n, const float *uv, int vn, const int *t, int tn)
 {
     if (vn < 3 || tn < 3 || vn > 65000 || !models_ok) return 0;

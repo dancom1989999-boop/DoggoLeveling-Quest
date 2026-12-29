@@ -64,7 +64,7 @@
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
 enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Shiganshina", "Weapons", "Fight perks", "Reward perks",
+static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Shiganshina and Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
 #define GROUPS 7
 static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings" };
@@ -800,7 +800,7 @@ static void level_page(void)
     setting(open_forest, "<b>Titan Forest</b>", forest_here() == 2 ? "ON" : forest_here() == 1 ? "Better look" : forest_wanted() ? "ON, go to that map" : "Off");
     setting(open_training, "<b>Training: Foxwood Camp</b>", camp_status());
     setting(open_utgard, "<b>Utgard</b>", utgard_wanted() ? utgard_status() : utgard_looks() ? "Better look" : "Off");
-    setting(open_town, "<b>Shiganshina</b>", town_status());
+    setting(open_town, "<b>Shiganshina and Crystal Caverns</b>", town_status());
     put("\n<size=85%%><color=" GREY ">Only the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
 }
 static void nature(void)
@@ -833,7 +833,7 @@ static void training_page(void)
 static void town_page(void)
 {
     setting(town_next_look, "<b>The new look</b>", town_status());
-    put("\n<size=85%%><color=" GREY ">Beams, windows, doors, tiles and stone for all 1,277 houses, the wall, the gates, the headquarters\nand the bridges, and new streets. Only for you, on every server. Every shape stays the game's own,\nso nothing plays differently, and the Wall Ripper throws the houses just the same.</color></size>\n");
+    put("\n<size=85%%><color=" GREY ">Beams, windows, doors, tiles and stone for all 1,277 houses, the wall, the gates, the headquarters\nand the bridges, and new streets. Only for you, on every server. Every shape stays the game's own,\nso nothing plays differently, and the Wall Ripper throws the houses just the same.\n\nCrystal Caverns: 236 crystals with smaller ones growing around them, and dark rock with fine blue veins.\nYou hook and hit the same pillars as always. The small crystals are only there to look at.</color></size>\n");
 }
 static void utgard_page(void)
 {
