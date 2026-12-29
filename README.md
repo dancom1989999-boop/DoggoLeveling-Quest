@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.74.0 - test version
+# DoggoLeveling for Quest (standalone) 1.75.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,18 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.74.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.75.0, test version)
+
+## New in 1.75.0
+
+**The new Shiganshina is rebuilt.** Every house you can walk into, all the furniture, the stalls, carts, barrels, boats and wells, and the inside of the headquarters and the churches are made new.
+
+- **Houses:** thick walls with real openings, windows you can look through, shutters, proper stairs with a rail, two rooms on every floor and an attic. Doors look to the street and nothing stands in front of them.
+- **Furniture:** closed from all sides, with legs, and it stands in the room instead of in each other.
+- **Eren's home** has a real cellar with his father's study.
+- **Headquarters and churches:** a great hall with tables, shelves and banners, and churches with pews. The holes under the church roofs are closed.
+- **The big wall** no longer shows the same streaks again and again.
+- **Sharper pictures** on all of it.
 
 ## New in 1.74.0
 * **Shiganshina loads much faster.** The map is unpacked and worked out on another processor core, already in the menu when it is switched on, and then it goes up around you first. On the PC the pictures are made ready once and kept in BepInEx, folder cache, so the first visit takes a moment and every visit after it is quick.

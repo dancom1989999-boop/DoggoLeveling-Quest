@@ -3,7 +3,7 @@
 import sys,struct,zlib,pickle,os,etcpak,numpy as np
 from PIL import Image
 D,G,P,Q=sys.argv[1:5]; pc=0; out=b''; names=[]
-L=[(f'House_{h}_LOD1_{k}',f'house{h}_{k}',2048,80,1024) for h in('01','02','03','05','06','07','09','10','11') for k in(0,1)]+[(f'House_{h}_LOD1_0',f'house{h}_0',2048,82,1024) for h in('04','08','13')]+[('Castle_0','castle_0',2048,82,1024),('TowerBridge_0','bridge_0',1024,84,512),('BridgeTower_0','tower_0',1024,84,512),('shig_wall','wall',2048,84,1024),('shig_cobble','cobble',2048,82,1024),('shig_dirt','dirt',1024,82,512),('shig_grass','grass',1024,84,512)]+[('cave_'+n,'cave_'+n,a,q,b) for n,a,q,b in(('rock',2048,78,1024),('rock_n',1024,84,0),('floor',1024,80,512),('crystal',2048,84,1024),('glow',1024,80,512),('brick',1024,80,512),('planks',1024,80,512))]+[('town_sheet','town_sheet',2048,86,2048)]
+L=[(f'House_{h}_LOD1_{k}',f'house{h}_{k}',2048,80,1024) for h in('01','02','03','05','06','07','09','10','11') for k in(0,1)]+[(f'House_{h}_LOD1_0',f'house{h}_0',2048,82,1024) for h in('04','08','13')]+[('Castle_0','castle_0',2048,82,1024),('TowerBridge_0','bridge_0',1024,84,512),('BridgeTower_0','tower_0',1024,84,512),('shig_wall','wall',2048,84,1024),('shig_cobble','cobble',2048,82,1024),('shig_dirt','dirt',1024,82,512),('shig_grass','grass',1024,84,512)]+[('cave_'+n,'cave_'+n,a,q,b) for n,a,q,b in(('rock',2048,78,1024),('rock_n',1024,84,0),('floor',1024,80,512),('crystal',2048,84,1024),('glow',1024,80,512),('brick',1024,80,512),('planks',1024,80,512))]+[('town_sheet','town_sheet',4096,84,2048)]
 def half(im,z):
     while im.width>z: im=im.resize((im.width//2,)*2,Image.BOX)
     return im
@@ -22,6 +22,14 @@ for s,n,a,q,b in L:
     while z: g=max(z,4); t=m.resize((g,g),Image.NEAREST) if z<4 else m; chain+=etcpak.compress_etc2_rgb(np.array(t).tobytes(),g,g); z//=2; m=m.resize((max(z,1),)*2,Image.BOX)
     c=zlib.compressobj(9,zlib.DEFLATED,-15); k=c.compress(chain)+c.flush(); out+=n.encode().ljust(12,b'\0')+struct.pack('<5i',w,w,45,len(chain),len(k))+k+b'\0'*(-len(k)%4); names.append(n)
 open(f'{Q}/towntex.bin','wb').write(struct.pack('<i',len(names))+out)
-i,M=pickle.load(open(G,'rb')); v=np.concatenate([m['v'][np.concatenate(m['t'])] for nm in('Walls','Brick') for m in M.values() if m['name']==nm]); r=np.round(v*64).astype('<i2').tobytes(); c=zlib.compressobj(9,zlib.DEFLATED,-15); k=struct.pack('<i',len(r))+c.compress(r)+c.flush()
+i,M=pickle.load(open(G,'rb')); v=np.concatenate([m['v'][np.concatenate(m['t'])] for nm in('Walls','Brick') for m in M.values() if m['name']==nm])
+def cut(f,z=40.):                                        # small enough for stains on the corners: every long edge is halved, so neighbours always fit
+    o=[]; l=list(f.reshape(-1,3,3))
+    while l:
+        t=l.pop(); e=[np.linalg.norm(t[(i+1)%3]-t[i]) for i in range(3)]; i=int(np.argmax(np.round(e,2)))
+        if e[i]<=z: o.append(t); continue
+        a,b,c=t[i],t[(i+1)%3],t[(i+2)%3]; m=np.round((a+b)*32)/64; l+=[np.array([a,m,c]),np.array([m,b,c])]
+    return np.concatenate(o)
+v=cut(np.round(v*64)/64); r=np.round(v*64).astype('<i2').tobytes(); c=zlib.compressobj(9,zlib.DEFLATED,-15); k=struct.pack('<i',len(r))+c.compress(r)+c.flush()
 for f in(f'{P}/shig_wall.pak',f'{Q}/townwall.pak'): open(f,'wb').write(k+b'\0'*(-len(k)%4))
 print('PC %.1f MB, headset %.1f MB, wall %d corners %d KB'%(pc/2**20,len(out)/2**20,len(v),len(k)//1024))

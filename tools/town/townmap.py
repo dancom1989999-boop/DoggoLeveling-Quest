@@ -1,17 +1,18 @@
 # The new Shiganshina for the game: takes the landmarks, props and some houses to walk into out of the Blender map, puts all pictures on one sheet, cuts everything in pieces.
 #   python3 townmap.py <Shiganshina_Remake.blend> <out folder>      -> town_map.pak, town_sheet.png
-import bpy,sys,os,math,struct,zlib,pickle,numpy as np,cv2
+import bpy,sys,os,math,struct,zlib,pickle,time,numpy as np,cv2
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from gamehouse import *
 HERE=os.path.dirname(os.path.abspath(__file__)); BL,OUT=sys.argv[1:3]; bpy.ops.wm.open_mainfile(filepath=BL); rng=np.random.default_rng(5)
-# ---- the sheet: 8 x 8 fields of 256, big ones take 2 x 2 ----
-S=2048; F=S//8; PAD=6; sheet=np.zeros((S,S,3),np.float32); T=lambda n:cv2.imread(os.path.join(HERE,'textures',n+'_color.jpg')).astype(np.float32)/255
+# ---- the sheet: 8 x 8 fields of 512, big ones take 2 x 2 ----
+S=4096; F=S//8; PAD=16; sheet=np.zeros((S,S,3),np.float32); T=lambda n:cv2.imread(os.path.join(HERE,'textures',n+'_color.jpg')).astype(np.float32)/255
 def fill(x,y,k,im,mul=1.):
     n=F*k; q=cv2.resize(im,(n-2*PAD,)*2,interpolation=cv2.INTER_AREA)*mul; sheet[y*F:(y+k)*F,x*F:(x+k)*F]=np.clip(np.pad(q,((PAD,PAD),(PAD,PAD),(0,0)),mode='wrap'),0,1)
 CELL={}                                                  # name: x,y,k
 def cell(n,x,y,k,im,mul=1.): fill(x,y,k,im,mul); CELL[n]=(x,y,k)
 leaf=cv2.imread('/root/x/quest/tools/leaves_tile.png')[...,:3].astype(np.float32)/255; leaf=leaf*(np.float32([.13,.29,.21])/leaf.mean((0,1)))*1.0
 W=T('wall_stone'); cell('wall',0,0,2,W); cell('rubble',2,0,2,T('rubble')); cell('plaster',4,0,2,T('plaster')); cell('worn',6,0,2,T('plaster_worn')); cell('tiles',0,2,2,T('roof_tiles')); cell('slate',2,2,2,T('roof_slate')); cell('planks',4,2,2,T('planks')); cell('leaf',6,2,2,leaf)
-cell('brick',0,4,1,T('brick')); cell('timber',1,4,1,T('timber'),1.25); cell('dark',2,4,1,T('timber'),.62); cell('iron',3,4,1,T('iron'),1.1); cell('wood',4,4,1,T('timber'),2.); cell('floor',5,4,1,T('planks'),1.25); cell('inside',6,4,1,T('plaster'),1.06); cell('shade',7,4,1,W,.62)
-g=np.ones((256,256,3),np.float32)*np.float32([.30,.25,.22]); yy=np.linspace(0,1,256)[:,None,None]; g=g*(1.25-.5*yy); cell('glass',0,5,1,g)
+cell('brick',0,4,1,T('brick')); cell('timber',1,4,1,T('timber'),1.25); cell('dark',2,4,1,T('timber'),.62); cell('iron',3,4,1,T('iron'),1.1); cell('wood',4,4,1,T('timber'),2.); fl_=T('planks'); cell('floor',5,4,1,fl_*.62+fl_.mean((0,1))*.38,1.3); in_=T('plaster'); cell('inside',6,4,1,(in_*.55+in_.mean((0,1))*.45)*np.float32([1.02,1.,1.0]),1.18); cell('shade',7,4,1,W,.62)
+g=np.ones((512,512,3),np.float32)*np.float32([.30,.25,.22]); yy=np.linspace(0,1,512)[:,None,None]; g=g*(1.25-.5*yy); cell('glass',0,5,1,g)
 # plain colours: 16 x 16 dots in one field of 2 x 2
 PX,PY=2,6; dots={}
 def dot(c):
@@ -19,7 +20,7 @@ def dot(c):
     if c not in dots:
         i=len(dots)
         if i>=256: return min(dots.items(),key=lambda q:sum((a-b)**2 for a,b in zip(q[0],c)))[1]
-        dots[c]=i; x,y=i%16,i//16; d=2*F//16; r=np.float32(c)[::-1]/9; n=1+.10*(rng.random((d,d,1))-.5); sheet[PY*F+y*d:PY*F+(y+1)*d,PX*F+x*d:PX*F+(x+1)*d]=np.clip(r*n,0,1)
+        dots[c]=i; x,y=i%16,i//16; d=2*F//16; r=np.float32(c)[::-1]/9; n=1+.05*(cv2.resize(rng.random((d//4,d//4)),(d,d))[...,None]-.5); sheet[PY*F+y*d:PY*F+(y+1)*d,PX*F+x*d:PX*F+(x+1)*d]=np.clip(r*n,0,1)
     return dots[c]
 srgb=lambda c:[(12.92*v if v<.0031308 else 1.055*v**(1/2.4)-.055) for v in c]
 def where(m,t):
@@ -39,8 +40,8 @@ class Piece:
         for i in range(1,len(P)-1): s.p+=[P[0],P[i],P[i+1]]; s.u+=[uv[0],uv[i],uv[i+1]]
     def face(s,P,U,name):
         x,y,k=CELL[name]; U=np.asarray(U,float); sp=U.max(0)-U.min(0)
-        if name in('dark','timber','wood','iron','glass','shade'): U=(U-U.min(0))/np.where(sp>.98,sp/.98,1.)      # beams and bars: one picture along each
-        else: U=U*(s.k if name in('wall','plaster','worn','inside','tiles','slate') else 1.); U=U-np.floor(U.min(0)+1e-4)      # walls and floors go on over the edges of their faces
+        if name=='glass' or s.k and name in('iron',) or s.k and min(sp)<.35 and max(sp)<1.6: U=(U-U.min(0))/np.where(sp>.98,sp/.98,1.)
+        else: U=U*(s.k if s.k and name in('wall','plaster','worn','inside','tiles','slate') else 1.); U=U-np.floor(U.min(0)+1e-4)      # walls and floors go on over the edges of their faces
         lo=np.floor(np.min(U,0)+1e-4).astype(int); hi=np.maximum(np.ceil(np.max(U,0)-1e-4).astype(int),lo+1)
         if (hi-lo).max()>40: U=U*(40/(hi-lo).max()); lo=np.floor(np.min(U,0)+1e-4).astype(int); hi=np.maximum(np.ceil(np.max(U,0)-1e-4).astype(int),lo+1)
         for a in range(lo[0],hi[0]):
@@ -57,7 +58,7 @@ def shape(me):
     v=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); uv=np.empty(len(me.loops)*2); me.uv_layers[0].data.foreach_get('uv',uv); uv=uv.reshape(-1,2); a=me.color_attributes['Tint'].data; c=np.empty(len(a)*4); a.foreach_get('color',c); c=c.reshape(-1,4); out=[]; ms=[m.name.split('.')[0] for m in me.materials]
     for p in me.polygons: l=list(p.loop_indices); out.append((v[[me.loops[i].vertex_index for i in l]],uv[l],ms[p.material_index],c[l[0],:3]))
     CACHE[me.name]=out; return out
-SMALL=.35; COUNT={}
+SMALL=.2; COUNT={}
 def add(B,o,dz=0,skip=()):
     n0=len(B.p)
     M=np.array(o.matrix_basis); f=np.linalg.det(M[:3,:3])<0
@@ -65,7 +66,7 @@ def add(B,o,dz=0,skip=()):
         if m in skip: continue
         q=P@M[:3,:3].T+M[:3,3]+[0,0,dz]
         if m=='leaves': continue
-        if np.linalg.norm(q.max(0)-q.min(0))<SMALL or np.linalg.norm(sum(np.cross(q[i]-q[0],q[i+1]-q[0]) for i in range(1,len(q)-1)))/2<.03: continue
+        if np.linalg.norm(q.max(0)-q.min(0))<SMALL or np.linalg.norm(sum(np.cross(q[i]-q[0],q[i+1]-q[0]) for i in range(1,len(q)-1)))/2<.012: continue
         n=where(m,t)
         if n: B.face(q,U,n)
         else: B.flat(q,srgb(t) if m in('cloth','in_cloth') else srgb((.05,.12,.16)) if m=='water' else srgb(t))
@@ -102,37 +103,29 @@ def piece(name,far,flags,obs,col=True,dz=0,skip=()):
 hide=[]                                                  # places of the game's houses that go
 I,M=pickle.load(open(os.path.join(HERE,'ghouse.pkl'),'rb')); GH=[(w[0,3],w[2,3]) for p,w,k,*_ in I if '/Houses/' in p]; GH=np.array(GH)
 for n in('Outer_Gate','Inner_Gate','Water_Gate_Outer','Water_Gate_Inner'): piece(n,2500,LAND,[OB[n]])
-piece('hq',2500,LAND,[OB['Garrison_Headquarters']]); piece('hq in',110,LAND,[OB['Garrison_Headquarters_inside']])
+piece('hq',2500,LAND,[OB['Garrison_Headquarters']]); 
+def made(name,far,make,at,flags=LAND):
+    B=Piece(); B.k=0; C=[]; k=Kit(B,C,np.random.default_rng(11),at); make(k); LAMP.setdefault(name.replace(' in',''),[]).extend(k.lamps); out.append([B,C,far,flags,name])
+LAMP={}
+def at(o,dz): return (*o.location[:2],o.location[2]+dz)
+made('hq in',120,hq_inside,at(OB['Garrison_Headquarters'],.33))
 def under(o,mx,my):
     x,y=o.location[:2]; a=o.rotation_euler[2]; d=GH-[x,y]; u=np.stack([d[:,0]*math.cos(a)+d[:,1]*math.sin(a),-d[:,0]*math.sin(a)+d[:,1]*math.cos(a)],1); return [i for i in range(len(GH)) if abs(u[i,0])<mx and abs(u[i,1])<my]
+CH=[]
+def gables(o,ob,i):                                      # the ends under the roof: one skin outside, one inside, right up to the boards
+    B,C=o[0],o[1]; q=B.k; B.k=0; k=Kit(B,C,np.random.default_rng(1),at(ob,0),ob.rotation_euler[2])
+    for y,f in((-13.2,-1),(21.2,1)):
+        for o_,m,g in((.03,'plaster' if i%2==0 else 'rubble',f),(-.03,'inside',-f)): P=[V(-7.2,y+f*o_,13.9),V(7.2,y+f*o_,13.9),V(7.2,y+f*o_,14.35),V(0,y+f*o_,25.9),V(-7.2,y+f*o_,14.35)]; P=P if g<0 else P[::-1]; k.quad(P,m,along=V(1,0,0)); k.solid(P)
+    B.k=q
 for i in range(6):
-    piece('church%d'%i,900,LAND,[OB['Church_%d'%i]]); piece('church%d in'%i,90,LAND,[OB['Church_%d_inside'%i]],0); piece('tower%d'%i,900,LAND,[OB['Watch_Tower_%d'%i]]); hide+=under(OB['Church_%d'%i],10,22)+under(OB['Watch_Tower_%d'%i],8,9)
+    piece('church%d'%i,900,LAND,[OB['Church_%d'%i]]); CH.append((i,OB['Church_%d'%i])); gables(out[-1],OB['Church_%d'%i],i); piece('tower%d'%i,900,LAND,[OB['Watch_Tower_%d'%i]]); hide+=under(OB['Church_%d'%i],10,22)+under(OB['Watch_Tower_%d'%i],8,9)
 piece('pier',400,LAND,[OB['Evacuation_Pier']],1,1.4)
 for i in range(3): piece('boat%d'%i,300,LAND,[OB['Evacuation_Boat_%d'%i]],1,3.05)
 for o in IN['06 Canal and bridges']:
     if o.name.startswith('Stone_Bridge'): piece(o.name,900,LAND,[o])
 YX,YY=124.27,275.82; near=lambda o:math.hypot(o.location[0]-YX,o.location[1]-YY)<1.5; y=[o for c in('03 Houses','04 Inside the houses','12 BEFORE the fall') for o in IN[c] if o.type=='MESH' and near(o)]; print('home:',[o.name for o in y])
 HD=4.0                                                   # the game's ground has no holes, so the cellar stands on it, and the house one floor higher on a base of stone, with steps up to its door
-hatch=[OB[n] for n in OB if n.startswith('Yeager_House_floor')]
-piece('home',400,LAND,[y[0]],True,HD); B,C=out[-1][0],out[-1][1]; W=lambda x,y_,z:np.array([YX+x,YY+y_,z],float)
-def quad(p,name,size=3.,solid=True):
-    p=[np.asarray(t,float) for t in p]; u=p[1]-p[0]; u/=np.linalg.norm(u); n=np.cross(p[1]-p[0],p[2]-p[0]); v=np.cross(n/np.linalg.norm(n),u); B.face(p,np.array([[t@u,t@v] for t in p])/size,name)
-    if solid: C.extend([p[0],p[1],p[2],p[0],p[2],p[3]])
-X,Y_,top=5.32,8.02,HD-.55; ring=[(-X,-Y_),(X,-Y_),(X,Y_),(-X,Y_)]
-for i in range(4): (ax,ay),(bx,by)=ring[i],ring[(i+1)%4]; quad([W(ax,ay,-.3),W(bx,by,-.3),W(bx,by,top),W(ax,ay,top)],'rubble',4.); quad([W(ax,ay,top),W(bx,by,top),W(bx*.9,by*.93,top),W(ax*.9,ay*.93,top)],'wall',4.)
-DX,N,run,up=1.3,15,.38,(HD+.30)/15; y0=-Y_-1.5; w=1.25                   # the steps to the door
-quad([W(DX-w,y0,HD+.30),W(DX+w,y0,HD+.30),W(DX+w,-Y_+.1,HD+.30),W(DX-w,-Y_+.1,HD+.30)],'wall',3.)
-for i in range(N):
-    zt=HD+.30-i*up; ya=y0-i*run; quad([W(DX-w,ya,zt-up),W(DX+w,ya,zt-up),W(DX+w,ya,zt),W(DX-w,ya,zt)],'wall',3.,False)
-    if i<N-1: quad([W(DX-w,ya-run,zt-up),W(DX+w,ya-run,zt-up),W(DX+w,ya,zt-up),W(DX-w,ya,zt-up)],'wall',3.,False)
-yb=y0-N*run; R=[W(DX-w,yb,.02),W(DX+w,yb,.02),W(DX+w,y0,HD+.32),W(DX-w,y0,HD+.32)]; C.extend([R[0],R[1],R[2],R[0],R[2],R[3]])      # a smooth way to walk on
-for sx in(-1,1):
-    e=DX+sx*(w+.18); f=DX+sx*w
-    for x_,o_ in((e,sx),(f,-sx)):
-        P=[W(x_,yb,-.2),W(x_,yb,.55),W(x_,y0,HD+.95),W(x_,-Y_,HD+.95),W(x_,-Y_,-.2)]; P=P if o_<0 else P[::-1]; u=np.array([0,1.,0]); B.face(P,np.array([[t[1],t[2]] for t in P])/3.,'rubble'); 
-        for i in range(1,4): C.extend([P[0],P[i],P[i+1]])
-    Tq=[W(min(e,f),yb,.55),W(max(e,f),yb,.55),W(max(e,f),y0,HD+.95),W(min(e,f),y0,HD+.95)]; quad(Tq,'wall',3.); quad([W(min(e,f),y0,HD+.95),W(max(e,f),y0,HD+.95),W(max(e,f),-Y_,HD+.95),W(min(e,f),-Y_,HD+.95)],'wall',3.); quad([W(min(e,f),yb,-.2),W(max(e,f),yb,-.2),W(max(e,f),yb,.55),W(min(e,f),yb,.55)],'wall',3.)
-piece('home in',70,LAND,[o for o in y[1:] if 'ruin' not in o.name and o.name!='Yeager_House']+hatch[:1]+[OB['Yeager_Basement']],True,HD); C=out[-1][1]; R=[W(-3.55,3.02,HD+.12),W(.78,3.02,HD-3.93),W(.78,4.13,HD-3.93),W(-3.55,4.13,HD+.12)]; C.extend([R[0],R[1],R[2],R[0],R[2],R[3]])
+HB,HC,IB,IC=Piece(),[],Piece(),[]; HB.k=IB.k=0; ki=Kit(IB,IC,np.random.default_rng(21),(YX,YY,0)); house(Kit(HB,HC,np.random.default_rng(20),(YX,YY,0)),ki,0,5,True); out.append([HB,HC,400,LAND,'home']); out.append([IB,IC,70,LAND,'home in']); LAMP['home']=ki.lamps
 piece('garden',200,LAND,[OB[n] for n in OB if n.startswith('Yeager_') and 'Basement' not in n and 'House' not in n and 'Tree' not in n and 'Bush' not in n],0)
 hide+=[i for i in range(len(GH)) if abs(GH[i,0]-YX)<15.5 and abs(GH[i,1]-YY)<17]
 # houses to walk into
@@ -144,7 +137,15 @@ for n,x,yy in sorted(hs,key=lambda h:(min(abs(h[1])//14,3),h[2])):
     if np.hypot(*(GH[i]-[x,yy]))>1.2 or i in hide or any(math.hypot(x-a,yy-b)<(52 if abs(x)<30 else 85) for _,a,b in ch): continue
     ch.append((n,x,yy)); hide.append(i)
     if len(ch)>=14: break
-for n,x,yy in ch: piece(n,260,LAND,[OB[n]]); piece(n+' in',45,LAND,fl[n])
+# the new ones: three plans, each one shape that stands in several places
+HOME=[]; GW=[(int(M[k]['name'][6:8]),w) for p,w,k,*_ in I if '/Houses/' in p]
+def room_for(x,y,dx,dy): return min([t for t in((GH-[x,y])@[dx,dy]) [np.abs((GH-[x,y])@[-dy,dx])<9] if t>4] or [60.])
+use={}
+for n,x,yy in ch:
+    i=int(np.argmin(((GH-[x,yy])**2).sum(1))); t,w=GW[i]; d=np.array([w[0,2],w[2,2]]); d/=np.linalg.norm(d); t={4:1,13:2}.get(t,t); 
+    if room_for(x,yy,*-d)<room_for(x,yy,*d): d=-d       # d: to the back of the house, the door looks to the wider side
+    t=9 if t>=9 else 1 if t in(1,) else 2 if t in(2,7) else 3; v=use.get(t,0)%2; use[t]=use.get(t,0)+1; HOME.append((t,v,x,yy,math.atan2(-d[0],d[1])))
+print('houses',HOME)
 # props, bushes, trees: by fields. Each is one shape, put in many places
 SH=[]; SN={}
 def lib(name,make):
@@ -159,15 +160,17 @@ def bucket(kind,x,y,s,far):
     k=(kind,int(x//s),int(y//s))
     if k not in CC: CC[k]=[Piece(),[],far,LAND,'%s %d %d'%k]
     return CC[k]
+FT={2:(9.8,16.2),7:(9.8,20.4),1:(9.8,20.6),9:(9.4,12.6),10:(9.4,12.6),11:(9.4,12.6),12:(9.4,12.6),4:(12.6,36.),13:(6.4,6.4)}; LOST={}; R_=dict(Lamp=.1,Cart=.9,Stall_red=1.2,Stall_green=1.2,Stall_blue=1.2,Well=1.5,Ladder=.0,Planter=.2,Bench=.2,Fence=.1,Trough=.4,Barrels=.35,Crates=.4,Woodpile=.5)
+FP=[(w[0,3],w[2,3],*(q/2 for q in FT.get(t,(9.8,16.))),*(np.array([w[0,2],w[2,2]])/np.hypot(w[0,2],w[2,2]))) for t,w in GW]
+def in_house(x,y,m): return any(abs((x-a)*dy-(y-b)*dx)<hx+m and abs((x-a)*dx+(y-b)*dy)<hy+m for a,b,hx,hy,dx,dy in FP if abs(x-a)<24 and abs(y-b)<24)
 small=('Lamp','Bench','Planter','Trough','Ladder'); cut={'Woodpile':2}
 for o in IN['09 Props']:
     n=o.name.rsplit('_',1)[0]; x,yy=o.location[:2]
-    if n.startswith('Washing'): continue
-    if any(math.hypot(x-a,yy-b)<3 for a,b in GH): pass
+    if n.startswith('Washing') or any(abs((x-hx)*math.cos(ha)+(yy-hy)*math.sin(ha))<4 and -TYPES[ht][1]/2-4.<-(x-hx)*math.sin(ha)+(yy-hy)*math.cos(ha)<-TYPES[ht][1]/2+1 for ht,_,hx,hy,ha in HOME) or abs(x-YX+1.8)<3 and -18<yy-YY<-7: continue
+    if n!='Boat' and in_house(x,yy,R_.get(n,.6)): LOST[n]=LOST.get(n,0)+1; continue
     def make(B,C,o=o,n=n):
-        add(B,Still(o))
-        if n.startswith(('Barrels','Crates','Woodpile','Stall','Cart','Well','Boat','Fence','Trough','Bench','Planter')): boxes(C,Still(o),0,.9)
-    inst(bucket('props',x,yy,56,150),n+o.data.name,make,x,yy,o.location[2]+(3.05 if n=='Boat' else 0),o.rotation_euler[2],o.scale[0])
+        B.k=0; PROPS[n](Kit(B,C,np.random.default_rng(3)))
+    inst(bucket('props',x,yy,56,150),n,make,x,yy,o.location[2]+(3.05 if n=='Boat' else 0),o.rotation_euler[2],1.)
 def bush(B,C):
     q=np.array([[math.cos(a)*r,math.sin(a)*r,h] for r,h,m in((1.,-.5,6),(.8,.35,6)) for a in np.arange(m)*math.pi/3])*rng.uniform(.8,1.05,(12,1))+[0,0,.55]; top=np.array([0,0,1.4])
     for i in range(6): j=(i+1)%6; B.face([q[i],q[j],q[6+j],q[6+i]],[[0,0],[.98,0],[.98,.98],[0,.98]],'leaf'); B.face([q[6+i],q[6+j],top],[[0,0],[.98,0],[.5,.98]],'leaf')
@@ -189,10 +192,10 @@ while m<620:
 # ---- light: the game's sun stands straight above and is painted on its own houses only, so ours have it on their corners ----
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
-SUN=Vector((-.112,-.133,.985)).normalized()
+T0=time.time(); SUN=Vector((-.112,-.133,.985)).normalized()
 r_=np.random.default_rng(3); RAY=[]
 for i in range(14): u=(i+.5)/14; w=i*2.399963; RAY.append((math.sqrt(1-u)*0+math.sqrt(u)*math.cos(w),math.sqrt(u)*math.sin(w),math.sqrt(1-u)))
-def light(P,tree,indoor=False,far=9.):
+def light(P,tree,indoor=False,far=9.,lamps=()):
     P=np.asarray(P,float).reshape(-1,3,3); n=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]); n/=np.linalg.norm(n,axis=1)[:,None]+1e-12; c=P.mean(1); memo={}; L=np.zeros(len(P)*3)
     for f in range(len(P)):
         N=n[f]; a=np.cross(N,(0,0,1) if abs(N[2])<.9 else (1,0,0)); a/=np.linalg.norm(a)+1e-12; b=np.cross(N,a)
@@ -205,7 +208,13 @@ def light(P,tree,indoor=False,far=9.):
                 see/=len(RAY); lit=max(0.,float(N@np.array(SUN)))
                 if lit>.03 and tree.ray_cast(o,SUN,90.)[3] is not None: lit=0.
                 v=.36+see*(.42+.10*N[2]+.05*N[0]+.04*N[1])+.27*lit
-                memo[key]=max(v,.60+.18*see+.05*N[0]+.04*N[1]-.05*(N[2]<-.5)) if indoor else v
+                if indoor:
+                    g=0.
+                    for q,s_ in lamps:
+                        w=np.asarray(q)-p; e=float(np.linalg.norm(w)); f_=float(N@w)/max(e,.05)
+                        if e<9 and f_>-.2 and (e<.45 or tree.ray_cast(o,Vector(w/e),e-.4)[3] is None): g+=s_*(.3+.7*max(f_,0))/(1+e*e*.22)
+                    v=max(v,.50+.22*see+.05*N[0]+.04*N[1]-.05*(N[2]<-.5)); v=min(1.15,v+.42*min(g,1.2))
+                memo[key]=v
             L[f*3+k]=memo[key]
     return L
 def bvh(ps): v=np.concatenate([np.asarray(p,float) for p in ps]); return BVHTree.FromPolygons(v.tolist(),[(i,i+1,i+2) for i in range(0,len(v),3)],epsilon=0.)
@@ -222,9 +231,20 @@ for B,C,far,fg,n in out: by.setdefault(n.replace(' in',''),[]).append(B.p)
 TR={}
 for B,C,far,fg,n in out:
     if not B.p: print('empty',n); continue
-    g=n.replace(' in',''); TR.setdefault(g,bvh([p for p in by[g] if p])); LL=light(B.p,TR[g],n.endswith(' in'),14. if g=='hq' or 'Gate' in g else 6.)
+    g=n.replace(' in',''); TR.setdefault(g,bvh([p for p in by[g] if p])); LL=light(B.p,TR[g],n.endswith(' in'),14. if g=='hq' or 'Gate' in g else 6.,LAMP.get(g,()))
     for a in range(0,len(B.p),60000): Q=Piece(); Q.p=B.p[a:a+60000]; Q.u=B.u[a:a+60000]; i,ce=store(Q,C if a==0 else [],LL[a:a+60000]); pieces.append((*ce,far,fg,len(insts),1)); insts.append((i,0,0,0,0,1))
     note(n,len(B.p)//3,len(C)//3)
+GROUP=[]                                                 # houses and churches from the inside: a shape once, placed many times
+for t,v in sorted({h[:2] for h in HOME}):
+    hb,hc,ib,ic=Piece(),[],Piece(),[]; hb.k=ib.k=0; ki=Kit(ib,ic,np.random.default_rng(t*10+v+50)); house(Kit(hb,hc,np.random.default_rng(t*10+v)),ki,t,t*10+v); T_=bvh([hb.p,ib.p]); GROUP.append(([(x,y,0.,a) for a_,b_,x,y,a in HOME if (a_,b_)==(t,v)],[(hb,hc,light(hb.p,T_,False,6.),260,'house'),(ib,ic,light(ib.p,T_,True,6.,ki.lamps),48,'house in')]))
+B=Piece(); B.k=0; C=[]; k_=Kit(B,C,np.random.default_rng(4)); church_inside(k_); GROUP.append(([(*at(o,.312),o.rotation_euler[2]) for i,o in CH],[(B,C,light(B.p,bvh([B.p]),True,6.,k_.lamps),90,'church in')]))
+for places,parts in GROUP:
+    for B,C,LL,far,n in parts:
+        for a in range(0,len(B.p),60000):
+            Q=Piece(); Q.p=B.p[a:a+60000]; Q.u=B.u[a:a+60000]; i,ce=store(Q,C if a==0 else [],LL[a:a+60000])
+            for x,y,z,w in places: pieces.append((x,z+6.,y,far,LAND,len(insts),1)); insts.append((i,x,z,y,w,1))
+        note(n,len(B.p)//3*len(places),len(C)//3*len(places),len(places))
+print('in houses',LOST); print('light',time.time()-T0)
 lb=[store(B,C,light(B.p,bvh([B.p]),False,2.5)*1.0)[0] for B,C in SH]
 for k in sorted(CC):
     b=CC[k]; q=np.array([t[1:4] for t in b[1]]); c=(q.min(0)+q.max(0))/2; vn=sum(len(SH[t[0]][0].p) for t in b[1]); assert vn<65000,(k,vn); pieces.append((c[0],c[2],c[1],b[2],b[3],len(insts),len(b[1])))

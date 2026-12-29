@@ -158,7 +158,10 @@ void town_lay(V3 p, V3 n, float *uv)
 void town_tint(V3 p, V3 n, float *rgb)
 {
     float v = .68f + .10f * n.y + .07f * n.x + .05f * n.z + .27f * fmaxf(0, n.y * .985f - n.x * .11f - n.z * .13f) - .16f * clamp01(1 - p.y / 26);
-    rgb[0] = v * .5f; rgb[1] = v * .49f; rgb[2] = v * .475f;
+    float w = sinf(p.x * .071f + p.z * .043f + 1.3f * sinf(p.z * .031f)) + sinf(p.z * .089f - p.x * .037f + 1.7f * sinf(p.x * .023f)), q = sinf(p.x * .19f + p.z * .23f + p.y * .11f);      // stains, never twice the same
+    v *= 1 + .055f * w + .045f * q;
+    float g = clamp01(.35f * sinf(p.x * .047f - p.z * .059f + 2) + .25f * q + .35f - p.y / 60) * .3f;
+    rgb[0] = v * .5f * (1 - .24f * g); rgb[1] = v * .495f; rgb[2] = v * .485f * (1 - .3f * g);
 }
 void town_light(void *mesh, const V3 *v, const V3 *n, V3 at, int vn)
 {
