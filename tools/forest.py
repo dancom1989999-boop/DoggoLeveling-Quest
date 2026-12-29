@@ -427,7 +427,7 @@ def bell(m,x,z,R,h,stripes=1):                                   # a round tent
     m.room(x+R*.4,.05,z+R*.3,1,'round tent'); m.log((x,0,z),(x,h+.6,z),.08,LOG,6); m.box((x,.05,z),(R*.6,.04,R*.6),FLAG,(0,20,0),0,1.6); m.lantern(x+.4,h-1.2,z)
 def wagon(m,x,z,turn,cover=1,L=2.3,load=0):
     m.at(x,0,z,turn); m.box((0,1.05,0),(L,.08,1.05),PLANK,m=2)
-    for a in(1,-1): m.box((0,1.4,a*1.05),(L,.3,.05),PLANK,hit=0)
+    for a in(1,-1): m.box((0,1.4,a*1.05),(L,.3,.05),PLANK)
     for wx in(-L*.65,L*.65):
         m.log((wx,.62,-1.25),(wx,.62,1.25),.06,DARK,5,0); m.box((wx,.83,0),(.1,.17,.85),DARK,hit=0)
         for a in(1,-1):

@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.58.0 - test version
+# DoggoLeveling for Quest (standalone) 1.59.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,26 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.58 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.59 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.58.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.59.0, test version)
+
+## New in 1.59
+
+Greywatch, looked at piece by piece:
+
+* **The room over the gate:** its ceiling under the way in is one closed vault (it was stepped slabs with gaps), and both its ends are flat stone walls with a door: the tops of the gate towers no longer stand inside its roof.
+* **The lean-to at the wall:** the rafters lie under the roof and end at the eaves. The half-built boat that stood through a post is gone: a fourth stall and a stack of straw instead. The stalls have rails and bars.
+* **The stairs up to the walls** stand against the wall, and their landing joins the walk. They stood a metre off it, like a pillar of their own.
+* **Doors and windows with round tops** are lined with smooth cut stone, as their frames are.
+* **Fireplaces and windows:** the kitchen's fireplace stands clear of its window; in the house the window behind the fireplace is gone.
+* **The belfry's jump-offs:** the low wall runs up to the boards on both sides, and beams carry them.
+* **Small things:** the thin walls in the house meet at their corners, the bands of walls and towers are at one height and slope back on top, the ridge of every roof is dark, the gate's wall and band run into the left gate tower.
+* **Colliders:** the sloped foot of every castle wall and the foot blocks of its arches are solid, the small hills on the moor are solid down to their foot (you walked into their sides), all boulders of a group are solid, so are the bars of the stalls and the sides of the wagons.
 
 ## New in 1.58
 
@@ -57,7 +70,7 @@ Not the same as on PC: no flames and sparks around the blades, no titan rain, an
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.58.
+Everyone in a server needs 1.59.
 
 ## New in 1.54
 

@@ -27,7 +27,7 @@ class Keep(Model):
         for i in range(1,len(P)-1): g+=np.cross(P[i]-P[0],P[i+1]-P[0])
         if np.linalg.norm(g)<1e-6: return
         if np.dot(g,n)<0: P.reverse()
-        n=unit(g) if np.dot(g,n)>0 else -unit(g); u=A(1,0,0) if abs(n[1])>.97 else unit(np.cross(A(0,1,0),n)); v=np.cross(n,u) if abs(n[1])<=.97 else A(0,0,1); mv=mv or m
+        n=unit(g) if np.dot(g,n)>0 else -unit(g); u=unit(A(1,0,0)-n*n[0]) if abs(n[1])>.97 else unit(np.cross(A(0,1,0),n)); v=np.cross(n,u) if abs(n[1])<=.97 else (lambda w:w if w[2]>0 else -w)(np.cross(u,n)); mv=mv or m      # u and v lie in the piece itself, also when it is nearly but not quite level: else its parts come out level, one beside the other like steps (the vault of the gate did)
         if abs(n[1])<=.97 and v[1]<0: v=-v
         c=P[0]; cu,cv=float(c@u),float(c@v); Q=[(float(p@u)/m+shift,float(p@v)/mv) for p in P]
         def cut(Q,a,w,sg):                                     # what is left of it on one side of a line
@@ -79,13 +79,14 @@ class Keep(Model):
                 if foot: s.poly([O(p,y0),O(q,y0),I(q,y0),I(p,y0)],to,-up,m)
             if h is None: break
             c,w,lo,hi,ro,fill=h; k=6 if ro else 1; top=lambda u:hi-ro*(1-math.sqrt(max(0,1-((u-c)/w)**2))) if ro else hi
+            jb=PLASTER if ro and to==STONE else jamb         # a round opening in a stone wall is lined with the same smooth cut stone as its frame: wall blocks, cut anew on each piece of the arch, looked like loose slabs
             for i in range(k):
                 u0,u1=c-w+2*w*i/k,c-w+2*w*(i+1)/k; t0,t1=top(u0),top(u1)
-                if y1-max(t0,t1)>.01: both(u0,u1,t0,t1,y1,y1); s.poly([O(u0,t0),O(u1,t1),I(u1,t1),I(u0,t0)],jamb,A(0,-1,0)-d*((t1-t0)/(u1-u0))*-1,m)
+                if y1-max(t0,t1)>.01: both(u0,u1,t0,t1,y1,y1); s.poly([O(u0,t0),O(u1,t1),I(u1,t1),I(u0,t0)],jb,A(0,-1,0)-d*((t1-t0)/(u1-u0))*-1,m)
                 if cap: s.poly([O(u0,y1),O(u1,y1),I(u1,y1),I(u0,y1)],to,up,m)
             if sill and lo>y0-.01: s.poly([O(c-w,lo),O(c+w,lo),I(c+w,lo),I(c-w,lo)],jamb,up,m)
             if lo>y0+.01: both(c-w,c+w,y0,y0,lo,lo); box(c-w,c+w,y0,lo)
-            for u,g in((c-w,1),(c+w,-1)): s.poly([O(u,lo),I(u,lo),I(u,hi-ro),O(u,hi-ro)],jamb,d*g,m)
+            for u,g in((c-w,1),(c+w,-1)): s.poly([O(u,lo),I(u,lo),I(u,hi-ro),O(u,hi-ro)],jb,d*g,m)
             box(c-w,c+w,hi-ro*.35,y1)
             if fill=='w':
                 z=th*.45
@@ -201,7 +202,8 @@ class Tower:
         ap=ap or t.ap; P=ngon(t.n,ap-.05,t.rot,t.x,t.z); Q=ngon(t.n,ap+deep,t.rot,t.x,t.z); up=A(0,1,0)
         for k in range(t.n):
             o,d=t.dirs(k); a,b,c,e=P[k],P[(k+1)%t.n],Q[(k+1)%t.n],Q[k]; m.poly([(e[0],y,e[1]),(c[0],y,c[1]),(c[0],y+h,c[1]),(e[0],y+h,e[1])],tile,o,2.)
-            for q,g in((y+h,up),(y,-up)): m.poly([(a[0],q,a[1]),(b[0],q,b[1]),(c[0],q,c[1]),(e[0],q,e[1])],tile,g,2.)
+            m.poly([(a[0],y,a[1]),(b[0],y,b[1]),(c[0],y,c[1]),(e[0],y,e[1])],tile,-up,2.)
+            ch=min(deep,.3)*1.1; m.poly([(a[0],y+h+ch,a[1]),(b[0],y+h+ch,b[1]),(c[0],y+h,c[1]),(e[0],y+h,e[1])],tile,o+up,2.)      # its top slopes back to the wall: a flat ledge so narrow showed the picture in thin streaks
     def spire(t,m,y,ap,high,tile=SLATE,gone=(),steps=1,hit=1): # a pointed roof
         gone=()
         P=ngon(t.n,ap,t.rot,t.x,t.z); T=A(t.x,y+high,t.z)
@@ -375,7 +377,7 @@ def roof(m,x0,x1,z0,z1,y,rise,over=.7,tile=SLATE,gone=(),under=DARK,cols=1,hit=1
             for s_,j in((-1,0),(1,1)):
                 if (i==0 and s_<0) or (i==cols-1 and s_>0) or (g,i+s_) in gone: p,q=A(*Q[j]),A(*Q[3-j]); m.poly([p,q,q-nn,p-nn],DARK,(s_,0,0),2.6)
             if hit: m.raw((A(*Q[0])+A(*Q[2]))/2-nn/2,((b-a)/2,th/2,math.hypot(hz+over,rise+over*k)/2),(1,0,0),n)
-    m.log((x0-over-.05,y+rise+.03,zm),(x1+over+.05,y+rise+.03,zm),.16,PLASTER,6,0,1.6)
+    m.log((x0-over-.05,y+rise+.02,zm),(x1+over+.05,y+rise+.02,zm),.2,DARK,6,0,1.6)      # the ridge: dark, as wide as both slopes are thick. A light one looked like a slit between them
     if ends:
         for x,s_ in((x0,-1),(x1,1)):
             if not ends&(1 if s_<0 else 2): continue
@@ -394,6 +396,7 @@ def reach(t,P,d,out,s_,sg):                                    # where a line al
         w=a-o; u=(w[0]*-e[1]+w[1]*e[0])/D; v=(d[0]*w[1]-d[1]*w[0])/D
         if -1e-6<=v<=1+1e-6 and (best is None or u*sg>best*sg): best=u
     return best
+WALLSTAIRS={'wall5':(46.,66.),'wall2':(8.,28.)}                 # stairs stand against the inside of these walls, from where to where along them (see wallstairs): no arches behind them, and no railing where they come up
 def curtain(name,p,q,t0,t1,doors=(),rails=.75,seed=1,W=W):      # a piece of the great wall between two towers. doors: how far from p, half width, height
     x,z=(p[0]+q[0])/2,(p[1]+q[1])/2; m=new(name,x,z); r=rnd(seed); d=unit(A(q[0]-p[0],0,q[1]-p[1])); out=A(d[2],0,-d[0]); out=out if np.dot(out,A(x-70,0,z-112))>0 else -out; o2=out[[0,2]]; d2=d[[0,2]]; P=A(*p); up=A(0,1,0); T=W-.03
     lo=lambda s_:reach(t0,p,d2,o2,s_,1); hi=lambda s_:reach(t1,p,d2,o2,s_,-1); pt=lambda u,s_,y:A(P[0],y,P[1])+d*u+out*s_; at=lambda u,s_:P+d2*u+o2*s_
@@ -401,24 +404,27 @@ def curtain(name,p,q,t0,t1,doors=(),rails=.75,seed=1,W=W):      # a piece of the
     m.poly([pt(lo(2.25),2.25,T),pt(hi(2.25),2.25,T),pt(hi(-3),-3,T),pt(lo(-3),-3,T)],FLAGS,up,3.); u0,u1=max(lo(2),lo(-3)),min(hi(2),hi(-3)); m.raw(pt((u0+u1)/2,-2.45,T-.2),((u1-u0)/2,.2,.55),d,up); m.raw(pt((lo(0)+hi(0))/2,0,T-.2),((hi(0)-lo(0))/2,.2,1.9),d,up)
     E=sorted((u-w-.5,u+w+.5) for u,w,h in doors); s=lo(2.7); e_=hi(2.7)                                 # its foot gets wider
     for u0,u1 in E+[(e_,e_)]:
-        if u0-s>.3: m.poly([pt(s,2.7,-.2),pt(u0,2.7,-.2),pt(u0,2,2.4),pt(s,2,2.4)],STONE,out*2.6+up*.7,3.6); [m.poly([pt(e,2.7,-.2),pt(e,2,-.2),pt(e,2,2.4)],STONE,d*g,3.6) for e,g in((s,-1),(u0,1))]
+        if u0-s>.3: m.poly([pt(s,2.7,-.2),pt(u0,2.7,-.2),pt(u0,2,2.4),pt(s,2,2.4)],STONE,out*2.6+up*.7,3.6); [m.poly([pt(e,2.7,-.2),pt(e,2,-.2),pt(e,2,2.4)],STONE,d*g,3.6) for e,g in((s,-1),(u0,1))]; m.raw(pt((s+u0)/2,2.3,.5),((u0-s)/2,.7,.3),d,up)      # solid: its lower half stood up to 0.6 m in front of the wall's own box
         s=u1
-    l2,l3=lo(2.3),hi(2.3); m.slot(pt((l2+l3)/2,2.1,W-.6),d,out,((l3-l2)/2,.16,.1),PLASTER,2.); teeth(m,at(l2,2.25),at(l3,2.25),o2,T,.6,1.05,2.05)
+    l2,l3=lo(2.3),hi(2.3); m.slot(pt((l2+l3)/2,2.1,W-.425),d,out,((l3-l2)/2,.175,.1),PLASTER,2.); teeth(m,at(l2,2.25),at(l3,2.25),o2,T,.6,1.05,2.05)
     m.poly([pt(l2,2.25,T),pt(l3,2.25,T),pt(l3,2,W-.4),pt(l2,2,W-.4)],STONE,out-up,2.4)
     l4,l5=lo(-3),hi(-3); L=l5-l4; n=max(1,round(L/7.6)); st=L/n; H=[]                                  # inside: a row of arches carries the way on top
-    cuts=[st*i for i in range(n+1)]
-    for q in doors:                                             # an arch stands right in front of every door, the door in its middle: that bay is moved there, and the bays beside it share what is left. Else a pier hides half of the way out
+    cuts=[st*i for i in range(n+1)]; st_=WALLSTAIRS.get(name)
+    for q in doors:                                          # an arch stands right in front of every door, the door in its middle: that bay is moved there, and the bays beside it share what is left. Else a pier hides half of the way out
         ud=q[0]-l4; a_,b_=max(0.,ud-st/2),min(L,ud+st/2); nl,nr=round(a_/st),round((L-b_)/st); a_,b_=(a_ if nl else 0.),(b_ if nr else L)
         cuts=[a_*i/nl for i in range(nl)]+[a_,b_]+[b_+(L-b_)*i/nr for i in range(1,nr+1)]
     for i,(s0,s1) in enumerate(zip(cuts,cuts[1:])):
         near=[q[0]-l4 for q in doors if s0<=q[0]-l4<=s1]; u=near[0] if near else (s0+s1)/2; w_=min(2.8,min(u-s0,s1-u)-.7)
         if near: assert w_>=[q[1] for q in doors if s0<=q[0]-l4<=s1][0]+.4,('a door of the great wall is not free',name,w_)
-        if w_>.8: H.append((u,w_,-.05,W-2.2+.4*sin(i*2.1+seed),w_*.9,''))
+        if w_>.8 and not (st_ and l4+u+w_>min(st_)-.4 and l4+u-w_<max(st_)+.4): H.append((u,w_,-.05,W-2.2+.4*sin(i*2.1+seed),w_*.9,''))
     ia,ib=at(l4,-3),at(l5,-3); m.panel(ia,ib,-o2,1.,-.05,W-.12,H,cap=0,m=3.,e0=lo(-2)-l4,e1=l5-hi(-2)); m.hood(ia,ib,-o2,H,.34,.12,sill=0); m.poly([pt(l4,-3,W-.12),pt(l5,-3,W-.12),pt(l5,-3,T),pt(l4,-3,T)],FLAGS,-out,3.)
-    for c_ in cuts: u=min(max(c_,.6),L-.6)+l4; m.slot(pt(u,-3.3,1.),d,-out,(.6,1.05,.32),STONE,2.6)
+    for c_ in cuts:                                             # the foot of every pier: solid, nobody walks through it. None where stairs stand
+        u=min(max(c_,.6),L-.6)+l4
+        if not (st_ and min(st_)-.7<u<max(st_)+.7): m.slot(pt(u,-3.3,1.),d,-out,(.6,1.05,.32),STONE,2.6,1)
     l4,l5=lo(-2.85)+.6,hi(-2.85)-.6; k=max(1,round((l5-l4)/3.2))                                       # an old railing with holes in it
     for i in range(k):
-        if r.random()<rails: u0,u1=l4+(l5-l4)*i/k,l4+(l5-l4)*(i+1)/k; m.rail(pt(u0+.08,-2.85,T),pt(u1-.08,-2.85,T),1.05,3.)
+        u0,u1=l4+(l5-l4)*i/k,l4+(l5-l4)*(i+1)/k; top=st_ and (min(st_[1],st_[1]-1.2*(1 if st_[1]>st_[0] else -1))-.3,max(st_[1],st_[1]-1.2*(1 if st_[1]>st_[0] else -1))+.3)      # where the stairs come up, the way is open
+        if r.random()<rails and not (top and u0<top[1] and u1>top[0]): m.rail(pt(u0+.08,-2.85,T),pt(u1-.08,-2.85,T),1.05,3.)
     q=pt((lo(0)+hi(0))/2,0,T+.02); m.room(*q,1,name)
     return m
 
@@ -483,9 +489,11 @@ for k in range(8):
 JET=(6,7,4)                                                    # on these sides there is no low wall but a jetty to jump off
 B.merlons(m,Y,10.9,.6,1.0,1.75,JET)
 for k in JET:
-    o,d=B.dirs(k); c=A(38.2,Y,176.8)+o*10.9; w=B.ap*tan(pi/8); [m.slot(c-o*.3+d*g*3.65+A(0,.53,0),d,o,(.85,.53,.33),STONE,2.4,1) for g in(1,-1)]
+    o,d=B.dirs(k); c=A(38.2,Y,176.8)+o*10.9; w=B.ap*tan(pi/8); jy=math.degrees(math.atan2(o[0],o[2]))
+    for g in(1,-1): teeth(m,(c+d*g*1.25)[[0,2]],(c+d*g*10.9*tan(pi/8))[[0,2]],o[[0,2]],Y,.6,1.0,1.75,STONE,1.9)      # the low wall with its teeth comes right up to the jetty on both sides and ends square there: the gap is as wide as the boards
+    [m.box(c+o*1.5+d*g*1.02-A(0,.13,0),(.1,.1,2.2),DARK,(0,jy,0),0) for g in(1,-1)]; m.box(c+o*3.58-A(0,.13,0),(1.3,.1,.1),DARK,(0,jy,0),0)      # two beams carry the boards, with one across at their end: seen from above, too
     for g in(-.9,-.3,.3,.9): m.box(c+o*1.5+d*g*.98+A(0,.03+.012*abs(g),0),(.27,.05,2.2),PLANK if g>0 else DARK,(0,math.degrees(math.atan2(o[0],o[2])),0),0)
-    m.solid(c+o*1.5,(1.2,.06,2.2),(0,math.degrees(math.atan2(o[0],o[2])),0)); [m.log(c+d*g*.9+o*3.2-A(0,.1,0),c+d*g*.9-A(0,2.4,0)-o*.9,.1,DARK,6,0) for g in(1,-1)]
+    m.solid(c+o*1.5,(1.2,.06,2.2),(0,math.degrees(math.atan2(o[0],o[2])),0)); [m.log(c+d*g*1.02+o*3.3-A(0,.2,0),c+d*g*1.02-A(0,2.5,0)-o*.9,.13,DARK,6,0) for g in(1,-1)]
 for k in range(8):                                             # eight pillars, arches between them, and what is left of the roof
     a=B.rot+(k-.5)*pi/4; c=A(38.2+cos(a)*10.75,Y,176.8+sin(a)*10.75); yaw=-math.degrees(a); m.box(c+A(0,3.5,0),(.5,3.5,.5),STONE,(0,yaw,0),1,2.4,1,skip='y-'); m.box(c+A(0,7.1,0),(.68,.16,.68),PLASTER,(0,yaw,0),0,1.6)
     o,d=B.dirs(k); L=2*10.4*tan(pi/8); c=A(38.2,Y,176.8)+o*10.4; p,q=c-d*L/2,c+d*L/2; m.panel(p[[0,2]],q[[0,2]],o[[0,2]],.7,Y+7.2,Y+10.4,[(L/2,3.2,Y+7.0,Y+9.2,0.,'')],m=2.4,foot=1); B.band
@@ -549,7 +557,7 @@ RA=math.radians
 d1=(1.05,2.6,.8)
 # west: the Wick, a slim one with a big lamp for people on the moor
 TW,m=corner_tower('wick',*V[0],4,5.,1.1,1.3,RA(36.8),[3,7,10],3,{0:{},1:{0:d1,3:d1},2:{0:d1}},{0:(2,),1:(1,2),2:(1,2,3)},open=1); Yw=TW.top
-TW.band(m,Yw-.55,.5,.5); TW.merlons(m,Yw,5.45,.5); ring_of(1,*V[0],7.)
+TW.band(m,Yw-.55,.55,.5); TW.merlons(m,Yw,5.45,.5); ring_of(1,*V[0],7.)
 for g in(1,-1):
     for h in(1,-1): c=TW.at(0,g*2.1,h*2.1,Yw); m.log(c,c+A(0,7.,0),.16,DARK,6)      # up into the roof: it lies on them
     m.log(TW.at(0,g*2.1,-2.1,Yw+4.9),TW.at(0,g*2.1,2.1,Yw+4.9),.12,DARK,5,0); m.log(TW.at(0,-2.1,g*2.1,Yw+4.9),TW.at(0,2.1,g*2.1,Yw+4.9),.12,DARK,5,0)
@@ -565,10 +573,10 @@ for y in(1.,1.9,2.8):                                          # nests on two wa
 TT,m=corner_tower('tanner',*V[3],4,5.5,1.1,1.3,RA(86.9),[3,5],0,{0:{},1:{0:d1,1:d1}},{0:(2,3),1:(2,3)}); upper(TT,m,TT.top,4.6,6.9,{k:[(-3.,.8,1.1,2.7,'w'),(3.,.8,1.1,2.7,'w'),(0,1.,.0 if k==1 else 1.1,2.9,'' if k==1 else 'w')] for k in range(4)},7.,((1,1),(2,0)))
 ring_of(1,*V[3],7.5)
 # south west: the Stump. Low, round and wide, with an old stone thrower
-TS,m=corner_tower('stump',*V[4],8,8.6,1.4,1.5,RA(8.2),[3,5],2,{0:{1:(1.3,3.,1.)},1:{0:d1,2:d1}},{0:(0,2,7),1:(5,6)},open=1); TS.band(m,TS.top-.55,.5,.45); TS.merlons(m,TS.top,9.1,.6); ring_of(1,*V[4],10.)
+TS,m=corner_tower('stump',*V[4],8,8.6,1.4,1.5,RA(8.2),[3,5],2,{0:{1:(1.3,3.,1.)},1:{0:d1,2:d1}},{0:(0,2,7),1:(5,6)},open=1); TS.band(m,TS.top-.55,.55,.5); TS.merlons(m,TS.top,9.1,.6); ring_of(1,*V[4],10.)
 # north east: the Cistern, a round tower that holds the water of the fortress
 R2=RISE/2; TC,m=corner_tower('cistern',*V[2],12,7.6,1.2,1.5,RA(157),[6,12],0,{0:{2:(1.2,2.7,.9)},1:{0:(1.,2.6,.8),3:(1.,2.6,.8)}},{0:(9,10),1:(4,8,9,10)},rise=R2,open=1); ring_of(1,*V[2],9.5); Y=TC.top
-TC.band(m,Y-.5,.45,.4); TC.merlons(m,Y,8.1,.5,1.,1.,(0,1,2,6))
+TC.band(m,Y-.5,.5,.5); TC.merlons(m,Y,8.1,.5,1.,1.,(0,1,2,6))
 for k in range(12):
     if k%2: continue
     c=TC.at(k,6.7,0,Y); m.box(c+A(0,2.6,0),(.42,2.6,.42),STONE,(0,-math.degrees(TC.rot+k*pi/6),0),1,2.4,1); q=TC.at(k,2.,0,Y+5.2); m.log(TC.at(k,7.2,0,Y+5.35),TC.at(k,.3,0,Y+5.35),.19,DARK,6,0)
@@ -590,8 +598,8 @@ gt=-math.degrees(math.atan2(gd[1],gd[0])); gr=math.atan2(gd[1],gd[0]); m=new('ga
 m.at(G0[0],0,G0[1],gt); H=[(8.8,7.6,-.2,16.6,6.,'')]; m.panel((-8.8,-4.5),(8.8,-4.5),(0,-1),9.,-.25,Yg-.32,H,cap=0,m=3.6); m.hood((-8.8,-4.5),(8.8,-4.5),(0,-1),H,.7,.3,m=2.); m.hood((-8.8,4.5),(8.8,4.5),(0,1),H,.7,.3,m=2.)
 m.poly([(-7.75,Yg,-3.8),(7.95,Yg,-3.8),(7.95,Yg,3.8),(-7.75,Yg,3.8)],PLANK,(0,1,0),2.6); m.solid((0,Yg-.3,0),(8.8,.3,4.4)); RH=6.2
 for z,s_ in((-4.5,-1),(4.5,1)):
-    H=[(4.4,.7,Yg+1.2,Yg+3.6,.7,'w'),(8.8,.7,Yg+1.2,Yg+3.6,.7,'w' if s_<0 else ''),(13.2,.7,Yg+1.2,Yg+3.6,.7,'w')]; m.panel((-8.8,z),(8.8,z),(0,s_),.7,Yg-.32,Yg+RH,H,m=3.); m.hood((-8.8,z),(8.8,z),(0,s_),H); m.slot((0,Yg-.5,z+s_*.12),(1,0,0),(0,0,s_),(7.7,.22,.16),PLASTER,2.)
-roof(m,-7.6,7.6,-4.5,4.5,Yg+RH,4.6,.75,cols=4,gone=((1,2),)); [truss(m,x,-4.2,4.2,Yg+RH,4.5) for x in(-4.6,0,4.6)]
+    H=[(4.4,.7,Yg+1.2,Yg+3.6,.7,'w'),(8.8,.7,Yg+1.2,Yg+3.6,.7,'w' if s_<0 else ''),(13.2,.7,Yg+1.2,Yg+3.6,.7,'w')]; m.panel((-8.8,z),(8.8,z),(0,s_),.7,Yg-.32,Yg+RH,H,m=3.); m.hood((-8.8,z),(8.8,z),(0,s_),H); m.slot((-.975,Yg-.5,z+s_*.12),(1,0,0),(0,0,s_),(9.025,.22,.16),PLASTER,2.)      # the band runs from tower to tower and ends inside both: it stopped a metre before them
+roof(m,-6.55,6.4,-4.5,4.5,Yg+RH,4.6,.75,cols=4,gone=((1,2),)); [truss(m,x,-4.2,4.2,Yg+RH,4.5) for x in(-4.6,0,4.6)]      # it ends in the wall of the room on the right tower, which is wider than its tower: 7.6 came out inside that room
 for x in np.arange(-7,7.1,1.4): h=16.6-6*(1-math.sqrt(max(0,1-(x/7.6)**2))); (h>13.8) and (m.log((x,13.6,-2.6),(x,h+.1,-2.6),.12,METAL,5,0,3.),m.log((x,13.6,-2.6),(x,12.9,-2.6),.12,METAL,5,0,3.,.01))      # none in the corners of the arch: they would be stubs that hang on nothing
 for y,w in((13.9,7.2),(15.2,5.8)): m.box((0,y,-2.6),(w,.13,.15),METAL,hit=0)
 m.solid((0,14.6,-2.6),(6.5,1.,.15)); [m.log((x,Yg,-2.6),(x,Yg+2.9,-2.6),.04,METAL,4,0) for x in(-3,3)]; m.log((-4.4,Yg+2.9,-2.6),(4.85,Yg+2.9,-2.6),.3,LOG,9,1); [m.box((x,Yg+1.6,-2.6),(.15,1.6,.3),DARK) for x in(-4.4,4.4)]
@@ -600,10 +608,16 @@ for k in range(12): a,b=k*pi/6,(k+1)*pi/6; m.log((4.75,Yg+2.9+cos(a)*1.05,-2.6+s
 def leaf(m,c,turn,tilt=0,w=3.7,h=10.):                         # one half of the great door
     tilt=0
     m0,r0=m.o,m.r; m.o=r0@A(*c)+m0; m.r=r0@euler(0,turn)@euler(tilt); m.box((0,h/2,0),(w,h/2,.16),PLANK,m=3.,up=1); [m.box((0,h*q,.2),(w*.98,.28,.07),DARK,hit=0) for q in(.12,.5,.88)]; [m.box((0,h*q,-.2),(w*.94,.13,.05),METAL,hit=0) for q in(.2,.5,.8)]; [m.log((x,h*q,-.2),(x,h*q,-.34),.09,METAL,5,0) for x in(-w*.7,0,w*.7) for q in(.2,.5,.8)]; m.o,m.r=m0,r0
+[m.box((-9.25,(Yg+RH-.25)/2,g*4.05),(.45,(Yg+RH+.25)/2,.45),STONE,m=3.,skip='y-') for g in(1,-1)]      # the left tower has eight sides and falls back from the gate at its corners: the gate's wall and the room over it ended in the open there, 0.2 to 0.9 m before the tower. These run on into it
+# The room over the gate has an end wall of stone at both ends, up to its roof, with the door of the tower through it. Before, the towers themselves were its ends: on the left the top of the eight-sided tower with its teeth and its band stood in the roof space, on the right the underside of the wider room on that tower
+E_=Yg+RH; gz=3.8; g1=E_+4.6*(1-gz/4.5)-.1; g2=E_+4.5
+m.panel((-7.25,gz),(-7.25,-gz),(1,0),.5,Yg,E_,[(gz,1.15,Yg,Yg+2.8,.8,'')],cap=0,m=3.); m.panel((6.85,-gz),(6.85,gz),(-1,0),1.1,Yg,23.8,[(gz,1.15,Yg,Yg+2.8,.8,'')],cap=0,m=3.)
+for x,n,lo_ in((-7.25,1,E_),(-7.75,-1,E_),(6.85,-1,23.8),(6.88,1,23.8)): m.poly([(x,lo_,gz),(x,lo_,-gz),(x,g1,-gz),(x,g2,0),(x,g1,gz)],STONE,(n,0,0),3.)
+for s_ in(1,-1): m.poly([(-7.25,g1,s_*gz),(-7.25,g2,0),(-7.75,g2,0),(-7.75,g1,s_*gz)],STONE,(0,1,s_*.9),3.)      # the roof ends at the left wall; this is its top, seen from the tower
 leaf(m,(-7.9,0.05,8.6),86); leaf(m,(7.9,0.05,8.6),-86)
 m.at()
 gl,gr_=GX(-14.2,0),GX(14.2,0)
-GL,m=corner_tower('gateleft',*gl,8,6.4,1.1,1.5,gr,[6,10,14],4,{0:{2:(1.1,2.7,.9)},1:{4:(1.,2.6,.8)},2:{0:(1.,2.6,.8)}},{0:(6,5),1:(5,6,7),2:(2,6)},rise=R2,open=1); GL.band(m,GL.top-.55,.5,.4); GL.merlons(m,GL.top,6.85,.5,per=1.7)
+GL,m=corner_tower('gateleft',*gl,8,6.4,1.1,1.5,gr,[6,10,14],4,{0:{2:(1.1,2.7,.9)},1:{4:(1.,2.6,.8)},2:{0:(1.,2.6,.8)}},{0:(6,5),1:(5,6,7),2:(2,6)},rise=R2,open=1); GL.band(m,GL.top-.55,.55,.45); GL.merlons(m,GL.top,6.85,.5,per=1.7)
 GR,m=corner_tower('gateright',*gr_,4,6.2,1.2,1.4,gr,[3,5,7],0,{0:{1:(1.2,2.8,.9)},1:{0:d1},2:{2:(1.,2.6,.8)}},{0:(3,),1:(3,),2:(3,1)}); upper(GR,m,GR.top,4.4,7.3,{k:[(-3.4,.8,1.1,2.7,'w'),(0,1.1,0 if k==0 else 1.1,2.9,'' if k==0 else 'w'),(3.4,.8,1.1,2.7,'w')] for k in range(4)},9.,((1,0),(1,1)))
 ring_of(1,*gl,8.); ring_of(1,*gr_,8.)
 BW=(B,*btop(5.)[[0,2]])
@@ -657,8 +671,8 @@ m=new('kitchen',31,68.4); m.at(31,0,68.4,-90); r=rnd(41); hx,hz=9.55,6.6; P=[(-h
 m.ring(P,.9,-.3,5.,{0:[(hx+3.4,1.,F,F+2.7,.8,''),(hx-4,.7,1.4,3.4,.6,'w')],2:[(hx,.7,1.4,3.4,.6,'w'),(hx-5,.7,1.4,3.4,.6,'')],3:[(hz-3.4,.7,1.4,3.4,.6,'w')]},cap=1,ti=PLASTER,skip=(1,))
 m.poly([(-hx+.9,F,-hz+.9),(hx,F,-hz+.9),(hx,F,hz-.9),(-hx+.9,F,hz-.9)],FLAGS,(0,1,0),2.6); m.solid((0,F-.2,0),(hx,.2,hz)); roof(m,-hx,hx-.16,-hz,hz,5.,5.,.08,cols=5,gone=((-1,3),),ends=1); [truss(m,x,-hz+.8,hz-.8,4.95,4.8) for x in(-4.8,0,4.8)]
 for g in(1,-1): m.poly([(-hx-.05,4.72,g*(hz+.75)),(hx-.05,4.72,g*(hz+.75)),(hx-.05,5.02,g*(hz-.02)),(-hx-.05,5.02,g*(hz-.02))],SLATE,(0,1,g*.4),2.6); m.poly([(-hx-.05,4.6,g*(hz+.75)),(hx-.05,4.6,g*(hz+.75)),(hx-.05,4.9,g*(hz-.02)),(-hx-.05,4.9,g*(hz-.02))],DARK,(0,-1,-g*.4),2.6); m.poly([(-hx-.05,4.6,g*(hz+.75)),(hx-.05,4.6,g*(hz+.75)),(hx-.05,4.72,g*(hz+.75)),(-hx-.05,4.72,g*(hz+.75))],DARK,(0,0,g),2.)
-with m.sub(-hx+.9,F,1.,90): fireplace(m,2.2,2.2,1.2,3.2,1,8.); cauldron(m,.3,.55,.72); [m.log((g*2.24,2.05,.75),(g*.2+.3,2.05,.75),.03,METAL,5,0) for g in(1,)]; m.log((.3,2.05,.75),(.3,1.05,.75),.018,METAL,4,0,ends=0); pots(m,0,3.4,1.35,7)
-m.box((-hx+.75,10.4,1.),(.85,6.2,1.5),STONE,m=2.4,up=1,skip='y-'); m.box((-hx+.75,16.7,1.),(1.05,.16,1.7),PLASTER,m=1.6); [m.log((-hx+.75,16.8,1+g*.8),(-hx+.75,17.7,1+g*.8),.3,ROPE,9,0,1.,.22) for g in(1,-1)]
+with m.sub(-hx+.9,F,-1.2,90): fireplace(m,2.2,2.2,1.2,3.2,1,8.); cauldron(m,.3,.55,.72); [m.log((g*2.24,2.05,.75),(g*.2+.3,2.05,.75),.03,METAL,5,0) for g in(1,)]; m.log((.3,2.05,.75),(.3,1.05,.75),.018,METAL,4,0,ends=0); pots(m,0,3.4,1.35,7)
+m.box((-hx+.75,10.4,-1.2),(.85,6.2,1.5),STONE,m=2.4,up=1,skip='y-'); m.box((-hx+.75,16.7,-1.2),(1.05,.16,1.7),PLASTER,m=1.6); [m.log((-hx+.75,16.8,-1.2+g*.8),(-hx+.75,17.7,-1.2+g*.8),.3,ROPE,9,0,1.,.22) for g in(1,-1)]      # the fireplace and its stack stand beside the window of this wall (z 2.7 to 4.1), not in front of it
 for x,z,L in((-2.6,-.4,1.7),(2.6,-.4,1.7)):
     with m.sub(x,F,z,90): longtable(m,L,.55,0,rnd(int(x*3)+30),.7)
 for i,(x,z) in enumerate(((-2.4,-1.2),(-2.7,.5),(2.7,.4))): m.log((x,F+.83,z),(x,F+.83+.16,z),.17,[PLANK,METAL,ROPE][i],9,0,1.,.21); 
@@ -715,7 +729,7 @@ row_of(1,(LX-14*cos(RA(LT)),LZ+14*sin(RA(LT))),(LX+16*cos(RA(LT)),LZ-16*sin(RA(L
 # ---- the house of the keepers: stone below, beams and plaster above, three floors. x: south to north, z = +6.5 looks to the court ----
 m=new('house',101,69.5); m.at(101,0,69.5,-90); r=rnd(43); hx,hz=11.,6.5; F=.3; H1,H2,H3=4.2,8.1,11.4; P=[(-hx,-hz),(hx,-hz),(hx,hz),(-hx,hz)]; J=[(-hx-.4,-hz-.4),(hx+.4,-hz-.4),(hx+.4,hz+.4),(-hx-.4,hz+.4)]
 wi=lambda c,y,f='w':(c,.6,y+1.,y+2.5,0,f); ro3=[-3.7,3.,8.]
-m.ring(P,.8,-.3,H1-.3,{2:[(hx-x,.6,F+1.1,F+2.7,.5,'w') for x in(-5.4,4.4,8.)]+[(hx+.4,1.,F,F+2.6,.8,'')],0:[(hx+x,.6,F+1.1,F+2.7,.5,'w') for x in(-4.,3.,8.)],1:[(hz,.8,F,F+2.5,.7,'')]},cap=1,ti=PLASTER)
+m.ring(P,.8,-.3,H1-.3,{2:[(hx-x,.6,F+1.1,F+2.7,.5,'w') for x in(-5.4,4.4,8.)]+[(hx+.4,1.,F,F+2.6,.8,'')],0:[(hx+x,.6,F+1.1,F+2.7,.5,'w') for x in(3.,8.)],1:[(hz,.8,F,F+2.5,.7,'')]},cap=1,ti=PLASTER)      # no window at x = -4 down here: the fireplace stands at that wall
 for y0,y1 in((H1-.3,H2-.3),(H2-.3,H3)):
     y=y0+.3; W_={2:[(hx+.4-x,.6,y+1.,y+2.5,0,'w' if (k+int(y))%3 else '') for k,x in enumerate((-9.6,-5.4,4.4,8.))]+([(hx+.4,.8,y,y+2.3,0,'')] if y<5 else [(hx+.4,.6,y+1.,y+2.5,0,'w')]),0:[(hx+.4+x,.6,y+1.,y+2.5,0,'w') for x in(-4.,3.,8.)],1:[(hz+.4+u,.55,y+1.,y+2.4,0,'w') for u in(-3.6,3.6)],3:[(hz+.4+u,.55,y+1.,y+2.4,0,'w') for u in(-3.6,)]}
     m.ring(J,.3,y0,y1,W_,PLASTER,PLASTER,2.6,2.6,1,0,1)
@@ -728,11 +742,11 @@ def storey(y,x1,z1):
     m.poly([(-8.75,y,T0-.3),(-8.75,y,T1),(-8.75,y-.26,T1),(-8.75,y-.26,T0-.3)],DARK,(-1,0,0),2.); m.poly([(-x1,y,T0-.3),(-8.75,y,T0-.3),(-8.75,y-.26,T0-.3),(-x1,y-.26,T0-.3)],DARK,(0,0,1),2.); m.poly([(-x1,y,T1),(-8.75,y,T1),(-8.75,y-.26,T1),(-x1,y-.26,T1)],DARK,(0,0,-1),2.); m.rail((-8.7,y,T0-.3),(-8.7,y,T1),1.,1.8); m.rail((-10.1,y,T0-.36),(-8.75,y,T0-.36),1.,1.4) if y>H1 else None
 storey(H1,hx+.1,hz+.1); storey(H2,hx+.1,hz+.1); stairs(m,(-9.5,F,T0-.1),(-9.5,H1,T1),.62,PLANK) if H1-F<(T1-T0)*.72 else stairs(m,(-9.5,F,T0-.9),(-9.5,H1,T1),.62,PLANK); stairs(m,(-9.5,H1,T0-.1),(-9.5,H2,T1),.62,PLANK)
 def inner(y,h,z,x0,x1,doors): m.panel((x0,z-.07),(x1,z-.07),(0,-1),.14,y,y+h,[(d-x0,.55,y,y+2.15,0,'') for d in doors],PLASTER,m=2.6,cap=0,sill=0); [m.box((d+g*.61,y+1.1,z),(.07,1.1,.11),DARK,hit=0,skip='y-') for d in doors for g in(1,-1)]; [m.box((d,y+2.24,z),(.7,.08,.11),DARK,hit=0) for d in doors]
-def across(y,h,x,z0,z1,doors=()): m.panel((x-.07,z0),(x-.07,z1),(-1,0),.14,y,y+h,[(d-z0,.55,y,y+2.15,0,'') for d in doors],PLASTER,m=2.6,cap=0,sill=0)
+def across(y,h,x,z0,z1,doors=(),sides=(0,0)): m.panel((x-.07,z0),(x-.07,z1),(-1,0),.14,y,y+h,[(d-z0,.55,y,y+2.15,0,'') for d in doors],PLASTER,m=2.6,cap=0,sill=0,sides=sides)      # sides: an end that stands free is closed
 for y,h,e in((F,H1-F-.26,-.72),(H1,H2-H1-.26,.12),(H2,H3-H2-.1,.12)):
-    z=1.15; inner(y,h,-z,-7.4,hx+e,(-4.,2.2,7.4)); across(y,h,-7.4,-hz-e,-z+.07); across(y,h,-7.4,z-.07 if y>F else z+4.9,hz+e); 
-    if y>F: inner(y,h,z,-7.4,hx+e,(-5.4,0.9,7.4) if y<5 else (-5.4,2.2,7.4)); [across(y,h,x,z+.07,hz+e) for x in(-2.2,4.9 if y>5 else 5.2)]
-    else: inner(y,h,z,3.4,hx+e,(7.4,)); across(y,h,3.4,z+.07,hz+e)
+    z=1.15; inner(y,h,-z,-7.47,hx+e,(-4.,2.2,7.4)); across(y,h,-7.4,-hz-e,-z+.07); across(y,h,-7.4,z-.07 if y>F else z+4.9,hz+e,(),(0,0) if y>F else (1,0))      # where two of these thin walls meet at a corner, each begins at the outer face of the other: no slit, nothing stands proud
+    if y>F: inner(y,h,z,-7.47,hx+e,(-5.4,0.9,7.4) if y<5 else (-5.4,2.2,7.4)); [across(y,h,x,z+.07,hz+e) for x in(-2.2,4.9 if y>5 else 5.2)]
+    else: inner(y,h,z,3.33,hx+e,(7.4,)); across(y,h,3.4,z-.07,hz+e)
     for x in((-1.2,4.8)): across(y,h,x,-hz-e,-z-.07)
 roof(m,-hx-.4,hx+.4,-hz-.4,hz+.4,H3,6.2,.8,cols=5,gone=((1,3),),ends=3,eth=.3); [truss(m,x,-hz-.1,hz+.1,H3-.02,6.) for x in(-6.8,-2.2,2.4,7.)]
 m.box((0,H1-.13,hz+1.5),(2.,.12,1.1),PLANK,m=2.); m.rail((-1.95,H1,hz+2.5),(1.95,H1,hz+2.5)); [m.rail((g*1.95,H1,hz+.5),(g*1.95,H1,hz+2.5),1.1,1.1) for g in(1,-1)]; [m.log((g*1.8,-.1,hz+2.4),(g*1.8,H1-.3,hz+2.4),.13,DARK,7) for g in(1,-1)]   # the balcony, over the door
@@ -761,21 +775,16 @@ WE=unit(A(*V[3])-A(*V[2])); WD=A(WE[0],0,WE[1]); WO=A(-WE[1],0,WE[0]); WO=WO if 
 ET=math.degrees(math.atan2(-WE[1],WE[0])); sx,sz=EX(49.,-7.3); m=new('stable',sx,sz); m.at(sx,0,sz,ET); r=rnd(44); hx,hz=13.5,4.
 m.poly([(-hx,.12,-hz),(hx,.12,-hz),(hx,.12,hz),(-hx,.12,hz)],DIRT,(0,1,0),3.); m.poly([(-hx,-.1,-hz),(hx,-.1,-hz),(hx,.12,-hz),(-hx,.12,-hz)],DIRT,(0,0,-1),3.)
 Q=[(-hx-.4,3.5,-hz-.9),(hx+.4,3.5,-hz-.9),(hx+.4,6.6,hz-.02),(-hx-.4,6.6,hz-.02)]; m.plate(Q,.16,SLATE,DARK,DARK,2.6,1)
-for x in np.linspace(-hx,hx,7): m.log((x,-.1,-hz),(x,3.75,-hz),.17,DARK,7); m.log((x,-.1,.3),(x,5.,.3),.13,DARK,6); m.log((x,3.75,-hz-.6),(x,6.3,hz-.1),.1,DARK,5,0); m.log((x,3.,-hz),(x+(.8 if x<hx-1 else -.8),3.75,-hz),.07,DARK,5,0)
-m.log((-hx-.3,3.72,-hz),(hx+.3,3.72,-hz),.13,LOG,7,0,4.); m.log((-hx,5.1,.3),(hx,5.1,.3),.12,LOG,6,0,4.)
+RY=lambda z:3.5+3.1/(2*hz+.88)*(z+hz+.9)-.27                    # the middle of a rafter: right under the skin of the roof
+for x in np.linspace(-hx,hx,7): m.log((x,-.1,-hz),(x,3.33,-hz),.17,DARK,7); m.log((x,-.1,.3),(x,RY(.3)-.2,.3),.13,DARK,6); m.log((x,RY(-hz-.75),-hz-.75),(x,RY(hz-.1),hz-.1),.1,DARK,5,0); m.log((x,2.55,-hz),(x+(.8 if x<hx-1 else -.8),3.3,-hz),.07,DARK,5,0)      # posts, and rafters from the wall down to the eaves: they carry the roof from below and end with it
+m.log((-hx-.3,RY(-hz)-.23,-hz),(hx+.3,RY(-hz)-.23,-hz),.13,LOG,7,0,4.); m.log((-hx,RY(.3)-.22,.3),(hx,RY(.3)-.22,.3),.12,LOG,6,0,4.); m.log((-hx,RY(hz-.2)-.2,hz-.2),(hx,RY(hz-.2)-.2,hz-.2),.1,LOG,6,0,4.)      # the beam at the eaves, one in the middle, and a plate at the wall: the rafters lie on all three
 for g in(1,-1): m.box((g*hx,2.,1.9),(.08,2.05,2.05),PLANK,m=2.2,up=1,skip='y-')
-for k,x in enumerate((-11.25,-6.75,-2.25)): 
-    m.box((x+2.25,.8,1.9),(.06,.75,1.7),PLANK,m=1.8,skip='y-'); m.box((x-1.3,.75,.3),(.85,.06,.05),LOG,hit=0); m.box((x-1.3,1.2,.3),(.85,.06,.05),LOG,hit=0); m.box((x,.5,3.5),(1.2,.3,.32),DARK,m=1.6); [m.box((x+g*.95,.1,3.5),(.08,.1,.26),DARK,hit=0,m=1.2) for g in(1,-1)]; m.box((x,.82,3.5),(1.05,.04,.24),ROPE,hit=0,m=1.,skip='y-'); m.box((x+.3,.12,1.7),(1.,.07,1.1),ROPE,(0,k*31,0),0,1.2)
-for x,z,h,t in((-13.,-2.6,.6,10),(-12.2,-3.,.45,40)): m.box((x+.3,.06+h*.7,z),(h*1.3,h*.7,h*.8),ROPE,(0,t,0),1,1.2)
-with m.sub(3.6,.06,.4):                                        # a boat. There is no water within a day's walk; somebody has built it all the same
-    for g in(1,-1):
-        for i in range(6):
-            u0,u1=-2.6+i*.86,-2.6+(i+1)*.86; w=lambda u:.95*max(0,1-abs(u/2.62)**2.4); 
-            for y0,y1,a,b in((.45,.8,.45,.8),(.8,1.15,.8,1.)):
-                P=[(u0,y0+.1*(u0/2.6)**2,g*w(u0)*a),(u1,y0+.1*(u1/2.6)**2,g*w(u1)*a),(u1,y1+.3*(u1/2.6)**2,g*w(u1)*b),(u0,y1+.3*(u0/2.6)**2,g*w(u0)*b)]
-                if i==4 and g<0 and y0>.6: continue            # one board is still missing
-                m.poly(P,PLANK,(0,-.3,g),1.6); m.poly(P,DARK,(0,.3,-g),1.6)
-    m.log((-2.62,.45,0),(-2.75,1.6,0),.06,DARK,5,0); m.log((2.62,.45,0),(2.75,1.6,0),.06,DARK,5,0); m.log((-2.6,.45,0),(2.6,.45,0),.07,DARK,5,0,ends=0); [m.box((x,.2,0),(.09,.2,.9),DARK,hit=0,skip='y-') for x in(-1.5,1.5)]; m.solid((0,.7,0),(2.4,.5,.6)); m.box((.3,.98,0),(.14,.025,.82),PLANK,hit=0); m.box((3.3,.05,-1.4),(1.4,.025,.1),PLANK,(0,24,0),0); m.box((3.1,.1,-1.6),(1.3,.025,.1),PLANK,(0,-14,0),0)
+for k,x in enumerate((-11.25,-6.75,-2.25,2.25)):                 # four stalls: a wall of boards between two posts with a rail on top, two bars in front from post to post, a trough at the wall
+    m.box((x+2.25,.8,1.9),(.06,.75,1.7),PLANK,m=1.8,skip='y-'); m.log((x+2.25,1.6,.3),(x+2.25,1.6,3.62),.07,LOG,6,0); m.log((x+2.25,.05,3.6),(x+2.25,1.66,3.6),.09,DARK,6,0); [m.log((x-2.25,y,.3),(x+2.25,y,.3),.05,LOG,6,0) for y in(.75,1.2)]; m.solid((x,.95,.3),(2.25,.32,.06)); m.box((x,.5,3.5),(1.2,.3,.32),DARK,m=1.6); [m.box((x+g*.95,.1,3.5),(.08,.1,.26),DARK,hit=0,m=1.2) for g in(1,-1)]; m.box((x,.82,3.5),(1.05,.04,.24),ROPE,hit=0,m=1.,skip='y-')
+for x,z,y in((-12.9,-2.7,0),(-11.75,-2.7,0),(-12.3,-2.7,.62)): m.box((x,.43+y,z),(.52,.31,.36),THATCH,m=1.3); [m.box((x+g*.28,.43+y,z),(.02,.317,.367),ROPE,hit=0,m=1.) for g in(1,-1)]      # three bales of straw by the first post, stacked straight
+for i,(x,z,y) in enumerate(((5.2,3.3,0),(6.3,3.3,0),(5.2,2.5,0),(6.3,2.5,0),(5.2,3.3,.62),(6.3,3.3,.62),(5.75,2.5,.62),(5.75,3.3,1.24))):      # the bay beside the stalls: straw for the winter, stacked straight against the wall
+    m.box((x,.43+y,z),(.52,.31,.36),THATCH,hit=0,m=1.3); [m.box((x+g*.28,.43+y,z),(.02,.317,.367),ROPE,hit=0,m=1.) for g in(1,-1)]
+m.solid((5.75,.75,2.9),(1.1,.65,.8))
 m.box((10.6,.6,3.),(1.,.6,.8),STONE,m=1.6,skip='y-'); m.box((10.6,1.23,3.),(.7,.04,.5),DARK,hit=0,m=1.,skip='y-'); m.box((10.6,1.27,3.),(.4,.02,.3),GLOW,hit=0,m=0,skip='y-'); m.box((10.6,4.9,3.45),(.5,3.2,.4),STONE,m=2.,up=1,skip='y-'); m.poly([(9.5,2.3,2.1),(11.7,2.3,2.1),(11.1,3.4,3.05),(10.1,3.4,3.05)],METAL,(0,.95,-1.1),2.); [m.poly([(10.6+g*1.1,2.3,2.1),(10.6+g*1.1,2.3,3.8),(10.6+g*.5,3.4,3.4),(10.6+g*.5,3.4,3.05)],METAL,(g,.5,0),2.) for g in(1,-1)]
 m.log((8.6,.06,1.2),(8.6,.6,1.2),.3,LOG,9); m.box((8.6,.72,1.2),(.5,.12,.15),METAL); m.box((9.05,.79,1.2),(.17,.06,.09),METAL,hit=0); m.blades(12.6,.06,-1.6,-90,6); m.table(8.,3.2,.8,.4,.85,DARK); m.box((7.8,.96,3.2),(.3,.02,.04),METAL,(0,30,0),0); m.barrel(12.7,.06,.6,.38,.8)
 for x in(-6.75,2.25,11.): m.lantern(x,3.,-3.8)
@@ -891,11 +900,12 @@ with m.sub(20.4,0,152.6,-60):                                  # firewood, stack
     m.solid((0,.8,.05),(2.2,.8,.55)); m.plate([(-2.6,2.2,-1.),(2.6,2.2,-1.),(2.6,2.9,1.1),(-2.6,2.9,1.1)],.1,SLATE,DARK,DARK,2.,1); [m.log((x,-.1,z),(x,2.2+(z+1)*.33,z),.09,DARK,5) for x in(-2.4,2.4) for z in(-.8,.9)]
 m=new('steps',14,92); r=rnd(48)                                # up to the walk on the west wall and on the north wall
 def wallstairs(m,p,q,u0,u1,w=1.15):                            # along the inner side of a wall, in two parts with a landing
-    d=unit(A(q[0]-p[0],q[1]-p[1])); n_=A(d[1],-d[0]); n_=n_ if n_@A(70-p[0],110-p[1])>0 else -n_; f=lambda u,s_:tuple(A(*p)+d*u+n_*s_); s_=4.05+w; sg=1 if u1>u0 else -1; L=abs(u1-u0)-2.4; um=u0+sg*L/2; ym=W/2; D=A(d[0],0,d[1])*sg; N_=A(n_[0],0,n_[1]); up=A(0,1,0); rt=np.cross(up,D); side=2 if rt@N_>0 else 1
-    a,b=f(u0,s_),f(um,s_); c,e=f(um+sg*1.2,s_),f(u1-sg*1.2,s_); stonestairs(m,a,b,w,0,ym,side); stonestairs(m,c,e,w,ym,W,side,0)
+    d=unit(A(q[0]-p[0],q[1]-p[1])); n_=A(d[1],-d[0]); n_=n_ if n_@A(70-p[0],110-p[1])>0 else -n_; f=lambda u,s_:tuple(A(*p)+d*u+n_*s_); s_=(3.+4.05+2*w)/2; hw=(4.05+2*w-3.)/2; sg=1 if u1>u0 else -1;      # they stand against the wall itself (its inner face is 3 m from its middle): they stood a metre off it, and the top landing was a pier of its own beside the way on the wall
+    L=abs(u1-u0)-2.4; um=u0+sg*L/2; ym=W/2; D=A(d[0],0,d[1])*sg; N_=A(n_[0],0,n_[1]); up=A(0,1,0); rt=np.cross(up,D); side=2 if rt@N_>0 else 1
+    a,b=f(u0,s_),f(um,s_); c,e=f(um+sg*1.2,s_),f(u1-sg*1.2,s_); stonestairs(m,a,b,hw,0,ym,side); stonestairs(m,c,e,hw,ym,W,side,0)
     for (p0,p1,y) in((b,c,ym),(e,f(u1,s_),W)):
-        P=[A(p0[0],y,p0[1])+N_*w,A(p1[0],y,p1[1])+N_*w,A(p1[0],y,p1[1])-N_*w,A(p0[0],y,p0[1])-N_*w]; m.poly(P,FLAGS,up,2.6); m.poly([P[0]*A(1,0,1),P[1]*A(1,0,1),P[1],P[0]],STONE,N_,2.6); m.raw((P[0]+P[2])/2-up*y/2,(np.linalg.norm(P[1]-P[0])/2,y/2,w),D,up)
-    y0=A(*[f(u1,s_)[0],0,f(u1,s_)[1]]); m.poly([y0+N_*w,y0-N_*w,y0-N_*w+up*W,y0+N_*w+up*W],STONE,D,2.6)
+        P=[A(p0[0],y,p0[1])+N_*hw,A(p1[0],y,p1[1])+N_*hw,A(p1[0],y,p1[1])-N_*hw,A(p0[0],y,p0[1])-N_*hw]; m.poly(P,FLAGS,up,2.6); m.poly([P[0]*A(1,0,1),P[1]*A(1,0,1),P[1],P[0]],STONE,N_,2.6); m.raw((P[0]+P[2])/2-up*y/2,(np.linalg.norm(P[1]-P[0])/2,y/2,hw),D,up)
+    y0=A(*[f(u1,s_)[0],0,f(u1,s_)[1]]); m.poly([y0+N_*hw,y0-N_*hw,y0-N_*hw+up*W,y0+N_*hw+up*W],STONE,D,2.6)
     z=lambda u,y:A(f(u,4.05+2*w-.08)[0],y,f(u,4.05+2*w-.08)[1]); m.rail(z(u0,0),z(um,ym),1.,2.); m.rail(z(um+sg*1.2,ym),z(u1-sg*1.2,W),1.,2.); m.rail(z(um,ym),z(um+sg*1.2,ym),1.,1.2)
 wallstairs(m,V[4],V[0],46.,66.); 
 m=new('steps2',60,188); wallstairs(m,V[1],V[2],8.,28.) 
@@ -936,13 +946,13 @@ def rock(m,P,n,k=0):
     t,u0,v0,w,h_=ROCK; T=[(0,0),(1,0),(1,1),(0,1)] if len(P)==4 else [(0,0),(1,0),(.5,1)]; T=T[k%len(T):]+T[:k%len(T)]; m.face(P,[(u0+a*w,v0+b*h_) for a,b in T],t)
 for i in range(4):                                              # rocks with bushes between them
     m=new('rocks%d'%i); r=rnd(i+500)
-    for k in range([5,7,4,9][i]): a,q=U(r,0,6.3),U(r,0,[3.,5.,2.4,7.][i])*(k>0); boulder(m,r,cos(a)*q,-.25,sin(a)*q,U(r,.5,1.2)*(2.2 if k==0 else 1.)*[1.,1.25,.7,1.5][i],U(r,.6,.9),k<4)
+    for k in range([5,7,4,9][i]): a,q=U(r,0,6.3),U(r,0,[3.,5.,2.4,7.][i])*(k>0); boulder(m,r,cos(a)*q,-.25,sin(a)*q,U(r,.5,1.2)*(2.2 if k==0 else 1.)*[1.,1.25,.7,1.5][i],U(r,.6,.9),1)
 for i in range(3):                                              # small hills with a rocky side
     m=new('hill%d'%i); r=rnd(i+520); Rk=[13.,18.,24.][i]; h=[4.2,6.5,9.5][i]; n=18; rg=6; ph=r.uniform(0,6,3)
     f=lambda a,q:A(cos(a)*q*Rk*(1+.15*sin(2*a+ph[0])+.08*sin(5*a+ph[1])),h*max(0.,1-q*q)**1.3*(1+.16*sin(3*a+ph[2])*q)-.08,sin(a)*q*Rk*(1+.15*sin(2*a+ph[0])+.08*sin(5*a+ph[1])))
     for a in range(n):
         for q in range(rg): a0,a1=2*pi*a/n,2*pi*(a+1)/n; P=[f(a0,q/rg),f(a1,q/rg),f(a1,(q+1)/rg),f(a0,(q+1)/rg)]; m.face(P if q else P[1:],[(0,0),(1,0),(1,1),(0,1)] if q else [(1,0),(1,1),(0,1)],DIRT)
-    for q in(.2,.45,.7): [m.solid((0,h*(1-q*q)**1.3/2-.2,0),(Rk*q*.9,h*(1-q*q)**1.3/2,Rk*q*.62),(0,t,0)) for t in(0,60,120)]
+    for q in(.2,.4,.58,.74,.87,.96): [m.solid((0,h*(1-q*q)**1.3/2-.2,0),(Rk*q*.92,h*(1-q*q)**1.3/2,Rk*q*.38),(0,t,0)) for t in(0,45,90,135)]      # six layers that follow the slope down to its foot: nobody walks into the side of the hill
     for k in range(9+i*4): a,q=(U(r,-.9,.9) if k%3 else U(r,0,6.3)),U(r,.25,1.02); p=f(a,q); boulder(m,r,p[0],p[1]-.4,p[2],U(r,.7,1.7)*(1+.25*i),U(r,.6,1.),k%2==0)
 LEAF=[(.005,.02,.82,.565),(.375,.655,.85,.985)]                # where the two big bushes are in the picture of the leaves: x0, y0, x1, y1
 def leafcard(m,c,ex,ey,k,n):
@@ -1384,4 +1394,4 @@ for l in(0,1):
     print('layout',l,':',len(places[l]),'things,',sum(cost[p[0]][0] for p in places[l]),'corners drawn,',sum(cost[p[0]][1] for p in places[l]),'boxes,',len(refills[l]),'refills,',len(CIRC[l]),'circles,',len(parts_),'squares of ways; without the land',sum(cost[p[0]][0] for p in places[l] if not M[p[0]].name.startswith(('wood','leaves','rocks','hill'))))
 o+=flat(BV,np.array(BC),BT)
 open(sys.argv[2],'wb').write(o); print('kit:',sorted(((n*len(KIT[k]['t']),n,k) for k,n in USED.items()),reverse=True)[:14]); print('small things: %d of %d triangles'%tuple(SMALL)); print(len(M),'models,',sum(c[0] for c in cost),'corners;',len(o)//1024,'KB')
-if os.environ.get('KEEPPKL'): pickle.dump(dict(M=[(m.name,np.array(m.v),np.array(m.u),np.array(m.t),np.array(m.n),np.array(m.b)) for m in M],marks=[m.marks for m in M],places=places,refills=refills,circles=CIRC,WAYS=WAYS,BV=BV,BC=BC,BT=BT,W=W,trees=TREES),open(os.environ['KEEPPKL'],'wb'))
+if os.environ.get('KEEPPKL'): pickle.dump(dict(M=[(m.name,np.array(m.v),np.array(m.u),np.array(m.t),np.array(m.n),np.array(m.b),np.array(m.p),m.marks) for m in M],marks=[m.marks for m in M],places=places,refills=refills,circles=CIRC,WAYS=WAYS,BV=BV,BC=BC,BT=BT,W=W,trees=TREES),open(os.environ['KEEPPKL'],'wb'))
