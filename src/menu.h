@@ -3,3 +3,4 @@
 void menu_init(void);
 void menu_tick(void);
 int  menu_open(void);
+int  menu_points(void);                                      // the hand points at the board: the trigger is for the menu

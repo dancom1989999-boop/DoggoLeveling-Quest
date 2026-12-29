@@ -344,7 +344,7 @@ int paint_message(int from, int host, void **d, int n)
     if (il2_text_is(d[0], "shot")) {
         if (!here() || n < 3 || !il2_is(d[1], "Vector3") || !il2_is(d[2], "Vector3") || !net_allowed(from, NET_SHOT, .07)) return 1;
         V3 at = UNBOX(d[1], V3), way = UNBOX(d[2], V3);
-        if (!vfine(at) || !vfine(way) || vlen(at) > 60 || vlen(way) < .7f) return 1;
+        if (!vfine(at) || !vfine(way) || vlen(at) > 100 || vlen(way) < .7f) return 1;
         seen[about(from)].shot = now_s();
         int w = n > 3 && il2_is(d[3], "Int32") ? UNBOX(d[3], int32_t) : 0;
         shoot(from, vadd(arena_place(), at), vunit(way), w > 0 && w < PAINT_GUNS ? w : 0, n > 4 && il2_is(d[4], "Int32") ? UNBOX(d[4], int32_t) : 1);
@@ -352,7 +352,7 @@ int paint_message(int from, int host, void **d, int n)
     }
     if (il2_text_is(d[0], "painthit")) { if (here() && inside() && enemy(from) && now_s() - seen[about(from)].shot < 4) painted(from); return 1; }
     if (il2_text_is(d[0], "paintko")) {
-        if (arena_kind() && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Vector3") && vlen(UNBOX(d[2], V3)) < 60 && net_allowed(from, NET_KO, 1)) knocked(from, UNBOX(d[1], int32_t), UNBOX(d[2], V3));
+        if (arena_kind() && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Vector3") && vlen(UNBOX(d[2], V3)) < 100 && net_allowed(from, NET_KO, 1)) knocked(from, UNBOX(d[1], int32_t), UNBOX(d[2], V3));
         return 1;
     }
     if (il2_text_is(d[0], "painted")) { if (am_host && n > 1 && il2_is(d[1], "Int32")) point(from, UNBOX(d[1], int32_t)); return 1; }
@@ -362,7 +362,7 @@ int paint_message(int from, int host, void **d, int n)
         if (c != il2_count(d[3]) || c > 24) return 1;
         on = UNBOX(d[1], unsigned char) != 0;
         heard = now_s();
-        starts = now_s() + clampf(UNBOX(d[4], float), 0, 30);
+        starts = now_s() + clampf(UNBOX(d[4], float), 0, 60);
         team.n = c;
         plain_only = n > 5 && il2_is(d[5], "Boolean") && UNBOX(d[5], unsigned char);
         memcpy(team.actor, il2_items(d[2]), c * 4);

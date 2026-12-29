@@ -113,6 +113,9 @@ static void look(void)
         int big = 0, small = 0;
         text_of(prop(props, "dgLeveling"), ver, sizeof ver);
         if (q->mine) strcpy(ver, MOD_VERSION);
+        snprintf(q->ver, sizeof q->ver, "%.11s", ver);
+        text_of(prop(props, "dgOn"), q->on, sizeof q->on);
+        if (strcmp(q->on, "PC") && strcmp(q->on, "Quest")) q->on[0] = 0;
         if (sscanf(ver, "%d.%d", &big, &small) == 2) q->version = big * 100 + small;
     }
     void *a[] = { t_assign }, *arr = t_assign ? il2_call(m_find, 0, a) : 0;
@@ -151,7 +154,7 @@ static void lock_look(void)
 
 void players_tick(void)
 {
-    if (now_s() > next) { next = now_s() + .5; look(); lock_look(); if (in_room) { publish_text("dgLeveling", MOD_VERSION); publish_bool("dgxPlay", 1); } }
+    if (now_s() > next) { next = now_s() + .5; look(); lock_look(); if (in_room) { publish_text("dgOn", "Quest"); publish_text("dgLeveling", MOD_VERSION); publish_bool("dgxPlay", 1); } }
     for (int i = 0; i < people_n; i++) {
         Person *p = &people[i];
         void *tag;

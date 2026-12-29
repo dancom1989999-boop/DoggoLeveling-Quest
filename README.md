@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.63.2 - test version
+# DoggoLeveling for Quest (standalone) 1.64.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,21 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.63 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.64 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.63.2, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.64.0, test version)
+
+## New in 1.64
+
+* **A new menu, with a pointer:** a beam comes out of your hand. Point at a line, a page on the left or a button at the top, and pull the trigger. The groups at the top are real buttons now, there is a Close button, and long lists have Up and Down. The sticks and X work as before.
+* **Prop hunt has its own village:** 150 x 110 m, almost four times the size of the fort. Ten houses you can go into, a barn with a hay floor, a tower, a hedge maze, a wood yard and a market. 74 crates, barrels, bushes and stones stand around that look just like a player who hides. You have 40 seconds to hide. Everybody needs 1.64 for it.
+* **No names over the heads while a game is on.** They come back when it is over. Also clans and titles.
+* **No swords where nobody needs them:** paintball, prop hunt, basketball, dodgeball, football, volleyball, bowling, parkour and the lobby. Only what you see: everybody else with 1.64 sees it the same way.
+* **Who joins with the mod:** everybody with DoggoLeveling is told when somebody with it comes in, with the version, and if it is PC or Quest. If it is not your version, it says so.
 
 ## New in 1.63.2
 
@@ -113,7 +121,7 @@ Greywatch, looked at piece by piece:
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.63.
+Everyone in a server needs 1.64.
 
 ## New in 1.54
 
@@ -430,7 +438,7 @@ The wall's shape is read from your own game files (version 0.5.0), so the mod do
 - **Protect the castle:** keep the crystal safe for 12 waves. Alone works too.
 - **Battle royale:** blades on the normal map, and a circle that gets smaller. The last one wins.
 - **Gun game:** paint guns, and every second hit gives you the next gun. The first with 10 hits wins.
-- **Prop hunt:** most players look like crates, barrels, bushes and stones and hide on the paintball fort. The others seek.
+- **Prop hunt:** most players look like crates, barrels, bushes and stones and hide. The others seek. (Until 1.63 on the paintball fort.)
 - **Football, volleyball and bowling** in a sports hall.
 - **Parkour:** three courses over slime with checkpoints. Your best times are kept, and you can race.
 - **14 rings over the map** to fly through with your hooks, a new course every time (on the Races page).
@@ -549,6 +557,7 @@ Once you have used any of them, kill streaks and clear times are not sent anymor
 
 ## Use
 - press **both sticks** in: open or close the menu
+- **point** at the menu with a hand and pull its **trigger**: press what the beam is on
 - Or in the loader's own menu: *Mods*, *Configure Mods*, *DoggoLeveling*, switch on **OpenMenu**. There you can also choose another button for the menu,
   and how loud the sounds are
 - **Left stick**: left and right for the pages, up and down for the lines. You stand still while the menu is open

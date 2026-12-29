@@ -1,7 +1,7 @@
 // The gym, the paintball map and the flag arena: high above the level, only one at a time. The same places and messages as in the PC mod.
 #pragma once
 #include "il2.h"
-enum { A_NONE, A_GYM, A_PAINT, A_FLAGS, A_COLOS, A_FORT, A_DUNGEON, A_ZOMBIES, A_CASTLE, A_HALL, A_PARKOUR, A_LOBBY, A_KINDS };
+enum { A_NONE, A_GYM, A_PAINT, A_FLAGS, A_COLOS, A_FORT, A_DUNGEON, A_ZOMBIES, A_CASTLE, A_HALL, A_PARKOUR, A_LOBBY, A_VILLAGE, A_KINDS };
 #define A_FIGHTS(k) ((k) == A_DUNGEON || (k) == A_ZOMBIES || (k) == A_CASTLE)       // where dungeon.c runs the monsters
 typedef struct { int kind, n; V3 at; } Mark;                 // a place that a game needs to know: a checkpoint, a target, a stand
 int  arena_marks(const Mark **m);

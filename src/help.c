@@ -5,6 +5,8 @@
 #include "world.h"
 #include "il2.h"
 #include "progress.h"
+#include "menu.h"
+#include "game.h"
 #include <math.h>
 
 static void *k_ldash, *k_rdash;
@@ -79,7 +81,7 @@ static void no_jump(void *self)
 {
     int k = arena_kind();
     unsigned char no = 0;
-    if (f_jumping && (A_FIGHTS(k) || k == A_PAINT || k == A_FLAGS || k == A_COLOS || k == A_FORT) && inside() && il2_bool(self, f_jumping)) il2_set(self, f_jumping, &no);
+    if (f_jumping && (A_FIGHTS(k) || k == A_PAINT || k == A_FLAGS || k == A_COLOS || k == A_FORT || k == A_VILLAGE) && inside() && il2_bool(self, f_jumping)) il2_set(self, f_jumping, &no);
 }
 static void on_move(void *self, void *m)
 {
@@ -108,7 +110,10 @@ static void (*old_cables)(void *, void *);
 static void on_cables(void *self, void *m)
 {
     static void *known;
-    static int normal, range;
+    static int normal, range, held;
+    int pull = game_button(0x2000) || game_button(0x200000);
+    if (!pull) held = 0;
+    if (held || (pull && menu_points() && !il2_sbool(s_lhook) && !il2_sbool(s_rhook))) { held = 1; return; }      // that pull was for the menu: no hook flies until it is let go
     int far = pr_perk("range"), reel = pr_perk("reel");
     if (f_range) {
         if (known != self) { known = self; normal = range = il2_int(self, f_range); }

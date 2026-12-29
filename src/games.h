@@ -9,6 +9,7 @@ void games_tick(float dt);
 void games_start(int which);
 void games_stop(const char *why);
 int  games_on(void);
+int  games_any(void);                                        // a game is on in this server, whoever is in it
 const char *games_status(void);
 int  games_use_gym(void);
 void games_my_kill(void);                                   // I killed a titan: it counts in a kill race

@@ -10,6 +10,7 @@
 #include "frost.h"
 #include "beasts.h"
 #include "games.h"
+#include "tidy.h"
 #include "help.h"
 #include "hooks.h"
 #include "il2.h"
@@ -293,6 +294,7 @@ static void on_frame(void *self, void *m)
             help_tick(dt);
             weapons_tick(dt);
         }
+        tidy_tick();
         extra_tick(dt);
         pets_tick(dt);
         skins_tick();

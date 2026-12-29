@@ -25,6 +25,7 @@
 #include "weapons.h"
 #include "wear.h"
 #include "world.h"
+#include "vec.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -41,11 +42,15 @@
 #define HOLD .6                          // seconds
 
 #define WIDE 2.f                         // metres: the whole board
-#define HIGH 1.3f
+#define HIGH 1.36f
 #define SIDE .52f                        // the list of pages on the left
-#define HEAD .2f                         // the strip at the top: coins, level and the groups
+#define HEAD .25f                         // the strip at the top: coins, level and the groups
 #define FOOT .09f                        // the strip at the bottom: what the buttons do
 #define PANELS 5
+#define TABS (GROUPS + 3)                // what the pointer can press besides the lines: the groups, Close, and up and down in long lists
+#define CLOSE GROUPS
+#define UP_ (GROUPS + 1)
+#define DOWN_ (GROUPS + 2)
 #define AWAY 1.7f
 
 #define GOLD "#FFC83D"
@@ -66,11 +71,17 @@ static int on_bar;                                           // the cursor is on
 
 static void *k_go, *m_go, *m_add, *t_tmp, *m_tr_go, *m_tr, *m_parent, *m_set_parent, *m_pos, *m_set_pos, *m_forward, *m_set_rot;
 static void *m_set_lpos, *m_set_scale, *m_cam, *m_text, *m_size, *m_align, *m_wrap, *m_colour, *m_rect, *m_bounds, *m_order, *m_destroy;
+static void *m_get_rot, *m_info, *m_value, *f_count, *f_lines, *f_top, *f_bottom;
 static void *t_pc, *f_linear, *m_find, *f_eye, *t_cam;
-static uint32_t h_board, h_text, h_head, h_side, h_foot, h_back[PANELS], h_pc;
-static int open, page, row, ready, back_done[PANELS], was_linear, sure, mark_open;
+static uint32_t h_board, h_text, h_head, h_side, h_foot, h_back[PANELS + TABS], h_tab[TABS], h_pc, h_beam, h_dot;
+static int open, page, row, ready, back_done[PANELS + TABS], was_linear, sure, mark_open;
 static double held_since[4], next_draw, note_until;
-static char note_text[160], shown[4000], shown_head[900], shown_side[900], shown_foot[400];
+static char note_text[160], shown[4000], shown_head[900], shown_side[900], shown_foot[400], shown_tab[TABS][40];
+static int tab_look[TABS], over_tab, pointing;                // how each button looks now, the one the pointer is on, and if it is on the board at all
+#define ROWS 400
+static int row_line[ROWS], row_end[ROWS], row_from[ROWS], lines_out;  // the lines of the page that belong to each row
+typedef struct { float top[64], low[64]; int n, age; } Lines;  // where each line of a text is, on the board
+static Lines text_lines, side_lines;
 
 int menu_open(void) { return open; }
 
@@ -112,6 +123,12 @@ void menu_init(void)
     m_bounds = il2_method(tmp, "get_textBounds", 0, 0);
     m_order = il2_method(tmp, "set_sortingOrder", 1, 0);
     m_rect = il2_method(il2_class("UnityEngine", "RectTransform"), "set_sizeDelta", 1, 0);
+    m_get_rot = il2_method(tr, "get_rotation", 0, 0);
+    void *info = il2_class("TMPro", "TMP_TextInfo"), *line = il2_class("TMPro", "TMP_LineInfo");
+    m_info = il2_method(tmp, "get_textInfo", 0, 0);
+    m_value = il2_method(il2_class("System", "Array"), "GetValue", 1, "Int32");
+    f_count = il2_field(info, "lineCount"); f_lines = il2_field(info, "lineInfo");
+    f_top = il2_field(line, "ascender"); f_bottom = il2_field(line, "descender");
     m_destroy = il2_method(object, "Destroy", 1, "Object");
     m_find = il2_method(object, "FindObjectsOfType", 1, "Type");
     t_tmp = il2_held(il2_hold(il2_type(tmp)));
@@ -175,12 +192,15 @@ static void hold_still(int on)
     h_pc = 0;
 }
 
+static void pointer_away(void);
 static void close_menu(void)
 {
     void *board = il2_held(h_board), *a[] = { board };
     if (il2_alive(board)) il2_call(m_destroy, 0, a);
     il2_drop(h_board); il2_drop(h_text); il2_drop(h_head); il2_drop(h_side); il2_drop(h_foot);
-    for (int i = 0; i < PANELS; i++) { il2_drop(h_back[i]); h_back[i] = 0; }
+    for (int i = 0; i < PANELS + TABS; i++) { il2_drop(h_back[i]); h_back[i] = 0; }
+    for (int i = 0; i < TABS; i++) { il2_drop(h_tab[i]); h_tab[i] = 0; }
+    pointer_away();
     h_board = h_text = h_head = h_side = h_foot = 0;
     hold_still(0);
     open = 0;
@@ -207,6 +227,15 @@ static const struct { float x, y, w, h, z, colour[4]; } panels[PANELS] = {
     { 0, HIGH / 2 - HEAD, WIDE, .008f, .026f, { 1, .78f, .24f, 1 } },                                              // a gold line under the top strip
     { 0, -HIGH / 2 + FOOT / 2, WIDE, FOOT, .03f, { .035f, .05f, .08f, .97f } } };                                  // the strip at the bottom
 
+/// The buttons: where the middle is, how wide and high.
+static void tab_place(int i, float *x, float *y, float *w, float *h)
+{
+    if (i < GROUPS) { *w = (WIDE - .06f) / GROUPS; *x = -WIDE / 2 + .03f + *w * (i + .5f); *w -= .014f; *y = HIGH / 2 - .185f; *h = .092f; return; }
+    *w = i == CLOSE ? .22f : .16f; *h = .085f;
+    *x = WIDE / 2 - (i == CLOSE ? .14f : .11f);
+    *y = i == CLOSE ? HIGH / 2 - .068f : i == UP_ ? HIGH / 2 - HEAD - .075f : -HIGH / 2 + FOOT + .075f;
+}
+
 static void open_menu(void)
 {
     void *eye = eyes();
@@ -230,23 +259,37 @@ static void open_menu(void)
     if (il2_alive(space)) il2_call(m_set_parent, tr, a3);        // it moves along with you
     float mid = (FOOT - HEAD) / 2, tall = HIGH - HEAD - FOOT;
     void *text = new_text("Text", tr, .4f, WIDE - SIDE - .1f, tall - .06f, SIDE / 2, mid, 0);
-    void *head = new_text("Head", tr, .42f, WIDE - .1f, HEAD - .04f, 0, HIGH / 2 - HEAD / 2, 0), *side = new_text("Side", tr, .33f, SIDE - .07f, tall - .06f, -WIDE / 2 + SIDE / 2, mid, 0);
+    void *head = new_text("Head", tr, .46f, WIDE - .1f, .1f, 0, HIGH / 2 - .075f, 0), *side = new_text("Side", tr, .33f, SIDE - .07f, tall - .06f, -WIDE / 2 + SIDE / 2, mid, 0);
     void *foot = new_text("Foot", tr, .3f, WIDE - .1f, FOOT - .03f, 0, -HIGH / 2 + FOOT / 2, 0);
     if (!text || !head || !side || !foot) { say("the menu's text could not be made"); close_menu(); return; }
     h_text = il2_hold(text); h_head = il2_hold(head); h_side = il2_hold(side); h_foot = il2_hold(foot);
 
-    // The dark board and its strips are each one very wide "|", because the game's own text always shows right in both eyes.
-    for (int i = 0; i < PANELS; i++) {
-        void *back = new_text("Back", tr, 1, 1, 1, 0, 0, panels[i].z);
+    for (int i = 0; i < TABS; i++) {
+        float x, y, w, h;
+        tab_place(i, &x, &y, &w, &h);
+        void *t = new_text("Tab", tr, .34f, w, h, x, y, 0);
+        int middle = 514;
+        void *c[] = { &middle };
+        if (t) { il2_call(m_align, t, c); h_tab[i] = il2_hold(t); }
+        shown_tab[i][0] = 0;
+        tab_look[i] = -1;
+    }
+
+    // The dark board, its strips and the buttons are each one very wide "|", because the game's own text always shows right in both eyes.
+    for (int i = 0; i < PANELS + TABS; i++) {
+        static const float none[4] = { 0, 0, 0, 0 };
+        void *back = new_text("Back", tr, 1, 1, 1, 0, 0, i < PANELS ? panels[i].z : .022f);
         if (!back) continue;
-        int behind = -1 - (i == 0);
-        void *b1[] = { il2_str("|") }, *b2[] = { (void *)panels[i].colour }, *b3[] = { &behind };
+        int behind = i == 0 ? -3 : i < PANELS ? -2 : -1;
+        void *b1[] = { il2_str("|") }, *b2[] = { (void *)(i < PANELS ? panels[i].colour : none) }, *b3[] = { &behind };
         il2_call(m_text, back, b1);
         il2_call(m_colour, back, b2);
         if (m_order) il2_call(m_order, back, b3);
         h_back[i] = il2_hold(back);
         back_done[i] = 0;
     }
+    text_lines.n = side_lines.n = 0;
+    over_tab = -1;
     shown[0] = shown_head[0] = shown_side[0] = shown_foot[0] = 0;
     sure = 0;
     next_draw = 0;
@@ -260,14 +303,16 @@ static void open_menu(void)
 static void size_back(void)
 {
     if (!m_bounds || !m_set_scale) return;
-    for (int i = 0; i < PANELS; i++) {
+    for (int i = 0; i < PANELS + TABS; i++) {
         void *back = il2_held(h_back[i]);
         if (back_done[i] || !il2_alive(back)) continue;
         void *b = il2_call(m_bounds, back, 0);
         if (!b) continue;
         struct { V3 mid, half; } q = UNBOX(b, __typeof__(q));
         if (!(q.half.x > .0001f && q.half.y > .0001f && q.half.x < 10 && q.half.y < 10)) continue;
-        V3 scale = { panels[i].w / 2 / q.half.x, panels[i].h / 2 / q.half.y, 1 }, at = { panels[i].x - q.mid.x * scale.x, panels[i].y - q.mid.y * scale.y, panels[i].z };
+        float x, y, w, h, z;
+        if (i < PANELS) { x = panels[i].x; y = panels[i].y; w = panels[i].w; h = panels[i].h; z = panels[i].z; } else { tab_place(i - PANELS, &x, &y, &w, &h); z = .022f; }
+        V3 scale = { w / 2 / q.half.x, h / 2 / q.half.y, 1 }, at = { x - q.mid.x * scale.x, y - q.mid.y * scale.y, z };
         void *tr = il2_call(m_tr, back, 0), *a1[] = { &scale }, *a2[] = { &at };
         il2_call(m_set_scale, tr, a1);
         il2_call(m_set_lpos, tr, a2);
@@ -290,6 +335,7 @@ static void put(const char *fmt, ...)
     va_end(a);
     len += n;
     if (len > (int)sizeof out - 1) len = sizeof out - 1;
+    for (int i = from; i < len; i++) lines_out += out[i] == '\n';
     char *end = mark_open ? strchr(out + from, '\n') : 0;    // the line you are on is lit up, to its end
     if (end && len + 7 < (int)sizeof out - 1) { memmove(end + 7, end, out + len - end + 1); memcpy(end, "</mark>", 7); len += 7; mark_open = 0; }
 }
@@ -306,6 +352,7 @@ static void bar(float part, const char *colour)
 /// Starts a line you can choose. Returns if you are on it.
 static int choice(void)
 {
+    if (rows < ROWS) { row_line[rows] = lines_out; row_from[rows] = len; }
     int me = rows++ == row && !on_bar;
     if (me) { put("<mark=#6BC5FF2E><color=" BLUE "><b>> </b></color>"); mark_open = 1; }
     else put("<color=#00000000>> </color>");
@@ -400,8 +447,20 @@ static void perk_page(int from, int to)
 // ---- long lists: only the lines around where you are ----
 
 #define SHOW 13
-static int list_n, list_first;
-static void list(int n) { list_n = n; list_first = row - SHOW / 2; if (list_first > n - SHOW) list_first = n - SHOW; if (list_first < 0) list_first = 0; }
+static void skip_row(void) { if (rows < ROWS) row_line[rows] = -1; rows++; }      // a line of a long list that you don't see now
+static int list_n, list_before, list_first, list_page = -1;
+/// n lines, and so many rows come before them. The part you see only moves when you walk out of it, so the pointer has something to hold on to.
+static void list(int n, int before)
+{
+    int at = row - before;
+    if (list_page != page) { list_page = page; list_first = 0; }
+    list_n = n;
+    list_before = before;
+    if (at >= 0 && at < list_first) list_first = at;
+    if (at >= list_first + SHOW) list_first = at - SHOW + 1;
+    if (list_first > n - SHOW) list_first = n - SHOW;
+    if (list_first < 0) list_first = 0;
+}
 
 static void setting(void (*what)(void), const char *name, const char *value);
 #define PET_ROWS 2                                           // the lines above the list
@@ -414,10 +473,10 @@ static void pet_page(void)
     snprintf(s, sizeof s, "%d%%", pet_percent());
     setting(pet_next_size, "How big it is", s);
     put("\n");
-    list(PETS + PET_ROWS);
+    list(PETS, PET_ROWS);
     for (int i = 0; i < PETS; i++) {
         const Model *m = &models[i];
-        if (i < list_first || i >= list_first + SHOW) { rows++; continue; }
+        if (i < list_first || i >= list_first + SHOW) { skip_row(); continue; }
         choice();
         put("%s<pos=45%%>", m->name);
         if (pet_worn() == i) put("<color=" GREEN ">With you</color>\n");
@@ -438,9 +497,9 @@ static void skin_page(int grips)
     put("<color=" GREY ">%s</color>\n\n", grips ? "For the grip of your blades. Named handles cover the grip too." : "250 coins each. The last one that you chose is on your blades.");
     int n = 0;
     for (int i = 0; i < skin_count; i++) n += skins[i].grip == grips;
-    list(n);
+    list(n, 0);
     for (int k = 0; k < n; k++) {
-        if (k < list_first || k >= list_first + SHOW) { rows++; continue; }
+        if (k < list_first || k >= list_first + SHOW) { skip_row(); continue; }
         int i = skin_at(grips, k);
         char hex[8];
         snprintf(hex, sizeof hex, "#%06X", skins[i].colour ? skins[i].colour : 0xFFFFFF);
@@ -586,6 +645,7 @@ static void titan_page(void)
 
 static void open_park(void) { arena_open(A_PARKOUR); }
 static void open_lobby(void) { arena_open(A_LOBBY); }
+static void open_village(void) { arena_open(A_VILLAGE); }
 static void open_gym(void) { arena_open(A_GYM); }
 static void open_paint(void) { arena_open(A_PAINT); }
 static void open_flags(void) { arena_open(A_FLAGS); }
@@ -668,6 +728,7 @@ static void arena_page(void)
     if (arena_kind() != A_PAINT) action(open_paint, "Open the <b>paintball map</b>");
     if (arena_kind() != A_FLAGS) action(open_flags, "Open the <b>flag arena</b>");
     if (arena_kind() != A_FORT) action(open_fort, "Open the <b>paintball fort</b>");
+    if (arena_kind() != A_VILLAGE) action(open_village, "Open the <b>prop hunt village</b>: walk around in it");
     if (arena_kind() != A_COLOS) action(open_colos, "Open the <b>colosseum</b>");
     if (arena_kind() != A_PARKOUR) action(open_park, "Open the <b>parkour</b>, to run alone");
     if (arena_kind() != A_LOBBY) action(open_lobby, "Open the <b>lobby</b>: shooting range and your trophies");
@@ -696,6 +757,7 @@ static void join_page(void)
     if (arena_kind() != A_GYM) action(open_gym, "Open the gym");
     if (arena_kind() != A_PAINT) action(open_paint, "Open the paintball map");
     if (arena_kind() != A_FORT) action(open_fort, "Open the paintball fort");
+    if (arena_kind() != A_VILLAGE) action(open_village, "Open the prop hunt village");
     if (arena_kind() != A_FLAGS) action(open_flags, "Open the flag arena");
     if (arena_kind() != A_COLOS) action(open_colos, "Open the colosseum");
     if (arena_kind() != A_PARKOUR) action(open_park, "Open the parkour");
@@ -900,28 +962,45 @@ static void show_text(uint32_t h, char *was, size_t room, const char *now_)
     if (il2_alive(text)) il2_call(m_text, text, a);
 }
 
+static void draw_tabs(void)
+{
+    static const float looks[4][4] = { { 0, 0, 0, 0 }, { .14f, .19f, .29f, .97f }, { .46f, .35f, .10f, 1 }, { .16f, .40f, .60f, 1 } };      // not there, a button, the group you are in, the one you point at
+    int g = group_of(page);
+    for (int i = 0; i < TABS; i++) {
+        int there = i <= CLOSE || (i == UP_ ? list_n > SHOW && list_first > 0 : list_n > SHOW && list_first < list_n - SHOW);
+        int look = !there ? 0 : over_tab == i || (on_bar && i == g) ? 3 : i == g ? 2 : 1;
+        char t[60] = "";
+        const char *name = i < GROUPS ? group_names[i] : i == CLOSE ? "Close" : i == UP_ ? "Up" : "Down";
+        if (there) snprintf(t, sizeof t, look == 3 ? "<b>%s</b>" : look == 2 ? "<b><color=" GOLD ">%s</color></b>" : "<color=#C4CCD8>%s</color>", name);
+        show_text(h_tab[i], shown_tab[i], sizeof shown_tab[i], t);
+        void *back = il2_held(h_back[PANELS + i]);
+        if (tab_look[i] == look || !il2_alive(back)) continue;
+        tab_look[i] = look;
+        void *a[] = { (void *)looks[look] };
+        il2_call(m_colour, back, a);
+    }
+}
+
 static void draw(void)
 {
     char t[900];
     int g = group_of(page), n = 0;
-    // the strip at the top: what you have, and the groups
-    n = snprintf(t, sizeof t, "<b><color=" GOLD ">DoggoLeveling</color></b>  <size=65%%><color=" GREY ">" MOD_VERSION "</color></size><pos=58%%>Level %d<pos=74%%><color=" GOLD ">%s coins</color>\n", pr_level(), num(pr_get("coins")));
-    n += snprintf(t + n, sizeof t - n, on_bar ? "<size=86%%><color=" BLUE "><b>> </b></color>" : "<size=86%%><color=#00000000>> </color>");
-    for (int i = 0; i < GROUPS && n < (int)sizeof t - 120; i++)
-        n += snprintf(t + n, sizeof t - n, i != g ? "<color=" GREY "> %s </color>   " : on_bar ? "<mark=#6BC5FF40><b><color=" BLUE "> %s </color></b></mark>   " : "<mark=#FFC83D30><b><color=" GOLD "> %s </color></b></mark>   ", group_names[i]);
+    // the strip at the top: what you have, and a button for each group
+    snprintf(t, sizeof t, "<b><color=" GOLD ">DoggoLeveling</color></b>  <size=65%%><color=" GREY ">" MOD_VERSION "</color></size><pos=46%%>Level %d<pos=62%%><color=" GOLD ">%s coins</color>", pr_level(), num(pr_get("coins")));
     show_text(h_head, shown_head, sizeof shown_head, t);
     // the list on the left: the pages of this group
     n = snprintf(t, sizeof t, "<size=80%%><color=" GREY ">%s</color></size>\n", group_names[g]);
     for (int p = first_of[g]; p < first_of[g + 1] && n < (int)sizeof t - 120; p++)
         n += snprintf(t + n, sizeof t - n, p == page ? "<mark=#FFC83D2A><b><color=" GOLD ">%s</color></b></mark>\n" : "<color=#C4CCD8>%s</color>\n", titles[p]);
     if (first_of[g + 1] - first_of[g] > 1) snprintf(t + n, sizeof t - n, "\n<size=75%%><color=#5A6472>stick left, right:\nthe next page</color></size>");
+    if (strcmp(shown_side, t)) side_lines.n = side_lines.age = 0;
     show_text(h_side, shown_side, sizeof shown_side, t);
     // the strip at the bottom
     if (now_s() < note_until) snprintf(t, sizeof t, "<color=" GOLD ">%s</color>", note_text);
-    else snprintf(t, sizeof t, "<color=" GREY ">Stick up, down: move    left, right: page    Top row: a whole group    Tap X: choose    %sHold %s: close</color>", config_buttons() == 2 ? "" : "Tap Y: top row    ", config_buttons() == 2 ? "Y" : config_buttons() == 3 ? "both sticks" : "X");
+    else snprintf(t, sizeof t, "<color=" GREY ">Point and pull the trigger: choose    Stick: move and turn pages    Tap X: choose    %sHold %s: close</color>", config_buttons() == 2 ? "" : "Tap Y: top row    ", config_buttons() == 2 ? "Y" : config_buttons() == 3 ? "both sticks" : "X");
     show_text(h_foot, shown_foot, sizeof shown_foot, t);
     // the page itself
-    len = rows = mark_open = 0;
+    len = rows = mark_open = lines_out = list_n = 0;
     memset(todo, 0, sizeof todo);
     memset(game_at, -1, sizeof game_at);
     put("<size=120%%><b><u>%s</u></b></size>\n\n", titles[page]);
@@ -955,9 +1034,22 @@ static void draw(void)
     else settings();
     if (mark_open) put("</mark>");
     mark_open = 0;
+    for (int i = 0; i < rows && i < ROWS; i++) {             // how many lines belong to each row: up to the next one or an empty line
+        if (page == AWARDS || row_line[i] < 0) { row_line[i] = -1; continue; }
+        int to = len;
+        for (int j = i + 1; j < rows && j < ROWS; j++) if (row_line[j] >= 0) { to = row_from[j]; break; }
+        row_end[i] = row_line[i];
+        for (int p = row_from[i]; p + 1 < to && !(out[p] == '\n' && out[p + 1] == '\n'); p++) if (out[p] == '\n') row_end[i]++;
+    }
+    draw_tabs();
     if (row >= rows && rows > 0 && !on_bar) { row = rows - 1; next_draw = 0; }      // the page got shorter
     if (!strcmp(out, shown)) return;
     strcpy(shown, out);
+    static int was_page, was_lines;                          // the same lines, only another one lit up: they are where they were
+    if (was_page != page || was_lines != lines_out) text_lines.n = 0;
+    was_page = page;
+    was_lines = lines_out;
+    text_lines.age = 0;
     void *text = il2_held(h_text), *a[] = { il2_str(out) };
     il2_call(m_text, text, a);
 }
@@ -1003,6 +1095,122 @@ static int pushed(int i, int b, double now)
     return 1;
 }
 
+// ---- the pointer ----
+
+/// Where every line of a text is now, from its top. The game works that out a moment after the text has changed.
+static void read_lines(uint32_t h, float mid, float tall, Lines *l)
+{
+    void *text = il2_held(h), *info = il2_alive(text) ? il2_call(m_info, text, 0) : 0, *arr = info ? il2_ref(info, f_lines) : 0;
+    int n = info ? il2_int(info, f_count) : 0;
+    if (!arr || !m_value || !f_top || !f_bottom) return;
+    if (n > 64) n = 64;
+    uint32_t keep = il2_hold(arr);
+    float up = 0;
+    for (int i = 0; i < n; i++) {
+        void *a[] = { &i }, *one = il2_call(m_value, il2_held(keep), a);
+        float t = 0, b = 0;
+        if (!one) { n = i; break; }
+        il2_get(one, f_top, &t);
+        il2_get(one, f_bottom, &b);
+        if (!i) up = mid + tall / 2 - t;                     // the first line is at the top of its place
+        l->top[i] = t + up;
+        l->low[i] = b + up;
+    }
+    il2_drop(keep);
+    l->n = n;
+}
+static int line_at(const Lines *l, float y)
+{
+    int best = -1;
+    float far = .03f;                                        // in between two lines: the nearest
+    for (int i = 0; i < l->n; i++) { float d = y > l->top[i] ? y - l->top[i] : y < l->low[i] ? l->low[i] - y : 0; if (d < far) { far = d; best = i; } }
+    return best;
+}
+
+static void pointer_away(void)
+{
+    void *a = il2_held(h_beam), *b = il2_held(h_dot);
+    if (il2_alive(a)) game_destroy(a);
+    if (il2_alive(b)) game_destroy(b);
+    il2_drop(h_beam); il2_drop(h_dot);
+    h_beam = h_dot = 0;
+    pointing = 0;
+}
+static uint32_t bit(V3 at, V3 half, uint32_t colour)
+{
+    if (!models_ready()) return 0;
+    mesh_start();
+    mesh_box(at, half, qturn(0, 0, 0), 0, 1);
+    void *mesh = mesh_done(), *mat = mesh ? material_of(&colour, 1, 0) : 0;
+    return mat ? il2_hold(thing("DoggoLeveling_Pointer", 0, (V3){ 0, 0, 0 }, mesh, mat)) : 0;
+}
+int menu_points(void) { return open && pointing; }
+
+/// A beam from your hand to the board. What it is on lights up, and the trigger presses it.
+static void pointer(void)
+{
+    static int hand = 1, was[2];
+    static float last_x, last_y;
+    int pull[2] = { game_button(0x2000), game_button(0x200000) }, click = 0;
+    for (int i = 0; i < 2; i++) { if (pull[i] && !was[i]) { click = hand == i; hand = i; } was[i] = pull[i]; }      // the other hand: first it takes the beam
+    void *tr = go_transform(il2_held(h_board)), *r = tr && m_get_rot ? il2_call(m_get_rot, tr, 0) : 0;
+    V3 at;
+    Q4 turn;
+    if (!r || !hand_at(hand, &at, &turn)) { pointer_away(); return; }
+    Q4 q = UNBOX(r, Q4), back = { -q.x, -q.y, -q.z, q.w };
+    V3 way = qrot(turn, (V3){ 0, 0, 1 }), o = qrot(back, vsub(at, game_pos(tr))), d = qrot(back, way);
+    float t = d.z > .05f ? -o.z / d.z : -1, x = o.x + d.x * t, y = o.y + d.y * t;
+    int over = over_tab;
+    if (t < 0 || t > 6 || fabsf(x) > WIDE / 2 || fabsf(y) > HIGH / 2) { if (pointing) next_draw = 0; pointer_away(); over_tab = -1; return; }
+    pointing = 1;
+    if (!il2_alive(il2_held(h_beam))) { il2_drop(h_beam); h_beam = bit((V3){ 0, 0, .5f }, (V3){ .0016f, .0016f, .5f }, 0x6BC5FF); }
+    if (!il2_alive(il2_held(h_dot))) { il2_drop(h_dot); h_dot = bit((V3){ 0, 0, 0 }, (V3){ .008f, .008f, .003f }, 0xFFC83D); }
+    void *beam = go_transform(il2_held(h_beam)), *dot = go_transform(il2_held(h_dot));
+    if (beam) { game_place(beam, at, turn); game_scale(beam, (V3){ 1, 1, t }); }
+    if (dot) game_place(dot, vadd(at, vmul(way, t - .012f)), q);
+
+    int moved = click || fabsf(x - last_x) + fabsf(y - last_y) > .014f;      // the hand rests: then the stick decides
+    if (moved) { last_x = x; last_y = y; }
+    over_tab = -1;
+    for (int i = 0; i < TABS; i++) {
+        float bx, by, bw, bh;
+        tab_place(i, &bx, &by, &bw, &bh);
+        if (tab_look[i] > 0 && fabsf(x - bx) < bw / 2 && fabsf(y - by) < bh / 2) over_tab = i;
+    }
+    if (over_tab != over) next_draw = 0;
+    if (over_tab >= 0) {
+        if (!click) return;
+        sfx_me("beep", .2f);
+        sure = 0;
+        next_draw = 0;
+        if (over_tab == CLOSE) { close_menu(); return; }
+        if (over_tab < GROUPS) { page = first_of[over_tab]; row = 0; on_bar = 0; return; }
+        list_first += over_tab == UP_ ? -(SHOW - 2) : SHOW - 2;
+        if (list_first > list_n - SHOW) list_first = list_n - SHOW;
+        if (list_first < 0) list_first = 0;
+        row = list_before + list_first + (over_tab == UP_ ? 0 : SHOW - 1);
+        return;
+    }
+    float mid = (FOOT - HEAD) / 2, tall = HIGH - HEAD - FOOT - .06f;
+    static int late;                                         // a pull that came before the new page was measured: it counts a moment later
+    if (text_lines.age++ == 3 || (!text_lines.n && text_lines.age > 3)) read_lines(h_text, mid, tall, &text_lines);
+    if (side_lines.age++ > 2 && !side_lines.n) read_lines(h_side, mid, tall, &side_lines);
+    if (click && !text_lines.n) late = 12;
+    if (late && --late && text_lines.n && !click) { click = moved = 1; late = 0; }
+    if (!moved || y > HIGH / 2 - HEAD || y < -HIGH / 2 + FOOT) return;
+    if (x < -WIDE / 2 + SIDE) {                              // the list of pages: its first line is the name of the group
+        int g = group_of(page), i = line_at(&side_lines, y) - 1;
+        if (click && i >= 0 && first_of[g] + i < first_of[g + 1]) { page = first_of[g] + i; row = 0; on_bar = 0; sure = 0; next_draw = 0; sfx_me("beep", .2f); }
+        return;
+    }
+    if (page == AWARDS) { if (click && rows > 0) { row = (row + 1) % rows; next_draw = 0; sfx_me("beep", .2f); } return; }
+    int line = line_at(&text_lines, y), on = -1;
+    for (int i = 0; i < rows && i < ROWS && line >= 0; i++) if (row_line[i] >= 0 && line >= row_line[i] && line <= row_end[i]) on = i;
+    if (on < 0) return;
+    if (on != row || on_bar) { row = on; on_bar = 0; sure = 0; next_draw = 0; }
+    if (click) { sfx_me("beep", .2f); choose(); next_draw = 0; }
+}
+
 void menu_tick(void)
 {
     if (!ready) return;
@@ -1040,6 +1248,8 @@ void menu_tick(void)
     else if (go) page = (page + go + PAGES) % PAGES;
     else if (step) { if (row + step < 0) on_bar = 1; else if (row + step >= rows) row = 0; else row += step; }      // up from the first line: the top row. Down from the last: the first
     if (page != before) row = 0;
+    pointer();
+    if (!open) return;
     if (tap && !on_bar) sfx_me("beep", .2f);
     if (tap) { choose(); next_draw = 0; }
     size_back();

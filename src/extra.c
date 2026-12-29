@@ -11,6 +11,7 @@
 #include "sfx.h"
 #include "vec.h"
 #include "world.h"
+#include "games.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -180,8 +181,9 @@ static void look_at(Person *p, V3 me, double now)
     }
     char t[80] = "";
     int n = 0;
+    if (games_any()) title = stars = 0;                      // nobody is found by his name while a game is on
     if (stars) n += snprintf(t + n, sizeof t - n, "<color=#C58AFF>*%d</color> ", stars);
-    if (p->clan[0]) n += snprintf(t + n, sizeof t - n, "<color=#6BC5FF>[%s]</color> ", p->clan);
+    if (p->clan[0] && !games_any()) n += snprintf(t + n, sizeof t - n, "<color=#6BC5FF>[%s]</color> ", p->clan);
     if (title) snprintf(t + n, sizeof t - n, "<color=#FFC83D>%s</color>", titles[title].name);
     if (strcmp(t, s->text) || (*t && !s->sign)) { if (s->sign) { sign_gone(s->sign); s->sign = 0; } strcpy(s->text, t); if (*t) { s->sign = sign("DoggoLeveling_Title", p->head, 0, 1.1f); sign_text(s->sign, t); } }
     if (s->sign) {

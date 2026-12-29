@@ -27,18 +27,20 @@ TEXTFILE(castle_txt, "castle.txt");
 TEXTFILE(hall_txt, "hall.txt");
 TEXTFILE(parkour_txt, "parkour.txt");
 TEXTFILE(lobby_txt, "lobby.txt");
-static const char *const names[A_KINDS] = { "", "gym", "paint", "flags", "colosseum", "fort", "dungeon", "zombies", "castle", "hall", "parkour", "lobby" }, *const files[A_KINDS] = { "", gym_txt, paint_txt, flags_txt, colosseum_txt, fort_txt, dungeon_txt, zombies_txt, castle_txt, hall_txt, parkour_txt, lobby_txt };
-static const float halfx[A_KINDS] = { 0, 32, 40, 38, 30, 40, 24, 24, 24, 32, 44, 28 }, halfz[A_KINDS] = { 0, 21, 26, 24, 30, 26, 24, 24, 24, 21, 26, 22 }, tall[A_KINDS] = { 0, 16, 14, 14, 16, 14, 11, 11, 11, 12, 14, 9 };
+TEXTFILE(village_txt, "village.txt");
+static const char *const names[A_KINDS] = { "", "gym", "paint", "flags", "colosseum", "fort", "dungeon", "zombies", "castle", "hall", "parkour", "lobby", "village" }, *const files[A_KINDS] = { "", gym_txt, paint_txt, flags_txt, colosseum_txt, fort_txt, dungeon_txt, zombies_txt, castle_txt, hall_txt, parkour_txt, lobby_txt, village_txt };
+static const float halfx[A_KINDS] = { 0, 32, 40, 38, 30, 40, 24, 24, 24, 32, 44, 28, 75 }, halfz[A_KINDS] = { 0, 21, 26, 24, 30, 26, 24, 24, 24, 21, 26, 22, 55 }, tall[A_KINDS] = { 0, 16, 14, 14, 16, 14, 11, 11, 11, 12, 14, 9, 18 };
 static float obstacles[90];
 static int obstacle_n, built_room, mark_n;
-static Mark marks[40];
+static Mark marks[100];
 int arena_marks(const Mark **m) { *m = marks; return mark_n; }
 int arena_room(void) { return built_room; }
 int arena_obstacles(const float **xzr) { *xzr = obstacles; return obstacle_n; }
-int arena_paints(void) { int k = arena_kind(); return k == A_PAINT || k == A_FORT; }
+int arena_paints(void) { int k = arena_kind(); return k == A_PAINT || k == A_FORT || k == A_VILLAGE; }
 
 typedef struct { V3 at, half; Q4 turn; int solid, paint; } Box;
-static Box boxes[620];
+#define MOST_BOXES 780
+static Box boxes[MOST_BOXES];
 static int box_n, kind, off_kind, red, blue, shown_red = -1, shown_blue = -1;
 static uint32_t root, signs[2];
 static V3 place, off_place, back, spot;
@@ -59,7 +61,7 @@ void arena_init(void) { t_box = il2_held(il2_hold(il2_type(il2_class("UnityEngin
 const char *arena_status(void)
 {
     static char s[90];
-    static const char *const what[A_KINDS] = { "", "gym", "paintball map", "flag arena", "colosseum", "paintball fort", "dungeon", "graveyard", "castle", "sports hall", "parkour", "lobby" };
+    static const char *const what[A_KINDS] = { "", "gym", "paintball map", "flag arena", "colosseum", "paintball fort", "dungeon", "graveyard", "castle", "sports hall", "parkour", "lobby", "prop hunt village" };
     if (!arena_kind()) return "Nothing is open yet.";
     snprintf(s, sizeof s, "The %s is open. Red %d - Blue %d", what[kind], red, blue);
     return s;
@@ -75,6 +77,7 @@ V3 arena_spot(int side, int k)
     if (A_FIGHTS(kind)) return (V3){ z * 1.6f, 0, -19 - k / 5 % 2 * 1.5f };
     if (kind == A_HALL) return built_room == 3 ? (V3){ -15 - k / 5 % 2 * 1.5f, 0, z * 1.3f } : built_room == 2 ? (V3){ s * (4 + k / 5 % 2 * 2.5f), 0, z * 1.6f } : (V3){ s * (10 + k / 5 % 2 * 4), 0, z * 3.4f };
     if (kind == A_PARKOUR) return (V3){ -41 + k / 5 % 2 * 1.6f, 1.25f, z * 1.1f + (side == 2 ? -16 : side == 0 ? 16 : 0) };
+    if (kind == A_VILLAGE) return (V3){ s * (70 + k / 5 % 2 * 2.2f), 0, z * 4.5f };
     if (kind == A_LOBBY) return (V3){ 14 + k / 5 % 2 * 2, 0, z * 1.8f - 6 };
     return (V3){ s * (13 + k / 5 * 2), 0, z * 3 };
 }
@@ -108,7 +111,7 @@ void arena_open(int k)
         if (inside()) p = place; else p = vup(me, 150);
         if (in_room) room_put("dgGym", net_v3(p), "dgArena", il2_str(names[k])); else { off_place = p; off_kind = k; }
         red = blue = 0;
-        static const char *const say_it[A_KINDS] = { "", "The gym is open! Menu: Maps", "The paintball map is open! Menu: Maps", "The flag arena is open! Menu: Maps", "The colosseum is open! Menu: Maps", "The paintball fort is open! Menu: Maps", "The dungeon is open! Menu: Dungeon and monsters", "The graveyard is open! Menu: Dungeon and monsters", "The castle is open! Menu: Dungeon and monsters", "The sports hall is open! Menu: Sports", "The parkour is open! Menu: Maps", "The lobby is open! Menu: Maps" };
+        static const char *const say_it[A_KINDS] = { "", "The gym is open! Menu: Maps", "The paintball map is open! Menu: Maps", "The flag arena is open! Menu: Maps", "The colosseum is open! Menu: Maps", "The paintball fort is open! Menu: Maps", "The dungeon is open! Menu: Dungeon and monsters", "The graveyard is open! Menu: Dungeon and monsters", "The castle is open! Menu: Dungeon and monsters", "The sports hall is open! Menu: Sports", "The parkour is open! Menu: Maps", "The lobby is open! Menu: Maps", "The prop hunt village is open! Menu: Maps" };
         if (in_room) { tell("%s", say_it[k]); net_say(say_it[k]); }
     }
     go_by = now_s() + 8;                                     // as soon as it is built
@@ -196,7 +199,7 @@ static void scatter(int k)
     int n = quality() == 5 ? 280 : 110;
     float x[4];
     if (k == A_GYM) return;
-    for (int i = 0; i < n && box_n < 620; i++) {
+    for (int i = 0; i < n && box_n < MOST_BOXES; i++) {
         for (int j = 0; j < 4; j++) { dice = dice * 1103515245u + 12345u; x[j] = (dice >> 16 & 0x7fff) / 32768.f; }
         V3 p = { (x[0] * 2 - 1) * (halfx[k] - .5f), .025f, (x[1] * 2 - 1) * (halfz[k] - .5f) };
         if (i % 3) { if (i % 2) p.x = (p.x < 0 ? -1 : 1) * (halfx[k] - .3f - x[2] * 2); else p.z = (p.z < 0 ? -1 : 1) * (halfz[k] - .3f - x[2] * 2); }     // most of it lies along the walls
@@ -225,9 +228,9 @@ static void build(V3 at, int k)
         int solid;
         if (*p == 'r') { section = atoi(p + 2); continue; }
         if (section && (k == A_ZOMBIES ? wanted_room() >> (section - 1) & 1 : section != mine)) continue;       // zombies: a door that is open is not there
-        if (*p == 'm' && mark_n < 40) { Mark *q = &marks[mark_n]; if (sscanf(p, "m %d %d %f %f %f", &q->kind, &q->n, &q->at.x, &q->at.y, &q->at.z) == 5) mark_n++; continue; }
+        if (*p == 'm' && mark_n < 100) { Mark *q = &marks[mark_n]; if (sscanf(p, "m %d %d %f %f %f", &q->kind, &q->n, &q->at.x, &q->at.y, &q->at.z) == 5) mark_n++; continue; }
         if (*p == 'o' && obstacle_n < 30) { if (sscanf(p, "o %f %f %f", obstacles + obstacle_n * 3, obstacles + obstacle_n * 3 + 1, obstacles + obstacle_n * 3 + 2) == 3) obstacle_n++; continue; }
-        if (*p != 'b' || box_n >= 320 || sscanf(p, "b %f %f %f %f %f %f %f %f %f %15s %d %15s", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8, paint, &solid, name) != 12) continue;
+        if (*p != 'b' || box_n >= 560 || sscanf(p, "b %f %f %f %f %f %f %f %f %f %15s %d %15s", v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8, paint, &solid, name) != 12) continue;
         if (name[0] >= '0' && name[0] <= '3' && name[1] && !name[2]) continue;               // the lights of the scoreboard: a line of text here
         Box *b = &boxes[box_n++];
         *b = (Box){ { v[0], v[1], v[2] }, { v[3], v[4], v[5] }, qturn(v[6], v[7], v[8]), solid, -1 };
@@ -370,7 +373,7 @@ int arena_message(int from, int host, void **d, int n)
         if (inside() && il2_is(d[3], "String") && UNBOX(d[3], int32_t) > 0) net_show(d[3]);
         return 1;
     }
-    if (il2_text_is(d[0], "gymspot")) { if (host && n > 1 && il2_is(d[1], "Vector3") && vlen(UNBOX(d[1], V3)) < 60) arena_send_to(UNBOX(d[1], V3)); return 1; }
+    if (il2_text_is(d[0], "gymspot")) { if (host && n > 1 && il2_is(d[1], "Vector3") && vlen(UNBOX(d[1], V3)) < 100) arena_send_to(UNBOX(d[1], V3)); return 1; }
     if (il2_text_is(d[0], "gymgo")) { if (host && net_allowed(from, NET_GO, 5)) go_by = now_s() + 8; return 1; }
     return 0;
 }

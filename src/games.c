@@ -43,7 +43,7 @@ const char *const game_texts[GAMES] = {
     "Together: protect the crystal of the castle for 12 waves. Alone works too.",
     "Blades, on the normal map. The circle gets smaller, and outside it you lose health.\nWho is down is out. The last one wins.",
     "On the paintball map, everyone for themselves. Every second hit gives you the next gun.\nThe first with 10 hits wins.",
-    "On the paintball fort. Half of you look like crates, barrels and bushes and hide.\nThe others have 25 seconds to wait, and then they seek with paint guns. Who is found seeks too.",
+    "In a village with houses, a barn, a tower and a maze. Most of you look like crates, barrels and\nbushes and hide. The others have 40 seconds to wait, and then they seek with paint guns. Who is found seeks too.",
     "In the sports hall, two teams. Run into the ball or hit it with your hands.",
     "In the sports hall, two teams. Hit the ball over the net with your hands. 11 points win.",
     "In the sports hall. One after the other, five rounds with two balls each.",
@@ -319,12 +319,13 @@ static void sides_for(const int *l, int n, int *side)
 
 // ---- start and stop ----
 
+int games_any(void) { return running >= 0 || (in_room && !am_host && on_name[0] && strcmp(on_name, "Random event")); }
 int games_on(void) { return running >= 0 || waiting >= 0; }
 static int fights(int g) { return g == G_DUNGEON || g == G_ZOMBIES || g == G_CASTLE; }          // dungeon.c runs it
 static int paints(int g) { return g == G_PAINT || g == G_GUNS || g == G_PROPS; }
 static int sports(int g) { return g >= G_FOOTBALL && g <= G_BOWLING ? g - G_FOOTBALL + 1 : 0; }
 static int arena_game(int g) { return fights(g) || paints(g) || sports(g) || g == G_PARK || g == G_FLAGS || g == G_BALL || g == G_PAINT || g == G_DUNGEON || g == G_HILL; }
-static int arena_of(int g) { return g == G_ZOMBIES ? A_ZOMBIES : g == G_CASTLE ? A_CASTLE : sports(g) ? A_HALL : g == G_PARK ? A_PARKOUR : g == G_PROPS ? A_FORT : g == G_GUNS ? A_PAINT : g == G_FLAGS ? A_FLAGS : g == G_PAINT ? pr_get("set_paint_fort") ? A_FORT : A_PAINT : g == G_DUNGEON ? A_DUNGEON : g == G_HILL ? A_COLOS : A_GYM; }
+static int arena_of(int g) { return g == G_ZOMBIES ? A_ZOMBIES : g == G_CASTLE ? A_CASTLE : sports(g) ? A_HALL : g == G_PARK ? A_PARKOUR : g == G_PROPS ? A_VILLAGE : g == G_GUNS ? A_PAINT : g == G_FLAGS ? A_FLAGS : g == G_PAINT ? pr_get("set_paint_fort") ? A_FORT : A_PAINT : g == G_DUNGEON ? A_DUNGEON : g == G_HILL ? A_COLOS : A_GYM; }
 static int arena_ready(int g) { return arena_kind() == arena_of(g) && (!sports(g) || arena_room() == sports(g)); }
 static int single(int g) { return g == G_ROYALE || g == G_GUNS || g == G_BOWLING || g == G_PARK || g == G_HILL || g == G_POTATO || g == G_RACE || g == G_LAVA || g == G_TAG || g == G_FIGHT; }      // everyone for themselves
 int games_use_gym(void) { return running >= 0 && arena_game(running); }
@@ -428,7 +429,7 @@ void games_start(int g)
     int l[24], n = 0;
     if (!am_host) { note("Only the host of a server can start games"); return; }
     if (g >= G_TAG) {
-        int need = g >= G_ZOMBIES ? 133 : g == G_DUNGEON ? 131 : g > G_DUNGEON || (g == G_PAINT && pr_get("set_paint_fort")) ? 127 : g == G_FLAGS ? 126 : g == G_PAINT ? 121 : g == G_BALL ? 119 : 0;
+        int need = g == G_PROPS ? 164 : g >= G_ZOMBIES ? 133 : g == G_DUNGEON ? 131 : g > G_DUNGEON || (g == G_PAINT && pr_get("set_paint_fort")) ? 127 : g == G_FLAGS ? 126 : g == G_PAINT ? 121 : g == G_BALL ? 119 : 0;
         n = players(l, need);
         if (n < (fights(g) || sports(g) || g == G_PARK ? 1 : 2)) { if (need) note("Needs at least 2 players with DoggoLeveling 1.%d or newer", need - 100); else note("Needs at least 2 players who have the mod"); return; }
         if (arena_game(g) && !arena_ready(g)) { if (sports(g)) arena_room_put(sports(g)); waiting = g; wait_ends = now_s() + 12; arena_open(arena_of(g)); return; }
@@ -461,7 +462,7 @@ void games_start(int g)
         if (g != G_PARK) arena_score(0, 0);
         if (g != G_PARK) arena_spots(&team);
         if (g == G_GUNS) { paint_begin_as(&team, P_GUNS, 6); all("Gun game! Every second hit gives you the next gun. The first with 10 hits wins"); }
-        if (g == G_PROPS) { paint_begin_as(&team, P_PROPS, 25); all("Prop hunt! Hide in 25 seconds. Left trigger = look like something else"); }
+        if (g == G_PROPS) { paint_begin_as(&team, P_PROPS, 40); all("Prop hunt! Hide in 40 seconds. Left trigger = look like something else"); }
         if (g == G_BOWLING) { ends = now_s() + 3600; sport_begin(BOWLING, &team); all("Bowling! Five rounds. %s starts", person_name(l[0])); }
         if (g == G_PARK) { static int last; int c = pr_option("set_park", 0); last = last % 3 + 1; park_begin(c > 0 && c < 4 ? c : last); all("Parkour race! The first at the end wins"); }
     }
@@ -814,7 +815,7 @@ static void slow(void)
     else if (running == G_LAVA) lava_tick();
     else if (running == G_ROYALE) { for (int i = alive_n - 1; i >= 0; i--) if (person_of(alive[i]) < 0) out_of(alive[i]); if (alive_n < 2) last_one(); }
     else if (running == G_GUNS) { if (arena_kind() != A_PAINT) games_stop("The paintball map was closed"); else if (!paint_tick_host()) games_stop("Not enough players"); }
-    else if (running == G_PROPS) { if (arena_kind() != A_FORT) games_stop("The paintball fort was closed"); else if (!paint_tick_host() && paint_props()) games_stop("The seekers have left"); }
+    else if (running == G_PROPS) { if (arena_kind() != A_VILLAGE) games_stop("The village was closed"); else if (!paint_tick_host() && paint_props()) games_stop("The seekers have left"); }
     else if (sports(running)) { if (!arena_ready(running)) games_stop("The sports hall was closed"); else if (!sport_enough()) games_stop("A whole team has left"); }
     else if (running == G_PARK) { if (arena_kind() != A_PARKOUR) games_stop("The parkour was closed"); }
 }

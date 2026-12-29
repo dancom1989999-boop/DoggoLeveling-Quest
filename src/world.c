@@ -1,5 +1,6 @@
 #include "world.h"
 #include "game.h"
+#include "menu.h"
 #include "models.h"
 #include "progress.h"
 #include "vec.h"
@@ -148,7 +149,7 @@ int hand_at(int right, V3 *at, Q4 *turn)
     return 1;
 }
 
-int trigger(int right) { return game_button(right ? 0x200000 : 0x2000); }
+int trigger(int right) { return !menu_open() && game_button(right ? 0x200000 : 0x2000); }
 int grip(int right) { return game_button(right ? 0x400000 : 0x4000); }
 
 void buzz(int right, float strength, float seconds)

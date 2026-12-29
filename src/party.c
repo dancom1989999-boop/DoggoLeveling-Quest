@@ -380,7 +380,7 @@ static void park_tick(void)
 
 // ---- the lobby ----
 
-static uint32_t things[24], lobby_sign[2];
+static uint32_t things[24], lobby_sign[2], decoys[90];     // decoys: what looks just like a player who hides
 static double hidden[12], round_ends, next_pay;
 static int hits, thing_n;
 int range_best(void) { return pr_get("range_best"); }
@@ -545,6 +545,7 @@ void party_clear(void)
 {
     for (int i = 0; i < STALLS; i++) { drop(&stand[i]); drop(&ware[i]); }
     for (int i = 0; i < 24; i++) drop(&things[i]);
+    for (int i = 0; i < 90; i++) drop(&decoys[i]);
     for (int i = 0; i < 2; i++) if (lobby_sign[i]) { sign_gone(lobby_sign[i]); lobby_sign[i] = 0; }
     for (int i = 0; i < PINS; i++) drop(&pin_go[i]);
     drop(&ball_go); drop(&gem);
@@ -556,6 +557,7 @@ void party_build(int kind)
 {
     if (kind == A_CASTLE) gem = put(M_HEARTSTONE, (V3){ 0, .62f, -11 }, 0, 1);
     if (kind == A_LOBBY) lobby_build();
+    if (kind == A_VILLAGE) { const Mark *m; int n = arena_marks(&m); for (int i = 0; i < n && i < 90; i++) if (m[i].kind == 9 && m[i].n > 0 && m[i].n <= PROPS) decoys[i] = put(prop_models[m[i].n], m[i].at, i * 47 % 90, 1); }
     if (kind == A_PARKOUR) for (int c = 1; c < 4; c++) { const Mark *m = course_mark(c, 0); if (m && c <= 2) lobby_sign[c - 1] = 0; }
 }
 void party_tick(float dt)
