@@ -27,7 +27,7 @@ static void *k_titan, *f_agent, *f_anim, *f_mesh, *f_walk, *f_run, *f_turn, *f_t
 static int id, over, seen, placed, woke, health[5], had[5], helped[24], helped_n, last_attack = -1, crowded, gone_id, shown, attack = -1, cues, lifted[2], voice = -1;
 static uint32_t h_titan, parts[9], h_hips, h_spine, h_head, h_neck, h_feet[2], bar, fill;
 static float size = 8, strength = 1, yaw;
-static double born, heard, died, next_slow, next_chase, next_attack, next_tell, next_eyes, gone_at, attack_at, next_bit, next_warn, next_cut[2], next_thrown, next_mult;
+static double born, heard, died, next_slow, next_chase, next_attack, next_tell, next_eyes, gone_at, attack_at, next_bit, next_warn, next_thrown, next_mult;
 static V3 place;
 static const char *voice_name;
 static struct { uint32_t go; double born; } bursts[40];
@@ -454,24 +454,25 @@ int mountain_aim(V3 from, V3 dir, float far, V3 *out)
     return found;
 }
 
-static void hurt(int spot, V3 p, int amount)
+static void hurt(int spot, V3 p, int amount, int blade)
 {
     frost_puff(p, 1.6f, .35f);
     frost_shards(p, 2);
-    tell("%s hit! %d", spot == NAPE ? "Nape" : "Roots", amount);
+    if (!blade) tell("%s hit! %d", spot == NAPE ? "Nape" : "Roots", amount);
     sfx("tink", p, .9f, 6, .62f * rnd(.9f, 1.15f));
     if (am_host) damage(spot, amount, my_actor); else net_msg(1, 0, "mounthit", "ii", spot, amount);
 }
 static void cut(void)
 {
     for (int h = 0; h < 2; h++) {
-        V3 p;
-        float force = blade_force(h);
-        if (force < 150 || now_s() < next_cut[h] || dead_or_grabbed() || !blade_at(h, &p)) continue;
-        int spot = find_spot(p, .9f);
-        if (spot < 0) continue;
-        next_cut[h] = now_s() + .5;
-        hurt(spot, p, (int)fminf(force, 1000000));
+        V3 e[5], p = { 0, 0, 0 };
+        if (!blade_edge(h, e)) continue;
+        int spot = -1;
+        for (int k = 0; k < 5 && spot < 0; k++) { p = e[k]; spot = find_spot(p, .6f); }
+        if (spot < 0 || !blade_in(CUT_MOUNTAIN, h)) continue;
+        int force = blade_power(h);
+        blade_done(h, force, spot == NAPE ? WEAR_WEAK : WEAR_ARMOUR);
+        hurt(spot, p, force, 1);
     }
 }
 void mountain_thrown(V3 p, float reach, int amount)
@@ -479,7 +480,7 @@ void mountain_thrown(V3 p, float reach, int amount)
     int spot = now_s() < next_thrown ? -1 : find_spot(p, reach);
     if (spot < 0) return;
     next_thrown = now_s() + .4;
-    hurt(spot, p, amount);
+    hurt(spot, p, amount, 0);
 }
 int mountain_touches(V3 p) { return find_spot(p, .4f) >= 0; }           // everywhere else it is a titan like any other
 

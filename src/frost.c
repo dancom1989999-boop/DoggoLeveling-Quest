@@ -17,6 +17,7 @@ extern int test_ripper_anywhere;
 #include "sfx.h"
 #include "titans.h"
 #include "vec.h"
+#include "ways.h"
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
@@ -57,7 +58,7 @@ static Walk walk;
 static int act = -1, act_cues, cues, had[8], was_rage, voice = -1, wide_shown;
 static const char *voice_name;
 static double act_at, born;
-static double next_attack, next_send, next_full, next_target, heard, dying, quiet, attack_at, next_floor, next_bump, safe_until, slow_until, next_cut[2], next_thrown, next_fog, next_drop;
+static double next_attack, next_send, next_full, next_target, heard, dying, quiet, attack_at, next_floor, next_bump, safe_until, slow_until, next_thrown, next_fog, next_drop;
 static void *f_lblade, *f_rblade, *f_scene, *m_reset, *m_active, *m_child, *t_renderer, *m_bounds, *s_lforce, *s_rforce, *s_killed, *s_grabbed;
 static void *t_capsule, *m_layer, *t_body, *m_kinematic, *t_hooks, *f_hookable, *m_find;
 static void *f_bossplace, *f_otherplace;
@@ -377,6 +378,16 @@ static void body(const Blob *o, int layer)
 }
 
 int boss_place(V3 *p) { return place_of(p, 0); }
+/// The way the game's own bosses face on this map.
+float boss_facing(void)
+{
+    static void *m_turn;
+    if (!m_turn) m_turn = il2_method(il2_class("UnityEngine", "Transform"), "get_rotation", 0, 0);
+    void *pm = game_player(), *tr = pm ? il2_ref(pm, f_bossplace) : 0;
+    if (pm && !il2_alive(tr)) tr = il2_ref(pm, f_otherplace);
+    void *r = il2_alive(tr) && m_turn ? il2_call(m_turn, tr, 0) : 0;
+    return r ? yaw_of(qrot(UNBOX(r, Q4), (V3){ 0, 0, 1 })) : 180;
+}
 int hook_layer(void)
 {
     int layer = 0;
@@ -628,6 +639,7 @@ static void lead(float dt)
         way.y = 0;
         float far = vlen(way);
         int busy = attack >= 0, slowly = attack == SNOWBALL || attack == RAIN || attack == BEAM;
+        if ((!busy || slowly) && far > 12) { V3 c = vsub(ways_corner(2, pos, aim), pos); c.y = 0; if (vlen(c) > 1) way = c; }      // the game's own way there
         if (far > 1 && attack != LEAP) { float d = angle_to(yaw, yaw_of(way)), step = boss_turn() * dt; yaw += clampf(d, -step, step); }
         if ((!busy || slowly) && far > 9) { walking = 1; pos = vadd(pos, vmul(qrot(qturn(0, yaw, 0), (V3){ 0, 0, 1 }), (rage() ? 21 : far > 90 ? 19 : 14) * S->pace * (slowly ? .5f : act == MV_ROAR || act == MV_HURT ? .2f : 1) * dt)); }
         if (!busy && now > next_attack) {
@@ -636,7 +648,7 @@ static void lead(float dt)
             V3 to = aim;
             last_kind = what;
             if (what == LEAP) {
-                to = vsub(aim, vmul(vunit(way), 3));
+                to = vsub(aim, vmul(vunit((V3){ aim.x - pos.x, 0, aim.z - pos.z }), 3));
                 to.y = pos.y;
                 to = forest_clear(to, 8);
                 if (ground(vup(to, 40), 120, pos.y, &y)) to.y = y;
@@ -786,10 +798,10 @@ static int spot_at(V3 p, float reach)
     return best;
 }
 
-static void hurt(int spot, int amount)
+static void hurt(int spot, int amount, int blade)
 {
     puff(on_joint(spot == NAPE ? 'K' : plates[spot], 0, 0, 0), 2.5f, .35f);
-    tell("%s %d", spot == NAPE ? "Core hit!" : S->core, amount);
+    if (!blade) tell("%s %d", spot == NAPE ? "Core hit!" : S->core, amount);
     sfx("tink", on_joint(spot == NAPE ? 'K' : plates[spot], 0, 0, 0), 1, 6, S->pitch * rnd(.9f, 1.15f));
     walk.shake_v += spot == NAPE ? 130 : 70;
     if (am_host) { damage(spot, amount, my_actor); return; }
@@ -799,19 +811,15 @@ static void hurt(int spot, int amount)
 
 static void cut(void)
 {
-    void *pm = game_player();
     for (int h = 0; h < 2; h++) {
-        float force = il2_sfloat(h ? s_rforce : s_lforce);
-        void *blade = il2_ref(pm, h ? f_rblade : f_lblade);
-        if (!(force >= 150) || now_s() < next_cut[h] || !il2_alive(blade) || il2_sbool(s_killed)) continue;
-        void *active = il2_call(m_active, blade, 0);
-        if (!active || !UNBOX(active, unsigned char)) continue;
-        unsigned char no = 0;
-        void *a[] = { t_renderer, &no }, *r = il2_call(m_child, blade, a), *b = il2_alive(r) ? il2_call(m_bounds, r, 0) : 0;
-        int spot = spot_at(b ? UNBOX(b, V3) : game_pos(go_transform(blade)), .7f);
-        if (spot < 0) continue;
-        next_cut[h] = now_s() + .5;
-        hurt(spot, (int)fminf(force, 1000000));
+        V3 e[5];
+        if (!blade_edge(h, e)) continue;
+        int spot = -1;
+        for (int k = 0; k < 5 && spot < 0; k++) spot = spot_at(e[k], .45f);
+        if (spot < 0 || !blade_in(CUT_FROST, h)) continue;
+        int force = blade_power(h);
+        blade_done(h, force, spot == NAPE ? WEAR_WEAK : WEAR_ARMOUR);
+        hurt(spot, force, 1);
     }
 }
 
@@ -825,7 +833,7 @@ void frost_thrown(V3 p, float reach, int amount)
     int spot = spot_at(p, reach);
     if (spot < 0) return;
     next_thrown = now_s() + .4;
-    hurt(spot, amount);
+    hurt(spot, amount, 0);
 }
 
 /// Where a boomerang should bend to: the open weak spot closest to where I point. 0 = there is none there.

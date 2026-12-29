@@ -825,7 +825,7 @@ static void i_hit(View *v, int part, float amount, V3 way)
         sfx("swordclang", at, .9f, 8, rnd(.9f, 1.1f));
         if (now > next_told) { next_told = now + 6; tell("Dodge her lunge, or shoot the three buckles off her coat!"); }
         return;
-    } else if (part == 0) { sfx("soldhurt", at, 1, 8, .75f); tell("Captain Rusk hit! %d", (int)amount); for (int i = 0; i < 4; i++) beast_bit(M_BDUST, at, vmul(rball(), 1.5f), .4f, .25f, .8f, 0); }
+    } else if (part == 0) { sfx("soldhurt", at, 1, 8, .75f); for (int i = 0; i < 4; i++) beast_bit(M_BDUST, at, vmul(rball(), 1.5f), .4f, .25f, .8f, 0); }
     if (am_host) damage(0, part, amount, way); else net_msg(1, 0, "rebel", "iiifv", OP_HIT, 0, part, amount, way);
 }
 
@@ -854,17 +854,19 @@ static V3 spot_of(View *v, int part)
 static void cut(void)
 {
     for (int h = 0; h < 2; h++) {
-        V3 p, hand;
-        float force = blade_force(h), k;
+        V3 e[5];
+        float k;
         double now = now_s();
-        if (force < 150 || dead_or_grabbed() || !blade_at(h, &p)) continue;
-        if (!hand_at(h, &hand, 0) || vdist(hand, p) > 2) hand = p;
+        int force = blade_power(h);
+        if (force < 40 || !blade_edge(h, e)) continue;
+        V3 p = e[4], hand = e[0];
         V3 way = vsub(p, hand);
         for (int i = 0; i <= MOST; i++) {
             View *v = &view[i];
             if (!can_be_hit(v) || (!v->id && now < next_cut[h]) || close_to(v, hand, p, &k) > (v->id ? .62f : .72f)) continue;
             if (!v->id) next_cut[h] = now + .5;
-            i_hit(v, 0, fminf(force, 1000000), vlen(way) > .05f ? way : ahead(v->syaw + 180));
+            if (v->id || v->act == STAGGER) blade_done(h, force, v->id ? 1 : WEAR_WEAK);
+            i_hit(v, 0, force, vlen(way) > .05f ? way : ahead(v->syaw + 180));
             sfx("tink", p, .7f, 4, rnd(.9f, 1.2f));
             buzz(h, .7f, .08f);
         }

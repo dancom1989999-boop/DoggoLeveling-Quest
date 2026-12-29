@@ -160,6 +160,28 @@ static int blocked(V3 from, V3 to, const Titan *me)
     }
     return 0;
 }
+/// Something solid and steep between these two places, that is no titan, no player and not the Beast Titan himself.
+int titans_wall(V3 from, V3 to)
+{
+    V3 way = vsub(to, from);
+    float left = vlen(way);
+    int layers = -1, no_triggers = 1;
+    if (left < .1f || !m_ray) return 0;
+    way = vunit(way);
+    for (int i = 0; i < 8 && left > .05f; i++) {
+        float hit[16] = { 0 };
+        void *a[] = { &from, &way, hit, &left, &layers, &no_triggers };
+        if (!yes(il2_call(m_ray, 0, a))) return 0;
+        V3 p = { hit[0], hit[1], hit[2] }, head;
+        int no = hit[4] > .55f || ape_touches(p);
+        for (int k = 0; k < MANY && !no; k++) no = all[k].o && all[k].tall > 0 && to_line(p, all[k].feet, vup(all[k].nape, .15f * all[k].tall)) < .22f * all[k].tall;
+        for (int k = 0; k < people_n && !no; k++) if ((no = people[k].seen && (head = people[k].head, 1))) no = hypotf(head.x - p.x, head.z - p.z) < 1.2f && fabsf(head.y - 1 - p.y) < 2;
+        if (!no) return 1;
+        left -= vdist(p, from) + .5f;
+        from = vadd(p, vmul(way, .5f));
+    }
+    return 0;
+}
 static int sees(Titan *t, V3 head) { place(t); return !blocked(eyes(t), head, t) || !blocked(eyes(t), vup(head, -.9f), t); }
 
 /// Which player is it after? By the number of his body, so it does not matter where the middle of that is. -1 = none

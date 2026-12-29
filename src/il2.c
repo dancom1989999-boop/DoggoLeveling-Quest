@@ -147,10 +147,11 @@ void *il2_method_or(void *klass, const char *name, int args, const char *engine,
 static void *engine_call(int i, void *self, void **a)
 {
     static void *k_v3;
-    if (!il2_alive(self)) return 0;                          // the engine would report an error, and that must not come through here
+    if (engine_[i].kind == IC_FILL ? !self : !il2_alive(self)) return 0;                          // the engine would report an error, and that must not come through here
     void *fn = engine_[i].fn;
     if (engine_[i].kind == IC_SETBOOL) { ((void (*)(void *, unsigned char))fn)(self, *(unsigned char *)a[0]); return 0; }
     if (engine_[i].kind == IC_SETV3) { ((void (*)(void *, V3 *))fn)(self, (V3 *)a[0]); return 0; }
+    if (engine_[i].kind == IC_FILL) { int n = ((int (*)(void *, void *))fn)(self, a[0]); return il2_box(il2_class("System", "Int32"), &n); }
     V3 v = { 0, 0, 0 };
     ((void (*)(void *, V3 *))fn)(self, &v);
     if (!k_v3) k_v3 = il2_class("UnityEngine", "Vector3");

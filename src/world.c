@@ -9,7 +9,7 @@
 
 static void *m_scene, *m_scene_name, *f_body, *f_hand[2], *m_rot, *t_cc, *t_hooks, *m_get, *m_bounds, *m_on, *m_enabled, *m_enable, *m_move, *m_ground, *m_detach, *m_buzz, *f_blade[2], *m_active, *t_rend, *m_child, *m_rbounds;
 static void *t_walk, *f_jumping, *f_boost, *m_stop, *m_back[2], *f_drift, *f_speed;
-static void *s_killed, *s_grabbed, *s_fall, *s_attached, *s_reel[2], *s_hooked[2], *s_fired[2], *s_force[2], *s_jumpdown;
+static void *s_killed, *s_grabbed, *s_fall, *s_attached, *s_reel[2], *s_hooked[2], *s_fired[2], *s_force[2], *s_jumpdown, *s_worn[2], *s_empty[2], *m_getchild, *m_kids, *m_objname, *f_scorepopup, *m_score, *t_score;
 static void *t_tmp, *m_text, *m_size, *m_align;
 static double buzz_ends[2];
 static int hooks_off;
@@ -49,6 +49,10 @@ void world_init(void)
     s_reel[0] = il2_field(v, "leftReel"); s_reel[1] = il2_field(v, "rightReel");
     s_hooked[0] = il2_field(v, "leftHooked"); s_hooked[1] = il2_field(v, "rightHooked");
     s_fired[0] = il2_field(v, "leftFired"); s_fired[1] = il2_field(v, "rightFired");
+    s_worn[0] = il2_field(v, "leftBladeHealth"); s_worn[1] = il2_field(v, "rightBladeHealth"); s_empty[0] = il2_field(v, "leftBladeEmpty"); s_empty[1] = il2_field(v, "rightBladeEmpty");
+    m_getchild = il2_method(tr, "GetChild", 1, 0); m_kids = il2_method(tr, "get_childCount", 0, 0); m_objname = il2_method(il2_class("UnityEngine", "Object"), "get_name", 0, 0);
+    void *sp = il2_class("", "ScorePopup");
+    f_scorepopup = il2_field(pm, "scorePopup"); m_score = il2_method(sp, "DisplayScore", 1, 0); t_score = sp ? il2_held(il2_hold(il2_type(sp))) : 0;
     s_force[0] = il2_field(v, "leftForce"); s_force[1] = il2_field(v, "rightForce");
     t_tmp = il2_held(il2_hold(il2_type(tmp)));
     m_text = il2_method(tmp, "set_text", 1, "String");
@@ -172,6 +176,40 @@ int blade_at(int right, V3 *at)
     void *a[] = { t_rend, &no }, *r = il2_call(m_child, b, a), *box = il2_alive(r) ? il2_call(m_rbounds, r, 0) : 0;
     *at = box ? UNBOX(box, V3) : game_pos(go_transform(b));
     return 1;
+}
+
+int blade_power(int right) { float f = blade_force(right); return f > 0 ? (int)fminf(f, 1000000) : 0; }
+int blade_edge(int right, V3 at[5])
+{
+    V3 mid, a, b;
+    if (dead_or_grabbed() || (s_empty[right] && il2_sbool(s_empty[right])) || !blade_at(right, &mid)) return 0;
+    void *tr = go_transform(il2_ref(game_player(), f_blade[right]));
+    V3 root = tr ? game_pos(tr) : mid, half = vmul(vunit(vsub(mid, root)), .5f);
+    a = vsub(mid, half); b = vadd(mid, half);
+    void *n = tr && m_kids && m_getchild && m_objname ? il2_call(m_kids, tr, 0) : 0;
+    if (n && UNBOX(n, int32_t) > 1) {                        // the game itself marks where the blade starts and ends
+        int zero = 0, one = 1;
+        void *x[] = { &zero }, *y[] = { &one }, *p = il2_call(m_getchild, tr, x), *q = il2_call(m_getchild, tr, y), *pn = p ? il2_call(m_objname, p, 0) : 0, *qn = q ? il2_call(m_objname, q, 0) : 0;
+        if (pn && qn && (il2_text_is(pn, "LeftSwordBaseLoc") || il2_text_is(pn, "RightSwordBaseLoc")) && (il2_text_is(qn, "LeftSwordEndLoc") || il2_text_is(qn, "RightSwordEndLoc"))) { a = game_pos(p); b = game_pos(q); }
+    }
+    for (int i = 0; i < 5; i++) at[i] = vlerp(a, b, i * .25f);
+    return 1;
+}
+int blade_in(int boss, int right)
+{
+    static double touched[CUT_BOSSES][2];
+    double now = now_s();
+    int fresh = now - touched[boss][right] > .12;
+    if (fresh && blade_power(right) < 1) return 0;
+    touched[boss][right] = now;
+    return fresh;
+}
+void blade_done(int right, int force, int wear)
+{
+    if (s_worn[right]) { int left = il2_sint(s_worn[right]) - wear; il2_sset(s_worn[right], &left); }
+    buzz(right, .8f, .08f);
+    void *go = il2_ref(game_player(), f_scorepopup), *c = comp(go, t_score), *a[] = { &force };
+    if (c && m_score) il2_call(m_score, c, a); else tell("%d", force);
 }
 
 uint32_t sign(const char *name, V3 at, float yaw, float size)

@@ -31,6 +31,7 @@
 #include "skins.h"
 #include "weapons.h"
 #include "wear.h"
+#include "ways.h"
 #include "world.h"
 #include "modapi.h"
 #include "progress.h"
@@ -393,6 +394,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     ape_init();
     looks_init();
     female_init();
+    ways_init();
     titans_init();
     menu_init();
     pr_load(DATA);

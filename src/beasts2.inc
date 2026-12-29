@@ -186,7 +186,7 @@ static int own_hit(V3 p, float reach, int amount)
         }
         return 0;
     }
-    if (act == A_1 && t > .95f && t < 1.75f && !parried && amount >= 250) {          // the duel: swing when he strikes
+    if (act == A_1 && t > .95f && t < 1.75f && !parried && amount >= 120) {          // the duel: swing when he strikes
         V3 me;
         if (my_head(&me, 0) && hdist(me, aim) < 9) { parried = act_at; sfx("tink", p, 1, 30, .6f); burst(M_BSPARK, p, 12, 12, 1.2f); buzz(0, 1, .3f); buzz(1, 1, .3f); say_hit(100, amount); return 1; }
     }

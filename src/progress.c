@@ -111,7 +111,7 @@ const char *pr_title(void)
 
 static int perk(const char *id) { return imin(MAXPERK, get2("perk_", id)); }
 /// A fighting perk's level right now: 0 while they are switched off.
-int pr_perk(const char *id) { return pr_fight_on() ? perk(id) : 0; }
+int pr_perk(const char *id) { return pr_fight_on() && !fair_counts() ? perk(id) : 0; }          // only while the kills made with it don't count for the leaderboard
 int pr_fight_wanted(void) { return !pr_get("off_perks") && fair_ready(); }
 int pr_fight_on(void) { return pr_fight_wanted() && !mods_locked(); }
 /// A reward perk's level right now: 0 while somebody here has no mod.

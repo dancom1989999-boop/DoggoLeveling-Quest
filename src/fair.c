@@ -7,10 +7,13 @@
 //     the achievements. Up to 1.61 they did and were only taken off before it was sent: those are still remembered (lb_held).
 // Kill streaks and clear times can't be split, so once you have used such help they are never sent.
 //
-// If something here can't do its work, the weapons and the fighting perks stay off.
+// If something here can't do its work, the weapons and the fighting perks stay off. Each of them asks for itself: take this out, switch
+// it off or change its answers, and they stop. It also watches the game's own total: if that goes up when it must not, somebody got past
+// it, and then they stay off until the game is started again (watch).
 #include "fair.h"
 #include "hooks.h"
 #include "il2.h"
+#include "players.h"
 #include "progress.h"
 #include <ctype.h>
 #include <dlfcn.h>
@@ -19,6 +22,7 @@
 
 static void *k_scoring, *k_mongo, *k_lb[4];
 static int ready, skipping, throwing;
+static void *seen_board;                                     // where the game counts, from the last kill
 static double until;
 static char reason[48], problem[96] = "it is not ready yet";
 static void (**past_leaderboard)(void *, void *);           // the game's own function, behind the leaderboard mod
@@ -36,7 +40,9 @@ static void mark(const char *why, double seconds)
 }
 
 static int perks_on(void) { return pr_fight_on() && pr_fight_levels() > 0; }
+static int perks_wanted(void) { return !pr_get("off_perks") && pr_fight_levels() > 0; }
 static int fair(void) { return !perks_on() && !throwing && now_s() >= until; }
+int fair_counts(void) { return !ready || (!throwing && now_s() >= until && !(perks_wanted() && !mods_locked())); }
 
 void fair_shot(const char *what)
 {
@@ -50,10 +56,47 @@ void fair_shot(const char *what)
 
 void fair_helped(void) { mark("another player refilled you", 10); }
 
+static void broken(const char *why)
+{
+    if (!ready) return;
+    ready = 0;
+    snprintf(problem, sizeof problem, "the leaderboard protection was changed");
+    say("fair play: %s", why);
+    tell("The leaderboard protection was changed. Perks and weapons are off until you start the game again");
+}
+/// The game's own total must not go up while perks are on.
+static void watch(void)
+{
+    static void *f_total, *f_board, *board;
+    static int looked;
+    static double next, from;
+    static float total = -1;
+    double t = now_s();
+    if (!ready) return;
+    if (!perks_on()) { from = 0; total = -1; return; }
+    if (!from) from = t;
+    if (t < next) return;
+    next = t + 1;
+    if (fair() || fair_counts()) { broken("unfair kills would count"); return; }
+    if (!looked++) { f_total = il2_field(k_scoring, "totalKills"); f_board = il2_field(k_scoring, "kills"); }
+    if (!f_total || !f_board) return;
+    void *now = seen_board;
+    float n = 0;
+    if (!il2_alive(now)) { total = -1; return; }
+    il2_get(now, f_total, &n);
+    if (now == board && total > 0 && n > total && n < total + 50 && t - from > 3) {
+        pr_put("lb_held", pr_get("lb_held") + (int)(n - total + .5f));      // those never get there either
+        broken("the game counted kills that don't count");
+    }
+    board = now;
+    total = n;
+}
+
 void fair_tick(void)
 {
     static double since;
     static int told;
+    watch();
     if (!perks_on()) return;
     mark("perks were on", 30);
     if (!since) since = now_s();
@@ -75,6 +118,7 @@ const char *fair_status(void)
 static void (*old_kills)(void *, void *);
 static void on_kills(void *self, void *m)
 {
+    seen_board = self;
     if (fair()) { old_kills(self, m); return; }
     static void *f_kills, *f_text, *f_now, *m_more, *m_text;
     static int looked;

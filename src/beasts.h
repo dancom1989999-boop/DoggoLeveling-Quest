@@ -28,6 +28,7 @@ void  beast_bit(int model, V3 where, V3 way, float time, float size, float grow,
 float floor_at(V3 p, float near);
 // from frost.c
 int   boss_place(V3 *p);
+float boss_facing(void);                                     // the way the bosses of the game face on this map
 int   hook_layer(void);
 void  boss_capsule(void *parent, V3 at, float wide, float high, int layer);
 void  beasts_hurt(V3 from);                                  // something of the boss hit me

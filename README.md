@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.68.1 - test version
+# DoggoLeveling for Quest (standalone) 1.69.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,14 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.68.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.69.0, test version)
+
+## New in 1.69.0
+* **Our bosses now use the game's own damage.** A cut counts as much as it does on the game's titans: how fast the blade moves, with no lowest limit any more. The blade wears, the controller buzzes and the game's own number shows. Before, our bosses threw away every cut under 150, and that is most likely why Quest players did nothing to them.
+* **Our bosses now walk with the game's own movement.** They follow the way the game plans for its own titans, over the same ground. The Wall Ripper still goes through houses, and flying bosses still fly.
+* **The Beast Titan goes round walls** and big buildings instead of through them.
+* **The Beast Titan always arrives looking the same way**, the way the map's own boss does, not at the player who called him.
+* **The leaderboard protection is much harder to take out.** Perks, the boomerang and the spears each check for themselves that their kills don't count. If the protection is removed or changed, they stop working. The same happens if the game's own total goes up when it must not.
 
 ## New in 1.68.1
 * **Fixed: the Female Titan still stood still, mostly near where players start.** When she gave up on a player and somebody came near at that moment, the game made her wait for herself, for ever. Now she goes back to her way after a few seconds. She also gives up on a player she can't get to.

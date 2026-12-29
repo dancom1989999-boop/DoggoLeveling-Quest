@@ -518,6 +518,7 @@ void weapons_tick(float dt)
     if (b && can && now_s() > next_throw) {
         next_throw = now_s() + 3 - .3 * pr_perk("boomwait");
         fair_shot("the boomerang");
+        if (fair_counts()) return;                           // it only flies when its kills don't count
         V3 at = game_pos(hand), dir = game_forward(hand);
         Throw *t = launch(at, dir, 1);
         V3 goal;                                             // the others see it fly as far as mine, and to what it is going to bend to
@@ -528,6 +529,7 @@ void weapons_tick(float dt)
     if (s && can && now_s() > next_spear) {
         next_spear = now_s() + 2;
         fair_shot("a thunder spear");
+        if (fair_counts()) return;
         drop(&mine.go);
         V3 dir = game_forward(hand);
         mine.at = add(game_pos(hand), mul(dir, .5f));

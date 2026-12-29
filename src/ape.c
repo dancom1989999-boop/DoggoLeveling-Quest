@@ -22,6 +22,7 @@
 #include "sfx.h"
 #include "titans.h"
 #include "vec.h"
+#include "ways.h"
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
@@ -118,7 +119,7 @@ static int called_n;
 static uint32_t root, bar, fill, rock, joint[24], look_mat[5], look_tex[5], bump_tex[4], skin_mesh[4], skin_go[4], skin_va[4], skin_na[4], rock_mesh;
 static V3 shown, hip_now, hip_was;
 static float syaw, move_time, blend_for, old_time, head_w, left_w, right_w, mouth_;
-static double blend_at, next_skin, safe_until, next_cut[2], next_thrown, talk_at;
+static double blend_at, next_skin, safe_until, next_thrown, talk_at;
 static int playing = -1, before = -1, shown_limbs, stepped, talk_now = -1, voice = -1;
 static Q4 q_now[BONES], q_was[BONES];
 static uint32_t face, bone_go[BONES], part_go[5], part_mesh[5], plain_mat[5], speaker;      // the real skin: its bones, the body and the four limbs
@@ -204,7 +205,9 @@ void ape_summon(V3 where, V3 from)
     quiet = 0;
     leads = 1;
     home = pos = shown = where;
-    yaw = syaw = yaw_of(vsub(from, where));
+    (void)from;
+    yaw = syaw = boss_facing();                              // the way the game's own bosses face here, whoever called him
+    ways_clear();
     most_ = health = HEALTH * frost_crowd();
     part01 = 1; left_ = CALLED; target = -1; last_hurt = -100; next_way = 0;
     memset(worn, 0, sizeof worn);
@@ -262,7 +265,7 @@ static V3 gone(int m, float time)
 static void carry(float dt)
 {
     float rate = act == STAND ? .4f : 1, b = (float)(now_s() - act_at) * rate, a = fmaxf(0, b - dt * rate);
-    pos = vadd(pos, qrot(qturn(0, yaw, 0), vsub(gone(act, b), gone(act, a))));
+    pos = ways_step(pos, vadd(pos, qrot(qturn(0, yaw, 0), vsub(gone(act, b), gone(act, a)))));
 }
 
 static void hunt(double t, float dt)
@@ -285,11 +288,12 @@ static void hunt(double t, float dt)
     float far = have ? flat(head, pos) : 1e9f, turn = boss_turn();
     if (hunting) { if (far > FORGETS && t > last_hurt + 10) hunting = 0; }
     else if (have && ((far < SEES && (t - phase_at < 6 || fabsf(angle_to(yaw, yaw_of(vsub(head, pos)))) < 90)) || t < last_hurt + 3)) { hunting = 1; next_attack = t + COOLDOWN; say_voice(0); }
+    int around = 0;
     if (lying()) return;
     if (hunting && have) {
         to = head;
         int aims = act < 0 || ((act == SLAM || act == GRAB) && t - act_at < .9) || act == PICK || act == PICKL;
-        if (aims && far > (limps() ? NEAR_STOP : 3)) yaw = towards(yaw, yaw_of(vsub(head, pos)), turn * dt);
+        if (aims && far > (limps() ? NEAR_STOP : 3)) yaw = towards(yaw, act < 0 && far > NEAR_STOP ? ways_steer(pos, ways_corner(0, pos, head), &around) : yaw_of(vsub(head, pos)), turn * dt);
         if (act < 0 && t > next_attack && !(off(2) && off(3))) {
             next_attack = t + COOLDOWN / quick();
             if (far < 50) doit(fabsf(head.y - 1.6f - pos.y) < 10 ? SLAM : GRAB); else { doit(off(3) ? PICKL : PICK); next_attack += 3; }
@@ -299,12 +303,12 @@ static void hunt(double t, float dt)
         if (t > next_way) { next_way = t + 20; way_ = vadd(home, (V3){ rnd(-100, 100), 0, rnd(-100, 100) }); }
         to = way_;
         far = flat(to, pos);
-        if (act < 0 && far > NEAR_STOP) yaw = towards(yaw, yaw_of(vsub(to, pos)), turn * dt);
+        if (act < 0 && far > NEAR_STOP) yaw = towards(yaw, ways_steer(pos, ways_corner(0, pos, to), &around), turn * dt);
     }
-    if (act >= 0 || (!limps() && (far < NEAR_STOP || fabsf(angle_to(yaw, yaw_of(vsub(to, pos)))) > 60))) return;      // first he turns around
+    if (act >= 0 || (!limps() && (far < NEAR_STOP || fabsf(angle_to(yaw, ways_steer(pos, ways_corner(0, pos, to), &around))) > (around ? 30 : 60)))) return;      // first he turns around
     walking = 1;
     float step = (limps() ? pace[gait(1)] * quick() : fminf(pace[gait(1)] * quick(), far - NEAR_STOP + 2)) * dt;
-    pos = forest_around(vadd(pos, vmul(ahead(yaw), step)), to, 3.5f, step);      // around the new trees and houses
+    pos = forest_around(ways_step(pos, vadd(pos, vmul(ahead(yaw), step))), to, 3.5f, step);      // not through walls, and around the new trees and houses
 }
 
 /// He lies there until the titans he called are dead.
@@ -1068,25 +1072,23 @@ static int closest(V3 a, V3 b, float *away, V3 *at)
     }
     return found;
 }
-static void hurt(int limb, float amount, V3 at)
+static void hurt(int limb, float amount, V3 at, int blade)
 {
     blood(at, 5);
-    tell("%s%.0f", limb == 4 ? "In his eyes! " : "", amount);
+    if (!blade) tell("%s%.0f", limb == 4 ? "In his eyes! " : "", amount); else if (limb == 4) tell("In his eyes!");
     if (am_host) damage(limb, amount); else net_msg(1, 0, "ape", "iifv", OP_HIT, limb, (double)amount, at);
 }
 static void blades(void)
 {
     for (int h = 0; h < 2 && fights(); h++) {
-        V3 p, hand, at;
-        float force = blade_force(h), away;
-        double now = now_s();
-        if (force < 150 || now < next_cut[h] || dead_or_grabbed() || !blade_at(h, &p)) continue;
-        if (!hand_at(h, &hand, 0) || vdist(hand, p) > 2) hand = p;
-        int limb = closest(hand, vadd(p, vmul(vsub(p, hand), .5f)), &away, &at);
-        if (away > .6f) continue;
-        next_cut[h] = now + .5;
-        buzz(h, .8f, .08f);
-        hurt(limb, fminf(force, 1000000), at);
+        V3 e[5], at;
+        float away;
+        if (!blade_edge(h, e)) continue;
+        int limb = closest(e[0], e[4], &away, &at);
+        if (away > .35f || !blade_in(CUT_APE, h)) continue;
+        int force = blade_power(h);
+        blade_done(h, force, limb == 4 ? WEAR_WEAK : WEAR_ARMOUR);
+        hurt(limb, force, at, 1);
     }
 }
 void ape_thrown(V3 p, float reach, int amount)
@@ -1097,7 +1099,7 @@ void ape_thrown(V3 p, float reach, int amount)
     int limb = closest(p, p, &away, &at);
     if (away > reach) return;
     next_thrown = now_s() + .4;
-    hurt(limb, amount, at);
+    hurt(limb, amount, at, 0);
 }
 int ape_touches(V3 p) { float away; V3 at; if (!ape_here()) return 0; closest(p, p, &away, &at); return away < .5f; }
 int ape_aim(V3 from, V3 dir, float far, V3 *out)

@@ -18,6 +18,7 @@
 #include "progress.h"
 #include "sfx.h"
 #include "vec.h"
+#include "ways.h"
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
@@ -527,6 +528,7 @@ static int swing_plan(V3 to)
 
 static void walk_to(V3 to, float speed, float dt)
 {
+    if (kind != B_RIPPER && hdist(to, pos) > 12) to = ways_corner(1, pos, to);          // the game's own way there. The Wall Ripper goes through houses
     V3 way = { to.x - pos.x, 0, to.z - pos.z };
     float d = vlen(way);
     if (d < .5f) return;
@@ -958,11 +960,11 @@ static void pose(float dt)
     if (tr) game_place(tr, vup(shown, lift * K->scale), qturn(pitch, facing, roll));
 }
 
-static void hurt(int spot, int amount)
+static void hurt(int spot, int amount, int blade)
 {
     V3 p = spot_at_(spot);
     burst(M_BSPARK, p, 4, 6, .8f);
-    if (spot == CORE) tell("Weak spot hit! %d", amount); else tell("%s %d", K->hit, amount);
+    if (blade) { } else if (spot == CORE) tell("Weak spot hit! %d", amount); else tell("%s %d", K->hit, amount);
     sfx("tink", p, 1, 6, rnd(.9f, 1.15f));
     if (am_host) damage(spot, amount, my_actor); else net_msg(1, 0, "beasthit", "ii", spot, amount);
 }
@@ -986,7 +988,7 @@ void beasts_thrown(V3 p, float reach, int amount)
     int spot = spot_near(p, reach);
     if (spot < 0) return;
     next_thrown = now_s() + .4;
-    hurt(spot, amount);
+    hurt(spot, amount, 0);
 }
 
 /// The weak spot that can be hit now and is closest to where I point. For the boomerang.
@@ -1087,14 +1089,17 @@ void beasts_tick(float dt)
     if (tr && have) game_place(tr, top, qlook(vsub(top, head)));
     if (f) game_scale(f, (V3){ clampf(left / fmaxf(all, 1), .001f, 1), 1, 1 });
     for (int h = 0; h < 2 && have; h++) {                    // my blades
-        V3 b;
-        float force = blade_force(h);
-        if (!(force >= 150) || now_s() < next_cut[h] || dead_or_grabbed() || !blade_at(h, &b)) continue;
-        if (OWN) { if (own_hit(b, .7f, (int)fminf(force, 1000000))) next_cut[h] = now_s() + .5; continue; }
-        int spot = spot_near(b, .7f);
-        if (spot < 0) continue;
-        next_cut[h] = now_s() + .5;
-        hurt(spot, (int)fminf(force, 1000000));
+        V3 e[5];
+        if (!blade_edge(h, e)) continue;
+        int force = blade_power(h), spot = -1;
+        if (OWN) {                                           // these have their own parts: what a blade does there, and how often
+            if (force >= 1 && now_s() >= next_cut[h]) for (int k = 0; k < 5; k++) if (own_hit(e[k], .45f, force)) { next_cut[h] = now_s() + .5; blade_done(h, force, WEAR_ARMOUR); break; }
+            continue;
+        }
+        for (int k = 0; k < 5 && spot < 0; k++) spot = spot_near(e[k], .45f);
+        if (spot < 0 || !blade_in(CUT_BEAST, h)) continue;
+        blade_done(h, force, spot == CORE ? WEAR_WEAK : WEAR_ARMOUR);
+        hurt(spot, force, 1);
     }
 }
 
