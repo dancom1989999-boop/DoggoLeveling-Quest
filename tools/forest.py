@@ -880,7 +880,7 @@ def gate(m,r,i):
         m.box((0,.02,0),(4.2,.06,7),DIRT,m=3.); [m.torch(a*3.8,0,z) for a in(1,-1) for z in(-5,5)]; rocks(m,r,14,9.5,14,.7,1.9)
     if i==6:                                                     # two towers, an arch with a portcullis that is up, and a walk over it from tower to tower
         for a in(1,-1):
-            roundwall(m,r,a*W,0,2.9,H,10,(),0); cone(m,a*W,H+1.05,0,4.3,5,SHINGLE,10); b_hips(m,a*W,H+1.05,0,4.3,5,10); m.log((a*W,H+5.8,0),(a*W,H+7,0),.08,METAL,5,0,r2=.02); m.banner(a*W,H-3,3.75,0,.9,6)
+            roundwall(m,r,a*W,0,2.9,H+1.25,10,(),0); cone(m,a*W,H+1.05,0,4.3,5,SHINGLE,10); b_hips(m,a*W,H+1.05,0,4.3,5,10); m.log((a*W,H+5.8,0),(a*W,H+7,0),.08,METAL,5,0,r2=.02); m.banner(a*W,H-3,3.75,0,.9,6)
             for k in range(10): q=k*math.pi/5; w=lambda R,y:(a*W+math.cos(q)*R,y,math.sin(q)*R); m.box(w(3.05,.35),(.8,.75,1.25),STONE,(0,-math.degrees(q),0),0,2.6,skip='y-'); m.box(w(3.02,H*.62+.05),(.75,.16,1.23),STONE,(0,-math.degrees(q),0),0,2.6)      # a foot of larger stones, a band at the height of the walk
             for k,y,d in((3 if a>0 else 2,0,1),(5 if a>0 else 0,H*.62+.3,0),(1,6.4,2),(4,8,2),(2 if a>0 else 3,14.2,2),(7,5.5,2),(8,13.8,2)):
                 q=k*math.pi/5; o=b_to(m,a*W+math.cos(q)*3.65,y,math.sin(q)*3.65,90-math.degrees(q)); b_door(m,d) if d<2 else b_slit(m,0); m.o,m.r=o
