@@ -86,8 +86,8 @@ class Keep(Model):
                 if cap: s.poly([O(p,y1),O(q,y1),I(q,y1),I(p,y1)],to,up,m)
                 if foot: s.poly([O(p,y0),O(q,y0),I(q,y0),I(p,y0)],to,-up,m)
             if h is None: break
-            c,w,lo,hi,ro,fill=h; k=6 if ro else 1; top=lambda u:hi-ro*(1-math.sqrt(max(0,1-((u-c)/w)**2))) if ro else hi
-            jb=PLASTER if ro and to==STONE else jamb         # a round opening in a stone wall is lined with the same smooth cut stone as its frame: wall blocks, cut anew on each piece of the arch, looked like loose slabs
+            c,w,lo,hi,ro,fill=h; k=(14 if w>4 else 6) if ro else 1; top=lambda u:hi-ro*(1-math.sqrt(max(0,1-((u-c)/w)**2))) if ro else hi
+            jb=PLASTER if ro and to==STONE and w<4 else jamb         # a round opening in a stone wall is lined with the same smooth cut stone as its frame: wall blocks, cut anew on each piece of the arch, looked like loose slabs
             for i in range(k):
                 u0,u1=c-w+2*w*i/k,c-w+2*w*(i+1)/k; t0,t1=top(u0),top(u1)
                 if y1-max(t0,t1)>.01: both(u0,u1,t0,t1,y1,y1); s.poly([O(u0,t0),O(u1,t1),I(u1,t1),I(u0,t0)],jb,A(0,-1,0)-d*((t1-t0)/(u1-u0))*-1,m)
@@ -126,7 +126,7 @@ class Keep(Model):
         T=[th*tan(math.acos(max(-1,min(1,float(np.dot(N[i-1],N[i])))))/2) for i in range(n)]
         for i in range(n):
             if i in skip: continue
-            s.panel(P[i],P[(i+1)%n],N[i],th,y0,y1,H.get(i,()),to,ti,T[i],T[(i+1)%n],m,mi,cap,foot,hit)
+            s.panel(P[i],P[(i+1)%n],N[i],th,y0,y1,H.get(i,()),to,ti,0. if (i-1)%n in skip else T[i],0. if (i+1)%n in skip else T[(i+1)%n],m,mi,cap,foot,hit)      # beside a side without a wall the inner face goes right to the end: else there is a slit you look out through
             if frames and H.get(i): s.hood(P[i],P[(i+1)%n],N[i],[h for h in H[i] if h[1]>.4],sill=1)
         return N
 def ngon(n,ap,rot,x=0.,z=0.): r=ap/cos(pi/n); return [(x+cos(rot+(k-.5)*2*pi/n)*r,z+sin(rot+(k-.5)*2*pi/n)*r) for k in range(n)]    # its side k looks to rot + k * 360/n
@@ -606,7 +606,22 @@ gd=unit(A(*V[3])-A(*V[4])); gu=float((A(64,47.3)-A(*V[4]))@gd); GX=lambda x,z:(V
 
 # ---- the great gate: two unlike towers, a room over the way in, and doors that nobody has closed for a long time ----
 gt=-math.degrees(math.atan2(gd[1],gd[0])); gr=math.atan2(gd[1],gd[0]); m=new('gate',*GX(0,0)); G0=GX(0,0); Yg=.16+5*RISE
-m.at(G0[0],0,G0[1],gt); H=[(8.8,7.6,-.2,16.6,6.,'')]; m.panel((-8.8,-4.5),(8.8,-4.5),(0,-1),9.,-.25,Yg-.32,H,cap=0,m=3.6); m.hood((-8.8,-4.5),(8.8,-4.5),(0,-1),H,.7,.3,m=2.); m.hood((-8.8,4.5),(8.8,4.5),(0,1),H,.7,.3,m=2.)
+m.at(G0[0],0,G0[1],gt); H=[(8.8,7.6,-.2,16.6,6.,'')]; m.panel((-8.8,-4.5),(8.8,-4.5),(0,-1),9.,-.25,Yg-.32,H,cap=0,m=3.6);
+def arc(a,off=0.): n_=unit(A(cos(a)/7.6,sin(a)/6.)); return A(7.6*cos(a),10.6+6*sin(a),0)+A(n_[0],n_[1],0)*off      # the edge of the great arch; off: that far outside it
+def block(m,Q,z0,z1,tile=PLASTER):                              # a stone with four corners Q (x, y), from z0 to z1 (the side that is seen)
+    s_=1 if z1>z0 else -1; q=[A(p[0],p[1],z1) for p in Q]; b_=[A(p[0],p[1],z0) for p in Q]; c_=sum(q)/4; m.poly(q,tile,(0,0,s_),2.4,None,(c_[0]*.37+c_[1]*.21)%1)
+    for i in range(4): j=(i+1)%4; e_=(q[i]+q[j])/2-c_; m.poly([b_[i],b_[j],q[j],q[i]],tile,e_*A(1,1,0),2.4)
+for s_ in(-1,1):                                                # its frame: single cut stones on both sides, long and short by turns, wedges over the arch and a big one in the middle
+    for g in(1,-1):
+        for k in range(9): y0=-.2+k*1.2; w_=1.35 if k%2 else .95; block(m,[(g*7.6,y0+.02),(g*(7.6+w_),y0+.02),(g*(7.6+w_),y0+1.18),(g*7.6,y0+1.18)],s_*4.4,s_*(4.78+.05*(k%2)))
+    for k in range(17):
+        a0,a1=pi*k/17+.004,pi*(k+1)/17-.004; key=k==8; w_=1.75 if key else 1.3 if k%2 else 1.; block(m,[arc(a0,-.12 if key else 0)[:2],arc(a1,-.12 if key else 0)[:2],arc(a1,w_)[:2],arc(a0,w_)[:2]],s_*4.4,s_*(5.1 if key else 4.78+.05*(k%2)))
+for zc in(-1.05,1.6,3.9):                                       # three ribs carry the vault inside, each on a foot of its own
+    pr=[A(7.6,-.2,0),A(7.6,5.2,0)]+[arc(pi*k/14) for k in range(15)]+[A(-7.6,5.2,0),A(-7.6,-.2,0)]; pn=[A(7.25,-.2,0),A(7.25,5.2,0)]+[arc(pi*k/14,-.35) for k in range(15)]+[A(-7.25,5.2,0),A(-7.25,-.2,0)]
+    for i in range(len(pr)-1):
+        a_,b_,c_,d_=pr[i],pr[i+1],pn[i+1],pn[i]; Z=A(0,0,.38); o_=A(0,zc,0)*0+A(0,0,zc); m.poly([d_+o_-Z,c_+o_-Z,c_+o_+Z,d_+o_+Z],PLASTER,(c_+d_)/2-(a_+b_)/2,2.); [m.poly([a_+o_+Z*q,b_+o_+Z*q,c_+o_+Z*q,d_+o_+Z*q],PLASTER,(0,0,q),2.) for q in(1,-1)]
+    for g in(1,-1): m.box((g*7.33,.45,zc),(.42,.62,.56),STONE,hit=0,m=1.8,skip='y-')
+for g in(1,-1): m.box((g*7.5,.18,0),(.16,.36,4.5),STONE,hit=0,m=2.,skip='y-')      # a kerb along both sides, where the wheels ran
 m.poly([(-7.75,Yg,-3.8),(7.95,Yg,-3.8),(7.95,Yg,3.8),(-7.75,Yg,3.8)],PLANK,(0,1,0),2.6); m.solid((0,Yg-.3,0),(8.8,.3,4.4)); RH=6.2
 for z,s_ in((-4.5,-1),(4.5,1)):
     H=[(4.4,.7,Yg+1.2,Yg+3.6,.7,'w'),(8.8,.7,Yg+1.2,Yg+3.6,.7,'w' if s_<0 else ''),(13.2,.7,Yg+1.2,Yg+3.6,.7,'w')]; m.panel((-8.8,z),(8.8,z),(0,s_),.7,Yg-.32,Yg+RH,H,m=3.); m.hood((-8.8,z),(8.8,z),(0,s_),H); m.slot((-.975,Yg-.5,z+s_*.12),(1,0,0),(0,0,s_),(9.025,.22,.16),PLASTER,2.)      # the band runs from tower to tower and ends inside both: it stopped a metre before them
@@ -616,16 +631,30 @@ for y,w in((13.9,7.2),(15.2,5.8)): m.box((0,y,-2.6),(w,.13,.15),METAL,hit=0)
 m.solid((0,14.6,-2.6),(6.5,1.,.15)); [m.log((x,Yg,-2.6),(x,Yg+2.9,-2.6),.04,METAL,4,0) for x in(-3,3)]; m.log((-4.4,Yg+2.9,-2.6),(4.85,Yg+2.9,-2.6),.3,LOG,9,1); [m.box((x,Yg+1.6,-2.6),(.15,1.6,.3),DARK) for x in(-4.4,4.4)]
 for k in range(8): a=k*pi/4; m.log((4.75,Yg+2.9,-2.6),(4.75,Yg+2.9+cos(a)*1.25,-2.6+sin(a)*1.25),.05,DARK,4,0)     # the wheel that lifts the grating
 for k in range(12): a,b=k*pi/6,(k+1)*pi/6; m.log((4.75,Yg+2.9+cos(a)*1.05,-2.6+sin(a)*1.05),(4.75,Yg+2.9+cos(b)*1.05,-2.6+sin(b)*1.05),.06,LOG,5,0,ends=0)
-def leaf(m,c,turn,tilt=0,w=3.7,h=10.):                         # one half of the great door
-    tilt=0
-    m0,r0=m.o,m.r; m.o=r0@A(*c)+m0; m.r=r0@euler(0,turn)@euler(tilt); m.box((0,h/2,0),(w,h/2,.16),PLANK,m=3.,up=1); [m.box((0,h*q,.2),(w*.98,.28,.07),DARK,hit=0) for q in(.12,.5,.88)]; [m.box((0,h*q,-.2),(w*.94,.13,.05),METAL,hit=0) for q in(.2,.5,.8)]; [m.log((x,h*q,-.2),(x,h*q,-.34),.09,METAL,5,0) for x in(-w*.7,0,w*.7) for q in(.2,.5,.8)]; m.o,m.r=m0,r0
+def leaf(m,c,turn,g):                                          # one half of the great door: upright boards in a frame of beams that follows the arch, iron on the outside, braces on the inside. g: on which side its hinges are
+    m0,r0=m.o,m.r; m.o=r0@A(*c)+m0; m.r=r0@euler(0,turn); W_=7.36; X=lambda u:g*(W_/2-u); top=lambda u:10.35+6*math.sqrt(max(0,1-((7.45-u)/7.6)**2)); n=11
+    for k in range(n):                                         # u runs from the hinges to the middle of the gate
+        u0,u1=W_*k/n,W_*(k+1)/n; t0,t1=top(u0),top(u1); lo=min(t0,t1); m.box((X((u0+u1)/2),lo/2+.06,0),(W_/n/2-.012,lo/2-.06,.1+.012*(k%2)),PLANK,hit=0,m=2.6)
+        for s_ in(1,-1): m.poly([(X(u0),lo-.02,s_*.1),(X(u1),lo-.02,s_*.1),(X(u1),t1,s_*.1),(X(u0),t0,s_*.1)],DARK,(0,0,s_),2.)
+    for k in range(0,n,2): u0,u1=W_*k/n,W_*min(n,k+2)/n; lo=min(top(u0),top(u1)); m.solid((X((u0+u1)/2),lo/2,0),((u1-u0)/2,lo/2,.2))
+    beam=lambda a,b,q=.2,z=0.:m.log((X(a[0]),a[1],z),(X(b[0]),b[1],z),q*1.41,DARK,4,0,2.2,None,1,1.,pi/4)
+    beam((.2,.1),(.2,top(.2)-.1),.24); beam((W_-.2,.1),(W_-.2,top(W_)-.1),.24); U_=[.2+(W_-.4)*(k/9)**1.6 for k in range(10)]; [beam((U_[k],top(U_[k])-.2),(U_[k+1],top(U_[k+1])-.2),.24) for k in range(9)]
+    Y=(.34,3.7,7.1,10.3); [m.box((0,y,0),(W_/2-.1,.25,.2),DARK,hit=0,m=2.2) for y in Y]
+    for k in range(3):                                         # inside: a brace in each field, from the hinges upwards, as they are built so that the free end doesn't sink
+        beam((.45,Y[k]+.35),(W_-.5,Y[k+1]-.35),.15,-.16)
+    for y in Y[:4]:                                            # outside: long straps that end in a point, with nails, and the hinges they hang on
+        y=y+.02; L_=W_*(.86 if y>1 else .8); a_=X(-.1); b_=X(L_); m.box(((a_+b_)/2,y,.235),(abs(b_-a_)/2,.13,.03),METAL,hit=0,m=1.6); m.poly([(b_,y-.13,.262),(b_-g*.55,y,.262),(b_,y+.13,.262)],METAL,(0,0,1),1.6); [m.log((X(.5+1.1*q),y,.25),(X(.5+1.1*q),y,.33),.075,METAL,6,0,1.,.03) for q in range(6)]
+        m.log((X(-.18),y-.28,.12),(X(-.18),y+.28,.12),.12,METAL,7,0,1.); m.box((X(-.42),y,.1),(.24,.1,.1),METAL,hit=0,m=1.2)
+    for y in(2.,5.4,8.7): [m.log((X(W_*(q+.5)/n*1.),y,.1),(X(W_*(q+.5)/n),y,.17),.06,METAL,5,0,1.,.02) for q in range(1,n-1)]
+    for s_ in(1,-1): R_=[A(X(W_-.75),4.9,s_*.3)+A(cos(q*pi/4)*.3,sin(q*pi/4)*.3-.3,0) for q in range(9)]; [m.log(R_[q],R_[q+1],.045,METAL,5,0,1.) for q in range(8)]; m.box((X(W_-.75),4.92,s_*.24),(.12,.16,.05),METAL,hit=0,m=1.)      # a ring to pull it with
+    m.o,m.r=m0,r0
 [m.box((-9.25,(Yg+RH-.25)/2,g*4.05),(.45,(Yg+RH+.25)/2,.45),STONE,m=3.,skip='y-') for g in(1,-1)]      # the left tower has eight sides and falls back from the gate at its corners: the gate's wall and the room over it ended in the open there, 0.2 to 0.9 m before the tower. These run on into it
 # The room over the gate has an end wall of stone at both ends, up to its roof, with the door of the tower through it. Before, the towers themselves were its ends: on the left the top of the eight-sided tower with its teeth and its band stood in the roof space, on the right the underside of the wider room on that tower
 E_=Yg+RH; gz=3.8; g1=E_+4.6*(1-gz/4.5)-.1; g2=E_+4.5
 m.panel((-7.25,gz),(-7.25,-gz),(1,0),.5,Yg,E_,[(gz,1.15,Yg,Yg+2.8,.8,'')],cap=0,m=3.); m.panel((6.85,-gz),(6.85,gz),(-1,0),1.1,Yg,23.8,[(gz,1.15,Yg,Yg+2.8,.8,'')],cap=0,m=3.)
 for x,n,lo_ in((-7.25,1,E_),(-7.75,-1,E_),(6.85,-1,23.8),(6.88,1,23.8)): m.poly([(x,lo_,gz),(x,lo_,-gz),(x,g1,-gz),(x,g2,0),(x,g1,gz)],STONE,(n,0,0),3.)
 for s_ in(1,-1): m.poly([(-7.25,g1,s_*gz),(-7.25,g2,0),(-7.75,g2,0),(-7.75,g1,s_*gz)],STONE,(0,1,s_*.9),3.)      # the roof ends at the left wall; this is its top, seen from the tower
-leaf(m,(-7.9,0.05,8.6),86); leaf(m,(7.9,0.05,8.6),-86)
+leaf(m,(-7.95,0.12,8.75),86,1); leaf(m,(7.95,0.12,8.75),-86,-1)
 m.at()
 gl,gr_=GX(-14.2,0),GX(14.2,0)
 GL,m=corner_tower('gateleft',*gl,8,6.4,1.1,1.5,gr,[6,10,14],4,{0:{2:(1.1,2.7,.9)},1:{4:(1.,2.6,.8)},2:{0:(1.,2.6,.8)}},{0:(6,5),1:(5,6,7),2:(2,6)},rise=R2,open=1); GL.band(m,GL.top-.55,.55,.45); GL.merlons(m,GL.top,6.85,.5,per=1.7)
@@ -690,7 +719,7 @@ for i,(x,z) in enumerate(((-2.4,-1.2),(-2.7,.5),(2.7,.4))): m.log((x,F+.83,z),(x
 m.box((2.5,F+.86,-1.3),(.22,.03,.34),PLANK,(0,15,0),0); m.box((2.5,F+.93,-1.35),(.1,.05,.14),CANVAS,(0,30,0),0)     # bread, by now as hard as the board under it
 with m.sub(0,F,hz-1.2,180): m.shelf(-3.,.0,0,1.1,2.2,0,0); m.shelf(3.4,.0,0,1.1,2.2,0,0); [m.log((-3.8+.42*k,.05+.7*(k%3),.03),(-3.8+.42*k,.32+.7*(k%3),.03),.11,[ROPE,METAL,CANVAS][k%3],8,0,1.,.08) for k in range(5)]; [m.log((2.6+.42*k,.05+.7*((k+1)%3),.03),(2.6+.42*k,.32+.7*((k+1)%3),.03),.11,[CANVAS,ROPE,METAL][k%3],8,0,1.,.08) for k in range(5)]
 m.barrel(7.8,F,4.9,.42,1.05); m.barrel(6.8,F,5.1,.36,.95); m.barrel(7.9,F,3.8,.36,.95); m.crate(-8.,F,-4.6,.42,12); m.crate(-7.9,F+.84,-4.6,.3,40)
-with m.sub(0,F,0): sacks(m,5.,-4.9,170,4); sacks(m,-5.6,4.8,20); kegs(m,-3.4,-5.,0,3,1)
+with m.sub(0,F,0): sacks(m,6.9,-4.9,170,4); sacks(m,-5.6,4.8,20); kegs(m,-3.4,-5.,0,3,1)
 m.box((8.9,.6,-4.),(.45,.46,1.3),STONE,m=1.6,skip='y-'); water(m,8.9,1.11,-4.,.36,1.15)                   # the sink still has water
 m.log((-4.9,4.74,2.8),(4.9,4.74,2.8),.05,DARK,5,0); [m.log((u,4.7,2.8),(u,3.9-.1*(k%3),2.8),.015,ROPE,4,0,ends=0) for k,u in enumerate((-1,0,1,2,3))]; [m.log((u,3.9-.1*(k%3),2.8),(u,3.35-.1*(k%3),2.8),.12,[ROPE,CANVAS][k%2],7,0,1.,.05) for k,u in enumerate((-1,0,1,2,3))]
 m.lantern(-2.,3.4,-1.) ; m.log((-2.,3.9,-1.),(-2.,4.9,-1.),.012,METAL,4,0,ends=0); m.lantern(4.8,3.3,1.2); m.log((4.8,3.8,1.2),(4.8,4.9,1.2),.012,METAL,4,0,ends=0); m.room(0,F+.02,1.8,1,'kitchen'); m.at(); row_of(1,(31,62),(31,74),8.)

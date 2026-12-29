@@ -140,7 +140,7 @@ static void *look_of(int i, void *mats, int grip_part)
     *h = 0;
     int base = skins[i].grip || grip_part ? PLAIN_GRIP : 1;
     if (il2_count(mats) <= base) return 0;
-    if (skins[i].painted) tex = picture(grip_part ? T_FOXGRIP : T_FOXHANDLE);
+    if (skins[i].painted) tex = picture(skins[i].painted == 2 ? grip_part ? T_PHILGRIP : T_PHILHANDLE : grip_part ? T_FOXGRIP : T_FOXHANDLE);
     else {
         unsigned char *px = malloc(PIXELS * PIXELS * 4);
         if (!px) return 0;

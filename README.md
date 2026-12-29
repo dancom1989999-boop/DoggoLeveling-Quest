@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.60.0 - test version
+# DoggoLeveling for Quest (standalone) 1.61.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,19 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.60 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.61 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.60.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.61.0, test version)
+
+## New in 1.61
+
+* **New painted handle, The philosopher:** in the shop under Custom handles, next to the fox. Everyone with the mod sees it. From a picture posted on TikTok by @goku_d_meat.
+* **Greywatch, the great gate:** the arch has a frame of single cut stones with a keystone, the passage is a stone vault on three ribs, and the doors are upright boards in a frame that follows the arch, with iron straps, nails, hinges and a ring outside and braces inside. They were two plain slabs in a smooth white tunnel.
+* **Greywatch, the kitchen:** the plaster goes right into the corners at the hall (there was a slit you looked out through), and the flour sacks no longer stand in the doorway.
 
 ## New in 1.60
 
@@ -78,7 +84,7 @@ Greywatch, looked at piece by piece:
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.60.
+Everyone in a server needs 1.61.
 
 ## New in 1.54
 
