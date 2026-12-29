@@ -1416,12 +1416,14 @@ static void lead_titans(void)
 #include "camp.inc"
 #include "utgard.inc"
 #include "town.inc"
+#include "townmap.inc"
 
 void forest_tick(float dt)
 {
     if (!started) { if (!game_player()) return; init(); }
     camp_tick();
     utgard_tick();
+    town_map_tick();
     town_tick();
     sky_tick(dt);                                            // on whichever map stands
     const char *map = map_name();

@@ -267,6 +267,24 @@ static void *piece_go(void *mesh, void *like_go, V3 at)
     return go;
 }
 
+/// Something to stand on and to hook, made of plain numbers: a copy of the wall that is not drawn, with another shape. For the new Shiganshina.
+void *rip_solid(void *mesh, V3 at)
+{
+    init();
+    void *n[] = { il2_str("Walls") }, *like = m_go_find ? il2_call(m_go_find, 0, n) : 0, *a[] = { like };
+    void *go = m_clone && il2_alive(mesh) && il2_alive(like) ? il2_call(m_clone, 0, a) : 0;
+    if (!il2_alive(go)) return 0;
+    void *c = comp(go, t_meshcol), *m[] = { mesh };
+    if (!c || !m_set_col_mesh) { game_destroy(go); return 0; }
+    unsigned char no = 0, yes = 1;
+    void *r = comp(go, t_rend), *b[] = { &no }, *d[] = { &yes };
+    if (r) il2_call(m_rend_on, r, b);
+    il2_call(m_set_col_mesh, c, m);
+    il2_call(m_on, c, d);
+    game_place(go_transform(go), at, qturn(0, 0, 0));
+    return go;
+}
+
 static void wall_gone(void)
 {
     for (int i = 0; i < 6; i++) gone(&wall_go[i]);

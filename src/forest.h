@@ -17,6 +17,9 @@ const char *camp_status(void);
 int  town_looks(void);                                       // the new look of Shiganshina, for you alone
 void town_next_look(void);
 const char *town_status(void);
+int  town_map_wanted(void);                                  // the new Shiganshina, for everyone with the mod
+void town_map_switch(void);
+const char *town_map_status(void);
 int  town_wall(void);                                        // is our wall there
 void town_lay(V3 p, V3 n, float *uv);
 void town_dress(void *piece);

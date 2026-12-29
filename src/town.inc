@@ -370,7 +370,7 @@ static void town_tick(void)
     const char *map = map_name();
     if (strcmp(town_where, map)) { town_down(); snprintf(town_where, sizeof town_where, "%s", map); town_tried = 0; town_next = now_s() + 1.5; }
     if (now_s() < town_next) return;
-    int cave = strstr(map, "CrystalCaves") != 0, want = town_looks() && (cave || strstr(map, "Shiganshina") != 0);
+    int cave = strstr(map, "CrystalCaves") != 0, want = (town_looks() || town_map_wanted()) && (cave || strstr(map, "Shiganshina") != 0);
     if (town_up && !want) { if (rip_wall_open()) return; town_down(); }          // not while the wall is in pieces
     if (!want) { town_next = now_s() + .5; return; }
     if (town_done) { town_next = now_s() + .3; if ((town_n && !il2_alive(il2_held(town_r[0].rend))) || (cave_n && !il2_alive(il2_held(cave_r[0].rend)))) { town_down(); town_next = now_s() + 1.5; return; } town_watch(); return; }      // the same map once more

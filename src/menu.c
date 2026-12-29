@@ -800,7 +800,7 @@ static void level_page(void)
     setting(open_forest, "<b>Titan Forest</b>", forest_here() == 2 ? "ON" : forest_here() == 1 ? "Better look" : forest_wanted() ? "ON, go to that map" : "Off");
     setting(open_training, "<b>Training: Foxwood Camp</b>", camp_status());
     setting(open_utgard, "<b>Utgard</b>", utgard_wanted() ? utgard_status() : utgard_looks() ? "Better look" : "Off");
-    setting(open_town, "<b>Shiganshina and Crystal Caverns</b>", town_status());
+    setting(open_town, "<b>Shiganshina and Crystal Caverns</b>", town_map_wanted() ? town_map_status() : town_status());
     put("\n<size=85%%><color=" GREY ">Only the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
 }
 static void nature(void)
@@ -832,7 +832,10 @@ static void training_page(void)
 }
 static void town_page(void)
 {
-    setting(town_next_look, "<b>The new look</b>", town_status());
+    int mine = forest_mine();
+    setting(town_map_switch, MINE("<b>The new Shiganshina</b>"), town_map_status());
+    setting(town_next_look, "Only the new look, for me", town_status());
+    put("\n<size=85%%><color=" GREY ">Tall gates with a crowned sun, the headquarters with its clock tower, six churches, watch towers, stone\nbridges, boats, a home with a garden near the inner gate, 14 houses along the main street to walk into,\nstalls, carts, lamps, trees, and woods outside. While the Wall Ripper is here it sinks into the ground.</color></size>\n");
     put("\n<size=85%%><color=" GREY ">Beams, windows, doors, tiles and stone for all 1,277 houses, the wall, the gates, the headquarters\nand the bridges, and new streets. Only for you, on every server. Every shape stays the game's own,\nso nothing plays differently, and the Wall Ripper throws the houses just the same.\n\nCrystal Caverns: 236 crystals with smaller ones growing around them, and dark rock with fine blue veins.\nYou hook and hit the same pillars as always. The small crystals are only there to look at.</color></size>\n");
 }
 static void utgard_page(void)
