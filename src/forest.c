@@ -229,8 +229,8 @@ static void init(void)
     void *te = il2_class("UnityEngine", "Terrain");
     m_terrains = il2_method(te, "get_activeTerrains", 0, 0); t_terrain = te ? il2_held(il2_hold(il2_type(te))) : 0;
     m_on = m_agent_set_on;
-    m_agent_at = il2_method(ag, "get_nextPosition", 0, 0);
-    m_agent_put = il2_method(ag, "set_nextPosition", 1, 0);
+    m_agent_at = il2_method_or(ag, "get_nextPosition", 0, "UnityEngine.AI.NavMeshAgent::get_nextPosition_Injected", IC_GETV3);
+    m_agent_put = il2_method_or(ag, "set_nextPosition", 1, "UnityEngine.AI.NavMeshAgent::set_nextPosition_Injected", IC_SETV3);
     m_agent_goal = il2_method(ag, "get_destination", 0, 0);
     f_follow = il2_field(pm, "pathFollower");
     f_scene = il2_field(pm, "loadCurrentScene");

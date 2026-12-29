@@ -35,6 +35,7 @@ static void *(*p_array)(void *, size_t);
 static void *(*p_class_of)(void *);
 static void *(*p_nested)(void *, void **);
 static const char *(*p_cname)(void *);
+static void *(*p_icall)(const char *);
 
 int il2_init(void)
 {
@@ -73,6 +74,7 @@ int il2_init(void)
     NEED(p_class_of, "object_get_class");
     NEED(p_nested, "class_get_nested_types");
     NEED(p_cname, "class_get_name");
+    *(void **)&p_icall = dlsym(lib, "il2cpp_resolve_icall");
     return ok;
 }
 
@@ -98,7 +100,7 @@ static int ends(const char *t, const char *want)
     return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_');
 }
 
-void *il2_method(void *klass, const char *name, int args, const char *first)
+static void *look_up(void *klass, const char *name, int args, const char *first)
 {
     for (void *k = klass; k; k = p_parent(k)) {
         void *it = 0, *m;
@@ -121,8 +123,38 @@ void *il2_method(void *klass, const char *name, int args, const char *first)
             if (same) return m;
         }
     }
-    if (klass) say("missing method: %s (%d)", name, args);
     return 0;
+}
+
+void *il2_method(void *klass, const char *name, int args, const char *first)
+{
+    void *m = look_up(klass, name, args, first);
+    if (klass && !m) say("missing method: %s (%d)", name, args);
+    return m;
+}
+
+static struct { void *fn; int kind; } engine_[16];
+static int engine_n;
+void *il2_method_or(void *klass, const char *name, int args, const char *engine, int kind)
+{
+    void *m = look_up(klass, name, args, 0), *fn = m || !klass || !p_icall || engine_n >= 16 ? 0 : p_icall(engine);
+    if (m || !klass) return m;
+    if (!fn) { say("missing method: %s (%d), and the engine has none", name, args); return 0; }
+    engine_[engine_n].fn = fn;
+    engine_[engine_n].kind = kind;
+    return &engine_[engine_n++];
+}
+static void *engine_call(int i, void *self, void **a)
+{
+    static void *k_v3;
+    if (!il2_alive(self)) return 0;                          // the engine would report an error, and that must not come through here
+    void *fn = engine_[i].fn;
+    if (engine_[i].kind == IC_SETBOOL) { ((void (*)(void *, unsigned char))fn)(self, *(unsigned char *)a[0]); return 0; }
+    if (engine_[i].kind == IC_SETV3) { ((void (*)(void *, V3 *))fn)(self, (V3 *)a[0]); return 0; }
+    V3 v = { 0, 0, 0 };
+    ((void (*)(void *, V3 *))fn)(self, &v);
+    if (!k_v3) k_v3 = il2_class("UnityEngine", "Vector3");
+    return il2_box(k_v3, &v);
 }
 
 void *il2_field(void *klass, const char *name)
@@ -135,6 +167,7 @@ void *il2_field(void *klass, const char *name)
 void *il2_call(void *m, void *self, void **args)
 {
     if (!m) return 0;
+    if ((char *)m >= (char *)engine_ && (char *)m < (char *)(engine_ + 16)) return engine_call((int)(((char *)m - (char *)engine_) / (int)sizeof *engine_), self, args);
     void *err = 0, *r = p_invoke(m, self, args, &err);
     if (!err) return r;
     static int told;

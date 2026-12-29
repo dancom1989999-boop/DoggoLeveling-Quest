@@ -76,8 +76,8 @@ void titans_init(void)
     m_on = il2_method(il2_class("UnityEngine", "Behaviour"), "get_enabled", 0, 0);
     m_get_speed = il2_method(ag, "get_speed", 0, 0); m_speed = il2_method(ag, "set_speed", 1, 0);
     m_angular = il2_method(ag, "set_angularSpeed", 1, 0);
-    m_turns = il2_method(ag, "set_updateRotation", 1, 0); m_follows = il2_method(ag, "set_updatePosition", 1, 0);
-    m_dest = il2_method(ag, "get_destination", 0, 0); m_next = il2_method(ag, "get_nextPosition", 0, 0); m_put = il2_method(ag, "set_nextPosition", 1, 0);
+    m_turns = il2_method_or(ag, "set_updateRotation", 1, "UnityEngine.AI.NavMeshAgent::set_updateRotation", IC_SETBOOL); m_follows = il2_method_or(ag, "set_updatePosition", 1, "UnityEngine.AI.NavMeshAgent::set_updatePosition", IC_SETBOOL);
+    m_dest = il2_method(ag, "get_destination", 0, 0); m_next = il2_method_or(ag, "get_nextPosition", 0, "UnityEngine.AI.NavMeshAgent::get_nextPosition_Injected", IC_GETV3); m_put = il2_method_or(ag, "set_nextPosition", 1, "UnityEngine.AI.NavMeshAgent::set_nextPosition_Injected", IC_SETV3);
     m_set_turn = il2_method(tr, "set_rotation", 1, 0); m_scale = il2_method(tr, "get_lossyScale", 0, 0);
     m_active = il2_method(go, "get_activeInHierarchy", 0, 0);
     m_get_turn = il2_method(tr, "get_rotation", 0, 0);

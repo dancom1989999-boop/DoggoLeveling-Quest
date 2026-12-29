@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.63.1 - test version
+# DoggoLeveling for Quest (standalone) 1.63.2 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -23,7 +23,11 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.63.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.63.2, test version)
+
+## New in 1.63.2
+
+* **Titans move right in Attack on Quest 0.5.0:** the mod was checked against 0.5.0h until now. The 0.5.0 that most people have leaves out some functions, so when a Quest player was the host, Super Abnormals could jerk around or slide back, and titans walked through the new trees and houses. Both versions of the game work now.
 
 ## New in 1.63
 

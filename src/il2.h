@@ -8,6 +8,10 @@ typedef struct { float x, y, z, w; } Q4;
 int   il2_init(void);                       // 1 if IL2CPP could be reached
 void *il2_class(const char *ns, const char *name);
 void *il2_method(void *klass, const char *name, int args, const char *first);   // first: types of the arguments without namespace, "Vector3,,Single", or 0
+/// The game leaves out what it does not use itself, and that differs from version to version. The engine still has it: then it is asked directly.
+/// kind: IC_SETBOOL, IC_GETV3 or IC_SETV3. What comes back is used like any other method.
+enum { IC_SETBOOL, IC_GETV3, IC_SETV3 };
+void *il2_method_or(void *klass, const char *name, int args, const char *engine, int kind);
 void *il2_field(void *klass, const char *name);
 void *il2_call(void *method, void *self, void **args);        // 0 on a game error too
 void *il2_type(void *klass);
