@@ -6,7 +6,7 @@ from PIL import Image
 P0,Q0=pickle.load(open('/tmp/bb/round.pkl','rb')); PP,QH=pickle.load(open('/tmp/bb/done.pkl','rb'))
 X='/root/x/'; ART=X+'DoggoMods-1.0.0/source/mods/DoggoLeveling/art/'; QS=X+'quest/src/'
 N=pickle.load(open('/root/beast.pkl','rb')); N=N['nodes'] if 'nodes' in N else N['N']; nm=[n['name'] for n in N if n['name'].startswith('mixamorig')]
-MATS=['ArmouredBodyDark','ArmouredHeadDark','HairBlonde','Annie_Body','Annie_Face','WarhammerTitan','Skin2','Skin1','Skin3','Hair','WarWeapon']
+MATS=['ArmouredBodyDark','ArmouredHeadDark','HairBlonde','Annie_Body','Annie_Face','WarhammerTitan','Skin2','Skin1','Skin3','Hair','WarWeapon','WarCore']
 ORDER=['Body','Head','Hair','Body:Mesh','HeadnHands:Mesh','WarhammerTitan','Beast','Left Leg','Right Leg','Left Arm','Right Arm']
 MOST={'pc':{'Body':20000,'Head':6000,'Hair':4500,'Body:Mesh':20000,'HeadnHands:Mesh':8300,'WarhammerTitan':30000,'Beast':24000,'Left Leg':2800,'Right Leg':2800,'Left Arm':3600,'Right Arm':3600},
       'quest':{'Body':8000,'Head':2400,'Hair':2000,'Body:Mesh':7000,'HeadnHands:Mesh':4500,'WarhammerTitan':12500,'Beast':7600,'Left Leg':900,'Right Leg':900,'Left Arm':1300,'Right Arm':1300}}
@@ -22,16 +22,17 @@ def fewer(n,most):
         out=dict(v=c,tri=t.reshape(-1,3),uv=uv.reshape(-1,2)[tl].reshape(-1,3,2).astype(float),m=tm,w=near(q['w']),shape=None if q['shape'] is None else near(q['shape'])); nn=near(full); out['n']=nn/np.maximum(np.linalg.norm(nn,axis=1,keepdims=True),1e-9); bpy.data.objects.remove(ob); return out
     return dict(q,n=full)
 W=pickle.load(open('/tmp/bb/weapons.out','rb'))
-def extra(name,orig,p,n,u,tri,shapes):
+def extra(name,orig,p,n,u,tri,shapes,kind=0,sub=None,paint=(10,)):
     m=len(p); T=np.zeros((m,3)); a,b,c=p[tri[:,0]],p[tri[:,1]],p[tri[:,2]]; d1,d2=u[tri[:,1]]-u[tri[:,0]],u[tri[:,2]]-u[tri[:,0]]; D=d1[:,0]*d2[:,1]-d1[:,1]*d2[:,0]; g=np.where(np.abs(D)<1e-12,0,1/np.where(np.abs(D)<1e-12,1,D))[:,None]; tt=((b-a)*d2[:,1:]-(c-a)*d1[:,1:])*g; bb=((c-a)*d1[:,:1]-(b-a)*d2[:,:1])*g; B=np.zeros((m,3))
     for i in range(3): np.add.at(T,tri[:,i],tt); np.add.at(B,tri[:,i],bb)
     T-=n*(n*T).sum(1,keepdims=True); l=np.linalg.norm(T,axis=1,keepdims=True); T=np.where(l>1e-6,T/np.maximum(l,1e-9),[1,0,0]); h=np.where((np.cross(n,T)*B).sum(1)<0,-1.,1.)
-    o=[name.encode().ljust(24,b'\0')+struct.pack('<6i4i',orig,0,0,1,m,len(shapes),10,-1,-1,-1)]; rec=np.zeros(m,dtype=[('f','<f4',12),('b','u1',4),('w','u1',4)]); rec['f']=np.c_[p,n,u,T,h]; rec['w'][:,0]=255; o.append(rec.tobytes()); s=tri.astype('<u2').ravel(); o.append(struct.pack('<i',len(s))+s.tobytes()+(b'\0\0' if len(s)%2 else b''))
+    o=[name.encode().ljust(24,b'\0')+struct.pack('<6i4i',orig,0,kind,len(paint),m,len(shapes),*(list(paint)+[-1]*4)[:4])]; rec=np.zeros(m,dtype=[('f','<f4',12),('b','u1',4),('w','u1',4)]); rec['f']=np.c_[p,n,u,T,h]; rec['w'][:,0]=255; o.append(rec.tobytes()); 
+    for q in range(len(paint)): s=(tri if sub is None else tri[sub==q]).astype('<u2').ravel(); o.append(struct.pack('<i',len(s))+s.tobytes()+(b'\0\0' if len(s)%2 else b''))
     for k,d in shapes.items():
         i=np.where(np.abs(d).sum(1)>1e-4)[0]; o.append(k.encode().ljust(16,b'\0')+struct.pack('<i',len(i))+b''.join(struct.pack('<i3f',int(x),*d[x]) for x in i))
     print(name,m,'points',len(tri),'triangles',list(shapes)); return b''.join(o)
 def build(get,what):
-    o=[b'BOS2',struct.pack('<i',len(ORDER)+2)]
+    o=[b'BOS2',struct.pack('<i',len(ORDER)+4)]
     for n in ORDER:
         p=PP[n]; q=get(n); nor=q['n']; v=q['v']; t=q['tri']; uv=q['uv']; a,b,c=v[t[:,0]],v[t[:,1]],v[t[:,2]]; d1,d2=uv[:,1]-uv[:,0],uv[:,2]-uv[:,0]; D=d1[:,0]*d2[:,1]-d1[:,1]*d2[:,0]; g=np.where(np.abs(D)<1e-12,0,1/np.where(np.abs(D)<1e-12,1,D))[:,None]; T=((b-a)*d2[:,1:]-(c-a)*d1[:,1:])*g; B=((c-a)*d1[:,:1]-(b-a)*d2[:,:1])*g
         side=(np.einsum('ij,ij->i',np.cross(nor[t[:,0]],T),B)<0).astype(int)
@@ -50,7 +51,7 @@ def build(get,what):
         if sh: o.append(b'mouth'.ljust(16,b'\0')+struct.pack('<i',len(sh)))
         for s in sh: o.append(struct.pack('<i3f',*s))
         print(what,n,m,'points',len(t),'triangles, mouth',len(sh))
-    o.append(extra('Hammer',1018,*W['weapon'])); o.append(extra('Plane',220,*W['lash'],{}))
+    o.append(extra('Hammer',1018,*W['weapon'])); v,n_,u,f,k=W['spike']; o.append(extra('Cone',6,v,n_,u,f,{},2)); v,n_,u,f,k=W['egg']; o.append(extra('WarhammerCrystal',295,v,n_,u,f,{},2,k,(10,11))); v,n_,u,f,k=W['cord']; o.append(extra('WarhammerCrystal',85,v,n_,u,f,{},2,k,(10,11)))
     return b''.join(o)
 a=build(lambda n:fewer(n,MOST['pc'][n]),'pc'); open(ART+'boss.pak','wb').write(a); b=build(lambda n:fewer(n,MOST['quest'][n]),'quest'); open(QS+'boss.pak','wb').write(b); print(len(a)//1024,len(b)//1024,'KB')
 import shutil
@@ -60,7 +61,7 @@ out=[]
 BIG={0,3,5}
 for e in('','_n'):
     for i,m in enumerate(MATS):
-        im=Image.open('/tmp/bb/out/%s%s.png'%(m,e)).convert('RGB'); w,h=im.size; most=512 if i in(2,9,10) else 2048 if i in BIG and not e else 1024
+        im=Image.open('/tmp/bb/out/%s%s.png'%(m,e)).convert('RGB'); w,h=im.size; most=512 if i in(2,9,10,11) else 2048 if i in BIG and not e else 1024
         while max(w,h)>most: w//=2; h//=2
         im=im.resize((w,h),Image.LANCZOS).convert('RGBA').transpose(Image.FLIP_TOP_BOTTOM); chain=b''; a,b=w,h
         while 1:

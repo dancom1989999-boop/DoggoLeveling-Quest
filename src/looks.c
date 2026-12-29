@@ -2,13 +2,16 @@
 // Only how they look: bones, moves, hits and speed stay the game's own. The host switches it for everyone with the mod, and you can switch it on for yourself.
 // Made from the models of Attack on Quest, with the permission of its makers. The same as BossLooks.cs of the PC mod; the bodies here are lighter for the headset.
 #include "looks.h"
+#include "air.h"
 #include "ape.h"
+#include "beasts.h"
 #include "game.h"
 #include "models.h"
 #include "net.h"
 #include "players.h"
 #include "progress.h"
 #include "quality.h"
+#include "vec.h"
 #include "world.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,16 +24,19 @@
 DATA(boss_pak, "boss.pak");
 DATA(bosstex_bin, "bosstex.bin");
 
-enum { PARTS = 13, PAINTS = 11, SHAPES = 5, MANY = 32, BEAST_FIRST = 6 };
+enum { PARTS = 15, PAINTS = 12, SPIKES = 32, SHAPES = 5, MANY = 72, BEAST_FIRST = 6 };
 typedef struct { float v[3], n[3], uv[2], t[4]; unsigned char b[4], w[4]; } Vert;
-typedef struct { const char *name; int points, bones, beast, subs, n, shapes, paint[4], tn[4], sn[SHAPES]; const float *bind; const Vert *v; const uint16_t *t[4]; const char *shape[SHAPES]; const unsigned char *s[SHAPES]; } Piece;
+typedef struct { const char *name; int points, bones, kind, beast,      // kind: 0 a body or weapon, 1 the Beast Titan, 2 a thing without bones: his spikes, the egg and its cord
+     subs, n, shapes, paint[4], tn[4], sn[SHAPES]; const float *bind; const Vert *v; const uint16_t *t[4]; const char *shape[SHAPES]; const unsigned char *s[SHAPES]; } Piece;
 static Piece parts[PARTS];
 static uint32_t body[PARTS], tex[PAINTS * 2], mat[PAINTS];
-static struct { uint32_t r, mesh, mats; } was[MANY];
+static struct { uint32_t r, mesh, mats, draw; } was[MANY];     // draw: only for a thing without bones, there r is what holds the shape
+static struct { uint32_t t; float size; } spike[SPIKES];
+static int spike_n;
 static int ready, was_on, made, stuck;
 static double next, next_say;
 
-static void *k_mesh, *k_v3, *k_v2, *k_v4, *k_bw, *k_m4, *k_int, *k_mat, *t_smr, *m_all, *m_new, *m_sv, *m_sn, *m_su, *m_stg, *m_sbw, *m_sbp, *m_sub, *m_tri, *m_shape, *m_count, *m_name, *m_get, *m_set, *m_bones, *m_gmats, *m_smats, *m_off, *m_bounds;
+static void *k_mesh, *k_v3, *k_v2, *k_v4, *k_bw, *k_m4, *k_int, *k_mat, *t_smr, *m_all, *m_new, *m_sv, *m_sn, *m_su, *m_stg, *m_sbw, *m_sbp, *m_sub, *m_tri, *m_shape, *m_count, *m_name, *m_get, *m_set, *m_bones, *m_gmats, *m_smats, *m_off, *m_bounds, *m_fget, *m_fset, *m_kids, *m_comp, *m_go, *m_parent, *m_child, *m_children, *m_scale, *t_war, *t_filter, *t_render, *f_spikes;
 
 static int unpack(void)
 {
@@ -42,7 +48,7 @@ static int unpack(void)
     for (int i = 0; i < PARTS; i++) {
         Piece *o = &parts[i];
         o->name = (const char *)p; p += 24;
-        o->points = INT4(); o->bones = INT4(); o->beast = INT4(); o->subs = INT4(); o->n = INT4(); o->shapes = INT4();
+        o->points = INT4(); o->bones = INT4(); o->kind = INT4(); o->beast = o->kind == 1; o->subs = INT4(); o->n = INT4(); o->shapes = INT4();
         for (int k = 0; k < 4; k++) o->paint[k] = INT4();
         if (o->subs > 4 || o->shapes > SHAPES) return 0;
         if (!o->beast) { o->bind = (const float *)p; p += o->bones * 48; }
@@ -63,6 +69,10 @@ void looks_init(void)
     m_shape = il2_method(me, "AddBlendShapeFrame", 5, 0); m_bounds = il2_method(me, "set_bounds", 1, 0); m_count = il2_method(me, "get_vertexCount", 0, 0); m_name = il2_method(ob, "get_name", 0, 0);
     m_get = il2_method(smr, "get_sharedMesh", 0, 0); m_set = il2_method(smr, "set_sharedMesh", 1, 0); m_bones = il2_method(smr, "get_bones", 0, 0); m_off = il2_method(smr, "set_updateWhenOffscreen", 1, 0);
     m_gmats = il2_method(re, "get_sharedMaterials", 0, 0); m_smats = il2_method(re, "set_sharedMaterials", 1, 0);
+    void *mf = il2_class("UnityEngine", "MeshFilter"), *mr = il2_class("UnityEngine", "MeshRenderer"), *go = il2_class("UnityEngine", "GameObject"), *war = il2_class("Prefabs.WarhammerTitan.Scripts", "WarhammerController"), *tr = il2_class("UnityEngine", "Transform");
+    m_fget = il2_method(mf, "get_sharedMesh", 0, 0); m_fset = il2_method(mf, "set_sharedMesh", 1, 0); m_kids = il2_method(go, "GetComponentsInChildren", 2, "Type"); m_comp = il2_method(go, "GetComponent", 1, "Type");
+    m_go = il2_method(il2_class("UnityEngine", "Component"), "get_gameObject", 0, 0); m_parent = il2_method(tr, "get_parent", 0, 0); m_child = il2_method(tr, "GetChild", 1, 0); m_children = il2_method(tr, "get_childCount", 0, 0); m_scale = il2_method(tr, "get_localScale", 0, 0);
+    t_filter = mf ? il2_held(il2_hold(il2_type(mf))) : 0; t_render = mr ? il2_held(il2_hold(il2_type(mr))) : 0; t_war = war ? il2_held(il2_hold(il2_type(war))) : 0; f_spikes = il2_field(war, "_damageSpikes");
     m_all = il2_method(ob, "FindObjectsOfType", 1, "Type");
     t_smr = smr ? il2_held(il2_hold(il2_type(smr))) : 0;
     ready = unpack() && k_mesh && k_v3 && k_v2 && k_v4 && k_bw && k_m4 && k_int && k_mat && m_new && m_sv && m_sn && m_su && m_stg && m_sbw && m_sbp && m_sub && m_tri && m_shape && m_count && m_name && m_get && m_set && m_bones && m_gmats && m_smats && m_all && t_smr;
@@ -196,7 +206,7 @@ static void *paint_pic(int k)
 void *looks_paint(int i, void *like)
 {
     static void *m_float, *m_key, *m_tex;
-    static const float shine[PAINTS] = { .32f, .32f, .32f, .42f, .42f, .55f, .3f, .3f, .3f, .3f, .7f };
+    static const float shine[PAINTS] = { .32f, .32f, .32f, .42f, .42f, .55f, .3f, .3f, .3f, .3f, .62f, .75f };
     void *m = il2_held(mat[i]), *t, *b = 0;
     if (il2_alive(m)) return m;
     int bumps = quality() > 0;
@@ -221,14 +231,16 @@ static void put(void *r, void *mesh, void *mats)
     il2_call(m_set, r, a);
     il2_call(m_smats, r, b);
 }
+static void forget(int i) { il2_drop(was[i].r); il2_drop(was[i].mesh); il2_drop(was[i].mats); il2_drop(was[i].draw); was[i].r = was[i].mesh = was[i].mats = was[i].draw = 0; }
 static void back(void)
 {
     for (int i = 0; i < MANY; i++) {
         if (!was[i].r) continue;
         void *r = il2_held(was[i].r), *m = il2_held(was[i].mesh), *l = il2_held(was[i].mats);
-        if (il2_alive(r) && il2_alive(m) && l) put(r, m, l);
-        il2_drop(was[i].r); il2_drop(was[i].mesh); il2_drop(was[i].mats);
-        was[i].r = was[i].mesh = was[i].mats = 0;
+        void *d = il2_held(was[i].draw), *a[] = { m }, *b[] = { l };
+        if (was[i].draw) { if (il2_alive(r) && il2_alive(m)) il2_call(m_fset, r, a); if (il2_alive(d) && l) il2_call(m_smats, d, b); }
+        else if (il2_alive(r) && il2_alive(m) && l) put(r, m, l);
+        forget(i);
     }
 }
 /// 0 = a picture is still missing
@@ -236,7 +248,7 @@ static int better(void *r)
 {
     void *old = il2_call(m_get, r, 0), *c = il2_alive(old) ? il2_call(m_count, old, 0) : 0, *name;
     int n = c ? UNBOX(c, int32_t) : 0, i, slot = -1;
-    for (i = 0; i < PARTS; i++) if (!parts[i].beast && parts[i].points == n) break;
+    for (i = 0; i < PARTS; i++) if (!parts[i].kind && parts[i].points == n) break;
     if (i == PARTS || !(name = il2_call(m_name, old, 0)) || !il2_text_is(name, parts[i].name)) return 1;
     const Piece *o = &parts[i];
     if (o->bones && il2_count(il2_call(m_bones, r, 0)) != o->bones) return 1;
@@ -258,6 +270,77 @@ static int better(void *r)
     return 1;
 }
 
+/// The Warhammer Titan's spikes, his egg and its cord, also those that are not to be seen right now, so they are ready when he needs them. 0 = a picture is still missing.
+static int things(void *go)
+{
+    unsigned char yes = 1;
+    void *a[] = { t_filter, &yes }, *l = il2_call(m_kids, go, a);
+    uint32_t keep = l ? il2_hold(l) : 0;
+    int all = 1;
+    for (int i = 0; i < il2_count(l) && all; i++) {
+        void *f = il2_items(l)[i], *old = il2_alive(f) ? il2_call(m_fget, f, 0) : 0, *c = il2_alive(old) ? il2_call(m_count, old, 0) : 0, *name, *mats, *m;
+        int n = c ? UNBOX(c, int32_t) : 0, k, slot = -1;
+        for (k = 0; k < PARTS; k++) if (parts[k].kind == 2 && parts[k].points == n) break;
+        if (k == PARTS || !(name = il2_call(m_name, old, 0)) || !il2_text_is(name, parts[k].name)) continue;
+        const Piece *o = &parts[k];
+        void *g = il2_call(m_go, f, 0), *b[] = { t_render }, *draw = g ? il2_call(m_comp, g, b) : 0;
+        for (int j = 0; j < MANY; j++) if (!was[j].r) { slot = j; break; }
+        if (slot < 0 || !il2_alive(draw) || !(mats = il2_call(m_gmats, draw, 0))) continue;
+        uint32_t hm = il2_hold(mats), ho = il2_hold(old);
+        for (int j = 0; j < o->subs && all; j++) all = looks_paint(o->paint[j], il2_count(mats) ? il2_items(mats)[0] : 0) != 0;
+        if (all && !il2_alive(il2_held(body[k]))) { il2_drop(body[k]); m = make(o, 0, 0, 0); body[k] = m ? il2_hold(m) : 0; }
+        void *paint = all && body[k] ? il2_array(k_mat, o->subs) : 0;
+        if (!paint) { il2_drop(hm); il2_drop(ho); continue; }
+        for (int j = 0; j < o->subs; j++) il2_items(paint)[j] = il2_held(mat[o->paint[j]]);
+        was[slot].r = il2_hold(f); was[slot].mesh = ho; was[slot].mats = hm; was[slot].draw = il2_hold(draw);
+        void *x[] = { il2_held(body[k]) }, *y[] = { paint };
+        il2_call(m_smats, draw, y);
+        il2_call(m_fset, f, x);
+    }
+    il2_drop(keep);
+    return all;
+}
+static void find_spikes(void *w)
+{
+    void *all = il2_ref(w, f_spikes), *c = il2_alive(all) && m_children && m_child ? il2_call(m_children, all, 0) : 0;
+    for (int i = 0, n = c ? UNBOX(c, int32_t) : 0; i < n && i < 15; i++) {
+        void *a[] = { &i }, *t = il2_call(m_child, all, a);
+        int had = 0;
+        for (int k = 0; k < spike_n && !had; k++) had = il2_held(spike[k].t) == t;
+        if (!had && il2_alive(t) && spike_n < SPIKES) { spike[spike_n].t = il2_hold(t); spike[spike_n++].size = 0; }
+    }
+}
+static int warhammers(void)
+{
+    if (!t_war || !t_filter || !t_render || !m_kids || !m_comp || !m_fget || !m_fset || !m_go || !m_parent) return 1;
+    void *a[] = { t_war }, *l = il2_call(m_all, 0, a);
+    uint32_t keep = l ? il2_hold(l) : 0;
+    int all = 1;
+    for (int i = 0; i < il2_count(l) && all; i++) {
+        void *w = il2_items(l)[i];
+        if (!il2_alive(w)) continue;
+        if (f_spikes) find_spikes(w);
+        void *t = game_transform(w), *up;
+        while ((up = il2_call(m_parent, t, 0)) && il2_alive(up)) t = up;
+        void *g = il2_call(m_go, t, 0);
+        if (il2_alive(g)) all = things(g);
+    }
+    il2_drop(keep);
+    return all;
+}
+/// Dust where they come out of the ground, splinters when the cocoon breaks.
+static void bursts(void)
+{
+    for (int i = 0; i < spike_n; i++) {
+        void *t = il2_held(spike[i].t), *s = il2_alive(t) && m_scale ? il2_call(m_scale, t, 0) : 0;
+        if (!s) { il2_drop(spike[i].t); spike[i--] = spike[--spike_n]; continue; }
+        float size = UNBOX(s, V3).y, was_ = spike[i].size;
+        spike[i].size = size;
+        if (size > 1.2f && was_ <= 1.2f) air_dust(vup(game_pos(t), 2.5f), 5);
+        else if (size < was_ - .05f && was_ > 8 && size <= 8) for (int k = 0; k < 2; k++) beast_bit(M_ICESHARD, vup(game_pos(t), 4 + (rand() % 100) * .1f), (V3){ rand() % 18 - 9.f, 3 + rand() % 8, rand() % 18 - 9.f }, 1.4f, .5f + (rand() % 80) * .01f, .05f, 1);
+    }
+}
+
 void looks_again(void)                                       // other graphics: new pictures
 {
     if (!ready) return;
@@ -271,6 +354,8 @@ void looks_tick(void)
 {
     made = 0;
     double t = now_s();
+    static double next_burst;
+    if (spike_n && was_on && t > next_burst) { next_burst = t + .05; bursts(); }
     if (!ready || t < next) return;
     next = t + .7;
     if (in_room && am_host && t > next_say) {
@@ -280,7 +365,8 @@ void looks_tick(void)
     }
     if (!looks_on()) { if (was_on) { back(); was_on = 0; } return; }
     was_on = 1;
-    for (int i = 0; i < MANY; i++) if (was[i].r && !il2_alive(il2_held(was[i].r))) { il2_drop(was[i].r); il2_drop(was[i].mesh); il2_drop(was[i].mats); was[i].r = was[i].mesh = was[i].mats = 0; }
+    for (int i = 0; i < MANY; i++) if (was[i].r && !il2_alive(il2_held(was[i].r))) forget(i);
+    if (!warhammers()) { if (++stuck < 60) next = t + .05; return; }
     void *a[] = { t_smr }, *all = il2_call(m_all, 0, a);
     uint32_t keep = all ? il2_hold(all) : 0;
     int waits = 0;

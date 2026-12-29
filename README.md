@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.67.0 - test version
+# DoggoLeveling for Quest (standalone) 1.68.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,12 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.67.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.68.0, test version)
+
+## New in 1.68.0
+* **The Female Titan no longer gets stuck on her way.** In Training and Utgard her line passes a place she can't get close to, and there she stood still for the rest of the time. Now she goes on after a moment. She also goes on when the player she was after leaves the server, or when the host leaves and the next host has this mod.
+* **The Warhammer Titan's fight looks better:** his cocoon is a mountain of real crystals now, his egg has plates over a glowing core with a twisted cord, and his spikes are clusters of crystal instead of smooth cones. Dust flies where they come out of the ground, and splinters when the cocoon breaks. You hit everything in the same places as before.
+* His weapons are calmer and whiter, and the end of the whip is the game's own again, so it swings like it should.
 
 ## New in 1.67
 * **Better bosses:** the Armoured Titan, the Female Titan, the Warhammer Titan and the Beast Titan with rounder and richer bodies and new pictures: armour plates that really stand out with cracks in them, muscles with fibres, marble skin, thicker fur.

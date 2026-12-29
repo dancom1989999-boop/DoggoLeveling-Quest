@@ -159,8 +159,26 @@ cam=bpy.data.objects.new('Camera',bpy.data.cameras.new('Camera')); sc.collection
 
 wc=bpy.data.collections.new('Warhammer weapons'); sc.collection.children.link(wc)
 b_,n_,u_,f_,sh_=WPN['weapon']
-for i,(k,d) in enumerate([('Hammer',0*b_)]+[(k,sh_[k]) for k in('Spear','Sword','Whip')]+[('Lash',None)]):
-    p,uu,ff=(WPN['lash'][0],WPN['lash'][2],WPN['lash'][3]) if d is None else (b_+d,u_,f_); q=np.stack([p[:,2],-p[:,0],p[:,1]-p[:,1].min()],1); me=bpy.data.meshes.new(k); me.from_pydata(q.tolist(),[],ff.tolist()); l=me.uv_layers.new(name='UV'); l.data.foreach_set('uv',uu[ff].reshape(-1).astype(np.float32)); me.materials.append(wmat()); o=bpy.data.objects.new('Warhammer '+k,me); wc.objects.link(o); o.location=(40+i*4.5,14,0); o.rotation_euler=(0,0,.4)
+for i,(k,d) in enumerate([('Hammer',0*b_)]+[(k,sh_[k]) for k in('Spear','Sword','Whip')]):
+    p,uu,ff=(b_+d,u_,f_); q=np.stack([p[:,2],-p[:,0],p[:,1]-p[:,1].min()],1); me=bpy.data.meshes.new(k); me.from_pydata(q.tolist(),[],ff.tolist()); l=me.uv_layers.new(name='UV'); l.data.foreach_set('uv',uu[ff].reshape(-1).astype(np.float32)); me.materials.append(wmat()); o=bpy.data.objects.new('Warhammer '+k,me); wc.objects.link(o); o.location=(40+i*4.5,14,0); o.rotation_euler=(0,0,.4)
+def cmat():
+    m=wmat().copy(); m.name='Crystal core'
+    for t in m.node_tree.nodes:
+        if t.type=='TEX_IMAGE':
+            n='WarCore_n' if 'WarWeapon_n' in t.image.name else 'WarCore'; q=t.image.colorspace_settings.name; t.image=bpy.data.images.load(BT+n+'.jpg'); t.image.colorspace_settings.name=q
+    b=m.node_tree.nodes['Principled BSDF']; t=[t for t in m.node_tree.nodes if t.type=='TEX_IMAGE' and t.image.name.startswith('WarCore.')][0]; m.node_tree.links.new(t.outputs[0],b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=.6; return m
+CM=cmat(); SP=pickle.load(open('/tmp/bb/spikes.pkl','rb'))
+def eul(e):
+    x,y,z=np.radians(e); cx,sx,cy,sy,cz,sz=math.cos(x),math.sin(x),math.cos(y),math.sin(y),math.cos(z),math.sin(z); return np.array([[cy,0,sy],[0,1,0],[-sy,0,cy]])@np.array([[1,0,0],[0,cx,-sx],[0,sx,cx]])@np.array([[cz,-sz,0],[sz,cz,0],[0,0,1]])
+def thing(name,p,F,U,k,at,c):
+    q=np.stack([p[:,0],p[:,2],p[:,1]],1); F=F[:,[0,2,1]]; me=bpy.data.meshes.new(name); me.from_pydata(q.tolist(),[],F.tolist()); l=me.uv_layers.new(name='UV'); l.data.foreach_set('uv',U[F].reshape(-1).astype(np.float32)); me.materials.append(wmat()); me.materials.append(CM); me.polygons.foreach_set('material_index',np.asarray(k).astype(np.int32)); o=bpy.data.objects.new(name,me); o.location=at; c.objects.link(o)
+at=0
+for clip,i,name in(('SpikesHeal',15,'Cocoon'),('SpikesAoE',7,'Attack around him'),('SpikesCircle',4,'Attack in a circle')):
+    c=bpy.data.collections.new('Warhammer '+name); sc.collection.children.link(c); v,_,u,f,k=WPN['spike']; n=0
+    for nm,p in SP[clip][i][1].items():
+        if str(nm).startswith('Spike'): n+=1; thing('%s spike %d'%(name,n),(v*p[3])@eul(p[4]).T+p[1],f,u,k,(at,45,0),c)
+    at+=48
+c=bpy.data.collections.new('Warhammer egg'); sc.collection.children.link(c); v,_,u,f,k=WPN['egg']; v=v*[1,1,1]; thing('Egg',v,f,u,k,(-24,30,-float(v[:,1].min())),c)
 for im in bpy.data.images:
     if im.source=='FILE' and not im.packed_file: im.pack()
 MODE=sys.argv[1] if len(sys.argv)>1 else ''
