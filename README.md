@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.65.0 - test version
+# DoggoLeveling for Quest (standalone) 1.66.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -17,13 +17,22 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.65 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.66 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.65.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.66.0, test version)
+
+## New in 1.66
+* **The Beast Titan, checked against the original and put right:**
+  * He is lit like the other titans now, with the bumps of his skin and fur. Before, he glowed.
+  * His moves carry him along the way they do in the original, and his feet stay on the ground. No more sliding, snapping back or facing the wrong way.
+  * He changes from one move to the next at the original speed. Without an arm or a leg he never stands still.
+  * The rock has its real size, speed and place in his hand.
+  * Lightning around him when he comes, and the original thunder, blood, dust, steps and fall.
+* **His health grows with the server**, like the other bosses: 7,000, and 75% more for every other player with the mod. It changes during the fight too when somebody joins or leaves.
 
 ## New in 1.65
 * **The real Beast Titan** of Attack on Quest, with its own model, textures, animations and voice. It is inside the mod, so there is nothing extra to install and every version of the game has it. PC and Quest players see the same fight.
@@ -132,7 +141,7 @@ Greywatch, looked at piece by piece:
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.65.
+Everyone in a server needs 1.66.
 
 ## New in 1.54
 

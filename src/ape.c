@@ -3,10 +3,11 @@
 // All of it is inside the mod (ape.pak, apetex.bin and his voice in sounds.pak, made by tools/ape.py), so the version of the game does not matter.
 // He fights the way he does there. The same numbers and messages as BeastTitan.cs of the PC mod: change them only in both.
 // The host moves him and counts. Every player's own game says whether he got that player, and what that player's blades hit.
-// The game's functions for skin on bones may be missing in a build that has no such titan, so the skin is laid over the bones here.
+// He has the same materials, moves, lightning, blood, dust and sounds as the original. A build without the functions for skin on bones gets it laid over them here.
 #include "ape.h"
 #include "arena.h"
 #include "beasts.h"
+#include "config.h"
 #include "forest.h"
 #include "frost.h"
 #include "game.h"
@@ -38,11 +39,11 @@ enum { HIPS, HEAD, LARM, RARM, LFORE, RFORE, LHAND, RHAND, LUPLEG, RUPLEG, LLEG,
 #define COOLDOWN 5.
 #define SLAM_AT 1.3
 #define THROW_AT 2.07
-#define ROCK_AT .7
+#define ROCK_AT 0
 #define FALLS_AT .93
 #define YELL_AT 3
-#define ROCK_SPEED 140
-#define ROCK_WIDE 1.7f
+#define ROCK_SPEED 250
+#define ROCK_WIDE 1.5f
 #define HAND_WIDE 1.5f
 #define SLAM_WIDE 7.5f
 #define SLAM_HAND 5
@@ -51,16 +52,18 @@ enum { HIPS, HEAD, LARM, RARM, LFORE, RFORE, LHAND, RHAND, LUPLEG, RUPLEG, LLEG,
 #define FORGETS 250
 #define WAITS_MOST 120
 #define CALLED 4
-static const float lasts[MOVES] = { 0, 2.6f, 0, 0, 0, 0, 0, 2.75f, 3.1f, 2.6f, 2.6f, 3.4f, 3.4f, 1e9f, 4.97f, 7.46f, 1e9f };
-static const float blend[MOVES] = { .75f, .05f, .5f, .5f, .5f, .5f, .5f, .5f, .5f, .5f, .5f, .5f, .5f, .4f, .4f, .4f, .4f };
-static const float pace[] = { 0, 0, 10.8f, 9.2f, 9.2f, 10.4f, 10.4f };
+// how long each one lasts, and how long the change takes: from the game's own list of moves
+static const float lasts[MOVES] = { 0, 2.53f, 0, 0, 0, 0, 0, 2.73f, 3.1f, 2.6f, 2.6f, 3.12f, 3.12f, 1e9f, 4.97f, 7.47f, 1e9f };
+static const float into[MOVES] = { .5f, .05f, .5f, .75f, .75f, .75f, .75f, .5f, .5f, .5f, .5f, 1, 1, .5f, .5f, .5f, .25f };      // from anything else into this one
+static const float out_[MOVES] = { 0, 1, 0, 0, 0, 0, 0, .5f, .5f, 1, 1, 1.4f, 1.4f, .5f, .25f, 1, 0 };                           // from one of his attacks back to standing or walking
+static const float pace[] = { 0, 0, 10.66f, 8.66f, 8.66f, 10.2f, 10.2f };
 static const char *const voices[8] = { "beastintro", "beastyell", "beasthurt", "beastworry", "beastkill1", "beastkill2", "beastkill3", "beastkill4" };
 
 // ---- what is in the pack ----
 
 #define BONES 80
 #define NUMBERS 14
-typedef struct { V3 v, n; float uv[2]; unsigned char b[4], w[4]; } Vert;
+typedef struct { V3 v, n; float uv[2], t[4]; unsigned char b[4], w[4]; } Vert;
 typedef struct { int bone; V3 a, b; float r; int limb; } Cap;
 typedef struct { int n; float ends; int loop; const unsigned char *f; } Move;
 typedef struct { float m[3][4]; } Mat;
@@ -83,13 +86,13 @@ static int unpack(void)
 {
     const unsigned char *p = ape_pak + 4;
 #define INT4() (p += 4, *(const int *)(p - 4))
-    if (memcmp(ape_pak, "APE1", 4)) return 0;
+    if (memcmp(ape_pak, "APE2", 4)) return 0;
     bones = INT4(); rest = (const Rest *)p; p += bones * sizeof(Rest);
     key = (const int *)p; p += 64;
     caps_n = INT4(); caps = (const Cap *)p; p += caps_n * sizeof(Cap);
     int n = INT4(); fps = INT4();
     if (bones > BONES || n != MOVES) return 0;
-    for (int i = 0; i < MOVES; i++) { moves[i].n = INT4(); moves[i].ends = *(const float *)p; p += 4; moves[i].loop = INT4(); moves[i].f = p; p += moves[i].n * (12 + bones * 8); }
+    for (int i = 0; i < MOVES; i++) { moves[i].n = INT4(); moves[i].ends = *(const float *)p; p += 4; moves[i].loop = INT4(); moves[i].f = p; p += moves[i].n * (20 + bones * 8); }
     verts_n = INT4(); verts = (const Vert *)p; p += verts_n * sizeof(Vert);
     range = (const int (*)[2])p; p += 40;
     binds = (const Mat *)p; p += bones * sizeof(Mat);
@@ -111,12 +114,14 @@ static float worn[5];                                        // what each limb t
 static uint32_t called[CALLED];
 static int called_n;
 // what I see
-static uint32_t root, bar, fill, rock, joint[24], look_mat[5], look_tex[5], skin_mesh[4], skin_go[4], skin_va[4], skin_na[4], rock_mesh;
+static uint32_t root, bar, fill, rock, joint[24], look_mat[5], look_tex[5], bump_tex[4], skin_mesh[4], skin_go[4], skin_va[4], skin_na[4], rock_mesh;
 static V3 shown, hip_now, hip_was;
-static float syaw, move_time, head_w, left_w, right_w, mouth_;
-static double blend_at, next_skin, next_bolt, safe_until, next_cut[2], next_thrown, talk_at;
-static int playing = -1, shown_limbs, stepped, talk_now = -1, voice = -1;
+static float syaw, move_time, blend_for, old_time, head_w, left_w, right_w, mouth_;
+static double blend_at, next_skin, safe_until, next_cut[2], next_thrown, talk_at;
+static int playing = -1, before = -1, shown_limbs, stepped, talk_now = -1, voice = -1;
 static Q4 q_now[BONES], q_was[BONES];
+static uint32_t face, bone_go[BONES], part_go[5], part_mesh[5], plain_mat[5], speaker;      // the real skin: its bones, the body and the four limbs
+static int used[BONES], used_n, real;
 static struct { V3 at; Q4 q; } w_[BONES];                    // each bone in the world
 static V3 sv_[11000], sn_[11000];
 static int *map_[4], map_n[4];                               // which corners belong to which picture
@@ -126,6 +131,7 @@ int ape_here(void) { return phase > OFF && phase < OVER; }
 V3  ape_at(void) { return shown; }
 static int fights(void) { return phase == ONE || phase == TWO; }
 static int off(int limb) { return limbs >> limb & 1; }
+static int limps(void) { return limbs & 15; }              // without an arm or a leg he never stands still
 static int lying(void) { return phase == DOWN || (off(0) && off(1)); }
 static float quick(void) { return bosses_hard() ? 1.2f : 1; }
 static V3 ahead(float y) { return (V3){ sinf(y * PI / 180), 0, cosf(y * PI / 180) }; }
@@ -134,6 +140,7 @@ static float towards(float a, float b, float step) { float d = angle_to(a, b); r
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
 static V3 bone_point(int b, V3 p) { return vadd(w_[b].at, qrot(w_[b].q, p)); }
 static V3 key_at(int k) { return w_[key[k]].at; }
+static V3 rock_at(int right) { return bone_point(key[right ? RHAND : LHAND], (V3){ 0, 1.5f, .75f }); }
 static V3 palm(int right) { return bone_point(key[right ? RHAND : LHAND], (V3){ 0, 1.3f, 0 }); }
 
 static void fly_gone(int i) { drop(&fly[i].mesh[0]); drop(&fly[i].mesh[1]); drop(&fly[i].go); memset(&fly[i], 0, sizeof fly[i]); }
@@ -144,7 +151,9 @@ void ape_again(void)                                         // the shapes go, h
     il2_drop(fill); fill = 0;
     drop(&bar); drop(&rock); drop(&root);
     for (int i = 0; i < 10; i++) if (fly[i].used) fly_gone(i);
-    for (int i = 0; i < 5; i++) { drop(&look_mat[i]); drop(&look_tex[i]); }
+    il2_drop(face); il2_drop(speaker); face = speaker = 0;
+    for (int i = 0; i < BONES; i++) { il2_drop(bone_go[i]); bone_go[i] = 0; }
+    for (int i = 0; i < 5; i++) { il2_drop(part_go[i]); part_go[i] = 0; drop(&part_mesh[i]); drop(&look_mat[i]); drop(&plain_mat[i]); drop(&look_tex[i]); if (i < 4) drop(&bump_tex[i]); }
     drop(&rock_mesh);
 }
 static void clear(void)
@@ -239,12 +248,30 @@ static float floor_here(V3 p, float near) { float y; return ground((V3){ p.x, ne
 
 static int gait(int goes) { return off(1) ? LEGR : off(0) ? LEGL : !goes ? IDLE : off(3) ? ARMR : off(2) ? ARML : WALK; }
 
+/// How far this move has carried him by now.
+static V3 gone(int m, float time)
+{
+    const Move *o = &moves[m];
+    float f = clampf(time * fps, 0, o->n - 1.001f);
+    int a = (int)f, b = a + 1 < o->n ? a + 1 : o->n - 1, size = 20 + bones * 8;
+    const float *x = (const float *)(o->f + a * size) + 3, *y = (const float *)(o->f + b * size) + 3;
+    return (V3){ x[0] + (y[0] - x[0]) * (f - a), 0, x[1] + (y[1] - x[1]) * (f - a) };
+}
+/// A move takes him along: when he falls he ends up behind where he stood.
+static void carry(float dt)
+{
+    float rate = act == STAND ? .4f : 1, b = (float)(now_s() - act_at) * rate, a = fmaxf(0, b - dt * rate);
+    pos = vadd(pos, qrot(qturn(0, yaw, 0), vsub(gone(act, b), gone(act, a))));
+}
+
 static void hunt(double t, float dt)
 {
     V3 head = { 0, 0, 0 }, to;
     walking = 0;
     if (t > next_target) {
         next_target = t + 1;
+        float whole = HEALTH * frost_crowd();
+        if (health > 0 && fabsf(whole - most_) > 1) { health = fmaxf(1, health * whole / most_); most_ = whole; soon = 1; }      // someone came or left
         target = -1;
         float near = 1e9f;
         for (int i = 0; i < people_n; i++) {
@@ -261,7 +288,7 @@ static void hunt(double t, float dt)
     if (hunting && have) {
         to = head;
         int aims = act < 0 || ((act == SLAM || act == GRAB) && t - act_at < .9) || act == PICK || act == PICKL;
-        if (aims && far > 3) yaw = towards(yaw, yaw_of(vsub(head, pos)), turn * dt);
+        if (aims && far > (limps() ? NEAR_STOP : 3)) yaw = towards(yaw, yaw_of(vsub(head, pos)), turn * dt);
         if (act < 0 && t > next_attack && !(off(2) && off(3))) {
             next_attack = t + COOLDOWN / quick();
             if (far < 50) doit(fabsf(head.y - 1.6f - pos.y) < 10 ? SLAM : GRAB); else { doit(off(3) ? PICKL : PICK); next_attack += 3; }
@@ -273,9 +300,9 @@ static void hunt(double t, float dt)
         far = flat(to, pos);
         if (act < 0 && far > NEAR_STOP) yaw = towards(yaw, yaw_of(vsub(to, pos)), turn * dt);
     }
-    if (act >= 0 || far < NEAR_STOP || fabsf(angle_to(yaw, yaw_of(vsub(to, pos)))) > 60) return;      // first he turns around
+    if (act >= 0 || (!limps() && (far < NEAR_STOP || fabsf(angle_to(yaw, yaw_of(vsub(to, pos)))) > 60))) return;      // first he turns around
     walking = 1;
-    float step = fminf(pace[gait(1)] * quick(), far - NEAR_STOP + 2) * dt;
+    float step = (limps() ? pace[gait(1)] * quick() : fminf(pace[gait(1)] * quick(), far - NEAR_STOP + 2)) * dt;
     pos = forest_around(vadd(pos, vmul(ahead(yaw), step)), to, 3.5f, step);      // around the new trees and houses
 }
 
@@ -303,7 +330,8 @@ static void waits(double t)
     if (left_ > 0 && t - called_at < (called_n ? WAITS_MOST : 30)) return;
     for (int i = 0; i < called_n; i++) il2_drop(called[i]);
     called_n = 0;
-    health = most_; part01 = 1; limbs = left_ = 0; hunting = 1;
+    health = most_ = HEALTH * frost_crowd();                 // whoever has joined by now counts too
+    part01 = 1; limbs = left_ = 0; hunting = 1;
     memset(worn, 0, sizeof worn);
     next_attack = t + 7;
     next(TWO);
@@ -315,6 +343,7 @@ static void lead(float dt)
 {
     double t = now_s();
     if (!leads) { leads = 1; health = part01 * most_; home = pos; called_at = t; called_n = 0; next_attack = t + 3; }      // the old host has left: I go on from what I have seen
+    if (act >= 0) carry(dt);
     if (act >= 0 && t - act_at > lasts[act]) {
         int done = act;
         act = -1; soon = 1;
@@ -322,7 +351,7 @@ static void lead(float dt)
     }
     if (lying() && act != FALL && phase != COMING) doit(FALL);
     if (phase == COMING) { if (t - phase_at > 5) next(ONE); } else if (phase == DOWN) waits(t); else if (fights()) hunt(t, dt);
-    if (walking) { float y = floor_here(pos, pos.y); pos.y += clampf(y - pos.y, -12 * dt, 12 * dt); }
+    if (walking || act >= 0) { float y = floor_here(pos, pos.y); pos.y += clampf(y - pos.y, -12 * dt, 12 * dt); }
     if (t > next_full) { next_full = t + 3; send_state(1); } else if (t > next_send || soon) send_state(soon);
 }
 
@@ -395,67 +424,167 @@ static void speaks(int what)
     talk_at = now_s();
     voice = sfx(voices[what], playing >= 0 ? key_at(HEAD) : vup(shown, 20), 1, 40, 1);
 }
-static void bolt(V3 p)
-{
-    beast_bit(M_BOLT, p, (V3){ 0, 0, 0 }, .25f, rnd(2.4f, 4), .1f, 0);
-    for (int i = 0; i < 4; i++) beast_bit(M_BSPARK, vup(p, 1), vup(vmul(rball(), 14), 6), .7f, 1, .05f, 1);
-}
-static void thunder(V3 p) { sfx("blast", p, 1, 120, .6f); sfx("rumble", p, 1, 120, .7f); bolt(p); }
+#define S_DEAD_ 3
+static void sound(int which, const char *ours, float volume, float pitch);
+static void *effect(int which, V3 at, float size, float seconds);
+static void bolt(V3 p) { beast_bit(M_BOLT, p, (V3){ 0, 0, 0 }, .4f, 3.5f, .1f, 0); }
 static void dust(V3 p, float wide, int n) { n = quality_much(n); for (int i = 0; i < n; i++) beast_bit(M_BDUST, vup(vadd(p, vmul(ahead(i * 360.f / n), wide * .3f)), .5f), vup(vmul(ahead(i * 360.f / n), wide), 1), 1.2f, 1.5f, wide * .35f, 0); }
 static int cue(int n, double when) { double t = now_s() - act_at; if (t < when || cues >> n & 1) return 0; cues |= 1 << n; return t < when + 1; }
-static void blood(V3 p, int n) { n = quality_much(n); for (int i = 0; i < n; i++) beast_bit(M_BLOOD, p, vup(vmul(rball(), 7), 4), .8f, rnd(.25f, .6f), .05f, 1); beast_bit(M_BFLUFF, p, (V3){ 0, 3, 0 }, 1.2f, .8f, 2, 0); }
 
 static void won(void)
 {
     phase_at = now_s();
     il2_drop(fill); fill = 0;
     drop(&bar);
-    sfx("death", vup(shown, 10), 1, 80, .8f);
+    sound(S_DEAD_, "death", 1, .8f);
     pr_won_boss("ape", "Beast Titan");
 }
 
-static void *picture_of(int i)                               // 0 Skin2, 1 Skin1, 2 Skin3, 3 Hair, 4 Bark
+static const int *packed(int i) { const unsigned char *p = apetex_bin; for (int k = 0; k < i; k++) p += 16 + ((const int *)p)[3]; return (const int *)p; }
+static void *texture_of(int i)
 {
-    void *m = il2_held(look_mat[i]), *base;
-    if (il2_alive(m)) return m;
-    const unsigned char *p = apetex_bin;
-    for (int k = 0; k < i; k++) p += 16 + ((const int *)p)[3];
-    const int *h = (const int *)p;
+    const int *h = packed(i);
+    const unsigned char *p = (const unsigned char *)(h + 4);
     int w = h[0], hi = h[1], bytes = h[3];
     if (quality() == 0 && w > 512) { bytes -= w * hi / 2; p += w * hi / 2; w /= 2; hi /= 2; }
-    if (!(base = paint_of(M_BSPARK)) || !(m = material_like(base))) return 0;
-    void *t = texture_small(p + 16, bytes, w, hi, h[2]);
-    if (!t) return 0;
-    texture_slant(t, 4);
+    void *t = texture_small(p, bytes, w, hi, h[2]);
+    if (t) texture_slant(t, 4);
+    return t;
+}
+/// 0 Skin2, 1 Skin1, 2 Skin3, 3 Hair, 4 Bark. The same materials as the original: the game's lit shader with his picture and its bumps, so the light of the map falls on him like
+/// on the other titans. The rock is plain bark. flat: without the bumps, for a piece that has come off.
+static void *picture_of(int i, int flat_)
+{
+    uint32_t *slot = flat_ ? &plain_mat[i] : &look_mat[i];
+    void *m = il2_held(*slot), *t = il2_held(look_tex[i]), *base;
+    static void *m_float, *m_key, *m_tex2;
+    if (il2_alive(m)) return m;
+    if (!il2_alive(t)) { if (!(t = texture_of(i))) return 0; il2_drop(look_tex[i]); look_tex[i] = il2_hold(t); }
+    int lit = (m = shader_material(i == 4 ? "Mobile/Unlit (Supports Lightmap)" : "Standard")) != 0;
+    if (!m && (!(base = paint_of(M_BSPARK)) || !(m = material_like(base)))) return 0;
     material_picture(m, t, 0, 1);
-    il2_drop(look_mat[i]); il2_drop(look_tex[i]);
-    look_mat[i] = il2_hold(m); look_tex[i] = il2_hold(t);
+    if (lit && i < 4) {
+        if (!m_float) { void *k = il2_class("UnityEngine", "Material"); m_float = il2_method(k, "SetFloat", 2, "String,Single"); m_key = il2_method(k, "EnableKeyword", 1, 0); m_tex2 = il2_method(k, "SetTexture", 2, "String,Texture"); }
+        float half = .5f;
+        void *a[] = { il2_str("_Glossiness"), &half };
+        if (m_float) il2_call(m_float, m, a);
+        if (!flat_ && real && quality() > 1 && m_key && m_tex2) {
+            void *b = il2_held(bump_tex[i]);
+            if (!il2_alive(b) && (b = texture_of(5 + i))) { il2_drop(bump_tex[i]); bump_tex[i] = il2_hold(b); }
+            void *c[] = { il2_str("_BumpMap"), b }, *d[] = { il2_str("_NORMALMAP") };
+            if (il2_alive(b)) { il2_call(m_tex2, m, c); il2_call(m_key, m, d); }
+        }
+    }
+    il2_drop(*slot);
+    *slot = il2_hold(m);
     return m;
 }
 
-static void sample(int m, float time)
+// ---- the game's own lightning, blood, dust and sounds: the Beast Titan has the same ones as the Warhammer Titan, and that one is in every version ----
+
+enum { E_LIGHTNING, E_BOLT, E_BLOOD, E_DUST, E_FOOT, EFFECTS };
+enum { S_THUNDER, S_BOLTS, S_FALL, S_DEAD, S_STEP, CLIPS };
+static uint32_t effects[EFFECTS], clips[CLIPS];
+static void *m_load, *m_trfind, *m_goof, *m_clone, *m_die, *m_comp, *m_comp_in, *m_pplay, *m_splay, *m_shot, *m_space, *m_near, *m_far, *t_part, *t_source, *t_warhammer, *t_step, *t_bolt, *f_clip[5], *f_bolt[4], *t_box;
+static int borrowed;
+static void *child_of(void *prefab, const char *path)
+{
+    void *tr = go_transform(prefab), *a[] = { il2_str(path) }, *t = tr && m_trfind ? il2_call(m_trfind, tr, a) : 0;
+    return il2_alive(t) && m_goof ? il2_call(m_goof, t, 0) : 0;
+}
+static void borrow(void)
+{
+    if (borrowed || !m_load) return;
+    borrowed = 1;
+    void *a[] = { il2_str("WarhammerMulti") }, *w = il2_call(m_load, 0, a), *b[] = { il2_str("NetworkArmouredTitanBig") }, *g = il2_call(m_load, 0, b);
+    static const char *const from[] = { "Lightning", "LightningBolt", "StrikeBlood", 0, "Controller/Armature/mixamorig:Hips/mixamorig:LeftUpLeg/mixamorig:LeftLeg/mixamorig:LeftFoot/Collider_LeftFoot" };
+    for (int i = 0; i < EFFECTS; i++) { void *o = i == E_DUST ? child_of(g, "DustParticleLarge") : child_of(w, from[i]); if (il2_alive(o)) effects[i] = il2_hold(o); }
+    unsigned char yes = 1;
+    void *c[] = { t_warhammer, &yes }, *ctl = t_warhammer && il2_alive(w) && m_comp_in ? il2_call(m_comp_in, w, c) : 0, *foot = il2_held(effects[E_FOOT]), *d[] = { t_step }, *st = t_step && il2_alive(foot) ? il2_call(m_comp, foot, d) : 0;
+    for (int i = 0; i < CLIPS; i++) { void *o = i == S_STEP ? st : ctl, *clip = il2_alive(o) && f_clip[i] ? il2_ref(o, f_clip[i]) : 0; if (il2_alive(clip)) clips[i] = il2_hold(clip); }
+    say("the Beast Titan: effects %d%d%d%d%d, sounds %d%d%d%d%d, real skin %d", effects[0] != 0, effects[1] != 0, effects[2] != 0, effects[3] != 0, effects[4] != 0, clips[0] != 0, clips[1] != 0, clips[2] != 0, clips[3] != 0, clips[4] != 0, real);
+}
+static void *effect(int which, V3 at, float size, float seconds)
+{
+    void *from = il2_held(effects[which]), *a[] = { from }, *go = il2_alive(from) && m_clone ? il2_call(m_clone, 0, a) : 0, *tr = go_transform(go);
+    if (!tr) return 0;
+    if (which == E_FOOT) {                                   // only its dust
+        void *b[] = { t_step }, *s = t_step ? il2_call(m_comp, go, b) : 0, *c[] = { t_box }, *x = t_box ? il2_call(m_comp, go, c) : 0;
+        if (il2_alive(s)) game_destroy(s);
+        if (il2_alive(x)) game_destroy(x);
+    }
+    void *d[] = { &at };
+    static void *m_at;
+    if (!m_at) m_at = il2_method(il2_class("UnityEngine", "Transform"), "set_position", 1, 0);
+    il2_call(m_at, tr, d);
+    game_scale(tr, (V3){ size, size, size });
+    go_show(go, 1);
+    unsigned char yes = 1;
+    void *p[] = { t_part }, *ps = t_part ? il2_call(m_comp, go, p) : 0, *q[] = { &yes }, *k[] = { go, &seconds };
+    if (il2_alive(ps) && m_pplay) il2_call(m_pplay, ps, q);
+    if (m_die) il2_call(m_die, 0, k);
+    return go;
+}
+/// One of the game's sounds, from him. If this version does not have it, one of ours.
+static void sound(int which, const char *ours, float volume, float pitch)
+{
+    void *src = il2_held(speaker), *clip = il2_held(clips[which]);
+    volume *= config_loud();
+    if (volume <= .01f) return;
+    if (!il2_alive(src) || !il2_alive(clip) || !m_shot) { sfx(ours, vup(shown, 5), 1, 60, pitch); return; }
+    void *a[] = { clip, &volume };
+    il2_call(m_shot, src, a);
+}
+static void near_(float metres) { void *src = il2_held(speaker), *a[] = { &metres }; if (il2_alive(src) && m_near) il2_call(m_near, src, a); }
+
+static void blood(V3 p, int n)
+{
+    static double next_;
+    void *go = now_s() > next_ ? effect(E_BLOOD, p, 2.5f, 4) : 0;
+    if (go) {
+        next_ = now_s() + .1;
+        unsigned char yes = 1;
+        void *a[] = { t_source, &yes }, *src = m_comp_in ? il2_call(m_comp_in, go, a) : 0;
+        if (il2_alive(src) && m_splay) il2_call(m_splay, src, 0);
+        return;
+    }
+    n = quality_much(n);
+    for (int i = 0; i < n; i++) beast_bit(M_BLOOD, p, vup(vmul(rball(), 7), 4), .8f, rnd(.25f, .6f), .05f, 1);
+}
+/// The bolt from the sky he leaves with.
+static void thunder(V3 p)
+{
+    sfx("blast", p, 1, 120, .6f);
+    void *go = effect(E_BOLT, p, 1, 1.5f), *a[] = { t_bolt }, *s = go && t_bolt ? il2_call(m_comp, go, a) : 0;
+    if (!il2_alive(s) || !f_bolt[0] || !f_bolt[1] || !f_bolt[2] || !f_bolt[3]) { if (go) game_destroy(go); bolt(p); return; }
+    V3 top = vup(p, 100);
+    il2_set(s, f_bolt[0], 0); il2_set(s, f_bolt[1], 0); il2_set(s, f_bolt[2], &top); il2_set(s, f_bolt[3], &p);
+}
+static void big_dust(V3 p) { p.y = shown.y; if (!effect(E_DUST, p, 1.5f, 12)) dust(p, 12, 14); }
+
+static void sample(int m, float time, Q4 *to, V3 *hip)
 {
     const Move *o = &moves[m];
     float f = clampf(time * fps, 0, o->n - 1.001f), k;
-    int a = (int)f, b = a + 1 < o->n ? a + 1 : o->n - 1, size = 12 + bones * 8;
+    int a = (int)f, b = a + 1 < o->n ? a + 1 : o->n - 1, size = 20 + bones * 8;
     k = f - a;
     const float *ha = (const float *)(o->f + a * size), *hb = (const float *)(o->f + b * size);
-    const int16_t *qa = (const int16_t *)(ha + 3), *qb = (const int16_t *)(hb + 3);
-    float mix = smooth((float)(now_s() - blend_at) / blend[m]);
-    hip_now = vlerp((V3){ ha[0], ha[1], ha[2] }, (V3){ hb[0], hb[1], hb[2] }, k);
-    if (mix < 1) hip_now = vlerp(hip_was, hip_now, mix);
+    const int16_t *qa = (const int16_t *)(ha + 5), *qb = (const int16_t *)(hb + 5);
+    *hip = vlerp((V3){ ha[0], ha[1], ha[2] }, (V3){ hb[0], hb[1], hb[2] }, k);
     for (int i = 0; i < bones; i++, qa += 4, qb += 4) {
         float q[4], l = 0;
-        for (int j = 0; j < 4; j++) q[j] = (qa[j] + (qb[j] - qa[j]) * k) / 32767;
-        if (mix < 1) {                                       // from how he stood before
-            const float *w = &q_was[i].x;
-            float s = w[0] * q[0] + w[1] * q[1] + w[2] * q[2] + w[3] * q[3] < 0 ? -1 : 1;
-            for (int j = 0; j < 4; j++) q[j] = w[j] * (1 - mix) + q[j] * s * mix;
-        }
-        for (int j = 0; j < 4; j++) l += q[j] * q[j];
-        l = 1 / sqrtf(l > 1e-9f ? l : 1);
-        q_now[i] = (Q4){ q[0] * l, q[1] * l, q[2] * l, q[3] * l };
+        for (int j = 0; j < 4; j++) { q[j] = qa[j] + (qb[j] - qa[j]) * k; l += q[j] * q[j]; }
+        l = 1 / sqrtf(l > 1 ? l : 1);
+        to[i] = (Q4){ q[0] * l, q[1] * l, q[2] * l, q[3] * l };
     }
+}
+static Q4 mixed(Q4 a, Q4 b, float k)
+{
+    float s = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -k : k, u = 1 - k;
+    Q4 q = { a.x * u + b.x * s, a.y * u + b.y * s, a.z * u + b.z * s, a.w * u + b.w * s };
+    float l = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    l = l > 1e-6f ? 1 / l : 1;
+    return (Q4){ q.x * l, q.y * l, q.z * l, q.w * l };
 }
 /// Every bone in the world, from this one on: a bone always comes after the one it hangs on.
 static void place_bones(int first)
@@ -486,22 +615,35 @@ static void pose(float dt)
 {
     int m = act >= 0 ? act : gait(walking);
     double t = now_s();
-    if (m != playing) {
-        if (playing >= 0) { memcpy(q_was, q_now, sizeof q_was); hip_was = hip_now; blend_at = t; } else blend_at = -9;
+    if (m != playing) {                                      // the old move goes on while the new one takes over, as in the game
+        if (playing < 0) { before = -1; blend_at = -9; blend_for = .01f; }
+        else {
+            int still = t - blend_at < blend_for;            // it had not taken over yet: from how he stands right now
+            memcpy(q_was, q_now, sizeof q_was); hip_was = hip_now;
+            before = still ? -1 : playing; old_time = move_time;
+            blend_for = m < SLAM && playing >= SLAM ? out_[playing] : into[m];
+            blend_at = t;
+        }
         playing = m;
         move_time = 0; stepped = 0;
     }
-    float before = move_time, ends = moves[m].ends;
-    move_time = act >= 0 ? fminf((float)(t - act_at) * (m == STAND ? .4f : 1), ends) : move_time + dt * (walking ? quick() : m == IDLE ? 1 : .25f);
-    if (moves[m].loop) { move_time = fmodf(move_time, ends); if (move_time < before) stepped = 0; }
-    sample(m, move_time);
+    float last = move_time, ends = moves[m].ends, mix = clamp01((float)(t - blend_at) / fmaxf(.01f, blend_for));
+    move_time = act >= 0 ? fminf((float)(t - act_at) * (m == STAND ? .4f : 1), ends) : move_time + dt * (walking ? quick() : 1);
+    if (moves[m].loop) { move_time = fmodf(move_time, ends); if (move_time < last) stepped = 0; }
+    if (mix < 1 && before >= 0) {
+        old_time += dt * (before == STAND ? .4f : 1);
+        old_time = moves[before].loop ? fmodf(old_time, moves[before].ends) : fminf(old_time, moves[before].ends);
+        sample(before, old_time, q_was, &hip_was);
+    }
+    sample(m, move_time, q_now, &hip_now);
+    if (mix < 1) { hip_now = vlerp(hip_was, hip_now, mix); for (int i = 0; i < bones; i++) q_now[i] = mixed(q_was[i], q_now[i], mix); }
     place_bones(0);
-    if (act < 0 && walking) for (int i = 0; i < 2; i++) if (!(stepped >> i & 1) && move_time > ends * (i ? .74f : .26f)) {
+    if (act < 0 && walking) for (int i = 0; i < 2; i++) if (!(stepped >> i & 1) && move_time > (m == WALK ? i ? 1.43f : .5f : ends * (i ? .74f : .26f))) {
         stepped |= 1 << i;
         V3 p = key_at(i ? RFOOT : LFOOT);
         p.y = shown.y;
-        sfx("step", p, 1, 45, .75f);
-        dust(p, 4, 4);
+        sound(S_STEP, "step", 1, .75f);
+        if (!effect(E_FOOT, p, 1, 8)) dust(p, 4, 4);
     }
     // his head follows the one he is after, and his hands reach for whoever comes too close
     V3 head = { 0, 0, 0 };
@@ -586,18 +728,127 @@ static void *shape_of(int k, int from, int to, V3 at)
     return m;
 }
 
+// ---- the real skin, the way the game does it itself ----
+
+static void *k_mesh, *k_v3, *k_v2, *k_v4, *k_bw, *k_m4, *k_int, *k_tr, *k_mat, *m_new, *m_sv, *m_sn, *m_su, *m_stg, *m_sbw, *m_sbp, *m_sub, *m_tri, *m_bounds, *m_shape, *m_smesh, *m_sbones, *m_sroot, *m_sweight, *m_smats, *m_son, *t_smr;
+static void skin_init(void)
+{
+    void *smr = il2_class("UnityEngine", "SkinnedMeshRenderer"), *re = il2_class("UnityEngine", "Renderer"), *me = k_mesh = il2_class("UnityEngine", "Mesh");
+    k_v3 = il2_class("UnityEngine", "Vector3"); k_v2 = il2_class("UnityEngine", "Vector2"); k_v4 = il2_class("UnityEngine", "Vector4"); k_bw = il2_class("UnityEngine", "BoneWeight"); k_m4 = il2_class("UnityEngine", "Matrix4x4");
+    k_int = il2_class("System", "Int32"); k_tr = il2_class("UnityEngine", "Transform"); k_mat = il2_class("UnityEngine", "Material");
+    m_new = il2_method(me, ".ctor", 0, 0); m_sv = il2_method(me, "set_vertices", 1, 0); m_sn = il2_method(me, "set_normals", 1, 0); m_su = il2_method(me, "set_uv", 1, 0); m_stg = il2_method(me, "set_tangents", 1, 0);
+    m_sbw = il2_method(me, "set_boneWeights", 1, 0); m_sbp = il2_method(me, "set_bindposes", 1, 0); m_sub = il2_method(me, "set_subMeshCount", 1, 0); m_tri = il2_method(me, "SetTriangles", 2, "Int32[],Int32"); m_bounds = il2_method(me, "set_bounds", 1, 0);
+    m_shape = il2_method(me, "AddBlendShapeFrame", 5, 0);
+    m_smesh = il2_method(smr, "set_sharedMesh", 1, 0); m_sbones = il2_method(smr, "set_bones", 1, 0); m_sroot = il2_method(smr, "set_rootBone", 1, 0); m_sweight = il2_method(smr, "SetBlendShapeWeight", 2, 0);
+    m_smats = il2_method(re, "set_sharedMaterials", 1, 0); m_son = il2_method(re, "set_enabled", 1, 0);
+    t_smr = smr ? il2_held(il2_hold(il2_type(smr))) : 0;
+    real = k_mesh && k_v3 && k_v2 && k_v4 && k_bw && k_m4 && k_int && k_tr && k_mat && m_new && m_sv && m_sn && m_su && m_stg && m_sbw && m_sbp && m_sub && m_tri && m_bounds && m_smesh && m_sbones && m_sroot && m_smats && m_son && t_smr;
+    used_n = 0;
+    used[used_n++] = key[HIPS];                              // only the bones that hold some skin
+    for (int i = 0; i < verts_n; i++) for (int k = 0; k < 4 && verts[i].w[k]; k++) { int j = 0; while (j < used_n && used[j] != verts[i].b[k]) j++; if (j == used_n) { used[used_n++] = verts[i].b[k]; } }
+}
+static int bone_no(int b) { for (int i = 0; i < used_n; i++) if (used[i] == b) return i; return 0; }
+static void *with(void *mesh, void *method, void *array) { void *a[] = { array }; if (array) il2_call(method, mesh, a); return array; }
+
+/// The body (0) or one of the limbs, with the pictures it needs.
+static void *skin_mesh_of(int part, int *mats, int *mats_n)
+{
+    int from = range[part][0], n = range[part][1];
+    void *m = il2_new(k_mesh);
+    if (!m) return 0;
+    uint32_t h = il2_hold(m);
+    il2_call(m_new, m, 0);
+    V3 *v = malloc(n * sizeof(V3)), *no = malloc(n * sizeof(V3));
+    float *uv = malloc(n * 8), *ta = malloc(n * 16);
+    struct { float w[4]; int b[4]; } *bw = malloc(n * 32);
+    void *arr;
+    for (int i = 0; i < n; i++) {
+        const Vert *x = &verts[from + i];
+        v[i] = x->v; no[i] = x->n; memcpy(uv + i * 2, x->uv, 8); memcpy(ta + i * 4, x->t, 16);
+        for (int k = 0; k < 4; k++) { bw[i].w[k] = x->w[k] / 255.f; bw[i].b[k] = x->w[k] ? bone_no(x->b[k]) : 0; }
+    }
+    if ((arr = il2_array(k_v3, n))) { memcpy(il2_items(arr), v, n * 12); with(m, m_sv, arr); }
+    if ((arr = il2_array(k_v3, n))) { memcpy(il2_items(arr), no, n * 12); with(m, m_sn, arr); }
+    if ((arr = il2_array(k_v2, n))) { memcpy(il2_items(arr), uv, n * 8); with(m, m_su, arr); }
+    if ((arr = il2_array(k_v4, n))) { memcpy(il2_items(arr), ta, n * 16); with(m, m_stg, arr); }
+    if ((arr = il2_array(k_bw, n))) { memcpy(il2_items(arr), bw, n * 32); with(m, m_sbw, arr); }
+    if ((arr = il2_array(k_m4, used_n))) {
+        float *f = (float *)il2_items(arr);                  // column after column
+        for (int i = 0; i < used_n; i++, f += 16) for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) f[c * 4 + r] = r == 3 ? c == 3 : binds[used[i]].m[r][c];
+        with(m, m_sbp, arr);
+    }
+    int *t[4], tn[4];
+    *mats_n = 0;
+    for (int k = 0; k < 4; k++) {
+        int *l = malloc(tris[k].n * 4 + 4), c = 0;
+        for (int i = 0; i + 2 < tris[k].n; i += 3) if (tris[k].t[i] >= from && tris[k].t[i] < from + n) for (int j = 0; j < 3; j++) l[c++] = tris[k].t[i + j] - from;
+        if (c) { t[*mats_n] = l; tn[*mats_n] = c; mats[(*mats_n)++] = k; } else free(l);
+    }
+    void *a[] = { mats_n };
+    il2_call(m_sub, m, a);
+    for (int k = 0; k < *mats_n; k++) { if ((arr = il2_array(k_int, tn[k]))) { memcpy(il2_items(arr), t[k], tn[k] * 4); void *b[] = { arr, &k }; il2_call(m_tri, m, b); } free(t[k]); }
+    float box[6] = { 0, 0, 0, 17, 17, 17 };                  // around his hips, however he moves
+    void *b[] = { box };
+    il2_call(m_bounds, m, b);
+    if (!part && m_shape && (arr = il2_array(k_v3, n))) {    // his mouth
+        V3 *d = (V3 *)il2_items(arr);
+        for (int i = 0; i < mouth_n; i++) d[mouths[i].at] = mouths[i].way;
+        float full = 100;
+        void *c[] = { il2_str("mouth"), &full, arr, 0, 0 };
+        il2_call(m_shape, m, c);
+    }
+    free(v); free(no); free(uv); free(ta); free(bw);
+    m = il2_held(h);
+    il2_drop(h);
+    return il2_alive(m) ? m : 0;
+}
+static void part_show(int part, int on) { void *o = il2_held(part_go[part]); if (il2_alive(o)) go_show(o, on); }
+
 static int build(void)
 {
     if (il2_alive(il2_held(root))) return 1;
     void *mats[5];
-    for (int i = 0; i < 5; i++) if (!(mats[i] = picture_of(i))) return 0;
+    for (int i = 0; i < 5; i++) if (!(mats[i] = picture_of(i, 0))) return 0;
+    borrow();
     if (root) { for (int i = 0; i < 4; i++) { il2_drop(skin_go[i]); skin_go[i] = 0; } il2_drop(root); root = 0; }
     void *go = thing("DoggoLeveling_BeastTitan", 0, shown, 0, 0), *tr = go_transform(go);
     if (!go) return 0;
     root = il2_hold(go);
+    game_place(tr, shown, qturn(0, syaw, 0));
     skin(0, verts_n);
-    for (int k = 0; k < 4; k++) {
-        void *m = shape_of(k, 0, verts_n, (V3){ 0, 0, 0 }), *o = m ? thing("skin", tr, (V3){ 0, 0, 0 }, m, mats[k]) : 0;
+    if (real) {
+        uint32_t trs[BONES] = { 0 };
+        for (int i = 0; i < used_n; i++) {
+            void *o = thing("bone", tr, (V3){ 0, 0, 0 }, 0, 0), *bt = go_transform(o);
+            il2_drop(bone_go[i]);
+            bone_go[i] = o ? il2_hold(o) : 0;
+            if (bt) { game_place(bt, w_[used[i]].at, w_[used[i]].q); trs[i] = il2_hold(bt); }
+        }
+        for (int p = 0; p < 5; p++) {
+            int need[4], n = 0;
+            void *m = il2_held(part_mesh[p]), *o, *r;
+            if (il2_alive(m)) game_destroy(m);
+            if ((m = skin_mesh_of(p, need, &n))) { il2_drop(part_mesh[p]); part_mesh[p] = il2_hold(m); }
+            o = m ? thing("skin", tr, (V3){ 0, 0, 0 }, 0, 0) : 0;
+            r = o ? game_add(o, t_smr) : 0;
+            void *l = il2_alive(r) ? il2_array(k_mat, n) : 0;
+            if (!l) { real = 0; break; }
+            for (int k = 0; k < n; k++) il2_items(l)[k] = picture_of(need[k], 0);
+            void *a[] = { l };
+            il2_call(m_smats, r, a);
+            void *b = il2_array(k_tr, used_n), *c[] = { b }, *d[] = { il2_held(trs[0]) }, *e[] = { m };
+            if (!b) { real = 0; break; }
+            for (int i = 0; i < used_n; i++) il2_items(b)[i] = il2_held(trs[i]);
+            il2_call(m_sbones, r, c); il2_call(m_sroot, r, d); il2_call(m_smesh, r, e);
+            il2_drop(part_go[p]); part_go[p] = il2_hold(o);
+            if (!p) { il2_drop(face); face = il2_hold(r); }
+            if (p && shown_limbs >> (p - 1) & 1) part_show(p, 0);
+        }
+        for (int i = 0; i < used_n; i++) il2_drop(trs[i]);
+        if (!real) say("the Beast Titan: no real skin, it is laid over the bones here");
+    }
+    if (!real) for (int k = 0; k < 4; k++) {
+        void *m = shape_of(k, 0, verts_n, (V3){ 0, 0, 0 }), *o = m ? thing("skin", tr, (V3){ 0, 0, 0 }, m, picture_of(k, 1)) : 0;
         if (!o) { drop(&root); return 0; }
         drop(&skin_mesh[k]);
         skin_mesh[k] = il2_hold(m); skin_go[k] = il2_hold(o);
@@ -613,6 +864,10 @@ static int build(void)
         boss_bar(go_transform(o), caps[i].a, caps[i].b, caps[i].r, layer);
         if (caps[i].limb >= 0 && caps[i].limb < 4 && shown_limbs >> caps[i].limb & 1) go_show(o, 0);
     }
+    void *src = t_source ? game_add(go, t_source) : 0;
+    il2_drop(speaker);
+    speaker = il2_alive(src) ? il2_hold(src) : 0;
+    if (speaker) { float one = 1, far = 600; void *a[] = { &one }, *b[] = { &far }; if (m_space) il2_call(m_space, src, a); if (m_far) il2_call(m_far, src, b); near_(10); }
     return 1;
 }
 
@@ -623,6 +878,15 @@ static void draw(V3 me)
     if (!tr) return;
     game_place(tr, shown, qturn(0, syaw, 0));
     for (int i = 0; i < caps_n && i < 24; i++) { void *j = go_transform(il2_held(joint[i])); if (j) game_place(j, w_[caps[i].bone].at, w_[caps[i].bone].q); }
+    if (real) {
+        for (int i = 0; i < used_n; i++) { void *b = go_transform(il2_held(bone_go[i])); if (b) game_place(b, w_[used[i]].at, w_[used[i]].q); }
+        void *f = il2_held(face);
+        int first = 0;
+        float open = mouth_ * 100;
+        void *a[] = { &first, &open };
+        if (il2_alive(f) && m_sweight && m_shape) il2_call(m_sweight, f, a);
+        return;
+    }
     if (t < next_skin) return;
     float far = vdist(me, shown);
     int q = quality();
@@ -661,11 +925,11 @@ static void limbs_now(void)
             if (o) {
                 memset(&fly[f], 0, sizeof fly[f]);
                 fly[f].go = il2_hold(o); fly[f].at = at; fly[f].way = vup(vmul(vunit(side), 5), 6); fly[f].spin = (V3){ rnd(-90, 90), syaw, rnd(-90, 90) }; fly[f].born = now_s(); fly[f].ends = now_s() + 14; fly[f].used = 1;
-                for (int k = 0, s = 0; k < 4 && s < 2; k++) { void *m = shape_of(k, from, from + n, c), *mat = picture_of(k); if (m) { fly[f].mesh[s++] = il2_hold(m); thing("part", go_transform(o), (V3){ 0, 0, 0 }, m, mat); } }
+                for (int k = 0, s = 0; k < 4 && s < 2; k++) { void *m = shape_of(k, from, from + n, c), *mat = picture_of(k, 1); if (m) { fly[f].mesh[s++] = il2_hold(m); thing("part", go_transform(o), (V3){ 0, 0, 0 }, m, mat); } }
             }
             blood(at, 10);
-            sfx("tear", at, 1, 40, .8f);
         }
+        part_show(i + 1, !gone);
         for (int k = 0; k < caps_n && k < 24; k++) if (caps[k].limb == i) { void *o = il2_held(joint[k]); if (il2_alive(o)) go_show(o, !gone); }
     }
     shown_limbs = limbs;
@@ -674,7 +938,7 @@ static void limbs_now(void)
 
 static void *rock_thing(V3 at)
 {
-    void *m = il2_held(rock_mesh), *mat = picture_of(4), *o;
+    void *m = il2_held(rock_mesh), *mat = picture_of(4, 0), *o;
     if (!il2_alive(m)) {
         static V3 v[128], n[128];
         static float uv[256];
@@ -687,7 +951,6 @@ static void *rock_thing(V3 at)
         rock_mesh = il2_hold(m);
     }
     if (!mat || !(o = thing("DoggoLeveling_ApeRock", 0, at, m, mat))) return 0;
-    game_scale(go_transform(o), (V3){ 1.4f, 1.4f, 1.4f });
     return o;
 }
 static void rocks(void)
@@ -696,12 +959,12 @@ static void rocks(void)
     int right = act == PICK || act == PITCH, want = ((act == PICK || act == PICKL) && t > ROCK_AT) || ((act == PITCH || act == PITCHL) && t < THROW_AT);
     V3 head;
     if (want) {
-        if (!il2_alive(il2_held(rock))) { il2_drop(rock); void *o = rock_thing(palm(right)); rock = o ? il2_hold(o) : 0; }
+        if (!il2_alive(il2_held(rock))) { il2_drop(rock); void *o = rock_thing(rock_at(right)); rock = o ? il2_hold(o) : 0; }
         void *tr = go_transform(il2_held(rock));
-        if (tr) game_place(tr, palm(right), w_[key[right ? RHAND : LHAND]].q);
+        if (tr) game_place(tr, rock_at(right), w_[key[right ? RHAND : LHAND]].q);
     } else if (rock) drop(&rock);
     if ((act == PITCH || act == PITCHL) && cue(5, THROW_AT) && am_host && target >= 0 && head_of(target, &head)) {
-        V3 a = palm(right), w = vmul(vunit(vsub(vup(head, -.4f), a)), ROCK_SPEED);
+        V3 a = rock_at(right), w = vmul(vunit(vsub(vup(head, -.4f), a)), ROCK_SPEED);
         net_msg(1, 0, "ape", "ivv", OP_THROW, a, w);
         throws(a, w);
     }
@@ -802,7 +1065,6 @@ static int closest(V3 a, V3 b, float *away, V3 *at)
 static void hurt(int limb, float amount, V3 at)
 {
     blood(at, 5);
-    sfx("splat", at, 1, 12, .7f);
     tell("%s%.0f", limb == 4 ? "In his eyes! " : "", amount);
     if (am_host) damage(limb, amount); else net_msg(1, 0, "ape", "iifv", OP_HIT, limb, (double)amount, at);
 }
@@ -929,10 +1191,19 @@ void ape_init(void)
     m_mine = il2_method(il2_class("Photon.Pun", "PhotonView"), "get_IsMine", 0, 0);
     m_findgo = il2_method(go, "Find", 1, "String");
     if (!f_colours || !f_colour || !f_can) t_gun = 0;
+    if (ok) skin_init();
+    void *ob = il2_class("UnityEngine", "Object"), *part = il2_class("UnityEngine", "ParticleSystem"), *src = il2_class("UnityEngine", "AudioSource"), *war = il2_class("Prefabs.WarhammerTitan.Scripts", "WarhammerController"), *st = il2_class("Prefabs.WarhammerTitan.Scripts", "Footstep"), *bo = il2_class("DigitalRuby.LightningBolt", "LightningBoltScript"), *box = il2_class("UnityEngine", "CapsuleCollider"), *res = il2_class("UnityEngine", "Resources"), *trf = il2_class("UnityEngine", "Transform"), *co = il2_class("UnityEngine", "Component");
+    m_load = il2_method(res, "Load", 1, "String"); m_trfind = il2_method(trf, "Find", 1, 0); m_goof = il2_method(co, "get_gameObject", 0, 0); m_clone = il2_method(ob, "Instantiate", 1, "Object"); m_die = il2_method(ob, "Destroy", 2, "Object");
+    m_comp = il2_method(go, "GetComponent", 1, "Type"); m_comp_in = il2_method(go, "GetComponentInChildren", 2, "Type"); m_pplay = il2_method(part, "Play", 1, "Boolean"); m_splay = il2_method(src, "Play", 0, 0);
+    m_shot = il2_method(src, "PlayOneShot", 2, 0); m_space = il2_method(src, "set_spatialBlend", 1, 0); m_near = il2_method(src, "set_minDistance", 1, 0); m_far = il2_method(src, "set_maxDistance", 1, 0);
+    t_part = part ? il2_held(il2_hold(il2_type(part))) : 0; t_source = src ? il2_held(il2_hold(il2_type(src))) : 0; t_warhammer = war ? il2_held(il2_hold(il2_type(war))) : 0; t_step = st ? il2_held(il2_hold(il2_type(st))) : 0; t_bolt = bo ? il2_held(il2_hold(il2_type(bo))) : 0; t_box = box ? il2_held(il2_hold(il2_type(box))) : 0;
+    f_clip[S_THUNDER] = il2_field(war, "_thunder"); f_clip[S_BOLTS] = il2_field(war, "_lightningBolts"); f_clip[S_FALL] = il2_field(war, "_fall"); f_clip[S_DEAD] = il2_field(war, "_death"); f_clip[S_STEP] = il2_field(st, "_footStep");
+    f_bolt[0] = il2_field(bo, "StartObject"); f_bolt[1] = il2_field(bo, "EndObject"); f_bolt[2] = il2_field(bo, "StartPosition"); f_bolt[3] = il2_field(bo, "EndPosition");
 }
 
 // ---- every frame ----
 
+static int loud;
 void ape_tick(float dt)
 {
     double t = now_s();
@@ -955,13 +1226,17 @@ void ape_tick(float dt)
     pose(dt);
     draw(me);
     rocks();
-    if (phase == COMING && t - phase_at < 4 && t > next_bolt) {
-        next_bolt = t + rnd(.12f, .4f);
-        if (!(cues & 1)) { cues |= 1; thunder(shown); }
-        bolt(vadd(shown, vmul(ahead(rnd(0, 360)), rnd(0, 9))));
+    if (phase == COMING && !(cues & 1)) {                    // he comes with lightning around him, like in the game
+        cues |= 1;
+        near_(100);
+        sound(S_THUNDER, "rumble", 1, .7f);
+        sound(S_BOLTS, "blast", 1, .6f);
+        if (!effect(E_LIGHTNING, vup(shown, .03f), 4, 8)) bolt(shown);
+        loud = 1;
     }
-    if (act == SLAM && cue(1, SLAM_AT)) { V3 p = vmul(vadd(key_at(LHAND), key_at(RHAND)), .5f); p.y = shown.y; sfx("slam", p, 1, 70, .8f); dust(p, 12, 14); dust(shown, 8, 8); }
-    if ((act == FALL && cue(2, FALLS_AT)) || (act == KILLED && cue(3, 1.9))) { sfx("slam", shown, 1, 70, .6f); dust(shown, 14, 16); }
+    if (phase != COMING && loud) { loud = 0; near_(10); }
+    if (act == SLAM && cue(1, SLAM_AT)) { sound(S_FALL, "slam", 1, .8f); big_dust(shown); }
+    if (act == FALL && cue(2, FALLS_AT)) { sound(S_FALL, "slam", 1, .6f); big_dust(shown); }
     if (phase == OVER && rnd(0, 1) < 8 * dt) beast_bit(M_BFLUFF, vadd(key_at(CHEST), vmul(rball(), 6)), (V3){ 0, 5, 0 }, 2, 2, 4, 0);
     float open = 0;
     if (talk_now >= 0) {
