@@ -35,6 +35,7 @@
 #include "world.h"
 #include "modapi.h"
 #include "records.h"
+#include "update.h"
 #include "progress.h"
 #include "inlineHook.h"
 #include <android/log.h>
@@ -294,6 +295,7 @@ static void on_frame(void *self, void *m)
     config_tick();
     menu_tick();
     popup_tick();
+    update_tick();
     if (player()) {
         players_tick();
         fair_tick();

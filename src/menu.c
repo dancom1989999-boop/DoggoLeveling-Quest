@@ -18,6 +18,7 @@
 #include "pets.h"
 #include "players.h"
 #include "records.h"
+#include "update.h"
 #include "progress.h"
 #include "quality.h"
 #include "party.h"
@@ -62,9 +63,9 @@
 #define BLUE "#6BC5FF"
 
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
-enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Shiganshina and Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
+static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
 #define GROUPS 7
 static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings" };
@@ -799,6 +800,7 @@ static void looks_page(void)
 static void open_forest(void) { page = FOREST; row = 0; next_draw = 0; }
 static void open_training(void) { page = TRAINING; row = 0; next_draw = 0; }
 static void open_utgard(void) { page = UTGARD; row = 0; next_draw = 0; }
+static void open_cavern(void) { page = CAVERN; row = 0; next_draw = 0; }
 static void open_town(void) { page = TOWN; row = 0; next_draw = 0; }
 static void birds_switch(void) { pr_put("off_birds", pr_get("off_birds") != 1); }
 static void hoppers_switch(void) { pr_put("off_hoppers", pr_get("off_hoppers") != 1); }
@@ -808,7 +810,8 @@ static void level_page(void)
     setting(open_forest, "<b>Titan Forest</b>", forest_here() == 2 ? "ON" : forest_here() == 1 ? "Better look" : forest_wanted() ? "ON, go to that map" : "Off");
     setting(open_training, "<b>Training: Foxwood Camp</b>", camp_status());
     setting(open_utgard, "<b>Utgard</b>", utgard_wanted() ? utgard_status() : utgard_looks() ? "Better look" : "Off");
-    setting(open_town, "<b>Shiganshina and Crystal Caverns</b>", town_map_wanted() ? town_map_status() : town_status());
+    setting(open_town, "<b>Shiganshina</b>", town_map_wanted() ? town_map_status() : town_looks() ? "Better look" : "Off");
+    setting(open_cavern, "<b>Crystal Caverns</b>", cave_status());
     put("\n<size=85%%><color=" GREY ">Only the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
 }
 static void nature(void)
@@ -844,7 +847,12 @@ static void town_page(void)
     setting(town_map_switch, MINE("<b>The new Shiganshina</b>"), town_map_status());
     setting(town_next_look, "Only the new look, for me", town_status());
     put("\n<size=85%%><color=" GREY ">Tall gates with a crowned sun, the headquarters with its clock tower, six churches, watch towers, stone\nbridges, boats, a home with a garden near the inner gate, 14 houses along the main street to walk into,\nstalls, carts, lamps, trees, and woods outside. While the Wall Ripper is here it sinks into the ground.</color></size>\n");
-    put("\n<size=85%%><color=" GREY ">Beams, windows, doors, tiles and stone for all 1,277 houses, the wall, the gates, the headquarters\nand the bridges, and new streets. Only for you, on every server. Every shape stays the game's own,\nso nothing plays differently, and the Wall Ripper throws the houses just the same.\n\nCrystal Caverns: 236 crystals with smaller ones growing around them, and dark rock with fine blue veins.\nYou hook and hit the same pillars as always. The small crystals are only there to look at.</color></size>\n");
+    put("\n<size=85%%><color=" GREY ">Beams, windows, doors, tiles and stone for all 1,277 houses, the wall, the gates, the headquarters\nand the bridges, and new streets. Only for you, on every server. Every shape stays the game's own,\nso nothing plays differently, and the Wall Ripper throws the houses just the same.</color></size>\n");
+}
+static void cavern_page(void)
+{
+    setting(cave_next_look, "<b>The new crystals</b>", cave_status());
+    put("\n<size=85%%><color=" GREY ">236 crystals with smaller ones growing around them, and dark rock with fine blue veins.\nYou hook and hit the same pillars as always. The small crystals are only there to look at.\nOnly for you, on every server.</color></size>\n");
 }
 static void utgard_page(void)
 {
@@ -1000,6 +1008,8 @@ static void settings(void)
     if (rows - 1 == row) put("<size=85%%><color=" GREY ">%s</color></size>\n", quality_texts[quality()]);
     choice();
     put(sure ? "<color=#FF7A6B>Choose this again to reset everything</color>\n" : "Reset everything\n");
+    choice();
+    put("Get new versions by itself<pos=55%%>%s\n<size=85%%><color=" GREY ">%s</color></size>\n", update_on() ? "<color=" GREEN ">On</color>" : "<color=" GREY ">Off</color>", update_status());
     put("\nLeaderboard: %s\n", fair_ready() ? fair_status() : "your kills count");
     put("\n<color=" GREY ">Your save is in DCIM/AoQMods/DoggoLeveling.\nIt has the same format as the one of the PC mod.</color>\n");
 }
@@ -1067,6 +1077,7 @@ static void draw(void)
     else if (page == TRAINING) training_page();
     else if (page == UTGARD) utgard_page();
     else if (page == TOWN) town_page();
+    else if (page == CAVERN) cavern_page();
     else if (page == PAINTGUNS) gun_page();
     else if (page == DUNGEON) dungeon_page();
     else if (page == GEAR) gear_page();
@@ -1135,6 +1146,7 @@ static void choose(void)
     }
     else if (page == SETTINGS && row < 6) weapon_next_button((row - 2) / 2, (row - 2) % 2);
     else if (page == SETTINGS && row == 6) quality_set((quality() + 1) % QUALITIES);
+    else if (page == SETTINGS && row == 8) update_switch();
     else if (page == SETTINGS) { if (was) pr_reset(); else sure = 1; }
 }
 

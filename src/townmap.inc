@@ -21,9 +21,16 @@ static float tm_size[TM_FORMS], tm_wide[TM_PIECES];
 static struct { uint32_t go, mesh, solid, solid_mesh; } tm_p[TM_PIECES];
 static struct { uint32_t rend, col; } tm_old[TM_OLD];
 static uint32_t tm_mat, tm_tex;
-static int tm_olds, tm_up, tm_hid, tm_says = -1, tm_bad;
+static int tm_lit, tm_olds, tm_up, tm_hid, tm_says = -1, tm_bad;
 static float tm_low;
-static double tm_next, tm_time;
+static double tm_next, tm_time, tm_began;
+// Beside the game, on another core: first the file is unpacked, then the numbers of the pieces that are wanted are worked out. The game itself only hands them to the graphics chip.
+typedef struct { int piece, state, n, sn; V3 *v, *nn, *s; float *uv, *c; int *t; } TmJob;      // state: 0 free, 1 wanted, 2 ready
+#define TM_JOBS 6
+static TmJob tm_job[TM_JOBS];
+static volatile int tm_ask_read, tm_was_read;       // 0 not yet, 1 there, -1 broken
+static pthread_mutex_t tm_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t tm_wake = PTHREAD_COND_INITIALIZER;
 static char tm_where[60];
 
 int  town_map_wanted(void) { return in_room ? tm_says == 1 : pr_get("set_town_map") == 1; }
@@ -69,7 +76,7 @@ static int tm_read(void)
         tm_at[f] = at;
         for (int i = 0; i < o->vn; i++) { float x = tm_num(d + at, o->vn, 5, 0, i), y = tm_num(d + at, o->vn, 5, 1, i), z = tm_num(d + at, o->vn, 5, 2, i); most = fmaxf(most, x * x + y * y + z * z); }
         tm_size[f] = sqrtf(most) / o->fine;
-        at += o->vn * 10 + o->sn * 6;
+        at += o->vn * 11 + o->sn * 6;
     }
     for (int i = 0; i < tm_n[2]; i++) {
         const TmPiece *q = &tm_piece[i];
@@ -80,49 +87,88 @@ static int tm_read(void)
     return 1;
 }
 
+static void tm_free(TmJob *j) { free(j->v); free(j->nn); free(j->s); free(j->uv); free(j->c); free(j->t); memset(j, 0, sizeof *j); }
 static void tm_drop(int i) { gone(&tm_p[i].go); gone(&tm_p[i].mesh); gone(&tm_p[i].solid); gone(&tm_p[i].solid_mesh); }
-static void tm_build(int g)
+static void tm_make(TmJob *j)
 {
-    const TmPiece *q = &tm_piece[g];
+    const TmPiece *q = &tm_piece[j->piece];
     int n = 0, sn = 0, a = 0, b = 0;
     for (int k = q->first; k < q->first + q->n; k++) { n += tm_form[tm_put[k].form].vn; sn += tm_form[tm_put[k].form].sn; }
     int most = n > sn ? n : sn;
-    V3 *v = malloc(n * sizeof *v), *nn = malloc(most * sizeof *nn), *s = malloc((sn + 1) * sizeof *s);
-    float *uv = calloc(most, 2 * sizeof *uv);
-    int *t = malloc(most * sizeof *t);
-    if (v && nn && s && uv && t) {
-        for (int i = 0; i < most; i++) t[i] = i;
-        for (int k = q->first; k < q->first + q->n; k++) {
-            const TmPut *u = &tm_put[k];
-            const TmForm *f = &tm_form[u->form];
-            const unsigned char *d = tm_raw + tm_at[u->form];
-            float c = cosf(u->turn) * u->size, e = sinf(u->turn) * u->size;
-            for (int part = 0; part < 2; part++) {
-                int many = part ? f->sn : f->vn, rows = part ? 3 : 5;
-                for (int i = 0; i < many; i++) {
-                    float x = tm_num(d, many, rows, 0, i) / f->fine + f->mid[0], y = tm_num(d, many, rows, 1, i) / f->fine + f->mid[1], z = tm_num(d, many, rows, 2, i) / f->fine + f->mid[2];
-                    V3 w = { x * c - z * e + u->at[0] - q->at[0], y * u->size + u->at[1] - q->at[1], x * e + z * c + u->at[2] - q->at[2] };
-                    if (part) s[b++] = w; else { v[a] = w; uv[a * 2] = tm_num(d, many, rows, 3, i) / 32767; uv[a * 2 + 1] = tm_num(d, many, rows, 4, i) / 32767; a++; }
-                }
-                d += many * rows * 2;
+    j->n = n; j->sn = sn;
+    V3 *v = j->v = malloc(n * sizeof *v), *nn = j->nn = malloc(most * sizeof *nn), *s = j->s = malloc((sn + 1) * sizeof *s);
+    float *uv = j->uv = calloc(most, 2 * sizeof *uv), *lit = j->c = malloc(n * 3 * sizeof *lit);
+    int *t = j->t = malloc(most * sizeof *t);
+    if (!v || !nn || !s || !uv || !t || !lit) { j->n = 0; return; }
+    for (int i = 0; i < most; i++) t[i] = i;
+    for (int k = q->first; k < q->first + q->n; k++) {
+        const TmPut *u = &tm_put[k];
+        const TmForm *f = &tm_form[u->form];
+        const unsigned char *d = tm_raw + tm_at[u->form];
+        float c = cosf(u->turn) * u->size, e = sinf(u->turn) * u->size;
+        for (int part = 0; part < 2; part++) {
+            int many = part ? f->sn : f->vn, rows = part ? 3 : 5;
+            for (int i = 0; i < many; i++) {
+                float x = tm_num(d, many, rows, 0, i) / f->fine + f->mid[0], y = tm_num(d, many, rows, 1, i) / f->fine + f->mid[1], z = tm_num(d, many, rows, 2, i) / f->fine + f->mid[2];
+                V3 w = { x * c - z * e + u->at[0] - q->at[0], y * u->size + u->at[1] - q->at[1], x * e + z * c + u->at[2] - q->at[2] };
+                if (part) { s[b++] = w; continue; }
+                float l = d[many * 10 + i] / 255.f * .6f;    // up to 1.2 times the picture, and half as bright as meant
+                lit[a * 3] = l; lit[a * 3 + 1] = l * .98f; lit[a * 3 + 2] = l * .95f;
+                v[a] = w; uv[a * 2] = tm_num(d, many, rows, 3, i) / 32767; uv[a * 2 + 1] = tm_num(d, many, rows, 4, i) / 32767;
+                a++;
             }
+            d += many * (part ? 6 : 11);
         }
-        for (int i = 0; i + 2 < n; i += 3) { V3 f = vcross(vsub(v[i + 1], v[i]), vsub(v[i + 2], v[i])); nn[i] = nn[i + 1] = nn[i + 2] = vlen(f) > 1e-9f ? vunit(f) : (V3){ 0, 1, 0 }; }
-        V3 at = { q->at[0], q->at[1] - tm_low, q->at[2] };
-        void *m = mesh_raw(v, nn, uv, n, t, n), *o = m ? thing("DoggoLeveling_Town", 0, at, m, il2_held(tm_mat)) : 0;
-        if (m) tm_p[g].mesh = il2_hold(m);
-        if (o) tm_p[g].go = il2_hold(o);
-        if (o && sn > 2) {
-            for (int i = 0; i < sn; i++) nn[i] = (V3){ 0, 1, 0 };
-            memset(uv, 0, sn * 2 * sizeof *uv);
-            void *sm = mesh_raw(s, nn, uv, sn, t, sn), *so = sm ? rip_solid(sm, at) : 0;
-            if (sm) tm_p[g].solid_mesh = il2_hold(sm);
-            if (so) tm_p[g].solid = il2_hold(so);
-        }
-        if (!o) tm_p[g].go = 0;
     }
-    free(v); free(nn); free(s); free(uv); free(t);
+    for (int i = 0; i + 2 < n; i += 3) { V3 f = vcross(vsub(v[i + 1], v[i]), vsub(v[i + 2], v[i])); nn[i] = nn[i + 1] = nn[i + 2] = vlen(f) > 1e-9f ? vunit(f) : (V3){ 0, 1, 0 }; }
 }
+static void *tm_worker(void *none)
+{
+    (void)none;
+    for (;;) {
+        TmJob *j = 0;
+        pthread_mutex_lock(&tm_lock);
+        for (;;) {
+            if (tm_ask_read && !tm_was_read) break;
+            for (int i = 0; i < TM_JOBS && !j; i++) if (tm_job[i].state == 1) j = &tm_job[i];
+            if (j) break;
+            pthread_cond_wait(&tm_wake, &tm_lock);
+        }
+        pthread_mutex_unlock(&tm_lock);
+        if (!j) { tm_was_read = tm_read() ? 1 : -1; continue; }
+        tm_make(j);
+        pthread_mutex_lock(&tm_lock);
+        j->state = 2;
+        pthread_mutex_unlock(&tm_lock);
+    }
+    return 0;
+}
+/// Asks for the file to be unpacked: already in the menu, when the new map is wanted. 1: it is there, 0: not yet, -1: it is broken.
+static int tm_ready(void)
+{
+    static int runs;
+    if (!runs) { pthread_t p; runs = pthread_create(&p, 0, tm_worker, 0) ? -1 : 1; if (runs > 0) pthread_detach(p); }
+    if (runs < 0) { if (!tm_was_read) tm_was_read = tm_read() ? 1 : -1; return tm_was_read; }
+    if (!tm_ask_read) { pthread_mutex_lock(&tm_lock); tm_ask_read = 1; pthread_cond_signal(&tm_wake); pthread_mutex_unlock(&tm_lock); }
+    return tm_was_read;
+}
+static void tm_build(TmJob *j)                               // the numbers become a thing in the game
+{
+    int g = j->piece, n = j->n, sn = j->sn;
+    if (n < 3) return;
+    const TmPiece *q = &tm_piece[g];
+    V3 at = { q->at[0], q->at[1] - tm_low, q->at[2] };
+    void *m = mesh_raw(j->v, j->nn, j->uv, n, j->t, n);
+    if (m) { tm_p[g].mesh = il2_hold(m); if (tm_lit) corner_light(m, j->c, n); }
+    void *o = m ? thing("DoggoLeveling_Town", 0, at, m, il2_held(tm_mat)) : 0;
+    if (o) tm_p[g].go = il2_hold(o);
+    if (!o || sn < 3) return;
+    for (int i = 0; i < sn; i++) j->nn[i] = (V3){ 0, 1, 0 };
+    void *sm = mesh_raw(j->s, j->nn, j->uv, sn, j->t, sn), *so = sm ? rip_solid(sm, at) : 0;
+    if (sm) tm_p[g].solid_mesh = il2_hold(sm);
+    if (so) tm_p[g].solid = il2_hold(so);
+}
+static int tm_wanted(int g) { for (int i = 0; i < TM_JOBS; i++) if (tm_job[i].state && tm_job[i].piece == g) return 1; return 0; }
 
 static void tm_hide(int yes)
 {
@@ -165,7 +211,7 @@ static void tm_down(void)
     if (tm_hid) tm_hide(0);
     tm_forget();
     gone(&tm_mat); gone(&tm_tex);
-    free(tm_raw); tm_raw = 0;
+    for (int i = 0; i < TM_JOBS; i++) if (tm_job[i].state == 2) tm_free(&tm_job[i]);      // one that is still at work is used the next time
     tm_up = tm_hid = 0; tm_low = 0;
 }
 static void tm_place(int i)
@@ -183,7 +229,7 @@ static void town_map_tick(void)
     float dt = (float)(now - tm_time);
     tm_time = now;
     tm_ask();
-    if (strcmp(tm_where, map)) { tm_down(); snprintf(tm_where, sizeof tm_where, "%s", map); tm_bad = 0; tm_next = now + 1.5; }
+    if (strcmp(tm_where, map)) { tm_down(); snprintf(tm_where, sizeof tm_where, "%s", map); tm_bad = 0; tm_next = now + .3; tm_began = now; }
     if (tm_up) {                                             // the Wall Ripper: everything of ours goes into the ground, and the game's own houses are his
         int open = rip_wall_open();
         if (open && tm_hid) tm_hide(0);
@@ -193,38 +239,62 @@ static void town_map_tick(void)
     }
     if (now < tm_next) return;
     tm_next = now + .06;
-    if (!tm_here()) { if (tm_up) tm_down(); tm_next = now + .5; return; }
+    if (!tm_here()) { if (town_map_wanted()) tm_ready(); if (tm_up) tm_down(); tm_next = now + .5; return; }
     V3 me;
     if (tm_bad || !my_place(&me)) return;
     if (!tm_up) {
         if (rip_wall_open()) return;
-        if (!tm_raw) { if (!tm_read()) { tm_bad = 1; say("the new Shiganshina: the file could not be read"); } return; }
+        int there = tm_ready();
+        if (there < 0) { tm_bad = 1; say("the new Shiganshina: the file could not be read"); }
+        if (there <= 0) return;
         town_ready();
-        void *like = mat_on(find("Castle")), *t, *m;
-        if (town_up && town_n) for (int i = 0; i < town_n; i++) if (!strcmp(town_swaps[(int)town_r[i].what].mat, "Castle") && il2_alive(il2_held(town_r[i].old))) like = il2_held(town_r[i].old);
+        void *t, *m;
         int k = town_tn;                                     // the picture is mine, not the look's: it must stay when the look goes
         t = town_pic("town_sheet");
         if (town_tn > k) { town_tn = k; il2_drop(town_tex[k]); town_tex[k] = 0; }
         if (t) tm_tex = il2_hold(t);
-        m = t && il2_alive(like) ? material_like(like) : 0;
-        if (!m) { tm_down(); tm_bad = 1; say("the new Shiganshina: no castle or no picture"); return; }
+        m = t && shaded() ? corner_material(t, 1, 1, 1, 0) : 0;
+        tm_lit = m != 0;
+        if (!m && t) m = picture_material(t, 2000);
+        if (!m) { tm_down(); tm_bad = 1; say("the new Shiganshina: no material or no picture"); return; }
         tm_mat = il2_hold(m);
-        material_picture_only(m, t);
-        material_map(m, "_BumpMap", 0);
-        float one[2] = { 1, 1 }; void *a[] = { one };
-        if (m_town_scale) il2_call(m_town_scale, m, a);
         tm_find();
         tm_up = 1;
         tm_hide(1);
         return;
     }
     if (tm_p[0].mesh && !il2_alive(il2_held(tm_p[0].go)) && tm_p[0].go) { tm_down(); tm_next = now + 1.5; return; }      // the same map once more
-    float full = quality() > 1 ? 1 : .7f, least = 1e9f;
-    int best = -1;
-    for (int i = 0; i < tm_n[2]; i++) {
-        float far = tm_piece[i].far > 800 ? tm_piece[i].far : tm_piece[i].far * full, d = fmaxf(0, hypotf(tm_piece[i].at[0] - me.x, tm_piece[i].at[2] - me.z) - tm_wide[i]);
-        if (tm_p[i].go) { if (d > far + 40) tm_drop(i); continue; }
-        if (d < far && d < least) { least = d; best = i; }
+    int early = now - tm_began < 15;
+    tm_next = early ? 0 : now + .06;
+    float full = quality() > 1 ? 1 : .7f;
+    int busy = 0;
+    for (int i = 0; i < TM_JOBS; i++) {                      // what is ready becomes part of the game: a little each time
+        TmJob *j = &tm_job[i];
+        if (!j->state) continue;
+        busy++;
+        pthread_mutex_lock(&tm_lock);
+        int ready = j->state == 2;
+        pthread_mutex_unlock(&tm_lock);
+        if (!ready || now_s() - now > (early ? .010 : .004)) continue;
+        if (!tm_p[j->piece].go) tm_build(j);
+        tm_free(j);
+        busy--;
     }
-    if (best >= 0) tm_build(best); else tm_next = now + .3;  // the closest first, one at a time
+    for (int i = 0; i < TM_JOBS && busy < (early ? TM_JOBS : 2); i++) {      // and the closest ones that are missing are worked out
+        if (tm_job[i].state) continue;
+        float least = 1e9f;
+        int best = -1;
+        for (int k = 0; k < tm_n[2]; k++) {
+            float far = tm_piece[k].far > 800 ? tm_piece[k].far : tm_piece[k].far * full, d = fmaxf(0, hypotf(tm_piece[k].at[0] - me.x, tm_piece[k].at[2] - me.z) - tm_wide[k]);
+            if (tm_p[k].go) { if (d > far + 40) tm_drop(k); continue; }
+            if (d < far && d < least && !tm_wanted(k)) { least = d; best = k; }
+        }
+        if (best < 0) { if (!busy) { tm_next = now + .3; tm_began = now - 15; } break; }
+        pthread_mutex_lock(&tm_lock);
+        tm_job[i].piece = best;
+        tm_job[i].state = 1;
+        pthread_cond_signal(&tm_wake);
+        pthread_mutex_unlock(&tm_lock);
+        busy++;
+    }
 }

@@ -17,12 +17,15 @@ const char *camp_status(void);
 int  town_looks(void);                                       // the new look of Shiganshina, for you alone
 void town_next_look(void);
 const char *town_status(void);
+void cave_next_look(void);                                   // the new look of Crystal Caverns
+const char *cave_status(void);
 int  town_map_wanted(void);                                  // the new Shiganshina, for everyone with the mod
 void town_map_switch(void);
 const char *town_map_status(void);
 int  town_wall(void);                                        // is our wall there
 void town_lay(V3 p, V3 n, float *uv);
 void town_dress(void *piece);
+void town_light(void *mesh, const V3 *v, const V3 *n, V3 at, int vn);
 void town_watch(void);
 int  utgard_wanted(void);                                    // the better Utgard map. 1 the game's castle made better, 2 Greywatch, a bigger one of our own
 int  utgard_shown(void);

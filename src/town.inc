@@ -25,6 +25,8 @@ static unsigned char *cave_raw;
 #define TOWN_MINE 40
 static struct { uint32_t rend, old; signed char what, mine; } town_r[TOWN_THINGS];      // what: which line of the table; mine: which of my materials it has now, -1 none
 static struct { uint32_t layer, pic; float size[3]; } town_l[12];
+static int town_lit;
+static double town_began;
 static uint32_t town_tex[TOWN_MINE], town_mat[TOWN_MINE], town_go, town_mesh, town_old[2];
 static int town_n, town_ln, town_mn, town_tn, town_step, town_up, town_done, town_tried, town_read;
 static double town_next;
@@ -32,14 +34,18 @@ static char town_where[60];
 static void *m_town_name, *m_town_set, *m_town_data, *m_town_layers, *m_town_get, *m_town_put, *m_town_size, *m_town_resize, *m_town_scale, *m_town_all, *m_town_put_all;
 
 int town_looks(void) { return pr_option("set_town_look", 1) == 1; }
-void town_next_look(void)
+int cave_looks(void) { return pr_option("set_cave_look", 1) == 1; }
+static void town_flip(const char *key, int on, const char *name)
 {
-    int on = !town_looks();
-    pr_put("set_town_look", on ? 1 : 2);
+    pr_put(key, on ? 1 : 2);
     town_next = 0; town_tried = 0;
-    note(on ? "The new look of Shiganshina and Crystal Caverns: ON, for you alone" : "The new look of Shiganshina and Crystal Caverns: off");
+    note("The new look of %s: %s", name, on ? "ON, for you alone" : "off");
 }
-const char *town_status(void) { return !town_looks() ? "Off" : town_up ? town_done ? "ON" : "Being painted.." : "ON"; }
+void town_next_look(void) { town_flip("set_town_look", !town_looks(), "Shiganshina"); }
+void cave_next_look(void) { town_flip("set_cave_look", !cave_looks(), "Crystal Caverns"); }
+static const char *look_status(int on, const char *map) { return !on ? "Off" : town_up && !town_done && strstr(map_name(), map) ? "Being painted.." : "ON"; }
+const char *town_status(void) { return look_status(town_looks(), "Shiganshina"); }
+const char *cave_status(void) { return look_status(cave_looks(), "CrystalCaves"); }
 
 static void *town_pic(const char *name)
 {
@@ -148,6 +154,20 @@ void town_lay(V3 p, V3 n, float *uv)
     else { float a = atan2f(p.x, p.z - 55); s = fabsf(cosf(a) * tx - sinf(a) * tz) > .6f ? a * 392 : hypotf(p.x, p.z - 55); }
     uv[0] = s / 28; uv[1] = p.y / 28;
 }
+/// The light on a corner of the wall: the game paints its own only on its own things. The sun stands nearly above. Half as bright as meant (corner_light).
+void town_tint(V3 p, V3 n, float *rgb)
+{
+    float v = .68f + .10f * n.y + .07f * n.x + .05f * n.z + .27f * fmaxf(0, n.y * .985f - n.x * .11f - n.z * .13f) - .16f * clamp01(1 - p.y / 26);
+    rgb[0] = v * .5f; rgb[1] = v * .49f; rgb[2] = v * .475f;
+}
+void town_light(void *mesh, const V3 *v, const V3 *n, V3 at, int vn)
+{
+    float *c = town_lit && il2_alive(mesh) ? malloc(vn * 3 * sizeof *c) : 0;
+    if (!c) return;
+    for (int i = 0; i < vn; i++) town_tint(vadd(v[i], at), n[i], c + i * 3);
+    corner_light(mesh, c, vn);
+    free(c);
+}
 int town_wall(void) { return il2_alive(il2_held(town_go)); }
 /// A piece of the wall for the Wall Ripper gets our stone.
 void town_dress(void *piece)
@@ -169,9 +189,11 @@ void town_watch(void)
 
 static void town_build_wall(void)
 {
-    void *r1 = comp(find("Walls"), t_rend), *r2 = comp(find("Brick"), t_rend), *like = r1 ? il2_call(m_mat, r1, 0) : 0, *mat = il2_alive(like) ? material_like(like) : 0, *pic = mat ? town_pic("wall") : 0;
+    void *r1 = comp(find("Walls"), t_rend), *r2 = comp(find("Brick"), t_rend), *like = r1 ? il2_call(m_mat, r1, 0) : 0, *pic = town_pic("wall"), *mat = pic && shaded() ? corner_material(pic, 1, 1, 1, 0) : 0;
+    town_lit = mat != 0;
+    if (!mat && il2_alive(like)) mat = material_like(like);
     if (mat) town_mat[0] = il2_hold(mat);
-    if (!r1 || !r2 || !pic) return;
+    if (!r1 || !r2 || !pic || !mat) return;
     int32_t raw;
     memcpy(&raw, townwall_pak, 4);
     int vn = raw / 6;
@@ -186,11 +208,15 @@ static void town_build_wall(void)
             f = vlen(f) > 1e-9f ? vunit(f) : (V3){ 0, 1, 0 };
             for (int k = i; k < i + 3; k++) { n[k] = f; town_lay(v[k], f, uv + k * 2); }
         }
-        material_picture_only(mat, pic);
-        float one[2] = { 1, 1 }; void *a[] = { one };
-        if (m_town_scale) il2_call(m_town_scale, mat, a);
-        material_tint(mat, .86f, .85f, .83f, 1);
-        void *m = mesh_raw(v, n, uv, vn, t, vn), *o = m ? thing("DoggoLeveling_TownWall", 0, (V3){ 0, 0, 0 }, m, mat) : 0;
+        if (!town_lit) {
+            material_picture_only(mat, pic);
+            float one[2] = { 1, 1 }; void *a[] = { one };
+            if (m_town_scale) il2_call(m_town_scale, mat, a);
+            material_tint(mat, .66f, .65f, .62f, 1);
+        }
+        void *m = mesh_raw(v, n, uv, vn, t, vn);
+        town_light(m, v, n, (V3){ 0, 0, 0 }, vn);
+        void *o = m ? thing("DoggoLeveling_TownWall", 0, (V3){ 0, 0, 0 }, m, mat) : 0;
         if (m) town_mesh = il2_hold(m);
         if (o) { town_go = il2_hold(o); town_old[0] = il2_hold(r1); town_old[1] = il2_hold(r2); }
     }
@@ -368,15 +394,18 @@ static void town_down(void)
 static void town_tick(void)
 {
     const char *map = map_name();
-    if (strcmp(town_where, map)) { town_down(); snprintf(town_where, sizeof town_where, "%s", map); town_tried = 0; town_next = now_s() + 1.5; }
+    if (strcmp(town_where, map)) { town_down(); snprintf(town_where, sizeof town_where, "%s", map); town_tried = 0; town_next = now_s() + .3; town_began = now_s(); }
     if (now_s() < town_next) return;
-    int cave = strstr(map, "CrystalCaves") != 0, want = (town_looks() || town_map_wanted()) && (cave || strstr(map, "Shiganshina") != 0);
+    int cave = strstr(map, "CrystalCaves") != 0, want = cave ? cave_looks() : strstr(map, "Shiganshina") && (town_looks() || town_map_wanted());
     if (town_up && !want) { if (rip_wall_open()) return; town_down(); }          // not while the wall is in pieces
     if (!want) { town_next = now_s() + .5; return; }
     if (town_done) { town_next = now_s() + .3; if ((town_n && !il2_alive(il2_held(town_r[0].rend))) || (cave_n && !il2_alive(il2_held(cave_r[0].rend)))) { town_down(); town_next = now_s() + 1.5; return; } town_watch(); return; }      // the same map once more
     V3 at;
     if (rip_wall_open() || !my_place(&at)) { town_next = now_s() + 1; return; }
-    town_next = now_s() + .08;
+    double t0 = now_s(), most = t0 - town_began < 6 ? .012 : .004;      // while the map is just there nobody minds, later nothing may stutter
+    town_next = 0;
     town_up = 1;
-    if (cave ? cavern() : town_paint()) { town_done = 1; if (!town_n && !cave_n) say("the new look of %s: nothing to paint was found", map); }
+    int over = 0;
+    while (!over && now_s() - t0 < most) over = cave ? cavern() : town_paint();
+    if (over) { town_done = 1; if (!town_n && !cave_n) say("the new look of %s: nothing to paint was found", map); }
 }

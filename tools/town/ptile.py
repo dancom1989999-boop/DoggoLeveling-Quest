@@ -7,5 +7,5 @@ r=np.random.default_rng(3); T=np.repeat(np.repeat(r.uniform(.9,1.08,(k,k,1)),q,0
 big=noise(2,901,6)[...,None]; st=noise(14,902,6,.55,1.,.08)[...,None]; dk=noise(5,903,6)[...,None]; mo=noise(7,904,7,.6)[...,None]
 C=C*(T[...,None] if T.ndim==2 else T)*(.80+.40*big)*(1-.30*sm(.52,.80,st)*sm(.35,.7,dk)); g=sm(.62,.85,mo)*.35; C=C*(1-g)+C*np.float32([.72,.95,.80])*g
 cv2.imwrite('paint/shig_wall.png',np.uint8(np.clip(C*.96,0,1)*255)); cv2.imwrite('paint/shig_wall_n.png',np.uint8(np.clip(NM,0,1)*255))
-for a in('cobble','dirt','grass'): cv2.imwrite('paint/shig_%s.png'%a,cv2.imread('/tmp/map/textures/%s_color.jpg'%a))
+for a in('cobble','dirt','grass'): cv2.imwrite('paint/shig_%s.png'%a,np.uint8(np.clip(cv2.imread('/tmp/map/textures/%s_color.jpg'%a).astype(np.float32)*{'cobble':1.24,'dirt':1.28,'grass':1.2}[a],0,255)))
 print('tiles')

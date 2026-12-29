@@ -38,11 +38,11 @@ class Piece:
     def poly(s,P,uv): 
         for i in range(1,len(P)-1): s.p+=[P[0],P[i],P[i+1]]; s.u+=[uv[0],uv[i],uv[i+1]]
     def face(s,P,U,name):
-        x,y,k=CELL[name]; U=np.asarray(U,float); sp=U.max(0)-U.min(0); most=1. if name in('dark','timber','wood','iron','planks','floor','glass','shade','brick','inside') else 2.
-        U=(U-U.min(0))*(s.k if name in('wall','rubble','plaster','worn','tiles','slate') else 1.); sp=U.max(0); fr=np.where(sp>.98,1,0); U=U/np.where((sp>most)&(most<2),sp/.98,1.)
-        if most==2 and (sp>1).any(): U=U/np.where(sp>1,sp/np.maximum(np.round(sp),1),1.)
-        U=U+np.where(U.max(0)<1,0,0); lo=np.floor(np.min(U,0)+1e-4).astype(int); hi=np.ceil(np.max(U,0)-1e-4).astype(int); hi=np.maximum(hi,lo+1)
-        if (hi-lo).max()>40: U=np.asarray(U)*(40/(hi-lo).max()); lo=np.floor(np.min(U,0)+1e-4).astype(int); hi=np.maximum(np.ceil(np.max(U,0)-1e-4).astype(int),lo+1)
+        x,y,k=CELL[name]; U=np.asarray(U,float); sp=U.max(0)-U.min(0)
+        if name in('dark','timber','wood','iron','glass','shade'): U=(U-U.min(0))/np.where(sp>.98,sp/.98,1.)      # beams and bars: one picture along each
+        else: U=U*(s.k if name in('wall','plaster','worn','inside','tiles','slate') else 1.); U=U-np.floor(U.min(0)+1e-4)      # walls and floors go on over the edges of their faces
+        lo=np.floor(np.min(U,0)+1e-4).astype(int); hi=np.maximum(np.ceil(np.max(U,0)-1e-4).astype(int),lo+1)
+        if (hi-lo).max()>40: U=U*(40/(hi-lo).max()); lo=np.floor(np.min(U,0)+1e-4).astype(int); hi=np.maximum(np.ceil(np.max(U,0)-1e-4).astype(int),lo+1)
         for a in range(lo[0],hi[0]):
             p,u=(list(P),list(U)) if hi[0]-lo[0]==1 else clip(*clip(list(P),list(U),0,a,1),0,a+1,-1)
             if len(p)<3: continue
@@ -112,7 +112,28 @@ for i in range(3): piece('boat%d'%i,300,LAND,[OB['Evacuation_Boat_%d'%i]],1,3.05
 for o in IN['06 Canal and bridges']:
     if o.name.startswith('Stone_Bridge'): piece(o.name,900,LAND,[o])
 YX,YY=124.27,275.82; near=lambda o:math.hypot(o.location[0]-YX,o.location[1]-YY)<1.5; y=[o for c in('03 Houses','04 Inside the houses','12 BEFORE the fall') for o in IN[c] if o.type=='MESH' and near(o)]; print('home:',[o.name for o in y])
-piece('home',400,LAND,[y[0]]); piece('home in',70,LAND,[o for o in y[1:] if 'ruin' not in o.name and o.name!='Yeager_House']); piece('garden',200,LAND,[OB[n] for n in OB if n.startswith('Yeager_') and 'Basement' not in n and 'House' not in n and 'Tree' not in n and 'Bush' not in n],0)
+HD=4.0                                                   # the game's ground has no holes, so the cellar stands on it, and the house one floor higher on a base of stone, with steps up to its door
+hatch=[OB[n] for n in OB if n.startswith('Yeager_House_floor')]
+piece('home',400,LAND,[y[0]],True,HD); B,C=out[-1][0],out[-1][1]; W=lambda x,y_,z:np.array([YX+x,YY+y_,z],float)
+def quad(p,name,size=3.,solid=True):
+    p=[np.asarray(t,float) for t in p]; u=p[1]-p[0]; u/=np.linalg.norm(u); n=np.cross(p[1]-p[0],p[2]-p[0]); v=np.cross(n/np.linalg.norm(n),u); B.face(p,np.array([[t@u,t@v] for t in p])/size,name)
+    if solid: C.extend([p[0],p[1],p[2],p[0],p[2],p[3]])
+X,Y_,top=5.32,8.02,HD-.55; ring=[(-X,-Y_),(X,-Y_),(X,Y_),(-X,Y_)]
+for i in range(4): (ax,ay),(bx,by)=ring[i],ring[(i+1)%4]; quad([W(ax,ay,-.3),W(bx,by,-.3),W(bx,by,top),W(ax,ay,top)],'rubble',4.); quad([W(ax,ay,top),W(bx,by,top),W(bx*.9,by*.93,top),W(ax*.9,ay*.93,top)],'wall',4.)
+DX,N,run,up=1.3,15,.38,(HD+.30)/15; y0=-Y_-1.5; w=1.25                   # the steps to the door
+quad([W(DX-w,y0,HD+.30),W(DX+w,y0,HD+.30),W(DX+w,-Y_+.1,HD+.30),W(DX-w,-Y_+.1,HD+.30)],'wall',3.)
+for i in range(N):
+    zt=HD+.30-i*up; ya=y0-i*run; quad([W(DX-w,ya,zt-up),W(DX+w,ya,zt-up),W(DX+w,ya,zt),W(DX-w,ya,zt)],'wall',3.,False)
+    if i<N-1: quad([W(DX-w,ya-run,zt-up),W(DX+w,ya-run,zt-up),W(DX+w,ya,zt-up),W(DX-w,ya,zt-up)],'wall',3.,False)
+yb=y0-N*run; R=[W(DX-w,yb,.02),W(DX+w,yb,.02),W(DX+w,y0,HD+.32),W(DX-w,y0,HD+.32)]; C.extend([R[0],R[1],R[2],R[0],R[2],R[3]])      # a smooth way to walk on
+for sx in(-1,1):
+    e=DX+sx*(w+.18); f=DX+sx*w
+    for x_,o_ in((e,sx),(f,-sx)):
+        P=[W(x_,yb,-.2),W(x_,yb,.55),W(x_,y0,HD+.95),W(x_,-Y_,HD+.95),W(x_,-Y_,-.2)]; P=P if o_<0 else P[::-1]; u=np.array([0,1.,0]); B.face(P,np.array([[t[1],t[2]] for t in P])/3.,'rubble'); 
+        for i in range(1,4): C.extend([P[0],P[i],P[i+1]])
+    Tq=[W(min(e,f),yb,.55),W(max(e,f),yb,.55),W(max(e,f),y0,HD+.95),W(min(e,f),y0,HD+.95)]; quad(Tq,'wall',3.); quad([W(min(e,f),y0,HD+.95),W(max(e,f),y0,HD+.95),W(max(e,f),-Y_,HD+.95),W(min(e,f),-Y_,HD+.95)],'wall',3.); quad([W(min(e,f),yb,-.2),W(max(e,f),yb,-.2),W(max(e,f),yb,.55),W(min(e,f),yb,.55)],'wall',3.)
+piece('home in',70,LAND,[o for o in y[1:] if 'ruin' not in o.name and o.name!='Yeager_House']+hatch[:1]+[OB['Yeager_Basement']],True,HD); C=out[-1][1]; R=[W(-3.55,3.02,HD+.12),W(.78,3.02,HD-3.93),W(.78,4.13,HD-3.93),W(-3.55,4.13,HD+.12)]; C.extend([R[0],R[1],R[2],R[0],R[2],R[3]])
+piece('garden',200,LAND,[OB[n] for n in OB if n.startswith('Yeager_') and 'Basement' not in n and 'House' not in n and 'Tree' not in n and 'Bush' not in n],0)
 hide+=[i for i in range(len(GH)) if abs(GH[i,0]-YX)<15.5 and abs(GH[i,1]-YY)<17]
 # houses to walk into
 fl={}
@@ -165,19 +186,46 @@ while m<620:
     x,yy=rng.uniform(-1050,1050),rng.uniform(-1150,1150)
     if inside(x,yy) or abs(x)<34 or abs(x+287)<50 or (math.sin(x*.011+3)*math.cos(yy*.013)+rng.normal()*.35<.15): continue
     plant('wood',x,yy,ground(x,yy),rng.uniform(1.8,3.4),2500,300); m+=1
+# ---- light: the game's sun stands straight above and is painted on its own houses only, so ours have it on their corners ----
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+SUN=Vector((-.112,-.133,.985)).normalized()
+r_=np.random.default_rng(3); RAY=[]
+for i in range(14): u=(i+.5)/14; w=i*2.399963; RAY.append((math.sqrt(1-u)*0+math.sqrt(u)*math.cos(w),math.sqrt(u)*math.sin(w),math.sqrt(1-u)))
+def light(P,tree,indoor=False,far=9.):
+    P=np.asarray(P,float).reshape(-1,3,3); n=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]); n/=np.linalg.norm(n,axis=1)[:,None]+1e-12; c=P.mean(1); memo={}; L=np.zeros(len(P)*3)
+    for f in range(len(P)):
+        N=n[f]; a=np.cross(N,(0,0,1) if abs(N[2])<.9 else (1,0,0)); a/=np.linalg.norm(a)+1e-12; b=np.cross(N,a)
+        for k in range(3):
+            p=P[f,k]; d=c[f]-p; l=np.linalg.norm(d); p=p+d*min(.12/max(l,1e-6),.45)+N*.03; key=(*np.round(p*8).astype(int),*np.round(N*4).astype(int))
+            if key not in memo:
+                o=Vector(p); see=0.
+                for x,y,z in RAY:
+                    w=a*x+b*y+N*z; h=tree.ray_cast(o,Vector(w),far)[3]; see+=1 if h is None else (h/far)**.7*.75
+                see/=len(RAY); lit=max(0.,float(N@np.array(SUN)))
+                if lit>.03 and tree.ray_cast(o,SUN,90.)[3] is not None: lit=0.
+                v=.36+see*(.42+.10*N[2]+.05*N[0]+.04*N[1])+.27*lit
+                memo[key]=max(v,.60+.18*see+.05*N[0]+.04*N[1]-.05*(N[2]<-.5)) if indoor else v
+            L[f*3+k]=memo[key]
+    return L
+def bvh(ps): v=np.concatenate([np.asarray(p,float) for p in ps]); return BVHTree.FromPolygons(v.tolist(),[(i,i+1,i+2) for i in range(0,len(v),3)],epsilon=0.)
 hide=sorted(set(hide))
 def planes(d): r=d.T.astype('<i2').tobytes(); return r[0::2]+r[1::2]
 def turn(p): return np.asarray(p,float)[:,[0,2,1]].reshape(-1,3,3)[:,::-1].reshape(-1,3) if len(p) else np.zeros((0,3))
 shapes=[]; pieces=[]; insts=[]; body=[]; stat={}; pre=[]
-def store(B,C):
+def store(B,C,L):
     p=turn(B.p); c=turn(C); u=np.asarray(B.u).reshape(-1,3,2)[:,::-1].reshape(-1,2); ce=np.round((p.min(0)+p.max(0))/2); sc=min(2.**math.floor(math.log2(32000/max(np.abs(p-ce).max(),np.abs(c-ce).max() if len(c) else 0,1))),1024.); assert max(len(p),len(c))<65000,(len(p),len(c))
-    shapes.append(struct.pack('<4f2i',*ce,sc,len(p),len(c))); body.append(planes(np.c_[np.round((p-ce)*sc),np.round(u*32767)])+(planes(np.round((c-ce)*sc)) if len(c) else b'')); pre.append((p,u,c)); return len(shapes)-1,ce
+    L=L.reshape(-1,3)[:,::-1].ravel(); shapes.append(struct.pack('<4f2i',*ce,sc,len(p),len(c))); body.append(planes(np.c_[np.round((p-ce)*sc),np.round(u*32767)])+np.uint8(np.clip(L/1.2,0,1)*255).tobytes()+(planes(np.round((c-ce)*sc)) if len(c) else b'')); pre.append((p,u,c,L)); return len(shapes)-1,ce
 def note(n,a,b,q=1): k=n.split(' ')[0].rstrip('0123456789_'); t=stat.setdefault(k,[0,0,0]); t[0]+=q;t[1]+=a;t[2]+=b
+by={}
+for B,C,far,fg,n in out: by.setdefault(n.replace(' in',''),[]).append(B.p)
+TR={}
 for B,C,far,fg,n in out:
     if not B.p: print('empty',n); continue
-    for a in range(0,len(B.p),60000): Q=Piece(); Q.p=B.p[a:a+60000]; Q.u=B.u[a:a+60000]; i,ce=store(Q,C if a==0 else []); pieces.append((*ce,far,fg,len(insts),1)); insts.append((i,0,0,0,0,1))
+    g=n.replace(' in',''); TR.setdefault(g,bvh([p for p in by[g] if p])); LL=light(B.p,TR[g],n.endswith(' in'),14. if g=='hq' or 'Gate' in g else 6.)
+    for a in range(0,len(B.p),60000): Q=Piece(); Q.p=B.p[a:a+60000]; Q.u=B.u[a:a+60000]; i,ce=store(Q,C if a==0 else [],LL[a:a+60000]); pieces.append((*ce,far,fg,len(insts),1)); insts.append((i,0,0,0,0,1))
     note(n,len(B.p)//3,len(C)//3)
-lb=[store(B,C)[0] for B,C in SH]
+lb=[store(B,C,light(B.p,bvh([B.p]),False,2.5)*1.0)[0] for B,C in SH]
 for k in sorted(CC):
     b=CC[k]; q=np.array([t[1:4] for t in b[1]]); c=(q.min(0)+q.max(0))/2; vn=sum(len(SH[t[0]][0].p) for t in b[1]); assert vn<65000,(k,vn); pieces.append((c[0],c[2],c[1],b[2],b[3],len(insts),len(b[1])))
     for t in b[1]: insts.append((lb[t[0]],t[1],t[3],t[2],t[4],t[5]))

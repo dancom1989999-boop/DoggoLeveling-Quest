@@ -247,6 +247,7 @@ static void *part_mesh(const WallMesh *m, int which, int bricks, V3 origin)
         for (int i = 0; i < vn; i++) n[i] = vlen(n[i]) > 1e-9f ? vunit(n[i]) : (V3){ 0, 1, 0 };
         for (int i = 0; i < vn && town; i++) town_lay(vadd(v[i], origin), n[i], uv + i * 2);
         mesh = mesh_raw(v, n, uv, vn, t, tn);
+        if (town) town_light(mesh, v, n, origin, vn);
     }
     free(map); free(t); free(v); free(n); free(uv);
     return mesh;
