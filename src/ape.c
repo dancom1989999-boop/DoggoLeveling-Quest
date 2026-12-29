@@ -1121,7 +1121,7 @@ static void *t_gun, *k_go, *f_colours, *f_colour, *f_can, *f_ring, *m_objects, *
 static uint32_t gun;
 static double next_gun, comes_at;
 static int could, colour_was;
-static struct { uint32_t go; double ends, next; } trails[4];
+static void *t_renderer, *m_getmat, *m_setmat, *m_name;
 
 static void flares(void)
 {
@@ -1159,24 +1159,35 @@ static void flares(void)
     could = can;
     if (comes_at && t > comes_at) { comes_at = 0; if (am_host && !frost_here()) frost_summon(B_APE); }
 }
-/// Brown smoke behind the flare, in place of the white.
+/// The flare keeps the game's own smoke, only brown, like the brown flare of single player in 0.5.0h. Its shader takes no colour, so the soft puff itself is brown.
 static void smoke(void)
 {
-    double t = now_s();
     static double next_look;
-    if (t < look_until && t > next_look && m_findgo) {
-        next_look = t + .1;
-        void *a[] = { il2_str("WhiteFlare-Network(Clone)/GreenFlareParticles") }, *o = il2_call(m_findgo, 0, a);
-        if (il2_alive(o)) for (int i = 0; i < 4; i++) if (!trails[i].go) { trails[i].go = il2_hold(o); trails[i].ends = t + 25; trails[i].next = 0; go_show(o, 0); look_until = 0; break; }
+    static uint32_t brown;
+    double t = now_s();
+    if (t > look_until || t < next_look || !m_findgo || !m_name || !t_renderer || !m_getmat || !m_setmat) return;
+    next_look = t + .05;
+    void *a[] = { il2_str("WhiteFlare-Network(Clone)/GreenFlareParticles") }, *o = il2_call(m_findgo, 0, a), *b[] = { t_renderer };
+    if (!il2_alive(o)) return;
+    look_until = 0;
+    void *r = il2_call(m_comp, o, b), *was = il2_alive(r) ? il2_call(m_getmat, r, 0) : 0, *m = il2_held(brown);
+    if (!il2_alive(m)) {
+        unsigned char *px = malloc(64 * 64 * 4 * 2), *p = px;
+        for (int n = 64; n; n /= 2) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++, p += 4) {
+            float d = hypotf(x + .5f - n * .5f, y + .5f - n * .5f) / (n * .5f), k = d < .97f ? (1 - d / .97f) * (1 - d / .97f) : 0;
+            if (n == 1) k = .13f;
+            p[0] = 127 * k; p[1] = 64 * k; p[2] = 0; p[3] = 255 * k;
+        }
+        void *pic = texture_small(px, (int)(p - px), 64, 64, 4);
+        free(px);
+        if (!pic || !il2_alive(was) || !(m = material_like(was))) return;
+        material_picture_only(m, pic);
+        il2_drop(brown);
+        brown = il2_hold(m);
     }
-    for (int i = 0; i < 4; i++) {
-        if (!trails[i].go) continue;
-        void *tr = go_transform(il2_held(trails[i].go));
-        if (!tr || t > trails[i].ends) { il2_drop(trails[i].go); trails[i].go = 0; continue; }
-        if (t < trails[i].next) continue;
-        trails[i].next = t + .15;
-        beast_bit(M_BROWNPUFF, game_pos(tr), vup(vmul(rball(), .5f), .6f), 4, .5f, 2.2f, 0);
-    }
+    void *c[] = { m }, *d[] = { il2_str("BrownFlareParticles") };
+    if (il2_alive(r)) il2_call(m_setmat, r, c);
+    il2_call(m_name, o, d);                                  // so the next brown flare finds its own
 }
 
 void ape_init(void)
@@ -1196,6 +1207,8 @@ void ape_init(void)
     m_load = il2_method(res, "Load", 1, "String"); m_trfind = il2_method(trf, "Find", 1, 0); m_goof = il2_method(co, "get_gameObject", 0, 0); m_clone = il2_method(ob, "Instantiate", 1, "Object"); m_die = il2_method(ob, "Destroy", 2, "Object");
     m_comp = il2_method(go, "GetComponent", 1, "Type"); m_comp_in = il2_method(go, "GetComponentInChildren", 2, "Type"); m_pplay = il2_method(part, "Play", 1, "Boolean"); m_splay = il2_method(src, "Play", 0, 0);
     m_shot = il2_method(src, "PlayOneShot", 2, 0); m_space = il2_method(src, "set_spatialBlend", 1, 0); m_near = il2_method(src, "set_minDistance", 1, 0); m_far = il2_method(src, "set_maxDistance", 1, 0);
+    void *re = il2_class("UnityEngine", "Renderer");
+    t_renderer = re ? il2_held(il2_hold(il2_type(re))) : 0; m_getmat = il2_method(re, "get_sharedMaterial", 0, 0); m_setmat = il2_method(re, "set_sharedMaterial", 1, 0); m_name = il2_method(ob, "set_name", 1, 0);
     t_part = part ? il2_held(il2_hold(il2_type(part))) : 0; t_source = src ? il2_held(il2_hold(il2_type(src))) : 0; t_warhammer = war ? il2_held(il2_hold(il2_type(war))) : 0; t_step = st ? il2_held(il2_hold(il2_type(st))) : 0; t_bolt = bo ? il2_held(il2_hold(il2_type(bo))) : 0; t_box = box ? il2_held(il2_hold(il2_type(box))) : 0;
     f_clip[S_THUNDER] = il2_field(war, "_thunder"); f_clip[S_BOLTS] = il2_field(war, "_lightningBolts"); f_clip[S_FALL] = il2_field(war, "_fall"); f_clip[S_DEAD] = il2_field(war, "_death"); f_clip[S_STEP] = il2_field(st, "_footStep");
     f_bolt[0] = il2_field(bo, "StartObject"); f_bolt[1] = il2_field(bo, "EndObject"); f_bolt[2] = il2_field(bo, "StartPosition"); f_bolt[3] = il2_field(bo, "EndPosition");
