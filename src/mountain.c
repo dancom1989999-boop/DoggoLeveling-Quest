@@ -164,7 +164,7 @@ void mountain_dismiss(void)
 
 static void begin(int what) { attack = what; attack_at = now_s(); cues = 0; }
 static void order(int what) { last_attack = what; net_msg(1, 0, "mountatk", "i", what); begin(what); }
-static void helpers(int n, const char *kind) { void *l[12]; for (int i = 0; i < n && game_titans(l, 12) < 8; i++) spawn_titan(kind, 0); }
+static void helpers(int n, const char *kind) { if (titans_hidden()) return; void *l[12]; for (int i = 0; i < n && game_titans(l, 12) < 8; i++) spawn_titan(kind, 0); }
 
 /// It goes after whoever is closest, with the game's own message.
 static void chase(void)
@@ -245,7 +245,7 @@ static void damage(int spot, int amount, int by)
         order(CALL);
         next_attack = now_s() + length[CALL] + .5;
         helpers(3, "Abnormal");
-        frost_announce("Now it is really awake! The roots on its arms grew back, and it calls for help");
+        frost_announce("Now it is really awake! The roots on its arms grew back");
         return;
     }
     tell_all();

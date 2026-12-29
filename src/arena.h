@@ -18,6 +18,10 @@ void arena_close(void);
 void arena_enter(void);
 void arena_leave(void);
 void arena_bring(void);                                      // host: everyone in
+void arena_spot_for(int actor, int side, int k);              // host: one player who comes later
+void paint_join(int actor, int side);                        // host: into the game that is on, or to the other side
+void ctf_join(int actor, int side);
+void dodge_join(int actor, int side);                        // from the next round on
 void arena_spots(const Teams *t);                            // host: everyone to their own base
 void arena_room_put(int n);                                  // host
 void arena_send_to(V3 local);                                // me, to this place in it

@@ -105,6 +105,18 @@ void ctf_begin(const Teams *t, float minutes, int guns)
     arena_score(0, 0);
     tell_all(1);
 }
+/// Host: whoever changes sides with a flag in his hands: it goes home.
+void ctf_join(int actor, int side)
+{
+    int i = 0;
+    while (i < team.n && team.actor[i] != actor) i++;
+    if (!on || i == 24) return;
+    if (i == team.n) team.actor[team.n++] = actor;
+    team.side[i] = side != 0;
+    for (int f = 0; f < 2; f++) if (carrier[f] == actor) { carrier[f] = -1; home[f] = 1; flag[f] = arena_base(f); }
+    if (actor == my_actor) my_side = side != 0;
+    tell_all(1);
+}
 void ctf_end(void) { if (!on) return; forget(); net_msg(1, 0, "ctfend", ""); }
 
 int ctf_enough(void)

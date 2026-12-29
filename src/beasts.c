@@ -487,7 +487,7 @@ static void damage(int spot, int amount, int by)
         if (!OWN) health[0] = health[1] = most(0) * 3 / 5;
         begin(A_ROAR, pos);
         next_attack = now_s() + length[kind][A_ROAR] + .5;
-        if (kind == B_WIDOW) for (int i = 0; i < 3; i++) spawn_titan("Crawler", 0);
+        if (kind == B_WIDOW && !titans_hidden()) for (int i = 0; i < 3; i++) spawn_titan("Crawler", 0);
         frost_announce(K->furious);
         return;
     }

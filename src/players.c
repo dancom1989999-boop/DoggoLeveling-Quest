@@ -92,6 +92,7 @@ static void look(void)
         q->master = yes(il2_call(m_ismaster, p, 0));
         void *props = il2_call(m_props, p, 0), *v;
         q->has_mod = q->mine || prop(props, "dgLeveling") != 0;
+        q->pick = il2_is(v = prop(props, "dgTeam"), "Int32") && UNBOX(v, int32_t) >= 0 && UNBOX(v, int32_t) < 2 ? UNBOX(v, int32_t) : -1;
         text_of(prop(props, "dgPet"), q->pet, sizeof q->pet);
         q->pet_at = il2_is(v = prop(props, "dgPetAt"), "Int32") ? (int)clampf((float)UNBOX(v, int32_t), 0, 359) : 30;
         q->pet_size = il2_is(v = prop(props, "dgPetSize"), "Int32") ? (int)clampf((float)UNBOX(v, int32_t), 50, 200) : 100;
@@ -126,9 +127,31 @@ static void look(void)
     }
 }
 
+// ---- perks, boomerang and thunder spears: only when everyone in the server has this mod ----
+
+static int locked;
+static char locked_by[40];
+int mods_locked(void) { return locked; }
+const char *mods_lock_text(void) { static char s[150]; snprintf(s, sizeof s, "%s doesn't have DoggoLeveling, so perks, boomerang and thunder spears are locked", locked_by); return s; }
+void mods_say_locked(void) { static double again; if (now_s() < again) return; again = now_s() + 3; tell("%s", mods_lock_text()); }
+static void lock_look(void)
+{
+    static double since;
+    static int told;
+    int who = -1;
+    for (int i = 0; i < people_n && in_room; i++) if (!people[i].has_mod) { who = i; break; }
+    if (who >= 0 && !locked) since = now_s();
+    locked = who >= 0;
+    if (locked) snprintf(locked_by, sizeof locked_by, "%s", person_name(people[who].actor));
+    if (locked && !told && now_s() - since > 8) {            // whoever has the mod needs a moment to say so
+        told = 1;
+        if (pr_get("own_boomerang") == 1 || pr_get("own_spear") == 1 || (pr_fight_wanted() && pr_fight_levels() > 0)) tell("%s", mods_lock_text());
+    } else if (!locked && told) { told = 0; if (in_room) tell("Everyone here has DoggoLeveling: perks, boomerang and thunder spears work again"); }
+}
+
 void players_tick(void)
 {
-    if (now_s() > next) { next = now_s() + .5; look(); if (in_room) { publish_text("dgLeveling", MOD_VERSION); publish_bool("dgxPlay", 1); } }
+    if (now_s() > next) { next = now_s() + .5; look(); lock_look(); if (in_room) { publish_text("dgLeveling", MOD_VERSION); publish_bool("dgxPlay", 1); } }
     for (int i = 0; i < people_n; i++) {
         Person *p = &people[i];
         void *tag;
@@ -188,6 +211,10 @@ void *room_prop(const char *key)
     void *r = in_room ? il2_call(m_room, 0, 0) : 0;
     return r ? prop(il2_call(m_roomprops, r, 0), key) : 0;
 }
+
+void text_plain(void *str, char *out, int size) { text_of(str, out, size); }
+void room_text(const char *key, char *out, int size) { text_of(room_prop(key), out, size); }
+int room_flag(const char *key) { void *v = room_prop(key); return il2_is(v, "Boolean") && UNBOX(v, unsigned char); }
 
 void room_put(const char *key, void *value, const char *key2, void *value2)
 {

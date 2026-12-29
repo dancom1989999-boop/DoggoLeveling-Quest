@@ -4,7 +4,7 @@ enum { V_STAT, V_LEVEL, V_PERKLEVELS, V_PERKSAT1, V_PERKSAT5, V_GOT, V_PETS, V_S
 typedef struct { const char *id; int group, goal, coins, what; const char *stat, *name, *how; } Award;
 typedef struct { const char *id, *name, *text; } PerkInfo;
 
-#define MOD_VERSION "1.62.0"           // the same number as the PC mod with the same games, because players check it
+#define MOD_VERSION "1.63.0"           // the same number as the PC mod with the same games, because players check it
 #define PERKS 20
 #define FIGHT 13                         // the first 13 help you fight
 #define WEAPON_COST 6000
@@ -40,7 +40,8 @@ int  pr_from(int level);                 // XP needed for a level
 const char *pr_title(void);
 int  pr_owned(int perk);
 int  pr_perk(const char *id);
-int  pr_fight_on(void);
+int  pr_fight_on(void);                                      // they work now
+int  pr_fight_wanted(void);                                  // they are switched on
 int  pr_fight_levels(void);
 void pr_set_fight(int on);
 float pr_run(void);

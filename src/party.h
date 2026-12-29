@@ -12,6 +12,7 @@ int  party_can_shoot(void);                                  // I stand at the c
 enum { FOOTBALL = 1, VOLLEY, BOWLING };
 void sport_begin(int which, const Teams *t);
 void sport_end(void);
+void sport_join(int actor, int side);                        // host: into the game that is on
 int  sport_enough(void);
 void park_begin(int course);
 // battle royale

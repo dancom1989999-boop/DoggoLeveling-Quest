@@ -16,8 +16,8 @@ DATA(frost_bin, "frost.bin");
 DATA(pictures_bin, "pictures.bin");
 
 #define MODELS ((int)(sizeof models / sizeof *models))
-static const char all_groups[] = "blrt12huvfg34ABCDEFGNKe5678";
-#define GROUPS 27
+static const char all_groups[] = "blrt12huvfg34ABCDEFGNKe5678xs";      // a part whose letter is not in here is never made: that is how the lumberjack lost his axe (x) and his saw (s)
+#define GROUPS 29
 
 static void *k_mesh, *k_tex, *k_mat, *k_v3, *k_v2, *k_int, *m_mesh, *m_verts, *m_norms, *m_uv, *m_tris, *m_bounds, *m_keep;
 static void *m_tex, *m_raw, *m_apply, *m_apply2, *m_wrap, *m_mat, *m_settex, *m_setscale, *m_setoff, *m_setcol, *m_has, *t_cos, *f_mats, *m_find;

@@ -119,6 +119,15 @@ static void tell_all(void)
 }
 void paint_begin(const Teams *t) { paint_begin_as(t, P_TEAMS, 6); }
 void paint_begin_as(const Teams *t, int as, float wait) { team = *t; on = 1; style = as; memset(level, 0, sizeof level); starts = now_s() + wait; for (int i = 0; i < 24; i++) seen[i].safe = 0; tell_all(); }
+void paint_join(int actor, int side)
+{
+    int i = 0;
+    while (i < team.n && team.actor[i] != actor) i++;
+    if (!on || i == 24) return;
+    if (i == team.n) { level[i] = 0; team.actor[team.n++] = actor; }
+    team.side[i] = side != 0;
+    tell_all();
+}
 void paint_end(void) { if (!on) return; on = 0; style = 0; team.n = 0; tell_all(); }
 int paint_tick_host(void)
 {

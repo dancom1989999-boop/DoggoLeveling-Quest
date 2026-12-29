@@ -21,6 +21,7 @@
 #include "races.h"
 #include "sfx.h"
 #include "skins.h"
+#include "titans.h"
 #include "weapons.h"
 #include "wear.h"
 #include "world.h"
@@ -53,13 +54,13 @@
 #define BLUE "#6BC5FF"
 
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
-enum { HOME, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, LEVELS, FOREST, TRAINING, UTGARD, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, LEVELS, FOREST, TRAINING, UTGARD, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Weapons", "Fight perks", "Reward perks",
+static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
 #define GROUPS 7
 static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings" };
-static const int first_of[GROUPS + 1] = { HOME, PLAYER_GAMES, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, PAGES };
+static const int first_of[GROUPS + 1] = { HOME, JOIN, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, PAGES };
 static int group_of(int p) { int g = 0; while (g < GROUPS - 1 && p >= first_of[g + 1]) g++; return g; }
 static int on_bar;                                           // the cursor is on the line with the groups
 
@@ -351,8 +352,10 @@ static void home(void)
         KILL_COINS, HARD_COINS, COMBO_COINS, num(WIN_BOSS_COINS), pr_room_coins(1), pr_room_coins(20), WIN_GAME_COINS, LEVEL_COINS);
 }
 
+static void lock_word(void) { if (mods_locked()) put("<color=#FF7A6B>LOCKED. %s.</color>\n\n", mods_lock_text()); }
 static void shop(void)
 {
+    lock_word();
     static const struct { const char *key, *name, *text; } w[] = {
         { "own_boomerang", "Boomerang", "Flies out, cuts napes on the way and comes back to your hand." },
         { "own_spear", "Thunder spears", "Explodes when it hits a titan and kills every titan close by.\nAlso hurts the Armoured and the Warhammer Titan." }
@@ -371,6 +374,7 @@ static void shop(void)
 
 static void perk_page(int from, int to)
 {
+    lock_word();
     if (from) put("<color=" GREY ">These don't change anything for the leaderboard.</color>\n");
     else put("<color=#FF9F45>While these are on, your kills don't count for the leaderboard.</color>\n");
     int on = -1;
@@ -568,6 +572,12 @@ static void titan_page(void)
 {
     play_top();
     game_row(G_WAVES); game_row(G_HORDE); game_row(G_SIZES); game_row(G_RUSH);
+    put("\n");
+    setting(titans_next_come, "<b>Titans come</b>", titans_come() ? "On" : "Off");
+    if (rows - 1 == row) put("<size=80%%><color=" GREY ">Off = the game makes no new ones. Those that are there stay until they are killed.</color></size>\n");
+    setting(titans_next_mad, "<b>Super Abnormals</b>", titans_mad() ? "On" : "Off");
+    if (rows - 1 == row) put("<size=80%%><color=" GREY ">Off = new titans are never the mad ones.</color></size>\n");
+    if (in_room && !am_host) put("<size=80%%><color=" GREY ">The host decides these two.</color></size>\n");
     play_text();
     put("\n<size=85%%><color=" GREY ">These work for everyone in the server, also without the mod.\nThis boss rush uses the game's own bosses. The rush with the ten big bosses is on the Bosses page.</color></size>\n");
 }
@@ -661,6 +671,33 @@ static void arena_page(void)
     if (arena_kind() != A_LOBBY) action(open_lobby, "Open the <b>lobby</b>: shooting range and your trophies");
     put("\n<size=85%%><color=" GREY ">Shooting range: your best is %d. The sports hall, the graveyard and the castle open with their games.</color></size>", range_best());
     put("\n<size=85%%><color=" GREY ">They float high above the level. In a server the host opens them.\nGym: hold a grip button near a ball, let go to throw it.\nPaintball: right trigger shoots, right grip reloads. A hit knocks\nthe other player out for 3 seconds.\n%s</color></size>\n", arena_paints() ? paint_best() : "");
+}
+
+static void join_red(void) { games_choose(0); }
+static void join_blue(void) { games_choose(1); }
+static void join_any(void) { games_choose(-1); }
+static void go_boss(void) { if (inside()) arena_leave(); frost_go(); }
+/// For everybody: what is on, my team, and the way to where it is.
+static void join_page(void)
+{
+    static const char *const name[3] = { "Any team", "Red", "Blue" };
+    put("%s\n\n<b>My team</b>  <color=" GOLD ">%s</color>  <size=80%%><color=" GREY ">now, and in every new game with teams</color></size>\n", games_teams_text(), name[games_pick() + 1]);
+    action(join_red, "Join <color=#FF6B60><b>Red</b></color>");
+    action(join_blue, "Join <color=#6BA8FF><b>Blue</b></color>");
+    action(join_any, "Join any team");
+    put("<size=80%%><color=" GREY ">You are brought to your side. A team that has more players already is full.</color></size>\n\n<b>Places</b>  <size=80%%>%s</size>\n", arena_status());
+    if (arena_kind() && !inside()) action(arena_enter, "Go to the place that is open");
+    if (inside()) action(arena_leave, "Go back to the map");
+    if (frost_here()) action(go_boss, "Go to the boss");
+    if (arena_kind() && in_room && am_host) action(arena_bring, "Bring everyone in");
+    if (in_room && !am_host) { put("<size=80%%><color=" GREY ">The host opens the places and starts the games.</color></size>\n"); return; }
+    if (arena_kind() != A_GYM) action(open_gym, "Open the gym");
+    if (arena_kind() != A_PAINT) action(open_paint, "Open the paintball map");
+    if (arena_kind() != A_FORT) action(open_fort, "Open the paintball fort");
+    if (arena_kind() != A_FLAGS) action(open_flags, "Open the flag arena");
+    if (arena_kind() != A_COLOS) action(open_colos, "Open the colosseum");
+    if (arena_kind() != A_PARKOUR) action(open_park, "Open the parkour");
+    if (arena_kind() != A_LOBBY) action(open_lobby, "Open the lobby");
 }
 
 static void open_forest(void) { page = FOREST; row = 0; next_draw = 0; }
@@ -840,7 +877,7 @@ static void settings(void)
     choice();
     put("Messages while you play<pos=55%%>%s\n", pr_messages() ? "<color=" GREEN ">On</color>" : "<color=" GREY ">Off</color>");
     choice();
-    put("Use my fighting perks<pos=55%%>%s\n", !fair_ready() ? "<color=#FF7A6B>Not possible</color>" : pr_fight_on() ? "<color=" GREEN ">On</color>" : "<color=" GREY ">Off</color>");
+    put("Use my fighting perks<pos=55%%>%s\n", !fair_ready() ? "<color=#FF7A6B>Not possible</color>" : pr_fight_wanted() && mods_locked() ? "<color=#FF7A6B>On, but locked now</color>" : pr_fight_wanted() ? "<color=" GREEN ">On</color>" : "<color=" GREY ">Off</color>");
     static const char *const what[] = { "Boomerang: press", "Boomerang: hold", "Spears: press", "Spears: hold" };
     for (int i = 0; i < 4; i++) { choice(); put("%s<pos=55%%>%s\n", what[i], weapon_button(i / 2, i % 2)); }
     choice();
@@ -887,6 +924,7 @@ static void draw(void)
     memset(game_at, -1, sizeof game_at);
     put("<size=120%%><b><u>%s</u></b></size>\n\n", titles[page]);
     if (page == HOME) home();
+    else if (page == JOIN) join_page();
     else if (page == PLAYER_GAMES) player_page();
     else if (page == PAINT_GAMES) paint_page();
     else if (page == SPORTS) sport_page();
@@ -946,7 +984,7 @@ static void choose(void)
     else if (page == SETTINGS && row == 0) pr_set_messages(!pr_messages());
     else if (page == SETTINGS && row == 1) {
         if (!fair_ready()) note("Not possible: %s", fair_why());
-        else pr_set_fight(!pr_fight_on());
+        else pr_set_fight(!pr_fight_wanted());
     }
     else if (page == SETTINGS && row < 6) weapon_next_button((row - 2) / 2, (row - 2) % 2);
     else if (page == SETTINGS && row == 6) quality_set((quality() + 1) % QUALITIES);

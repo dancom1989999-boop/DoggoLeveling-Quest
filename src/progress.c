@@ -112,7 +112,10 @@ const char *pr_title(void)
 static int perk(const char *id) { return imin(MAXPERK, get2("perk_", id)); }
 /// A fighting perk's level right now: 0 while they are switched off.
 int pr_perk(const char *id) { return pr_fight_on() ? perk(id) : 0; }
-int pr_fight_on(void) { return !pr_get("off_perks") && fair_ready(); }
+int pr_fight_wanted(void) { return !pr_get("off_perks") && fair_ready(); }
+int pr_fight_on(void) { return pr_fight_wanted() && !mods_locked(); }
+/// A reward perk's level right now: 0 while somebody here has no mod.
+static int live(const char *id) { return mods_locked() ? 0 : perk(id); }
 int pr_fight_levels(void) { int c = 0; for (int i = 0; i < FIGHT; i++) c += pr_owned(i); return c; }
 void pr_set_fight(int on) { set("off_perks", !on); }
 void pr_put(const char *k, int v) { set(k, v); }
@@ -133,8 +136,8 @@ static void refund(int coins) { add("coins", coins); set("spent", imax(0, pr_get
 static void earn(int xp, int coins)
 {
     int before = pr_level();
-    add("xp", (int)(xp * (1.f + .1f * perk("xp") + .1f * prestige()) + .5f));
-    add("cents", coins * (100 + 20 * perk("coins") + 10 * prestige() + (skill(S_COINS) >= NODES ? 10 : 0)));          // whole coins only, the rest waits here
+    add("xp", (int)(xp * (1.f + .1f * live("xp") + .1f * prestige()) + .5f));
+    add("cents", coins * (100 + 20 * live("coins") + 10 * prestige() + (skill(S_COINS) >= NODES ? 10 : 0)));          // whole coins only, the rest waits here
     pay(pr_get("cents") / 100);
     set("cents", pr_get("cents") % 100);
     if (pr_level() <= before) return;
@@ -253,8 +256,8 @@ static void fresh(void)
     set("period", period());
 }
 
-int pr_refresh_cost(void) { return 150 - 15 * perk("cheap"); }
-int pr_task_coins(void) { return 400 + 40 * perk("tasks"); }
+int pr_refresh_cost(void) { return 150 - 15 * live("cheap"); }
+int pr_task_coins(void) { return 400 + 40 * live("tasks"); }
 
 void pr_refresh(void)
 {
@@ -348,7 +351,7 @@ void pr_kill(const KillInfo *k)
     best("best_rush", recent_n);
     task_best("rush", recent_n);
     combo = now < combo_ends ? combo + 1 : 1;
-    combo_ends = now + 10 + 2 * perk("combo");
+    combo_ends = now + 10 + 2 * live("combo");
     best("best_combo", combo);
     task_best("combo", combo);
 
@@ -373,7 +376,7 @@ void pr_kill(const KillInfo *k)
     add("day_kills", 1);
     best("best_day", pr_get("day_kills"));
 
-    if (random_below(100) < 5 * perk("lucky")) {
+    if (random_below(100) < 5 * live("lucky")) {
         pay(LUCKY_COINS);
         add("lucky", 1);
         TELL("Lucky! +%d coins", LUCKY_COINS);
@@ -401,7 +404,7 @@ void pr_boss(void)
 {
     add("bosses", 1);
     task("boss", 1);
-    earn(150 + 30 * perk("bounty"), BOSS_COINS + BOSS_COINS / 5 * perk("bounty"));
+    earn(150 + 30 * live("bounty"), BOSS_COINS + BOSS_COINS / 5 * live("bounty"));
     check_awards(1);
 }
 

@@ -145,6 +145,14 @@ void sport_begin(int which, const Teams *t)
     if (which == VOLLEY) serve(rand() % 2);
     if (which == BOWLING) { for (int i = 0; i < t->n; i++) order[score_n++] = t->actor[i]; place_ball((V3){ -14.5f, 1.08f, 2.3f }, 1); tell_bowl(); }
 }
+void sport_join(int actor, int side)
+{
+    int i = 0;
+    while (i < team.n && team.actor[i] != actor) i++;
+    if (!sport || i == 24) return;
+    if (i == team.n) team.actor[team.n++] = actor;
+    team.side[i] = side != 0;
+}
 void sport_end(void) { if (!sport) return; sport = 0; net_msg(1, 0, "sball", "ivvb", 0, ball, speed, 1); }
 int sport_enough(void)
 {

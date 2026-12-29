@@ -367,6 +367,7 @@ static void remember_titans(void)
 static void place_titans(void)
 {
     body_count = 0;
+    if (titans_hidden()) return;
     for (int i = 0; i < near_count; i++) {
         void *t = il2_held(near_by[i].titan);
         if (!il2_alive(t)) continue;
@@ -507,6 +508,12 @@ void weapons_tick(float dt)
     void *pm = game_player(), *hand = il2_ref(pm, f_hand);
     if (!il2_alive(hand)) hand = 0;
     int b = pr_get("own_boomerang") == 1 && fired(0), s = pr_get("own_spear") == 1 && fired(1);
+    if (mods_locked()) {
+        if (b || s) mods_say_locked();
+        b = s = 0;
+        for (int i = 0; i < 10; i++) if (throws[i].go && throws[i].mine) throw_end(&throws[i]);
+        if (mine.go) spear_end();
+    }
     int can = hand && fair_ready() && !il2_sbool(s_grabbed) && !il2_sbool(s_killed);
     if (b && can && now_s() > next_throw) {
         next_throw = now_s() + 3 - .3 * pr_perk("boomwait");

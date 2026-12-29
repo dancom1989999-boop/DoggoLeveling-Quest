@@ -5,6 +5,7 @@
 #include "fair.h"
 #include "game.h"
 #include "help.h"
+#include "menu.h"
 #include "models.h"
 #include "net.h"
 #include "party.h"
@@ -15,6 +16,7 @@
 #include "world.h"
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT, G_DUNGEON, G_HILL, G_POTATO, G_RACE, G_LAVA, G_ZOMBIES, G_CASTLE, G_ROYALE, G_GUNS, G_PROPS, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK };
@@ -51,6 +53,8 @@ const char *const game_texts[GAMES] = {
 static void *m_make, *m_rpc, *m_id, *m_find, *m_go, *k_obj, *m_destroy, *f_reset, *m_reset, *m_parent, *t_view;
 static int running = -1, waiting = -1, wave, left_, size_, it, seekers[24], seeker_n, score[24], score_of[24], caps[2], sized[80], sized_n, fight_max;
 static Teams team;
+static int arena_game(int g), paints(int g), sports(int g);
+static void publish(void);
 static int alive[24], alive_n, kill_goal, lava, lava_was, lava_out;
 static double fuse, grounded;
 static double next_slow, next, wave_ends, next_spawn, ends, seek_at, safe_until, wait_ends, next_round;
@@ -182,6 +186,136 @@ int spawn_boss(int kind)
 }
 static int boss_count(void) { int n = 0; for (int i = 0; i < 4; i++) n += bosses[i] && il2_alive(il2_held(bosses[i])); return n; }
 static void bosses_gone(void) { for (int i = 0; i < 4; i++) { void *go = il2_held(bosses[i]), *a[] = { go }; if (il2_alive(go) && am_host) il2_call(m_destroy, 0, a); il2_drop(bosses[i]); bosses[i] = 0; } }
+
+// ---- who is in which team, and joining a game that is on ----
+
+static int pick = -1;
+static char on_name[40], on_sides[400];                      // what the host tells everybody
+static int sided(int g) { return g == G_TEAMS || g == G_FLAGS || g == G_BALL || g == G_PAINT || g == G_FOOTBALL || g == G_VOLLEY; }
+static int named(const char *s) { for (int i = 0; i < GAMES; i++) if (!strcmp(game_names[i], s)) return i; return -1; }
+int games_pick(void) { return pick; }
+int games_titans_wanted(void)
+{
+    int g = am_host ? running : in_room ? named(on_name) : -1;
+    return g == G_WAVES || g == G_HORDE || g == G_SIZES || g == G_RACE || (in_room && !am_host && (!strcmp(on_name, "Titan rain") || !strcmp(on_name, "Random event")));
+}
+static int sides_now(Teams *t)
+{
+    if (am_host) { if (running >= 0) *t = team; else t->n = 0; return t->n; }
+    t->n = 0;
+    for (const char *p = on_sides; *p && t->n < 24; ) {
+        int a, s;
+        if (sscanf(p, "%d:%d", &a, &s) == 2) { t->actor[t->n] = a; t->side[t->n++] = s != 0; }
+        p = strchr(p, ',');
+        if (!p) break;
+        p++;
+    }
+    return t->n;
+}
+static void names_in(const Teams *t, int side, char *out, int size)
+{
+    int n = 0;
+    *out = 0;
+    for (int i = 0; i < t->n && n < size - 44; i++) {
+        if ((side >= 0 && t->side[i] != side) || person_of(t->actor[i]) < 0) continue;
+        n += snprintf(out + n, size - n, "%s%s", n ? ", " : "", t->actor[i] == my_actor ? "<b>you</b>" : person_name(t->actor[i]));
+    }
+    if (!n) snprintf(out, size, "nobody yet");
+}
+const char *games_teams_text(void)
+{
+    static char s[900];
+    char a[380], b[380];
+    const char *now = am_host ? running >= 0 ? game_names[running] : "" : on_name;
+    Teams t;
+    if (!in_room) return "You are not in a server. Games are played in one.";
+    if (!*now) return "No game is on right now. The host starts them.";
+    int g = named(now);
+    sides_now(&t);
+    if (g < 0 || !sided(g)) {
+        if (t.n && g >= 0 && arena_game(g)) { names_in(&t, -1, a, sizeof a); snprintf(s, sizeof s, "<b>%s</b> is on. In it: %s", now, a); }
+        else snprintf(s, sizeof s, "<b>%s</b> is on. Everyone with the mod is in it.", now);
+        return s;
+    }
+    names_in(&t, 0, a, sizeof a); names_in(&t, 1, b, sizeof b);
+    snprintf(s, sizeof s, "<b>%s</b> is on.\n<color=#FF6B60>Red:</color> %s\n<color=#6BA8FF>Blue:</color> %s", now, a, b);
+    return s;
+}
+static void tell_on(void)                                    // the host, twice a second
+{
+    char was[40], sides[400] = "", old[400];
+    const char *now = running >= 0 ? game_names[running] : "";
+    int n = 0;
+    if (running >= 0) for (int i = 0; i < team.n && n < 380; i++) n += snprintf(sides + n, sizeof sides - n, "%d:%d,", team.actor[i], team.side[i]);
+    room_text("dgNow", was, sizeof was);
+    room_text("dgSides", old, sizeof old);
+    if (strcmp(was, now) || strcmp(old, sides)) room_put("dgNow", il2_str(now), "dgSides", il2_str(sides));
+}
+static void hear_on(void)                                    // everyone else: a game is on, and I am not in it
+{
+    static char told[40];
+    static double at;
+    room_text("dgNow", on_name, sizeof on_name);
+    room_text("dgSides", on_sides, sizeof on_sides);
+    if (strcmp(told, on_name)) { strcpy(told, on_name); at = now_s() + 6; return; }
+    if (!at || now_s() < at) return;
+    at = 0;
+    Teams t;
+    int g = named(on_name);
+    if (g < 0 || !(sided(g) || arena_game(g))) return;
+    sides_now(&t);
+    if (side_of(&t, my_actor) < 0) tell("%s is on. To join it: menu, Games, Join a game", on_name);
+}
+static void answer(int to, const char *text) { if (to == my_actor) { if (menu_open()) note("%s", text); else tell("%s", text); } else net_msg(1, to, "joined", "s", text); }
+
+/// Host: this player wants into the game that is on. Side -1 = the smaller team.
+static void join(int a, int side)
+{
+    char s[120];
+    int g = running, n[2] = { 0, 0 }, at = -1;
+    if (g < 0) { answer(a, "No game is on. You are in when the next one starts"); return; }
+    if (g < G_TAG) { snprintf(s, sizeof s, "%s: everyone in the server is in it", game_names[g]); answer(a, s); return; }
+    if (g == G_TAG || g == G_HIDE || g == G_FIGHT || g == G_RACE) { snprintf(s, sizeof s, "%s: you are in it already", game_names[g]); answer(a, s); return; }
+    if (g == G_POTATO || g == G_LAVA || g == G_ROYALE || g == G_BOWLING) { snprintf(s, sizeof s, "%s: you are in when the next one starts", game_names[g]); answer(a, s); return; }
+    for (int i = 0; i < team.n; i++) { if (team.actor[i] == a) at = i; else if (person_of(team.actor[i]) >= 0) n[team.side[i] != 0]++; }
+    int old = at >= 0 ? team.side[at] : -1;
+    if (!sided(g)) side = g == G_GUNS ? n[0] <= n[1] ? 0 : 1 : at >= 0 ? old : 0;      // prop hunt: whoever comes later seeks
+    else if (side < 0) side = at >= 0 ? old : n[0] <= n[1] ? 0 : 1;
+    else if (old != side && n[side] > n[1 - side]) { answer(a, side ? "Blue has more players already. Red needs you" : "Red has more players already. Blue needs you"); return; }
+    if (old != side) {
+        if (at < 0) { if (team.n == 24) { answer(a, "The game is full"); return; } at = team.n++; team.actor[at] = a; }
+        team.side[at] = side;
+        if (paints(g) || (g == G_FLAGS && pr_get("set_flag_guns"))) paint_join(a, side);
+        if (g == G_FLAGS) ctf_join(a, side);
+        if (g == G_BALL) dodge_join(a, side);
+        if (sports(g)) sport_join(a, side);
+        if (g == G_TEAMS) publish();
+        if (sided(g)) all("%s plays for %s now", person_name(a), side ? "Blue" : "Red"); else all("%s joins the game", person_name(a));
+    }
+    if (arena_game(g)) arena_spot_for(a, side, n[side]);
+    else { snprintf(s, sizeof s, "You are in: %s", game_names[g]); answer(a, s); }
+}
+void games_choose(int side)
+{
+    static const char *const name[3] = { "any team", "Red", "Blue" };
+    pick = side;
+    if (!in_room) { note("You are in no server. This counts in the next game"); return; }
+    publish_int("dgTeam", side);
+    if (am_host ? running < 0 : !*on_name) { if (side < 0) note("The host puts you in a team"); else note("You play for %s in the next game with teams", name[side + 1]); return; }
+    if (am_host) join(my_actor, side); else for (int i = 0; i < people_n; i++) if (people[i].master) { net_msg(1, people[i].actor, "jointeam", "i", side); note("Asked the host: %s", name[side + 1]); }
+}
+/// The teams for a new game: what everyone chose, and the others where somebody is missing. Never all in one team.
+static void sides_for(const int *l, int n, int *side)
+{
+    int c[2] = { 0, 0 };
+    for (int i = 0; i < n; i++) { int k = person_of(l[i]); side[i] = l[i] == my_actor ? pick : k >= 0 ? people[k].pick : -1; if (side[i] >= 0) c[side[i]]++; }
+    for (int i = 0; i < n; i++) if (side[i] < 0) { side[i] = c[0] <= c[1] ? 0 : 1; c[side[i]]++; }
+    for (int i = n - 1; i >= 0 && n > 1 && (abs(c[0] - c[1]) > 2 || !c[0] || !c[1]); i--) {
+        int big = c[0] > c[1] ? 0 : 1;
+        if (side[i] != big) continue;
+        side[i] = 1 - big; c[big]--; c[1 - big]++;
+    }
+}
 
 // ---- start and stop ----
 
@@ -345,12 +479,14 @@ void games_start(int g)
     } else if (g == G_RACE) all("Kill race! The first with %d titan kills wins", pr_option("set_kill_goal", 10));
     else {
         char names[2][90] = { "", "" };
+        int side[24];
+        sides_for(l, n, side);
         team.n = n;
         for (int i = 0; i < n; i++) {
             team.actor[i] = l[i];
-            team.side[i] = i % 2;
-            int k = (int)strlen(names[i % 2]);
-            snprintf(names[i % 2] + k, sizeof names[0] - k, "%s%s", k ? ", " : "", person_name(l[i]));
+            team.side[i] = side[i];
+            int k = (int)strlen(names[side[i]]);
+            snprintf(names[side[i]] + k, sizeof names[0] - k, "%s%s", k ? ", " : "", person_name(l[i]));
         }
         int guns = pr_get("set_flag_guns");
         if (arena_game(g)) { arena_score(0, 0); safe_until = now_s() + 6; }
@@ -648,6 +784,8 @@ static void slow(void)
     static int guest;                                        // I was in this server, and somebody else was the host
     if (am_host && guest) take_over();
     guest = in_room && !am_host;
+    if (in_room) publish_int("dgTeam", pick);
+    if (am_host) tell_on(); else if (in_room) hear_on(); else on_name[0] = on_sides[0] = 0;
     size_tick();
     place_tick();
     if (!am_host) { waiting = -1; if (running >= 0) { running = -1; reset(); } return; }
@@ -861,7 +999,14 @@ void games_tick(float dt)
 
 int games_message(int from, int host, void **d, int n)
 {
-    (void)n;
+    if (il2_text_is(d[0], "jointeam")) { if (am_host && n > 1 && il2_is(d[1], "Int32") && UNBOX(d[1], int32_t) >= -1 && UNBOX(d[1], int32_t) <= 1 && net_allowed(from, NET_JOIN, 1)) join(from, UNBOX(d[1], int32_t)); return 1; }
+    if (il2_text_is(d[0], "joined")) {
+        if (!host || n < 2 || !il2_is(d[1], "String") || !net_allowed(from, NET_JOIN, .5)) return 1;
+        char s[92];
+        text_plain(d[1], s, sizeof s);
+        if (menu_open()) note("%s", s); else tell("%s", s);
+        return 1;
+    }
     if (il2_text_is(d[0], "gamekill")) { if (am_host && net_few(from, NET_KILLS, 6, 1.8)) race_kill(from); return 1; }
     if (il2_text_is(d[0], "royalout")) { if (am_host && net_allowed(from, NET_GAME, 2)) royale_out(from); return 1; }
     if (il2_text_is(d[0], "lavaout")) { if (am_host && net_allowed(from, NET_GAME, 2)) lava_gone(from); return 1; }

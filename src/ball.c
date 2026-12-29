@@ -298,6 +298,16 @@ void dodge_round(void)
     balls_reset();
 }
 void dodge_begin(const Teams *t) { team = *t; dodge_round(); }
+void dodge_join(int actor, int side)
+{
+    int i = 0;
+    while (i < team.n && team.actor[i] != actor) i++;
+    if (!on || i == 24) return;
+    if (i == team.n) team.actor[team.n++] = actor;
+    team.side[i] = side != 0;
+    lives[i] = 0;
+    tell_all();
+}
 void dodge_end(void) { if (!on) return; on = 0; team.n = 0; tell_all(); }
 
 int dodge_winner(void)

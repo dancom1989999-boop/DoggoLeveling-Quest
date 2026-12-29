@@ -28,6 +28,11 @@ void *spawn_titan_at(const char *kind, float size, V3 at);   // the same, and it
 void *spawn_titan(const char *kind, float size);             // "Normal", "Abnormal" or "Crawler"; size 0 = the game's own. Its GameObject
 void  titan_size(void *titan, float size);
 int   spawn_boss(int kind);                                  // 0 Armored, 1 Female, 2 Warhammer
+// Joining: everyone, not only the host.
+void  games_choose(int side);                                // my team from now on: 0 red, 1 blue, -1 any; and into the game that is on
+int   games_pick(void);
+const char *games_teams_text(void);                          // what is on, and who is in which team
+int   games_titans_wanted(void);                             // a game with the game's own titans is on
 int   photon_id(void *component);                            // its number in the room, 0 = none
 void *photon_find(int id);                                   // its GameObject
 void  photon_rpc(void *component, const char *what, int target, void **args, int n);

@@ -1,12 +1,17 @@
-// The game's own titans: they have to see you, they lose you, none come while there is a boss, and one of twenty is a Super Abnormal.
+// The game's own titans: they have to see you, they lose you, you and they don't see each other while there is a boss, and one of twenty is a Super Abnormal.
 #pragma once
 #include "il2.h"
 void titans_init(void);
 int  titans_start(void);                                     // its hook
 void titans_tick(float dt);
 int  titans_notice(void *titan, int what);                   // the game tells it something. 0 = it can't see me: not now
-int  titans_held(void);                                      // no new ones now, a boss is here
+int  titans_held(void);                                      // no new ones now, they are switched off
 int  titan_super(void *titan);
+int  titans_hidden(void);                                    // a boss is here: for me the titans are not, and I am not for them
+int  titans_come(void);                                      // the host can switch them off
+int  titans_mad(void);                                       // and the Super Abnormals
+void titans_next_come(void);
+void titans_next_mad(void);
 float boss_turn(void);                                       // how fast bosses turn: like a normal titan
 int  titans_message(int from, void **d, int n);
 V3   titan_nape(void *titan, float *tall);                   // weapons.c: where its nape is, and how high over its feet

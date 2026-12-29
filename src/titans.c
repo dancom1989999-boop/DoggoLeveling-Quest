@@ -1,5 +1,6 @@
 // The game's own titans. They have to see you before they come after you, and they lose you when they have not seen you for a while.
-// While there is a boss the game makes no new ones. And one of twenty is a Super Abnormal: an abnormal that has gone mad (how it moves: crazy.c).
+// While there is a boss, players with this mod don't see them, and can't be seen, caught or killed by them; for everybody else they
+// go on as always. The host can switch them off, all of them or only the mad ones. And one of twenty is a Super Abnormal: an abnormal that has gone mad (how it moves: crazy.c).
 // The same as Titans.cs of the PC mod.
 #include "titans.h"
 #include "crazy.h"
@@ -27,6 +28,7 @@
 #define CHEWS 4.2f
 #define BONES 25
 #define MANY 60
+#define OFFS 110                                             // so many parts of one titan can be switched off
 
 typedef struct { void *type, *agent, *target, *path, *quarry, *walk, *run, *anim, *skin, *notice, *calm[3], *grab[2], *attack, *looks[3], *turn, *dead; int multi, crawler; } Kind;
 static Kind kinds[4];
@@ -45,13 +47,19 @@ typedef struct {
     // its body
     uint32_t bone[BONES]; Q4 was[BONES], wrote[BONES], hips_rest, chest_rest; V3 hips_was, hips_wrote, last; float high, walked, stride, mad, arms;
     V3 at, feet, nape; float yaw;
+    // while there is a boss: what of it I have switched off
+    int plain, ghost, off_n; uint32_t off_[OFFS]; char off_kind[OFFS]; double next_ghost, next_lose;
 } Titan;
 static Titan all[MANY];
-static int telling, max_was, held, alone, missed, theirs_was;      // alone with a boss; so many new ones did not come because of it
+static int telling, max_was, held, alone, missed, theirs_was;      // alone, and they are switched off; so many new ones did not come because of it
+static int hidden;
+static void *m_gain[2];
 static double boss_since;
 
+static void ghost_init(void);
 void titans_init(void)
 {
+    ghost_init();
     static const char *const names[] = { "TitanAI_Multi", "CrawlerAIMulti", "TitanAI", "CrawlerAI" };
     for (int i = 0; i < 4; i++) {
         void *k = il2_class("", names[i]);
@@ -91,6 +99,7 @@ void titans_init(void)
     t_scoring = so ? il2_held(il2_hold(il2_type(so))) : 0;
     t_spawner = sc ? il2_held(il2_hold(il2_type(sc))) : 0;
     f_max = il2_field(sc, "maxTitans");
+    m_gain[0] = il2_method(il2_class("", "TitanAI_Multi"), "GainAggro", 0, 0); m_gain[1] = il2_method(il2_class("", "CrawlerAIMulti"), "GainAggro", 0, 0);
     f_theirs[0] = il2_field(pm, "armouredTitan"); f_theirs[1] = il2_field(pm, "femaleTitan"); f_theirs[2] = il2_field(pm, "warhammerTitan");
 }
 
@@ -103,7 +112,7 @@ static void *quarry(const Titan *t) { void *q = kinds[t->kind].quarry ? il2_ref(
 static int dead_(const Titan *t) { const Kind *k = &kinds[t->kind]; return k->multi ? il2_bool(t->o, k->dead) : il2_int(t->o, k->dead) == 5; }
 static int moving_me(void) { return am_host || !in_room; }   // I move the titans
 
-static void lose(Titan *t) { for (int i = 0; i < BONES; i++) il2_drop(t->bone[i]); il2_drop(t->mouth); il2_drop(t->teeth); il2_drop(t->hold); memset(t, 0, sizeof *t); }
+static void lose(Titan *t) { for (int i = 0; i < t->off_n; i++) il2_drop(t->off_[i]); for (int i = 0; i < BONES; i++) il2_drop(t->bone[i]); il2_drop(t->mouth); il2_drop(t->teeth); il2_drop(t->hold); memset(t, 0, sizeof *t); }
 static Titan *known(void *o)
 {
     Titan *free_ = 0;
@@ -166,10 +175,13 @@ static int after_me(void *q, V3 head) { int i = owner(q); return i >= 0 ? people
 // ---- noticing: this runs on the device of the player who came near ----
 
 static void ate(Titan *t);
+static int multi(void *o) { void *k = il2_class_of(o); return k == kinds[0].type || k == kinds[1].type; }
 int titans_notice(void *o, int what)
 {
     V3 head;
+    if (hidden && (what == KILLED || what == 7 || what == 8 || (what == NOTICED && !multi(o))) && il2_alive(o) && !mountain_is(o)) return 0;      // it is not there for me: 7 and 8 are its hands
     if (what != NOTICED && what != KILLED) return 1;
+    if (what == NOTICED && multi(o)) return 1;               // in a server this is the host being told about anybody: gain() has looked already
     if (telling || !il2_alive(o) || mountain_is(o)) return 1;
     Titan *t = known(o);
     if (!t) return 1;
@@ -182,9 +194,27 @@ int titans_notice(void *o, int what)
     return 0;
 }
 
+/// In a server: I came near one, and my game is about to tell the others that it is after me. 0 = not now.
+static int gain(void *o)
+{
+    V3 head;
+    if (telling || !il2_alive(o) || mountain_is(o)) return 1;
+    if (hidden) return 0;
+    Titan *t = known(o);
+    if (!t || !my_head(&head, 0)) return 1;
+    place(t);
+    if (sees(t, head)) { t->chased = 1; return 1; }
+    t->wait = fmaxf(t->wait, vdist(t->feet, head));
+    return 0;
+}
+static void (*old_gain0)(void *, void *), (*old_gain1)(void *, void *);
+static void on_gain0(void *self, void *m) { if (gain(self)) old_gain0(self, m); }
+static void on_gain1(void *self, void *m) { if (gain(self)) old_gain1(self, m); }
+
 static void wait_tick(void)
 {
     V3 head;
+    if (hidden) { for (int i = 0; i < MANY; i++) all[i].wait = 0; return; }
     if (!my_head(&head, 0)) return;
     for (int i = 0; i < MANY; i++) {
         Titan *t = &all[i];
@@ -207,7 +237,7 @@ static void wait_tick(void)
         int what = NOTICED;
         void *a[] = { &what };
         telling = 1;
-        il2_call(kinds[t->kind].notice, t->o, a);
+        if (kinds[t->kind].multi && m_gain[t->kind]) il2_call(m_gain[t->kind], t->o, 0); else il2_call(kinds[t->kind].notice, t->o, a);
         telling = 0;
     }
 }
@@ -245,7 +275,123 @@ static void chase_tick(void)
     }
 }
 
-// ---- no new titans while there is a boss ----
+// ---- while there is a boss, titans are not there for me: only on my own device, everybody else sees them as before ----
+
+enum { O_LOOK, O_SOUND, O_SOLID };
+static void *t_part[3], *t_zone[4], *m_is[3], *m_put_[3], *m_trigger, *m_comp, *m_body, *m_kin, *m_grav;
+static void ghost_init(void)
+{
+    static const char *const part[3] = { "Renderer", "AudioSource", "Collider" }, *const zone[4] = { "TitanTrigger_Multi", "CrawlerTriggersMulti", "TitanTrigger", "CrawlerTriggers" };
+    void *k[3], *rb = il2_class("UnityEngine", "Rigidbody");
+    for (int i = 0; i < 3; i++) { k[i] = il2_class("UnityEngine", part[i]); t_part[i] = k[i] ? il2_held(il2_hold(il2_type(k[i]))) : 0; }
+    for (int i = 0; i < 4; i++) { void *z = il2_class("", zone[i]); t_zone[i] = z ? il2_held(il2_hold(il2_type(z))) : 0; }
+    m_is[O_LOOK] = il2_method(k[O_LOOK], "get_enabled", 0, 0); m_put_[O_LOOK] = il2_method(k[O_LOOK], "set_enabled", 1, 0);
+    m_is[O_SOUND] = il2_method(il2_class("UnityEngine", "Behaviour"), "get_enabled", 0, 0); m_put_[O_SOUND] = il2_method(il2_class("UnityEngine", "Behaviour"), "set_enabled", 1, 0);
+    m_is[O_SOLID] = il2_method(k[O_SOLID], "get_bounds", 0, 0); m_put_[O_SOLID] = il2_method(k[O_SOLID], "set_enabled", 1, 0);
+    m_trigger = il2_method(k[O_SOLID], "get_isTrigger", 0, 0); m_body = il2_method(k[O_SOLID], "get_attachedRigidbody", 0, 0);
+    m_kin = il2_method(rb, "get_isKinematic", 0, 0); m_grav = il2_method(rb, "get_useGravity", 0, 0);
+    m_comp = il2_method(il2_class("UnityEngine", "Component"), "GetComponent", 1, "Type");
+}
+int titans_hidden(void) { return hidden; }
+/// The headset's game can't say whether a collider is switched on. But one that is off has no size.
+static int is_on(int k, void *c)
+{
+    void *r = il2_call(m_is[k], c, 0);
+    if (!r || k != O_SOLID) return yes(r);
+    const float *b = &UNBOX(r, float);                       // its middle, and half its size
+    return b[3] > 1e-5f || b[4] > 1e-5f || b[5] > 1e-5f;
+}
+static void vanish(Titan *t)
+{
+    unsigned char all_ = 1;
+    void *go = in_room ? photon_find(photon_id(t->o)) : 0;
+    if (!il2_alive(go)) go = il2_call(m_go, t->o, 0);
+    if (!il2_alive(go) || !m_children) return;
+    uint32_t keep_go = il2_hold(go);
+    for (int k = 0; k < 3; k++) {
+        if (!t_part[k] || !m_is[k] || !m_put_[k]) continue;
+        void *a[] = { t_part[k], &all_ }, *arr = il2_call(m_children, il2_held(keep_go), a);
+        uint32_t keep = arr ? il2_hold(arr) : 0;
+        for (int i = 0; i < il2_count(arr); i++) {
+            void *c = il2_items(arr)[i];
+            if (!il2_alive(c) || !is_on(k, c)) continue;
+            if (k == O_SOLID) {
+                void *z[] = { t_zone[t->kind] };
+                if (t_zone[t->kind] && m_comp && m_trigger && yes(il2_call(m_trigger, c, 0)) && il2_alive(il2_call(m_comp, c, z))) continue;      // the host's zones also decide what it does to players without the mod
+                void *b = m_body ? il2_call(m_body, c, 0) : 0;
+                if (il2_alive(b) && m_kin && m_grav && !yes(il2_call(m_kin, b, 0)) && yes(il2_call(m_grav, b, 0))) continue;      // or it falls through the ground
+            }
+            int had = 0;
+            for (int j = 0; j < t->off_n && !had; j++) had = il2_held(t->off_[j]) == c;
+            if (!had && t->off_n == OFFS) continue;
+            if (!had) { t->off_[t->off_n] = il2_hold(c); t->off_kind[t->off_n++] = (char)k; }
+            put_bool(m_put_[k], c, 0);
+        }
+        if (keep) il2_drop(keep);
+    }
+    il2_drop(keep_go);
+    t->ghost = 1;
+}
+static void come_back(Titan *t)
+{
+    for (int i = 0; i < t->off_n; i++) { void *c = il2_held(t->off_[i]); if (il2_alive(c)) put_bool(m_put_[(int)t->off_kind[i]], c, 1); il2_drop(t->off_[i]); }
+    t->off_n = t->ghost = 0;
+}
+/// If it is after me, it loses me.
+static void forget_me(Titan *t)
+{
+    const Kind *k = &kinds[t->kind];
+    V3 head;
+    if (now_s() < t->next_lose || !my_head(&head, 0)) return;
+    if (k->quarry) {
+        void *q = quarry(t);
+        if (!q || !after_me(q, head)) return;
+        t->next_lose = now_s() + 3;
+        photon_rpc(t->o, k->crawler ? "CrawlLoseAggro_RPC" : "LoseAggro_RPC", 0, 0, 0);
+        return;
+    }
+    void *ag = agent_of(t), *d = ag ? il2_call(m_dest, ag, 0) : 0, *path = k->path && k->target ? il2_ref(t->o, k->path) : 0;
+    if (!d || !il2_alive(path) || hypotf(UNBOX(d, V3).x - head.x, UNBOX(d, V3).z - head.z) > 8) return;
+    t->next_lose = now_s() + 1;
+    il2_set(t->o, k->target, path);
+}
+static int boss_here(void);
+static void ghost_tick(void)
+{
+    int want = game_player() && boss_here() && !games_titans_wanted();
+    if (want && !hidden && dead_or_grabbed()) return;        // first it is over with the one that holds me
+    if (!want) {
+        if (!hidden) return;
+        hidden = 0;
+        for (int i = 0; i < MANY; i++) if (all[i].o) come_back(&all[i]);
+        return;
+    }
+    hidden = 1;
+    for (int i = 0; i < MANY; i++) {
+        Titan *t = &all[i];
+        if (!t->o || !il2_alive(t->o)) continue;
+        if (mountain_is(t->o)) { if (t->ghost) come_back(t); continue; }      // that one is the boss
+        if (now_s() > t->next_ghost) { t->next_ghost = now_s() + (t->ghost ? 2.5 : .8) + (i & 7) * .11; vanish(t); }      // again now and then: it may have got something new. Not all of them in the same picture
+        forget_me(t);
+    }
+}
+
+// ---- the host can switch them off ----
+
+static int come_ = 1, mad_ = 1;
+int titans_come(void) { return come_; }
+int titans_mad(void) { return mad_; }
+static void switch_tick(void)
+{
+    if (in_room && !am_host) { come_ = !room_flag("dgNoTitans"); mad_ = !room_flag("dgNoSuper"); return; }
+    come_ = !pr_get("off_titans"); mad_ = !pr_get("off_supers");
+    if (in_room && (room_flag("dgNoTitans") == come_ || room_flag("dgNoSuper") == mad_)) room_put("dgNoTitans", net_bool(!come_), "dgNoSuper", net_bool(!mad_));
+}
+static int mine_to_say(void) { if (!in_room || am_host) return 1; note("The host of the server decides that"); return 0; }
+void titans_next_come(void) { if (mine_to_say()) { pr_put("off_titans", !pr_get("off_titans")); switch_tick(); } }
+void titans_next_mad(void) { if (mine_to_say()) { pr_put("off_supers", !pr_get("off_supers")); switch_tick(); } }
+
+// ---- no new titans while they are switched off ----
 
 int titans_held(void) { return held || alone; }
 static int boss_here(void)
@@ -259,15 +405,16 @@ static int boss_here(void)
     if (!theirs) return 0;
     return now_s() - boss_since < 330;                       // they leave after five minutes. One that is left over must not stop everything for good
 }
-/// Alone the game makes a new one after every kill. Those of a boss fight come afterwards.
+/// Alone the game makes a new one after every kill. Those that did not come do so when titans are switched on again.
 static void (*old_more)(void *, void *);
 static void on_more(void *self, void *m) { if (alone && !in_room) { missed++; return; } old_more(self, m); }
 static void on_late(void *self, void *m);
 static void (*old_late)(void *, void *);
-int titans_start(void) { return hook(il2_class("", "Scoring"), "SpawnNewTitan", 0, on_more, &old_more) + hook(il2_class("", "GrapplingHook"), "LateUpdate", 0, on_late, &old_late); }      // the second one runs when the game has moved everything
+int titans_start(void) { return hook(il2_class("", "Scoring"), "SpawnNewTitan", 0, on_more, &old_more) + hook(il2_class("", "GrapplingHook"), "LateUpdate", 0, on_late, &old_late)
+    + hook(il2_class("", "TitanAI_Multi"), "GainAggro", 0, on_gain0, &old_gain0) + hook(il2_class("", "CrawlerAIMulti"), "GainAggro", 0, on_gain1, &old_gain1); }      // the second one runs when the game has moved everything
 static void alone_tick(void)
 {
-    alone = !in_room && game_player() && boss_here();
+    alone = !in_room && game_player() && !come_;
     if (in_room) missed = 0;
     if (alone || missed <= 0) return;
     missed--;
@@ -276,10 +423,11 @@ static void alone_tick(void)
 }
 static void hold_tick(void)
 {
+    switch_tick();
     alone_tick();
     void *o = il2_held(h_spawner);
     if (!f_max || !m_objects || !t_spawner) return;
-    if (!in_room || !am_host || !boss_here()) {
+    if (!in_room || !am_host || come_) {
         if (held && il2_alive(o)) il2_set(o, f_max, &max_was);
         if (h_spawner) { il2_drop(h_spawner); h_spawner = 0; }
         held = 0;
@@ -305,6 +453,8 @@ int titan_super(void *o)
 {
     Titan *t = o && !mountain_is(o) ? known(o) : 0;
     if (!t || t->kind & 1) return 0;
+    if (!mad_ && !t->super) t->plain = 1;                    // it stays a normal one
+    if (t->plain) return 0;
     if (!t->id) t->id = t->kind == 0 ? photon_id(o) : (int)(((uintptr_t)o >> 4) % 1000000);
     uint32_t n = (uint32_t)t->id;
     for (int i = 0; i < 2; i++) { n ^= n >> 16; n *= 0x45D9F3Bu; }       // well mixed: the numbers of one host are close together
@@ -428,7 +578,7 @@ static void super_tick(float dt)
         if (mountain_is(t->o)) { wake(t); t->super = 0; continue; }      // that is only known a moment later
         place(t);
         float far = have ? vdist(head, t->feet) : 1e9f;
-        if (far < 90 && now > t->next_laugh) { t->next_laugh = now + rnd(35, 80); sfx("giggle", eyes(t), .9f, 14, rnd(.7f, 1)); }
+        if (far < 90 && now > t->next_laugh && !hidden) { t->next_laugh = now + rnd(35, 80); sfx("giggle", eyes(t), .9f, 14, rnd(.7f, 1)); }
         if (!t->dressed && now - t->born > .8 && far < 260) dress(t);
         if (t->scary && !t->masked && t->dressed > 0) mask(t);
         if (t->then && now > t->ate + CHEWS) { t->then = 0; dance(t); }
@@ -676,7 +826,7 @@ void titans_late(void)
         else {
             c = crazy_pose(mode, in, t->walked, 0);
             if (in < 1.1f) { int before = crazy_mode(t->id, clock - in - .01, &was); if (before != C_PLAIN) { Crazy b = crazy_pose(before, in + (float)CRAZY_SLOT, t->walked, 0); c = crazy_mix(&b, &c, smooth(in / 1.1f)); } }
-            if (quiet && t->sang != mode && far < 70) { t->sang = mode; if (in < 1.5f && rand() % 3) sfx("rattle", eyes(t), 1, 14, mode == C_LOOM ? .75f : rnd(.9f, 1.1f)); }
+            if (quiet && t->sang != mode && far < 70 && !hidden) { t->sang = mode; if (in < 1.5f && rand() % 3) sfx("rattle", eyes(t), 1, 14, mode == C_LOOM ? .75f : rnd(.9f, 1.1f)); }
             else if (!quiet) t->sang = 0;
         }
         if (c.look > 0) {                                    // everybody sees it look at him
@@ -757,7 +907,7 @@ int titans_message(int from, void **d, int n)
 
 void titans_tick(float dt)
 {
-    static double next_wait, next_hold, next_look;
+    static double next_wait, next_hold, next_look, next_ghost;
     double now = now_s();
     if (now > next_hold) { next_hold = now + .5; hold_tick(); }
     if (now > next_look) {
@@ -775,6 +925,7 @@ void titans_tick(float dt)
         turn_tick();
         if (moving_me()) chase_tick();
     }
+    if (now > next_ghost) { next_ghost = now + .25; ghost_tick(); }
     super_tick(dt > .1f ? .1f : dt);
     if (now > next_wait) { next_wait = now + .25; wait_tick(); }
 }

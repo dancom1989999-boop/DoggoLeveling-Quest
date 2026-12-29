@@ -150,6 +150,7 @@ void arena_leave(void)
     if (teleport(to, 0)) { has_back = 0; hooks_allowed(1); }
 }
 
+void arena_spot_for(int actor, int side, int k) { V3 p = arena_spot(side != 0, k); if (actor == my_actor) arena_send_to(p); else net_msg(1, actor, "gymspot", "v", p); }
 void arena_spots(const Teams *t)
 {
     int n[2] = { 0, 0 };
