@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.61.0 - test version
+# DoggoLeveling for Quest (standalone) 1.62.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,27 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.61 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.62 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.61.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.62.0, test version)
+
+## New in 1.62
+
+* **Titan Forest, the lodge is much bigger:** the cabin where you begin has two new wings, about 51 m from end to end (it was 30 m). On the left a dining hall with a sleeping loft over it, on the right a gear hall with a forge fire, an anvil, sword racks and one more refill station, with a library over it. Both have a front door, a fireplace with its own chimney and a balcony to jump off. The hall has a new stone fireplace whose chimney goes up through the ridge, the way in has a gable, and there are shutters, flower boxes, roof windows and a bell tower.
+* **Titan Forest, every other structure went over:**
+  * Hamlets: porches, shutters, fireplaces, woodpiles, garden beds, washing lines, dirt paths and fences with a gate. They were bare.
+  * Tree villages: the decks reach the trunk, and the huts face the deck and have doors. They looked out onto nothing.
+  * Windmills and sawmills: doors, windows, a real water wheel, sails that no longer cut through the gallery, a log ramp and a belt for the saw.
+  * Watch towers and refill posts: ladders reach from the ground to the deck, roofs have rafters, railings are open only where you climb up.
+  * Gates and aqueducts: arches of cut stones on piers with foot and head. They were stacked boxes.
+  * The giants' bones: real skulls with eye sockets and teeth, spines and curved ribs. They were boxes.
+  * Balloons, stone circles, ruins, hollow logs and camps: new shapes for all of them.
+* **Titan Forest, fires and lanterns:** the glowing blocks are gone. Beacons burn in iron baskets, stone circles have bowls with embers.
+* **Titan Forest, colliders:** the fallen balloon, hollow logs, washing, saws and many small things can no longer be walked through.
 
 ## New in 1.61
 
@@ -84,7 +98,7 @@ Greywatch, looked at piece by piece:
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.61.
+Everyone in a server needs 1.62.
 
 ## New in 1.54
 
