@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.68.0 - test version
+# DoggoLeveling for Quest (standalone) 1.68.1 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,11 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.68.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.68.1, test version)
+
+## New in 1.68.1
+* **Fixed: the Female Titan still stood still, mostly near where players start.** When she gave up on a player and somebody came near at that moment, the game made her wait for herself, for ever. Now she goes back to her way after a few seconds. She also gives up on a player she can't get to.
+* **Better bosses: cleaner hips.** The bulges, steps and gaps between the legs of the bosses are gone, their legs bend softer there, and there is no ring around the Beast Titan's thighs any more.
 
 ## New in 1.68.0
 * **The Female Titan no longer gets stuck on her way.** In Training and Utgard her line passes a place she can't get close to, and there she stood still for the rest of the time. Now she goes on after a moment. She also goes on when the player she was after leaves the server, or when the host leaves and the next host has this mod.

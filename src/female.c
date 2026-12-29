@@ -2,6 +2,8 @@
 // She walks after a marker that goes along a fixed line, 15 metres at a time, but only while she is close to it. In Training and Utgard a part of that line is so far from
 // where she can walk that she stops too far away: the marker waits for her, she waits for the marker. Here the marker goes on by itself when she has stopped.
 // She also stood still for ever when the player she was after left the server, and when the host left. Only the host's game moves her. The same as Female.cs of the PC mod.
+// The one that happened most: when she gives up on a player she makes HERSELF her target for three seconds. If somebody comes near at that moment, the game never takes that back:
+// she is her own target for ever and stands still, mostly at the place where players start.
 #include "female.h"
 #include "game.h"
 #include "il2.h"
@@ -12,11 +14,11 @@
 #include "world.h"
 #include <math.h>
 
-typedef struct { uint32_t o; V3 at; double since, seen; } Her;
+typedef struct { uint32_t o; V3 at; double since, seen, self; } Her;
 typedef struct { void *type, *agent, *target, *follower, *dead, *attacking, *close, *object, *m_spawn, *m_loop, *m_zone; } Kind;
 static Her all[4];
 static Kind kind[2];
-static void *m_find, *m_go, *m_get, *m_on, *m_start, *m_path, *m_point, *t_follow, *t_agent, *f_path, *f_gone;
+static void *m_find, *m_go, *m_get, *m_on, *m_start, *m_path, *m_point, *t_follow, *t_agent, *f_path, *f_gone, *m_speed;
 static double next;
 
 void female_init(void)
@@ -35,6 +37,7 @@ void female_init(void)
     m_path = il2_method(il2_class("PathCreation", "PathCreator"), "get_path", 0, 0);
     m_point = il2_method(il2_class("PathCreation", "VertexPath"), "GetPointAtDistance", 2, 0);
     t_follow = f ? il2_held(il2_hold(il2_type(f))) : 0; t_agent = ag ? il2_held(il2_hold(il2_type(ag))) : 0;
+    m_speed = il2_method(ag, "set_speed", 1, 0);
     f_path = il2_field(f, "currentPath"); f_gone = il2_field(f, "distanceTravelled");
 }
 
@@ -43,13 +46,24 @@ static void *part_of(void *component, void *type)
     void *g = il2_alive(component) ? il2_call(m_go, component, 0) : 0, *a[] = { type }, *c = g && type ? il2_call(m_get, g, a) : 0;
     return il2_alive(c) ? c : 0;
 }
+static void lose(const Kind *k, void *o, void *agent, void *marker)
+{
+    float speed = 7;
+    int three = 3;
+    void *a[] = { &three, il2_str(""), il2_str("") }, *b[] = { &speed };
+    if (k->m_zone && il2_bool(o, k->close)) il2_call(k->m_zone, o, a);       // the game's own way: she is no longer close to anybody, and everybody hears of it
+    il2_set_bool(o, k->close, 0);
+    il2_set_bool(o, k->attacking, 0);
+    il2_set(o, k->target, marker);
+    if (il2_alive(agent) && m_speed) il2_call(m_speed, agent, b);
+}
 static void watch(const Kind *k, void *o, double t)
 {
     Her *h = 0;
     for (int i = 0; i < 4 && !h; i++) if (all[i].o && il2_held(all[i].o) == o) h = &all[i];
     V3 at = game_pos(game_transform(o));
     if (!h) {
-        for (int i = 0; i < 4; i++) if (!all[i].o || !il2_alive(il2_held(all[i].o))) { il2_drop(all[i].o); all[i] = (Her){ il2_hold(o), at, t, t }; break; }
+        for (int i = 0; i < 4; i++) if (!all[i].o || !il2_alive(il2_held(all[i].o))) { il2_drop(all[i].o); all[i] = (Her){ il2_hold(o), at, t, t, 0 }; break; }
         return;
     }
     if (t - h->seen < 6 || il2_bool(o, k->dead)) { h->since = t; return; }       // she is still arriving
@@ -87,8 +101,26 @@ static void watch(const Kind *k, void *o, double t)
         say("Female Titan: the player she was after is gone, she goes back to her way");
         return;
     }
-    if (target != marker || vdist(at, h->at) > .7f) { h->at = at; h->since = t; return; }
-    if (t - h->since < 1.4) return;
+    if (target == game_transform(o)) {                       // she waits for herself. The game does that for three seconds, longer is the mistake
+        if (h->self <= 0) h->self = t;
+        if (t - h->self < 4) return;
+        lose(k, o, agent, marker);
+        h->self = 0; h->at = at; h->since = t;
+        say("Female Titan: at %.0f %.0f she was waiting for herself, she goes back to her way", at.x, at.z);
+        return;
+    }
+    h->self = 0;
+    if (vdist(at, h->at) > 3) { h->at = at; h->since = t; return; }
+    if (target != marker) {                                  // she wants a player she can't get to, or who is long gone
+        V3 to = game_pos(target);
+        to.y = at.y;
+        if (vdist(to, at) < 25 || t - h->since < 8) return;
+        lose(k, o, agent, marker);
+        h->since = t;
+        say("Female Titan: at %.0f %.0f she can't get to the player she is after, she goes back to her way", at.x, at.z);
+        return;
+    }
+    if (t - h->since < 2) return;
     void *f = part_of(marker, t_follow), *creator = f ? il2_ref(f, f_path) : 0, *path = il2_alive(creator) ? il2_call(m_path, creator, 0) : 0;
     if (!path) return;
     float gone = 0;
@@ -101,7 +133,7 @@ static void watch(const Kind *k, void *o, double t)
     say("Female Titan: stopped at %.0f %.0f, her marker at %.0f %.0f is out of reach. It goes on", at.x, at.z, was.x, was.z);
     il2_set(f, f_gone, &gone);
     game_place(marker, to, (Q4){ 0, 0, 0, 1 });
-    h->since = t - .4;                                       // still out of reach? then the next step comes soon
+    h->since = t - 1;                                        // still out of reach? then the next step comes soon
 }
 
 void female_tick(void)
