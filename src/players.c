@@ -58,6 +58,16 @@ int my_head(V3 *at, float *yaw)
     return 1;
 }
 
+int my_eyes(V3 *at, Q4 *turn)
+{
+    void *tr = go_transform(il2_ref(game_player(), f_eye)), *e = tr ? il2_call(m_euler, tr, 0) : 0;
+    if (!e) return 0;
+    V3 a = UNBOX(e, V3);
+    *at = game_pos(tr);
+    *turn = qturn(a.x, a.y, a.z);
+    return 1;
+}
+
 static void text_of(void *s, char *out, int size)
 {
     int n = 0;

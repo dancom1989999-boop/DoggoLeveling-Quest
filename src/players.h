@@ -22,5 +22,6 @@ int  mods_locked(void);                                      // somebody here ha
 const char *mods_lock_text(void);
 void mods_say_locked(void);                                  // I pressed the button of something that is locked
 int  my_head(V3 *at, float *yaw);
+int  my_eyes(V3 *at, Q4 *turn);                               // the same, with how my head is turned and tilted
 int  person_hand(int i, int right, V3 *at, Q4 *turn);
 int  person_head(int i, V3 *at, Q4 *turn);                   // another player's head as the game shows it: where it is and how it is turned         // another player's hand, by their blade

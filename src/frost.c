@@ -13,6 +13,7 @@ extern int test_ripper_anywhere;
 #include "moves.h"
 #include "net.h"
 #include "players.h"
+#include "records.h"
 #include "progress.h"
 #include "sfx.h"
 #include "titans.h"
@@ -97,6 +98,8 @@ static void *joint(char g) { const char *p = strchr(order, g); return go_transfo
 static V3 on_joint(char g, float x, float y, float z) { return tr_point(joint(g), (V3){ x, y, z }); }
 static int here_(void) { return on && il2_alive(il2_held(root)); }
 int frost_here(void) { return here_() || mountain_here() || beasts_here() || rebels_here() || ape_here(); }
+int frost_which(void) { return ape_here() ? B_APE : rebels_here() ? B_RUSK : beasts_here() ? 2 + beasts_now() : mountain_here() ? 1 : here_() ? 0 : -1; }
+int frost_whole(void) { return rush < 0 && !pair; }
 float frost_slow(void) { return (now_s() < slow_until ? .45f : 1) * beasts_slow(); }
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
 
@@ -355,6 +358,7 @@ void frost_summon(int which)
 
 void frost_weaken(int percent)
 {
+    records_spoil();
     if (beasts_here()) { beasts_weaken(percent); if (!on) return; }
     if (rebels_here()) { rebels_weaken(percent); return; }
     if (ape_here()) { ape_weaken(percent); return; }
@@ -1084,6 +1088,7 @@ int frost_message(int from, int host, void **d, int n)
     }
     if (il2_text_is(d[0], "frostdead")) { if (host && on) die(); return 1; }
     if (il2_text_is(d[0], "frostgone")) { if (host) remove_it(); return 1; }
+    if (il2_text_is(d[0], "bosstime")) { if (host && n > 1 && il2_is(d[1], "Int32")) records_heard(UNBOX(d[1], int32_t)); return 1; }
     if (il2_text_is(d[0], "frostwin")) { if (host && net_allowed(from, NET_BOSSWON, 4)) pr_won_boss("frost", "Frost Titan"); return 1; }
     return 0;
 }

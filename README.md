@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.69.0 - test version
+# DoggoLeveling for Quest (standalone) 1.70.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,12 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.69.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.70.0, test version)
+
+## New in 1.70.0
+* **Shiganshina looks new.** Every house has beams, windows, shutters, doors, flowers, tiles and broken plaster now, nine of the house shapes in two different looks. The wall is made of stone blocks, and the castle, the bridges, the towers, the streets and the grass are new too. Only you see it, it works on every server, and every shape is still the game's own, so nothing plays differently. The Wall Ripper tears the new wall and throws the new houses. Switch it off under Better levels > Shiganshina.
+* **A clock for bosses, and your best times.** The time runs in front of you while a boss is here. Your best time is kept for each boss: alone, together, normal and hard. The page Bosses shows them, and a gold star means without dying. A time does not count in the boss rush, with two bosses at once, when the host took health from the boss, or when you came later. You can switch the clock off there.
+* **Birds and grasshoppers have a switch each**, next to day and night.
 
 ## New in 1.69.0
 * **Our bosses now use the game's own damage.** A cut counts as much as it does on the game's titans: how fast the blade moves, with no lowest limit any more. The blade wears, the controller buzzes and the game's own number shows. Before, our bosses threw away every cut under 150, and that is most likely why Quest players did nothing to them.

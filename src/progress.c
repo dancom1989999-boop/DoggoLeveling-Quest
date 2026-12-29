@@ -1,3 +1,4 @@
+#include "records.h"
 #include "progress.h"
 #include "rooms.h"
 #include "admin.h"
@@ -417,6 +418,7 @@ void pr_won_boss(const char *stat, const char *name)
     if (!strcmp(last, stat) && now_s() < next) return;       // the same one twice: that is one win
     snprintf(last, sizeof last, "%s", stat);
     next = now_s() + 60;
+    records_won(stat);
     int hard = bosses_hard();
     add(stat, 1);
     add("all_bosses", 1);
@@ -567,6 +569,7 @@ void pr_death(void)
 {
     static const char *const life[] = { "life", "life_cr", "life_ab", "life_no" };
     combo = 0;
+    records_died();
     for (int i = 0; i < 4; i++) if (pr_get(life[i])) set(life[i], 0);
 }
 

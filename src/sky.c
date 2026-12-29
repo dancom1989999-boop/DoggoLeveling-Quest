@@ -412,7 +412,8 @@ static void birds_tick(V3 me, float dt)
 {
     int n = (const int[]){ 4, 8, 12, 15, 19, BIRDS }[quality()];
     double now = now_s();
-    if (dark_now > .75f) n = 0;                              // they sleep
+    int wanted = pr_get("off_birds") != 1;
+    if (dark_now > .75f || !wanted) n = 0;                              // they sleep
     for (int i = 0; i < 5; i++) if (now > flock[i].until || vdist(flock[i].to, me) > 190) { flock[i].to = near_me(me, 25, 120, 16, 52); flock[i].until = now + rnd(7, 16); }
     for (int i = 0; i < BIRDS; i++) {
         Bird *b = &birds[i];
@@ -441,7 +442,7 @@ static void birds_tick(V3 me, float dt)
         game_place(tr, b->at, qlook(b->way));
         game_scale(tr, (V3){ b->size, b->size * (fabsf(beat) < .06f ? .06f : beat), b->size });
     }
-    if (now > next_song) {
+    if (wanted && now > next_song) {
         next_song = now + rnd(3, 9) * (dark_now > .3f ? 2.2f : 1);
         static const char *const songs[] = { "bird1", "bird2", "bird3", "bird1", "bird2", "crow" };
         if (dark_now < .6f) sfx(songs[rand() % 6], near_me(me, 12, 45, me.y + 6, me.y + 26), rnd(.35f, .8f), 7, rnd(.88f, 1.16f));
@@ -457,12 +458,13 @@ static void crickets_tick(V3 me, float dt)
 {
     double now = now_s();
     float loud = .22f + .5f * dark_now;                      // a few by day, many at night
-    if (now > next_loop) {                                   // one song after the other, from another side each time, a little over each other
+    int wanted = pr_get("off_hoppers") != 1;
+    if (wanted && now > next_loop) {                                   // one song after the other, from another side each time, a little over each other
         next_loop = now + 2.7;
         V3 p = near_me(me, 4, 16, 0, .4f);
         if (me.y < 60) sfx("crickets", p, loud * (me.y < 12 ? 1 : 1 - (me.y - 12) / 60), 5, rnd(.93f, 1.07f));
     }
-    int n = me.y > 7 ? 0 : (const int[]){ 0, 0, 4, 6, 8, CRICKETS }[quality()];
+    int n = me.y > 7 || !wanted ? 0 : (const int[]){ 0, 0, 4, 6, 8, CRICKETS }[quality()];
     for (int i = 0; i < CRICKETS; i++) {
         void *go = il2_held(cricket[i].go);
         if (i >= n) { if (il2_alive(go)) go_show(go, 0); continue; }

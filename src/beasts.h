@@ -10,6 +10,7 @@ void  beasts_summon(int which, V3 where, V3 from);           // host only. from 
 void  beasts_dismiss(void);
 void  beasts_weaken(int percent);
 int   beasts_here(void);
+int   beasts_now(void);
 V3    beasts_at(void);
 const char *beasts_name(int which);
 const char *beasts_status(void);

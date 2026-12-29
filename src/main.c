@@ -34,6 +34,7 @@
 #include "ways.h"
 #include "world.h"
 #include "modapi.h"
+#include "records.h"
 #include "progress.h"
 #include "inlineHook.h"
 #include <android/log.h>
@@ -298,6 +299,7 @@ static void on_frame(void *self, void *m)
             help_tick(dt);
             weapons_tick(dt);
         }
+        records_tick();
         female_tick();
         looks_tick();
         tidy_tick();

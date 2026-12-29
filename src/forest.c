@@ -8,6 +8,7 @@
 #include "players.h"
 #include "progress.h"
 #include "quality.h"
+#include "rip.h"
 #include "sky.h"
 #include "titans.h"
 #include "vec.h"
@@ -1414,12 +1415,14 @@ static void lead_titans(void)
 
 #include "camp.inc"
 #include "utgard.inc"
+#include "town.inc"
 
 void forest_tick(float dt)
 {
     if (!started) { if (!game_player()) return; init(); }
     camp_tick();
     utgard_tick();
+    town_tick();
     sky_tick(dt);                                            // on whichever map stands
     const char *map = map_name();
     if (strcmp(where, map)) { if (up) clear(0); snprintf(where, sizeof where, "%s", map); tried = 0; next_try = now_s() + 1; why = ""; }

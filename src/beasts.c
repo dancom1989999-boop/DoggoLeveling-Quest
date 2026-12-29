@@ -116,6 +116,7 @@ static int most(int i) { if (OWN) return i < CORE ? 1 : kind == B_GOLEM ? 3 : (i
 static int guards_left(void) { int n = 0; for (int i = 0; i < CORE; i++) n += health[i] > 0; return n; }
 static int alive(void) { return on && il2_alive(il2_held(root)); }
 int beasts_here(void) { return on; }
+int beasts_now(void) { return kind; }
 V3  beasts_at(void) { return shown; }
 const char *beasts_name(int which) { return kinds[which].name; }
 float beasts_slow(void) { return now_s() < slow_until ? .4f : 1; }

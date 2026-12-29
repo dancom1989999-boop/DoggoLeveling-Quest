@@ -1,5 +1,6 @@
 #include "rip.h"
 #include "beasts.h"
+#include "forest.h"
 #include "game.h"
 #include "models.h"
 #include "net.h"
@@ -226,9 +227,10 @@ static int piece(const WallMesh *m, int t, int bricks)
 
 static void *part_mesh(const WallMesh *m, int which, int bricks, V3 origin)
 {
+    int town = town_wall(), room = town ? m->tris * 3 : m->verts;      // the new look: every corner of a triangle has its own place in the picture
     int *map = malloc(sizeof(int) * m->verts), *t = malloc(sizeof(int) * m->tris * 3), vn = 0, tn = 0;
-    V3 *v = malloc(sizeof(V3) * m->verts), *n = calloc(m->verts, sizeof(V3));
-    float *uv = malloc(sizeof(float) * 2 * m->verts);
+    V3 *v = malloc(sizeof(V3) * room), *n = calloc(room, sizeof(V3));
+    float *uv = malloc(sizeof(float) * 2 * room);
     void *mesh = 0;
     if (map && t && v && n && uv) {
         for (int i = 0; i < m->verts; i++) map[i] = -1;
@@ -236,13 +238,14 @@ static void *part_mesh(const WallMesh *m, int which, int bricks, V3 origin)
             if (piece(m, i, bricks) != which) continue;
             for (int k = 0; k < 3; k++) {
                 int o = m->tri[i * 3 + k];
-                if (map[o] < 0) { map[o] = vn; v[vn] = (V3){ m->pos[o * 3] - origin.x, m->pos[o * 3 + 1] - origin.y, m->pos[o * 3 + 2] - origin.z }; uv[vn * 2] = m->uv[o * 2]; uv[vn * 2 + 1] = m->uv[o * 2 + 1]; vn++; }
+                if (map[o] < 0 || town) { map[o] = vn; v[vn] = (V3){ m->pos[o * 3] - origin.x, m->pos[o * 3 + 1] - origin.y, m->pos[o * 3 + 2] - origin.z }; uv[vn * 2] = m->uv[o * 2]; uv[vn * 2 + 1] = m->uv[o * 2 + 1]; vn++; }
                 t[tn++] = map[o];
             }
             V3 a = v[t[tn - 3]], b = v[t[tn - 2]], c = v[t[tn - 1]], face = vcross(vsub(b, a), vsub(c, a));
             for (int k = 1; k <= 3; k++) n[t[tn - k]] = vadd(n[t[tn - k]], face);
         }
         for (int i = 0; i < vn; i++) n[i] = vlen(n[i]) > 1e-9f ? vunit(n[i]) : (V3){ 0, 1, 0 };
+        for (int i = 0; i < vn && town; i++) town_lay(vadd(v[i], origin), n[i], uv + i * 2);
         mesh = mesh_raw(v, n, uv, vn, t, tn);
     }
     free(map); free(t); free(v); free(n); free(uv);
@@ -260,6 +263,7 @@ static void *piece_go(void *mesh, void *like_go, V3 at)
     il2_call(m_set_filter_mesh, f, m);
     il2_call(m_set_col_mesh, c, m);
     game_place(go_transform(go), at, qturn(0, 0, 0));
+    town_dress(go);
     return go;
 }
 
@@ -270,6 +274,7 @@ static void wall_gone(void)
     on_(m_rend_on, old[0], 1); on_(m_on, old[1], 1); on_(m_rend_on, old[2], 1); on_(m_on, old[3], 1);
     for (int i = 0; i < 4; i++) { il2_drop(old[i]); old[i] = 0; }
     made = 0;
+    town_watch();
 }
 
 static void wall_make(void)

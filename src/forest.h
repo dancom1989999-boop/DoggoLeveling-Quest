@@ -14,6 +14,13 @@ int  camp_looks(void);                                       // only the better 
 void camp_next_look(void);
 const char *camp_look_status(void);
 const char *camp_status(void);
+int  town_looks(void);                                       // the new look of Shiganshina, for you alone
+void town_next_look(void);
+const char *town_status(void);
+int  town_wall(void);                                        // is our wall there
+void town_lay(V3 p, V3 n, float *uv);
+void town_dress(void *piece);
+void town_watch(void);
 int  utgard_wanted(void);                                    // the better Utgard map. 1 the game's castle made better, 2 Greywatch, a bigger one of our own
 int  utgard_shown(void);
 void utgard_switch(void);

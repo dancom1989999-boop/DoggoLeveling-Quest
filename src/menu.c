@@ -17,6 +17,7 @@
 #include "models.h"
 #include "pets.h"
 #include "players.h"
+#include "records.h"
 #include "progress.h"
 #include "quality.h"
 #include "party.h"
@@ -61,9 +62,9 @@
 #define BLUE "#6BC5FF"
 
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
-enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Weapons", "Fight perks", "Reward perks",
+static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Shiganshina", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
 #define GROUPS 7
 static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings" };
@@ -549,7 +550,7 @@ static void ape_grabs(void) { ape_order(APE_GRAB); }
 static void ape_throws(void) { ape_order(APE_THROW); }
 static void boss_page(void)
 {
-    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape" };
+    const char *const *stats = boss_stats;
     char s[160], k[24];
     put("%s\n\n", frost_status());
     if (frost_here() || bosses_rushing()) action(frost_dismiss, "Send it away");
@@ -580,6 +581,10 @@ static void boss_page(void)
         if (h) put(" <color=#C58AFF>%d</color>", h);
         put(i % 4 == 3 || i == BOSSES - 1 ? "\n" : "   ");
     }
+    put("</size>\n");
+    setting(records_switch, "<b>My best times</b>, and a clock while a boss is here", records_shown() ? "Clock ON" : "Clock off");
+    for (int i = 0; i < BOSSES; i++) if (*records_line(i)) put("<size=80%%>%s<pos=26%%><color=" GREY ">%s</color></size>\n", boss_name(i), records_line(i));
+    put("<size=80%%><color=" GREY ">A gold star: without dying. No record in the boss rush, with two at once, or if you came later.</color></size>\n<size=80%%>");
     put("</size>\n<size=80%%><color=" GREY ">The host summons them. One hit and you are dead. 2,000 coins and 3,000 XP for every player with this mod,\n5,000 and 7,000 on hard. Everyone needs 1.33. They throw houses and trees, and it all comes back.</color></size>\n");
 }
 
@@ -786,13 +791,22 @@ static void looks_page(void)
 static void open_forest(void) { page = FOREST; row = 0; next_draw = 0; }
 static void open_training(void) { page = TRAINING; row = 0; next_draw = 0; }
 static void open_utgard(void) { page = UTGARD; row = 0; next_draw = 0; }
+static void open_town(void) { page = TOWN; row = 0; next_draw = 0; }
+static void birds_switch(void) { pr_put("off_birds", pr_get("off_birds") != 1); }
+static void hoppers_switch(void) { pr_put("off_hoppers", pr_get("off_hoppers") != 1); }
 static void level_page(void)
 {
     put("Maps of the game, made better. Each one has its own page.\n\n");
     setting(open_forest, "<b>Titan Forest</b>", forest_here() == 2 ? "ON" : forest_here() == 1 ? "Better look" : forest_wanted() ? "ON, go to that map" : "Off");
     setting(open_training, "<b>Training: Foxwood Camp</b>", camp_status());
     setting(open_utgard, "<b>Utgard</b>", utgard_wanted() ? utgard_status() : utgard_looks() ? "Better look" : "Off");
+    setting(open_town, "<b>Shiganshina</b>", town_status());
     put("\n<size=85%%><color=" GREY ">Only the host of a server can switch a whole map, and everyone with the mod sees it.\nThe better look you can always use for yourself.</color></size>\n");
+}
+static void nature(void)
+{
+    setting(birds_switch, "Birds", pr_get("off_birds") != 1 ? "ON" : "Off");
+    setting(hoppers_switch, "Grasshoppers", pr_get("off_hoppers") != 1 ? "ON" : "Off");
 }
 static void forest_page(void)
 {
@@ -803,6 +817,7 @@ static void forest_page(void)
     snprintf(s, sizeof s, "%d", forest_limit());
     setting(forest_next_limit, MINE("Titans at once"), mine ? s : "The host decides");
     setting(sky_next, MINE("Day and night"), sky_status());
+    nature();
     put("\n<size=85%%><color=" GREY ">The forest goes on far behind its old edge: villages, mills, towers, ruins, one giant house,\nrefill stations, birds, crickets, and nights with lamps and fireflies. A day takes 14 minutes.\nTitans walk around in all of it. If it gets slow, choose fewer of them.\n\n%s\n\"Only the better look\" changes just the trees, the leaves and the floor, and only you see it.\nIt works on every server, also when the host does not have the mod.</color></size>\n", mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch the forest, its titans and its nights.");
 }
 
@@ -812,7 +827,13 @@ static void training_page(void)
     setting(camp_switch, MINE("<b>Foxwood Camp</b>"), camp_status());
     setting(camp_next_look, "Only the better look, for me", camp_look_status());
     setting(sky_next, MINE("Day and night"), sky_status());
+    nature();
     put("\n<size=85%%><color=" GREY ">A camp in the woods around the field: barracks, a mess hall, stables, a smithy, frames to swing\nthrough and a course of beams, walls and nets. At night its lamps are lit, under stars and a moon.\nIt comes in two sizes. If the whole one gets slow, take the small one.\n\n%s\n\"Only the better look\" changes just the trees and the meadow, and only you see it.\nIt works on every server, also when the host does not have the mod.</color></size>\n", mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch the camp and its nights.");
+}
+static void town_page(void)
+{
+    setting(town_next_look, "<b>The new look</b>", town_status());
+    put("\n<size=85%%><color=" GREY ">Beams, windows, doors, tiles and stone for all 1,277 houses, the wall, the gates, the headquarters\nand the bridges, and new streets. Only for you, on every server. Every shape stays the game's own,\nso nothing plays differently, and the Wall Ripper throws the houses just the same.</color></size>\n");
 }
 static void utgard_page(void)
 {
@@ -820,6 +841,7 @@ static void utgard_page(void)
     setting(utgard_switch, MINE("<b>The map</b>"), utgard_status());
     setting(utgard_next_look, "Only the better look, for me", utgard_look_status());
     setting(sky_next, MINE("Day and night"), sky_status());
+    nature();
     put("\n<size=85%%><color=" GREY ">The old keep: the castle you know, with new stone, furniture and a wild moor around it.\nGreywatch: a much bigger fortress in its place, with walls, halls and towers to swing through.\nWhen the map changes under your feet, you are brought to the top of the tower.\n\n%s\n\"Only the better look\" changes just the pictures and the ground, and only you see it.\nIt works on every server, also when the host does not have the mod.</color></size>\n", mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch the map and its nights.");
 }
 
@@ -1033,6 +1055,7 @@ static void draw(void)
     else if (page == FOREST) forest_page();
     else if (page == TRAINING) training_page();
     else if (page == UTGARD) utgard_page();
+    else if (page == TOWN) town_page();
     else if (page == PAINTGUNS) gun_page();
     else if (page == DUNGEON) dungeon_page();
     else if (page == GEAR) gear_page();

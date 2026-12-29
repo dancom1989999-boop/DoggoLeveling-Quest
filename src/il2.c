@@ -133,11 +133,11 @@ void *il2_method(void *klass, const char *name, int args, const char *first)
     return m;
 }
 
-static struct { void *fn; int kind; } engine_[16];
+static struct { void *fn; int kind; } engine_[32];
 static int engine_n;
 void *il2_method_or(void *klass, const char *name, int args, const char *engine, int kind)
 {
-    void *m = look_up(klass, name, args, 0), *fn = m || !klass || !p_icall || engine_n >= 16 ? 0 : p_icall(engine);
+    void *m = look_up(klass, name, args, 0), *fn = m || !klass || !p_icall || engine_n >= 32 ? 0 : p_icall(engine);
     if (m || !klass) return m;
     if (!fn) { say("missing method: %s (%d), and the engine has none", name, args); return 0; }
     engine_[engine_n].fn = fn;
@@ -150,6 +150,8 @@ static void *engine_call(int i, void *self, void **a)
     if (engine_[i].kind == IC_FILL ? !self : !il2_alive(self)) return 0;                          // the engine would report an error, and that must not come through here
     void *fn = engine_[i].fn;
     if (engine_[i].kind == IC_SETBOOL) { ((void (*)(void *, unsigned char))fn)(self, *(unsigned char *)a[0]); return 0; }
+    if (engine_[i].kind == IC_GETO) return ((void *(*)(void *))fn)(self);
+    if (engine_[i].kind == IC_SETO) { ((void (*)(void *, void *))fn)(self, a[0]); return 0; }
     if (engine_[i].kind == IC_SETV3) { ((void (*)(void *, V3 *))fn)(self, (V3 *)a[0]); return 0; }
     if (engine_[i].kind == IC_FILL) { int n = ((int (*)(void *, void *))fn)(self, a[0]); return il2_box(il2_class("System", "Int32"), &n); }
     V3 v = { 0, 0, 0 };

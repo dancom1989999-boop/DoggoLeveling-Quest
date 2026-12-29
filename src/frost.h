@@ -18,6 +18,8 @@ void  frost_go(void);                                        // takes me close t
 void  frost_set_place(int here);
 const char *frost_where(void);
 int   frost_here(void);
+int   frost_which(void);                                     // the one that is here now, in the order of the menu. -1 none
+int   frost_whole(void);                                     // for the host: one boss, on its own and with all of its health
 int   frost_kind(void);
 const char *boss_name(int which);
 const char *frost_status(void);
