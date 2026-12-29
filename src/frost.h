@@ -1,7 +1,7 @@
 // The Frost Titan, and what the Mountain Titan (mountain.c) shares with it: places, effects and menu calls. The same fights as in the PC mod, over the same messages, so everyone with DoggoLeveling can join in.
 #pragma once
 #include "il2.h"
-#define BOSSES 13
+#define BOSSES 14
 void  frost_init(void);
 void  frost_tick(float dt);
 void  frost_summon(int which);                               // host only
@@ -37,5 +37,6 @@ void  frost_root(V3 p, double after);
 void  frost_boulder(V3 p, double after);
 void  frost_ring(V3 p);
 void  frost_hurt_me(void);
+void  frost_hurt_by(const char *what);
 uint32_t frost_bar(uint32_t *fill);
 void frost_again(void);                                    // other graphics: it is built again

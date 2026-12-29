@@ -15,4 +15,5 @@ const char *rebels_status(void);
 void  rebels_thrown(V3 p, float reach, int amount);
 int   rebels_aim(V3 from, V3 dir, float far, V3 *out);
 int   rebels_touches(V3 p);
+float clear_way(V3 from, V3 way, float far);                 // how far until something solid
 int   rebels_message(int from, int host, void **d, int n);

@@ -2,6 +2,7 @@
 // While one of this mod's bosses is here (not with the game's own), players with this mod don't see them, and can't be seen, caught or killed by them; for everybody else they
 // go on as always. The host can switch them off, all of them or only the mad ones. And one of twenty is a Super Abnormal: an abnormal that has gone mad (how it moves: crazy.c).
 // The same as Titans.cs of the PC mod.
+#include "ape.h"
 #include "titans.h"
 #include "crazy.h"
 #include "frost.h"
@@ -355,7 +356,7 @@ static void forget_me(Titan *t)
 }
 static void ghost_tick(void)
 {
-    int want = game_player() && frost_here() && !games_titans_wanted();
+    int want = game_player() && frost_here() && !ape_here() && !games_titans_wanted();      // the Beast Titan is one of the game's own: he calls titans
     if (want && !hidden && dead_or_grabbed()) return;        // first it is over with the one that holds me
     if (!want) {
         if (!hidden) return;

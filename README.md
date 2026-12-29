@@ -1,7 +1,7 @@
-# DoggoLeveling for Quest (standalone) 1.64.0 - test version
+# DoggoLeveling for Quest (standalone) 1.65.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
-- Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
+- Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
 - Shop: boomerang, thunder spears, 14 custom blades, 14 custom capes, 25 pets, 109 handles and grips
 - Eleven bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
   the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai
@@ -17,13 +17,24 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.64 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.65 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.64.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.65.0, test version)
+
+## New in 1.65
+* **The real Beast Titan** of Attack on Quest, with its own model, textures, animations and voice. It is inside the mod, so there is nothing extra to install and every version of the game has it. PC and Quest players see the same fight.
+  * **Call him** with a **brown flare**: take out the flare gun, press **B** until its ring is brown, and shoot. He comes 3 seconds later. A **green flare** sends him away. Only the host's flares do this. You can also use the menu: *Bosses*, *Beast Titan*. While he is there, the host can tell him what to do: come here, slam, swing his arms, throw rocks.
+  * Every cut hurts him. A cut of 1,000 or more takes off an arm or a leg, and across his eyes it stops him for a while.
+  * When his health is gone he falls down and calls four titans. When they are dead he gets up with all of his health. Now beat him for good.
+  * Close to him he slams the ground, high up he swings his arms, and from more than 50 metres away he throws rocks. One hit and you are dead.
+  * Players who do not have DoggoLeveling can't see him, and to them the brown flare is a white one.
+* **Titans find their way around the new buildings:** in Foxwood Camp and the Better Titan Forest they look for a real way around houses, walls and trees and do not get stuck in corners. Bosses do the same.
+
+**Credit:** the Beast Titan's model, textures, animations and voice were made by the makers of [Attack on Quest](https://aoq.itch.io/attack-on-quest) and are used here with their permission. They are not mine, and they are not a release of the game or its files.
 
 ## New in 1.64
 
@@ -121,7 +132,7 @@ Greywatch, looked at piece by piece:
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.64.
+Everyone in a server needs 1.65.
 
 ## New in 1.54
 
@@ -586,3 +597,4 @@ The files in `tools` make the models, handle patterns and awards from the PC mod
 ## Credits
 `inlineHook`, `relocate` and `modapi.h` come from AoQ-Modloader by TreyoDev, a fork of beatsaber-hook by jakibaki.
 The hook code is Android-Inline-Hook by ele7enxxh.
+The Beast Titan (model, textures, animations, voice) is by the makers of Attack on Quest and is used with their permission.

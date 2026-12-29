@@ -203,7 +203,7 @@ void rebels_init(void)
 }
 
 /// How far until something solid.
-static float clear_way(V3 from, V3 way, float far)
+float clear_way(V3 from, V3 way, float far)
 {
     float hit[16] = { 0 };                                   // a RaycastHit: place, direction, face, distance...
     int layers = -5, no_triggers = 1;
@@ -902,8 +902,7 @@ static int got(const char *by)                               // 1 = it was a hit
     if (dead_or_grabbed() || inside() || now_s() < got_at + 8) return 0;
     got_at = now_s();
     got_me = 1;
-    frost_hurt_me();
-    tell("%s", by);
+    frost_hurt_by(by);
     return 1;
 }
 

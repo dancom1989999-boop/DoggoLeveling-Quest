@@ -1,3 +1,4 @@
+#include "ape.h"
 #include "menu.h"
 #include "admin.h"
 #include "arena.h"
@@ -534,18 +535,24 @@ static const char *const boss_texts[BOSSES] = {
     "A duel: blades go through him. Stay close when he lifts his sword, and swing hard when it says NOW!\nThen you can cut him. Later there are four of him: only the real one has a shadow. Cut that one.",
     "Only in Shiganshina. It tears the back wall in two and waits outside: first cut the glowing napes of its titans.\nThen it comes in. ONE hook into a slab on it, the OTHER into a tower of rubble, and hold on: the slab tears off.\nCut the wound under it before it is covered again.",
     "Only in the Better Titan Forest: he sleeps in the giant house. Then press Take me there.\nAxe: cut the glowing notch in both his boots, then BOTH hooks into him and pull him over.\nChainsaw: cut open his three red cans of fuel, then hit the saw: sparks set him on fire.\nIf he gets up again: pull the trees with a glowing ring down on him, with both hooks.",
-    "Only on Training, in Foxwood Camp. She gives a speech, points at one of you, and all her soldiers come.\nOne cut or one bullet each: your flare gun is a pistol now. Then she fights herself: jump away from her lunge,\nor shoot the three buckles off her coat. Hit her while she staggers." };
+    "Only on Training, in Foxwood Camp. She gives a speech, points at one of you, and all her soldiers come.\nOne cut or one bullet each: your flare gun is a pistol now. Then she fights herself: jump away from her lunge,\nor shoot the three buckles off her coat. Hit her while she staggers.",
+    "The real one of the game, in every version. On a normal map. Or shoot a <color=#C08A55>brown flare</color> (B changes the colour): he comes\n3 seconds later, and a green flare sends him away. A cut of 1,000 takes off an arm or a leg. When his health is gone\nhe calls four titans: kill them, then beat him once more. Close: he slams. Far away: he throws rocks.\n<color=#8C94A6>Model, textures, animations and voice by the makers of Attack on Quest, used with their permission.</color>" };
 static int boss_pick;
 static void boss_next(void) { boss_pick = (boss_pick + 1) % BOSSES; if (boss_pick == 0) sure = 0; }
 static void boss_call(void) { frost_summon(boss_pick); }
 static void boss_two(void) { if (boss_pick < 2) note("Pick another one: the second is the Frost Titan"); else bosses_pair(boss_pick); }
 static void boss_third(void) { pr_put("set_jack3", (pr_get("set_jack3") + 1) % 3); }
+static void ape_come(void) { ape_order(APE_COME); }
+static void ape_slams(void) { ape_order(APE_SLAM); }
+static void ape_grabs(void) { ape_order(APE_GRAB); }
+static void ape_throws(void) { ape_order(APE_THROW); }
 static void boss_page(void)
 {
-    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk" };
+    static const char *const stats[BOSSES] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape" };
     char s[160], k[24];
     put("%s\n\n", frost_status());
     if (frost_here() || bosses_rushing()) action(frost_dismiss, "Send it away");
+    if (ape_here()) { action(ape_come, "Tell him: come to me"); action(ape_slams, "Tell him: slam the ground"); action(ape_grabs, "Tell him: swing your arms"); action(ape_throws, "Tell him: throw rocks"); }
     if (!frost_here()) {
         snprintf(s, sizeof s, "Boss<pos=40%%><color=" GOLD ">%s</color>  (%d of %d)", boss_name(boss_pick), boss_pick + 1, BOSSES);
         action(boss_next, s);

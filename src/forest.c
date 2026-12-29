@@ -1218,9 +1218,90 @@ static const float *middles(const float *c, int n)
     free(up); free(sum);
     return mid;
 }
+// The way around all of it, for titans that stand against something: a map of 40 by 40 squares of 4 metres around that one, made from the same list of what is solid,
+// and the cheapest way over it. Out of a corner between two houses it leads back first, which turning to the shorter side never does. The same as Route of the PC version.
+#define RN 40
+V3 route(const float *c, int count, V3 p, V3 goal, float wide)
+{
+    static unsigned char cost[RN * RN], waits[RN * RN];
+    static uint16_t far[RN * RN], next[RN * RN];
+    static short from[RN * RN];
+    float x0 = floorf(p.x / 4) * 4 - RN * 2, z0 = floorf(p.z / 4) * 4 - RN * 2;
+    memset(cost, 1, sizeof cost); memset(waits, 0, sizeof waits); memset(far, 255, sizeof far); memset(from, 255, sizeof from);
+    for (int i = 0; i < count; i++, c += 4) {
+        float r = c[2] + wide;
+        if (p.y > c[3] || c[0] + r < x0 || c[1] + r < z0 || c[0] - r > x0 + RN * 4 || c[1] - r > z0 + RN * 4) continue;
+        int zs = (int)((c[1] - r - z0) / 4) - 1, xs = (int)((c[0] - r - x0) / 4) - 1;
+        for (int z = zs > 0 ? zs : 0; z < RN && z0 + z * 4 < c[1] + r + 2; z++) for (int x = xs > 0 ? xs : 0; x < RN && x0 + x * 4 < c[0] + r + 2; x++) {
+            float d = hypotf(x0 + x * 4 + 2 - c[0], z0 + z * 4 + 2 - c[1]) - r;
+            int v = d < -.5f ? 40 : d < 1.5f ? 4 : 1;
+            if (v > cost[z * RN + x]) cost[z * RN + x] = v;
+        }
+    }
+    int start = RN / 2 * RN + RN / 2, best = start, head = 0, n = 1;
+    float least = 1e9f;
+    far[start] = 0; next[0] = start;
+    while (n) {
+        int o = next[head], cx = o % RN, cz = o / RN;
+        head = (head + 1) % (RN * RN); n--;
+        waits[o] = 0;
+        for (int dz = -1; dz < 2; dz++) for (int dx = -1; dx < 2; dx++) {
+            if ((!dx && !dz) || cx + dx < 0 || cz + dz < 0 || cx + dx >= RN || cz + dz >= RN) continue;
+            int q = o + dz * RN + dx, v = far[o] + cost[q] * (dx && dz ? 7 : 5);
+            if (v >= far[q] || v > 65000) continue;
+            far[q] = v; from[q] = o;
+            if (!waits[q]) { waits[q] = 1; next[(head + n++) % (RN * RN)] = q; }
+        }
+    }
+    for (int i = 0; i < RN * RN; i++) {                      // the goal, or what is closest to it on this map
+        if (cost[i] >= 40 && i != start) continue;
+        float d = far[i] * .8f + hypotf(x0 + i % RN * 4 + 2 - goal.x, z0 + i / RN * 4 + 2 - goal.z) * 6;
+        if (d < least) { least = d; best = i; }
+    }
+    if (best == start) return goal;
+    int steps = 0, at = best;                                // three squares from here on that way
+    for (int k = best; k != start && k >= 0; k = from[k]) steps++;
+    for (int k = steps; k > 3; k--) at = from[at];
+    return (V3){ x0 + at % RN * 4 + 2, goal.y, z0 + at / RN * 4 + 2 };
+}
+/// Something solid is where it stands, or on the first metres of the straight way to there.
+static int against(V3 p, V3 to, float wide, float most)
+{
+    const float *c = circle;
+    float x = to.x - p.x, z = to.z - p.z, l = hypotf(x, z), far = fminf(l, most);
+    if (l > .01f) { x /= l; z /= l; }
+    for (int i = 0; i < circle_n; i++, c += 4) { float k = clampf((c[0] - p.x) * x + (c[1] - p.z) * z, 0, far), dx = p.x + x * k - c[0], dz = p.z + z * k - c[1], r = c[2] + wide; if (dx * dx + dz * dz < r * r && p.y <= c[3]) return 1; }
+    return 0;
+}
+/// Where this one should go next. It is asked for again every second, and never for more than two of them in one frame. 0 = straight on.
+static int lane_now;
+static int lane(uintptr_t id, V3 p, V3 *goal, float wide)
+{
+    static struct { uintptr_t id; V3 to; double until; } lanes[64];
+    static double frame;
+    double t = now_s();
+    int k = -1, old = 0;
+    for (int i = 0; i < 64; i++) { if (lanes[i].id == id) { k = i; break; } if (lanes[i].until < lanes[old].until) old = i; }
+    if (k < 0 || t > lanes[k].until || hypotf(p.x - lanes[k].to.x, p.z - lanes[k].to.z) < 3) {
+        if (!against(p, *goal, wide + .3f, k >= 0 && t < lanes[k].until + 3 ? 40 : 0)) { if (k >= 0) lanes[k].until = t - 4; return 0; }      // whoever was led just now goes on like that until the way is free
+        if (frame != t) { frame = t; lane_now = 0; }
+        if (id > 200 && lane_now++ >= 2) { if (k < 0) return 0; }      // a boss never waits
+        else { if (k < 0) k = old; lanes[k].id = id; lanes[k].to = route(circle, circle_n, p, *goal, wide); lanes[k].until = t + 1.2; }
+    }
+    *goal = lanes[k].to;
+    return 1;
+}
+static int led;                                              // the goal is a place on such a way
+/// It has just gone a step towards its goal: it goes that step on the way instead.
+static V3 instead(V3 p, V3 goal, V3 way, float step)
+{
+    V3 a = { goal.x - p.x, 0, goal.z - p.z }, b = { way.x - p.x, 0, way.z - p.z };
+    if (vlen(a) < .01f || vlen(b) < .01f) return p;
+    return vadd(p, vmul(vsub(vunit(b), vunit(a)), step));
+}
 static V3 past(const float *c, int n, V3 p, V3 goal, float wide, float step, int *hit)
 {
-    const float *m = camp_up && c == circle && step > 0 ? middles(c, n) : 0;
+    const float *m = !led && camp_up && c == circle && step > 0 ? middles(c, n) : 0;
     for (int i = 0; n--; c += 4, i++) {
         float dx = p.x - c[0], dz = p.z - c[1], r = c[2] + wide, d2 = dx * dx + dz * dz;
         if (d2 >= r * r || p.y > c[3]) continue;
@@ -1233,11 +1314,15 @@ static V3 past(const float *c, int n, V3 p, V3 goal, float wide, float step, int
     return p;
 }
 static V3 ut_through(V3 *p, V3 goal, float wide, float step, int touch);
-static V3 around(V3 p, V3 goal, float wide, float step)
+static V3 around(V3 p, V3 goal, float wide, float step, uintptr_t id)
 {
     if (utgard_up == 2) wide = fminf(wide, 5);               // the gate is 15 metres wide
     if (utgard_up == 2) goal = ut_through(&p, goal, wide, step, 1);
+    V3 far = goal;
+    led = utgard_up != 2 && id && lane(id, p, &goal, wide);
+    if (led) p = instead(p, far, goal, step);
     for (int k = 0, hit = 1; k < 3 && hit; k++) { hit = 0; p = past(circle, circle_n, p, goal, wide, k ? 0 : step, &hit); }      // again: out of one it may be in the next
+    led = 0;
     return p;
 }
 /// The same for bosses and birds, with the trees of the map itself. Not for something under the ground.
@@ -1245,8 +1330,12 @@ V3 forest_around(V3 p, V3 goal, float wide, float step)
 {
     if ((up != 2 && !camp_up && !utgard_up) || p.y < -5) return p;
     if (utgard_up == 2) wide = fminf(wide, 5);
+    V3 far = goal;
     if (utgard_up == 2 && step > 0) goal = ut_through(&p, goal, wide, step, 0);
+    led = utgard_up != 2 && step > 0 && wide >= 3 && lane((uintptr_t)(wide * 10), p, &goal, wide);
+    if (led) p = instead(p, far, goal, step);
     for (int k = 0, hit = 1; k < 4 && hit; k++) { hit = 0; p = past(circle, circle_n, p, goal, wide, k ? 0 : step, &hit); p = past(solid, solid_n, p, goal, wide, k ? 0 : step, &hit); }
+    led = 0;
     return p;
 }
 V3 forest_clear(V3 p, float wide) { return forest_around(p, p, wide, 0); }
@@ -1261,7 +1350,7 @@ static void guides(float dt)
         if (!il2_alive(tr)) continue;
         V3 to = walk_at(guide[i].goal), d = vsub(to, guide[i].at);
         if (vlen(d) < 8) { guide[i].goal = place_around(guide[i].home, 190); continue; }
-        guide[i].at = around(vadd(guide[i].at, vmul(vunit(d), 2.6f * dt)), to, 4, 2.6f * dt);
+        guide[i].at = around(vadd(guide[i].at, vmul(vunit(d), 2.6f * dt)), to, 4, 2.6f * dt, 0);
         game_place(tr, guide[i].at, (Q4){ 0, 0, 0, 1 });
     }
 }
@@ -1318,7 +1407,7 @@ static void lead_titans(void)
         if (!p) continue;
         V3 at = UNBOX(p, V3);
         void *g = il2_call(m_agent_goal, agent, 0);
-        V3 goal = g ? UNBOX(g, V3) : at, to = around(at, goal, mountain_is(t[i]) ? 7 : 1.6f, .3f);
+        V3 goal = g ? UNBOX(g, V3) : at, to = around(at, goal, mountain_is(t[i]) ? 7 : 1.6f, .3f, (uintptr_t)t[i]);
         if (to.x != at.x || to.z != at.z) { void *a[] = { &to }; il2_call(m_agent_put, agent, a); }
     }
 }

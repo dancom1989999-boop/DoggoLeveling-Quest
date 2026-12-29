@@ -300,6 +300,21 @@ void *mesh_raw(const V3 *v, const V3 *n, const float *uv, int vn, const int *t, 
     return m;
 }
 
+void mesh_move(void *m, uint32_t *va, uint32_t *na, const V3 *v, const V3 *n, int vn)
+{
+    void *av = il2_held(*va), *an = il2_held(*na);
+    if (!il2_alive(m)) return;
+    if (!av || il2_count(av) != vn) { il2_drop(*va); av = il2_array(k_v3, vn); *va = av ? il2_hold(av) : 0; }
+    if (!an || il2_count(an) != vn) { il2_drop(*na); an = il2_array(k_v3, vn); *na = an ? il2_hold(an) : 0; }
+    if (!av || !an) return;
+    memcpy(il2_items(av), v, vn * sizeof(V3));
+    memcpy(il2_items(an), n, vn * sizeof(V3));
+    void *a1[] = { av }, *a2[] = { an };
+    il2_call(m_verts, m, a1);
+    il2_call(m_norms, m, a2);
+    if (m_bounds) il2_call(m_bounds, m, 0);
+}
+
 static int room(int v, int t)
 {
     if (mk.vn + v > 65000) return 0;                         // more does not fit in one shape

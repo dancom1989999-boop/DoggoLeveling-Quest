@@ -31,6 +31,8 @@ V3    pivot_of(int model, char group);
 /// A new object with this look. parent 0 = in the world.
 void *thing(const char *name, void *parent, V3 at, void *mesh, void *material);
 void *mesh_raw(const V3 *v, const V3 *n, const float *uv, int vn, const int *t, int tn);    // a shape from plain numbers; nothing keeps it
+/// Moves the corners of such a shape. The two lists are made the first time and used again.
+void  mesh_move(void *mesh, uint32_t *va, uint32_t *na, const V3 *v, const V3 *n, int vn);
 void *simple_thing(int model);
 /// All these parts of a model in one shape, each put and turned like this: one thing to draw instead of ten. Nothing keeps it.
 void *mesh_posed(int model, const char *groups, const V3 *at, const Q4 *turn);

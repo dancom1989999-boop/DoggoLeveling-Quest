@@ -6,6 +6,7 @@ extern int test_ripper_anywhere;
 #include "beasts.h"
 #include "game.h"
 #include "mountain.h"
+#include "ape.h"
 #include "rebels.h"
 #include "ruins.h"
 #include "models.h"
@@ -94,13 +95,13 @@ static float since(void) { return (float)(now_s() - attack_at) * rate; }
 static void *joint(char g) { const char *p = strchr(order, g); return go_transform(il2_held(bone[p - order])); }
 static V3 on_joint(char g, float x, float y, float z) { return tr_point(joint(g), (V3){ x, y, z }); }
 static int here_(void) { return on && il2_alive(il2_held(root)); }
-int frost_here(void) { return here_() || mountain_here() || beasts_here() || rebels_here(); }
+int frost_here(void) { return here_() || mountain_here() || beasts_here() || rebels_here() || ape_here(); }
 float frost_slow(void) { return (now_s() < slow_until ? .45f : 1) * beasts_slow(); }
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
 
 int frost_kind(void) { return kind; }
 void frost_as_mountain(void) { kind = 1; }
-const char *boss_name(int which) { return which == B_RUSK ? "Captain Rusk" : which >= 2 ? beasts_name(which - 2) : styles[which].name; }
+const char *boss_name(int which) { return which == B_APE ? "Beast Titan" : which == B_RUSK ? "Captain Rusk" : which >= 2 ? beasts_name(which - 2) : styles[which].name; }
 
 const char *frost_status(void)
 {
@@ -112,6 +113,7 @@ const char *frost_status(void)
     if (beasts_here()) return beasts_status();
     if (mountain_here()) return mountain_status();
     if (rebels_here()) return rebels_status();
+    if (ape_here()) return ape_status();
     if (!on) return "It is not here.";
     int n = plates_left();
     if (n) snprintf(s, sizeof s, "%s: %d of 7 plates left.", S->name, n);
@@ -280,7 +282,7 @@ void frost_go(void)
         return;
     }
     if (rebels_here()) { if (!teleport(rebels_at(), 1)) note("Not now: you are dead or grabbed"); return; }
-    if (beasts_here()) p = beasts_at(); else if (mountain_here()) p = mountain_at(); else if (here_()) p = pos;
+    if (ape_here()) p = ape_at(); else if (beasts_here()) p = beasts_at(); else if (mountain_here()) p = mountain_at(); else if (here_()) p = pos;
     V3 way = { -p.x, 0, -p.z };
     p = vadd(p, vmul(vlen(way) > 45 ? vunit(way) : (V3){ 0, 0, 1 }, mountain_here() ? 75 : 42));
     float y;
@@ -306,8 +308,15 @@ void frost_summon(int which)
 {
     V3 head;
     if (!am_host) { note("Only the host of a server can summon it"); return; }
-    if (on || mountain_here() || rebels_here() || (beasts_here() && !second)) { note("There is a boss here already"); return; }
+    if (on || mountain_here() || rebels_here() || ape_here() || (beasts_here() && !second)) { note("There is a boss here already"); return; }
     if (which == B_RUSK) { if (pair || second || rush >= 0) { pair = 0; note("Captain Rusk brings her own people. She comes alone"); return; } rebels_summon(); return; }
+    if (which == B_APE) {
+        V3 p;
+        if (pair || second || rush >= 0) { pair = 0; note("The Beast Titan comes alone"); return; }
+        if (inside() || !my_head(&head, 0) || !place_of(&p, 0)) { note("Not now. Go to the normal map and try again"); return; }
+        ape_summon(p, head);
+        return;
+    }
     if (which >= 2) {
         V3 p;
         if (inside() || !my_head(&head, 0) || !paint_of(M_MONKEY) || !place_of(&p, 0)) { note("Not now. Go to the normal map and try again"); return; }
@@ -347,13 +356,14 @@ void frost_weaken(int percent)
 {
     if (beasts_here()) { beasts_weaken(percent); if (!on) return; }
     if (rebels_here()) { rebels_weaken(percent); return; }
+    if (ape_here()) { ape_weaken(percent); return; }
     if (mountain_here()) { mountain_weaken(percent); return; }
     if (!am_host || !on) return;
     for (int i = 0; i < 8; i++) if (health[i] > 0) { health[i] = (int)(health[i] * (100ll - percent) / 100); if (health[i] < 1) health[i] = 1; }
     send_state(1);
 }
 
-void frost_dismiss(void) { if (rush >= 0) stop_rush("The boss rush is stopped"); pair = 0; if (beasts_here()) { beasts_dismiss(); if (!on) return; } if (mountain_here()) { mountain_dismiss(); return; } rebels_dismiss(); if (am_host && on) { send_word("frostgone", 0); remove_it(); } }
+void frost_dismiss(void) { if (rush >= 0) stop_rush("The boss rush is stopped"); pair = 0; if (beasts_here()) { beasts_dismiss(); if (!on) return; } if (mountain_here()) { mountain_dismiss(); return; } if (ape_here()) { ape_dismiss(); return; } rebels_dismiss(); if (am_host && on) { send_word("frostgone", 0); remove_it(); } }
 
 // ---- building it ----
 
@@ -474,12 +484,14 @@ void frost_ring(V3 p)
     for (int i = 0; i < 18; i++) fog(vup(p, 1), vmul(qrot(qturn(0, i * 20, 0), (V3){ 0, 0, 1 }), 27), 1.1f, 3);
 }
 
+static const char *got_by;
+void frost_hurt_by(const char *s) { got_by = s; hurt_me(); got_by = 0; }      // another boss, with its own words
 void hurt_me(void)
 {
     void *pm = game_player(), *scene = il2_ref(pm, f_scene);
     if (now_s() < safe_until || !frost_here() || !il2_alive(scene) || il2_sbool(s_killed) || il2_sbool(s_grabbed)) return;
     safe_until = now_s() + 8;
-    tell("%s", S->got);
+    tell("%s", got_by ? got_by : S->got);
     il2_call(m_reset, scene, 0);
 }
 
@@ -807,6 +819,7 @@ void frost_thrown(V3 p, float reach, int amount)
 {
     if (beasts_here()) { beasts_thrown(p, reach, amount); if (!here_()) return; }
     if (rebels_here()) { rebels_thrown(p, reach, amount); return; }
+    if (ape_here()) { ape_thrown(p, reach, amount); return; }
     if (mountain_here()) { mountain_thrown(p, reach, amount); return; }
     if (!here_() || now_s() < next_thrown) return;
     int spot = spot_at(p, reach);
@@ -820,6 +833,7 @@ int frost_aim(V3 from, V3 dir, float far, V3 *out)
 {
     if (beasts_here() && (beasts_aim(from, dir, far, out) || !here_())) return beasts_aim(from, dir, far, out);
     if (rebels_here()) return rebels_aim(from, dir, far, out);
+    if (ape_here()) return ape_aim(from, dir, far, out);
     if (mountain_here()) return mountain_aim(from, dir, far, out);
     int open = plates_left() == 0, found = 0;
     float least = .8f;
@@ -839,6 +853,7 @@ int frost_touches(V3 p)
 {
     if (beasts_here() && (beasts_touches(p) || !here_())) return beasts_touches(p);
     if (rebels_here()) return rebels_touches(p);
+    if (ape_here()) return ape_touches(p);
     if (mountain_here()) return mountain_touches(p);
     if (!here_()) return 0;
     float y = clampf(p.y, at.y, at.y + 23);
@@ -963,6 +978,7 @@ void frost_tick(float dt)
     forest_tick(dt);
     mountain_tick(dt);
     rebels_tick(dt);
+    ape_tick(dt);
     air_tick(dt);
     if (!in_room) { if (on || root) remove_it(); return; }
     if (dying) { fall(dt); return; }
@@ -1028,7 +1044,7 @@ int frost_message(int from, int host, void **d, int n)
 {
     if (il2_text_is(d[0], "rushwin")) { if (host && !am_host && n > 1 && il2_is(d[1], "Int32") && net_allowed(from, NET_RUSH, 30)) bosses_over(UNBOX(d[1], int32_t)); return 1; }
     if (ruins_message(from, host, d, n) || beasts_message(from, host, d, n)) return 1;
-    if (mountain_message(from, host, d, n) || rebels_message(from, host, d, n)) return 1;
+    if (mountain_message(from, host, d, n) || rebels_message(from, host, d, n) || ape_message(from, host, d, n)) return 1;
     if (il2_text_is(d[0], "frost")) {
         if (!host || am_host || now_s() < quiet || n < 6 || !il2_is(d[1], "Vector3") || !il2_is(d[2], "Single") || !il2_is(d[3], "Boolean") || !il2_is(d[4], "Int32[]") || !il2_is(d[5], "Single")) return 1;
         V3 p = UNBOX(d[1], V3);

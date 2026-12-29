@@ -27,6 +27,7 @@ int  forest_mine(void);                                      // I decide: the ho
 int  forest_looks(void);                                     // only the better look, for me alone, when the forest itself is off
 void forest_next_look(void);
 V3   forest_around(V3 p, V3 goal, float wide, float step);   // out of trunks and houses, around them towards the goal. The same place if nothing is there
+V3   route(const float *circles, int n, V3 p, V3 goal, float wide);   // the way around what is solid: the next place on it
 V3   forest_clear(V3 p, float wide);
 int  forest_touch(V3 p, float wide);
 void *forest_house_material(void);

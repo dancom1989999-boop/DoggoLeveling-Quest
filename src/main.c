@@ -18,6 +18,7 @@
 #include "models.h"
 #include "quality.h"
 #include "mountain.h"
+#include "ape.h"
 #include "rebels.h"
 #include "net.h"
 #include "pets.h"
@@ -385,6 +386,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     beasts_init();
     mountain_init();
     rebels_init();
+    ape_init();
     titans_init();
     menu_init();
     pr_load(DATA);
