@@ -270,6 +270,8 @@ static void killed(const Kind *k, void *t)
     }
 HOOKS(TITAN)
 
+static void (*old_timer)(void *, void *);
+static void on_timer(void *self, void *m) { old_timer(self, m); if (player()) records_timer(self); }
 static void (*old_boss_on)(void *, int, void *), (*old_boss_off)(void *, int, void *);
 static void on_boss_on(void *self, int which, void *m) { old_boss_on(self, which, m); pr_boss(); }
 static void on_boss_off(void *self, int which, void *m) { old_boss_off(self, which, m); pr_boss(); }
@@ -408,10 +410,11 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     void *timer = il2_class("", "Timer"), *scene = il2_class("", "LoadCurrentScene");
     n += hook(timer, "OnlineBossKill", 1, on_boss_on, &old_boss_on);
     n += hook(timer, "OfflineBossKill", 1, on_boss_off, &old_boss_off);
+    n += hook(timer, "Update", 0, on_timer, &old_timer);
     n += hook(scene, "ResetPlayer", 0, on_reset, &old_reset);
     n += hook(scene, "LoadCurrent", 0, on_load, &old_load);
     n += hook(il2_class("", "OVRManager"), "Update", 0, on_frame, &old_frame);
     n += help_start() + net_start() + mountain_start() + titans_start();
-    say("%d of 22 hooks are in", n);
+    say("%d of 23 hooks are in", n);
     say("menu: %s, or Mods, Configure Mods, DoggoLeveling, OpenMenu in the loader's menu", config_buttons() == 2 ? "hold Y" : config_buttons() == 3 ? "press both sticks" : "hold X or press both sticks");
 }

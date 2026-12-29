@@ -5,7 +5,13 @@ void records_won(const char *stat);
 void records_died(void);
 void records_spoil(void);                                    // the host took health from it
 void records_heard(int yes);                                 // from the host: does this one count
-int  records_shown(void);
-void records_switch(void);
+#define BOSS_TIME 300
+void records_timer(void *timer);                             // the game's own clock on the handle, each time it has written on it
+void records_heard_time(int boss, int left);                 // from the host, in hundredths
+void records_heard_death(const char *who);                   // to the host
+void records_heard_over(int boss);
+const char *records_colour(int kills);                       // 0 the timer, 1 the kills
+const char *records_colour_code(int kills);
+void records_next_colour(int kills);
 const char *records_line(int boss);                          // "alone 2:31.40   together 1:58.02", or nothing
 extern const char *const boss_stats[];

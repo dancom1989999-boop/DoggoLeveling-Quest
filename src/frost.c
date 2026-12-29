@@ -1088,6 +1088,9 @@ int frost_message(int from, int host, void **d, int n)
     }
     if (il2_text_is(d[0], "frostdead")) { if (host && on) die(); return 1; }
     if (il2_text_is(d[0], "frostgone")) { if (host) remove_it(); return 1; }
+    if (il2_text_is(d[0], "bossclock")) { if (host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Int32")) records_heard_time(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t)); return 1; }
+    if (il2_text_is(d[0], "bossover")) { if (host && n > 1 && il2_is(d[1], "Int32")) records_heard_over(UNBOX(d[1], int32_t)); return 1; }
+    if (il2_text_is(d[0], "bossdeath")) { if (am_host && net_allowed(from, NET_BOSSDEATH, 4)) { const char *who = person_name(from); records_heard_death(who && *who ? who : "Somebody"); } return 1; }
     if (il2_text_is(d[0], "bosstime")) { if (host && n > 1 && il2_is(d[1], "Int32")) records_heard(UNBOX(d[1], int32_t)); return 1; }
     if (il2_text_is(d[0], "frostwin")) { if (host && net_allowed(from, NET_BOSSWON, 4)) pr_won_boss("frost", "Frost Titan"); return 1; }
     return 0;

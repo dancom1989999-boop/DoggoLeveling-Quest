@@ -548,6 +548,8 @@ static void ape_come(void) { ape_order(APE_COME); }
 static void ape_slams(void) { ape_order(APE_SLAM); }
 static void ape_grabs(void) { ape_order(APE_GRAB); }
 static void ape_throws(void) { ape_order(APE_THROW); }
+static void timer_colour(void) { records_next_colour(0); }
+static void kills_colour(void) { records_next_colour(1); }
 static void boss_page(void)
 {
     const char *const *stats = boss_stats;
@@ -582,7 +584,13 @@ static void boss_page(void)
         put(i % 4 == 3 || i == BOSSES - 1 ? "\n" : "   ");
     }
     put("</size>\n");
-    setting(records_switch, "<b>My best times</b>, and a clock while a boss is here", records_shown() ? "Clock ON" : "Clock off");
+    char c[60];
+    put("<size=85%%>You have <color=#FFC83D>5 minutes</color> for each boss. The time runs on the handle of your sword, where the game shows its own.\n<color=#FF9B5C>Every death costs 30 seconds</color>, with the Beast Titan 1 minute. When it is over the boss goes away.</size>\n");
+    snprintf(c, sizeof c, "<color=%s>%s</color>", records_colour_code(0), records_colour(0));
+    setting(timer_colour, "Colour of the timer", c);
+    snprintf(c, sizeof c, "<color=%s>%s</color>", records_colour_code(1), records_colour(1));
+    setting(kills_colour, "Colour of the kills", c);
+    put("\n<b>My best times</b>\n");
     for (int i = 0; i < BOSSES; i++) if (*records_line(i)) put("<size=80%%>%s<pos=26%%><color=" GREY ">%s</color></size>\n", boss_name(i), records_line(i));
     put("<size=80%%><color=" GREY ">A gold star: without dying. No record in the boss rush, with two at once, or if you came later.</color></size>\n<size=80%%>");
     put("</size>\n<size=80%%><color=" GREY ">The host summons them. One hit and you are dead. 2,000 coins and 3,000 XP for every player with this mod,\n5,000 and 7,000 on hard. Everyone needs 1.33. They throw houses and trees, and it all comes back.</color></size>\n");

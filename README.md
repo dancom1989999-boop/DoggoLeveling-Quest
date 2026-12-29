@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.72.0 - test version
+# DoggoLeveling for Quest (standalone) 1.73.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,11 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.72.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.73.0, test version)
+
+## New in 1.73.0
+* **Five minutes for each boss.** The time runs on the handle of your sword, in the place where the game shows the time for its own bosses. Every death of a player with this mod takes 30 seconds away, and with the Beast Titan a whole minute. When the time is over, the boss escapes. The host decides about the time, so everybody sees the same. The clock in front of your eyes from 1.70 is gone. Your best times are still kept and shown on the page Bosses.
+* **Colours for the handle.** Choose one of nine colours for the timer and one for the kills, or leave them as in the game. Both are on the page Bosses, and only you see them.
 
 ## New in 1.72.0
 * **The new Shiganshina.** Not only new pictures: new buildings. Tall gates with a crowned sun in the wall, the headquarters of the Garrison with a clock tower in place of the old castle, six churches, six watch towers, water gates, stone bridges, a pier with boats, a home with a garden near the inner gate, and 14 houses along the main street that you can walk into. Stalls, carts, barrels, crates, wells, fences, lamps, bushes and trees stand between the houses, and there are woods on the hills outside. You can hook, climb and stand on the buildings.
