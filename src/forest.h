@@ -21,6 +21,12 @@ void cave_next_look(void);                                   // the new look of 
 const char *cave_status(void);
 int  town_map_wanted(void);                                  // the new Shiganshina, for everyone with the mod
 void town_map_switch(void);
+int  town_old_here(void);                                    // the Shiganshina of the old game stands here
+void town_old_switch(void);
+const char *town_old_status(void);
+int  town_old_titan(V3 *at);                                // the game wants to make a titan: 0 let it, 1 an old one here instead, -1 none now
+void town_titans_switch(void);
+const char *town_titans_status(void);
 const char *town_map_status(void);
 int  town_wall(void);                                        // is our wall there
 void town_lay(V3 p, V3 n, float *uv);

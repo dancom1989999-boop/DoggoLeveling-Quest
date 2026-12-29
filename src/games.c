@@ -1,3 +1,5 @@
+#include "hooks.h"
+#include "forest.h"
 #include "games.h"
 #include "arena.h"
 #include "dungeon.h"
@@ -78,6 +80,29 @@ void games_init(void)
     m_reset = il2_method(il2_class("", "LoadCurrentScene"), "ResetPlayer", 0, 0);
 }
 
+static int making;
+static void *(*old_make)(void *, V3, Q4, unsigned char, void *, void *);
+/// Everything that is made for the whole server comes by here. On the old Shiganshina the host can have the old titans instead of today's.
+static void *on_make(void *name, V3 at, Q4 turn, unsigned char group, void *data, void *mi)
+{
+    if (!making && running < 0 && il2_is(name, "String")) {
+        const uint16_t *u = (const uint16_t *)((char *)name + 2 * sizeof(void *) + 4);
+        int n = UNBOX(name, int32_t);
+        static const char *const today[] = { "AbnormalTitan_Multi", "CrawlerTitanMulti" };
+        for (int k = 0; k < 2; k++) {
+            int same = n == (int)strlen(today[k]);
+            for (int i = 0; i < n && same; i++) same = u[i] == (unsigned char)today[k][i];
+            if (!same) continue;
+            int old = town_old_titan(&at);
+            if (old < 0) return 0;
+            if (old) name = il2_str("NetworkTitan");
+            break;
+        }
+    }
+    return old_make(name, at, turn, group, data, mi);
+}
+int games_hook(void) { return hook(il2_class("Photon.Pun", "PhotonNetwork"), "Instantiate", 5, on_make, &old_make); }
+
 static void all(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void all(const char *fmt, ...)                        // for me and for everyone with a Doggo mod
 {
@@ -112,7 +137,10 @@ static void *make(const char *prefab, V3 at)
 {
     Q4 turn = qturn(0, rnd(0, 360), 0);
     unsigned char group = 0;
-    void *a[] = { il2_str(prefab), &at, &turn, &group, 0 }, *go = am_host && m_make ? il2_call(m_make, 0, a) : 0;
+    void *a[] = { il2_str(prefab), &at, &turn, &group, 0 }, *go;
+    making = 1;
+    go = am_host && m_make ? il2_call(m_make, 0, a) : 0;
+    making = 0;
     return il2_alive(go) ? go : 0;
 }
 

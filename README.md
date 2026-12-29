@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.76.0 - test version
+# DoggoLeveling for Quest (standalone) 1.77.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,18 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.76.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.77.0, test version)
+
+## New in 1.77.0
+
+**The old Shiganshina is back.** The map as it was in Attack on Quest 0.3, with the game's own shapes and pictures of then: 190 houses, the castle with blue roofs, the river with its bridges, and a wall of 135 m. Switch it on under Maps, Shiganshina. The host switches it for everyone with the mod, and everybody is brought to where that map begins.
+
+- **Only old titans:** a switch right below it. The game then makes the old big-mouth titans instead of today's. It works only on the old map and only in a server, and the host decides.
+- **PC host:** titans get new paths through the old streets. **Quest host:** the game cannot work out new paths there, so titans walk today's streets and some go through houses.
+- The Wall Ripper does not come to the old map. Players without the mod still see today's Shiganshina.
+- **Fixed (Quest):** the new Shiganshina sometimes said "It could not be built".
+
+The map, the shapes and the pictures are from Attack on Quest and belong to its maker. They are used with permission in this free mod.
 
 ## New in 1.76.0
 

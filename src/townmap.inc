@@ -4,6 +4,7 @@
 // few that ours replace, and the streets stay free, so titans walk as before. While the Wall Ripper is there it all sinks into the ground, and the game's own
 // houses stand in their places again, so he has all of them. Part of forest.c, after town.inc. The same as TownMap.cs of the PC version.
 DATA(townmap_pak, "townmap.pak");
+DATA(oldmap_pak, "old_map.pak");                          // the Shiganshina of the old game (0.3)
 typedef struct { float mid[3], fine; int32_t vn, sn; } TmForm;
 typedef struct { float at[3], far; int32_t flags, first, n; } TmPiece;
 typedef struct { int32_t form; float at[3], turn, size; } TmPut;
@@ -26,37 +27,46 @@ static int tm_lit, tm_olds, tm_up, tm_hid, tm_says = -1, tm_bad;
 static const float *tm_fill_at;                               // where gas and blades are: x, y, z, turn
 static int tm_fill_n;
 static uint32_t tm_fill[TM_FILLS], tm_fill_old;             // ours, and the game's own, which would stand in the walls of our churches
+static const unsigned char *tm_tail;                          // only the old map: where you arrive, where titans begin, what they go round, the earth of the streets
 static float tm_low;
 static double tm_next, tm_time, tm_began;
 // Beside the game, on another core: first the file is unpacked, then the numbers of the pieces that are wanted are worked out. The game itself only hands them to the graphics chip.
 typedef struct { int piece, state, n, sn; V3 *v, *nn, *s; float *uv, *c; int *t; } TmJob;      // state: 0 free, 1 wanted, 2 ready
 #define TM_JOBS 6
 static TmJob tm_job[TM_JOBS];
+static int tm_which;                                         // the file that is unpacked: 1 the new map, 2 the old one
 static volatile int tm_ask_read, tm_was_read;       // 0 not yet, 1 there, -1 broken
 static pthread_mutex_t tm_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t tm_wake = PTHREAD_COND_INITIALIZER;
 static char tm_where[60];
 
-int  town_map_wanted(void) { return in_room ? tm_says == 1 : pr_get("set_town_map") == 1; }
-static int tm_here(void) { return town_map_wanted() && strstr(map_name(), "Shiganshina") != 0; }
+static int tm_mine(void) { int v = pr_get("set_town_map"); return v == 1 || v == 2 ? v : 0; }
+static int tm_wants(void) { return in_room ? tm_says == 1 || tm_says == 2 ? tm_says : 0 : tm_mine(); }      // 0 today's map, 1 the new one, 2 the one of the old game
+int  town_map_wanted(void) { return tm_wants() == 1; }
+static int tm_here(void) { return tm_wants() && strstr(map_name(), "Shiganshina") != 0; }
+int  town_old_here(void) { return tm_wants() == 2 && tm_here(); }
+const char *town_old_status(void) { return tm_wants() != 2 ? "Off" : tm_bad ? "It could not be built" : tm_up && tm_hid ? "ON" : tm_here() ? "Being built" : "On, in Shiganshina"; }
 const char *town_map_status(void) { return !town_map_wanted() ? "Off" : tm_bad ? "It could not be built" : tm_up && rip_wall_open() ? "Under the ground" : "ON"; }
-void town_map_switch(void)
+static void tm_choose(int to)
 {
-    if (!forest_mine()) { note("Only the host can switch the new Shiganshina. You can use the new look"); return; }
-    int on = !town_map_wanted();
-    pr_put("set_town_map", on);
-    if (in_room) { room_put("dgTown", net_int(on), 0, 0); tm_says = on; }
+    if (!forest_mine()) { note("Only the host can switch the map. You can use the new look"); return; }
+    if (to == 2 && rip_wall_open()) { note("Not while the Wall Ripper is here"); return; }
+    int was = tm_wants();
+    pr_put("set_town_map", to);
+    if (in_room) { room_put("dgTown", net_int(to), 0, 0); tm_says = to; }
     tm_next = 0; tm_bad = 0;
-    note("The new Shiganshina: %s%s", on ? "ON" : "off", on && !strstr(map_name(), "Shiganshina") ? ". Go to that map to see it" : "");
+    note("The %s Shiganshina: %s%s", (to ? to : was) == 2 ? "old" : "new", to ? "ON" : "off", to && !strstr(map_name(), "Shiganshina") ? ". Go to that map to see it" : "");
 }
+void town_map_switch(void) { tm_choose(tm_wants() == 1 ? 0 : 1); }
+void town_old_switch(void) { tm_choose(tm_wants() == 2 ? 0 : 2); }
 static void tm_ask(void)
 {
     static double next;
     if (now_s() < next) return;
     next = now_s() + .5;
     void *v = in_room ? room_prop("dgTown") : 0;
-    tm_says = il2_is(v, "Int32") ? UNBOX(v, int32_t) == 1 : -1;
-    if (tm_says < 0 && am_host && in_room && pr_get("set_town_map") == 1) { room_put("dgTown", net_int(1), 0, 0); tm_says = 1; }      // a new server, and the host has it on
+    tm_says = il2_is(v, "Int32") ? UNBOX(v, int32_t) : -1;
+    if (tm_says < 0 && am_host && in_room && tm_mine()) { tm_says = tm_mine(); room_put("dgTown", net_int(tm_says), 0, 0); }      // a new server, and the host has it on
 }
 
 static float tm_num(const unsigned char *d, int n, int rows, int row, int i) { return (short)(d[row * n + i] | d[(rows + row) * n + i] << 8); }
@@ -64,9 +74,10 @@ static int tm_read(void)
 {
     if (tm_raw) return 1;
     int32_t raw;
-    memcpy(&raw, townmap_pak, 4);
+    const unsigned char *pak = tm_which == 2 ? oldmap_pak : townmap_pak;
+    memcpy(&raw, pak, 4);
     unsigned char *d = malloc(raw);
-    if (!d || !unpack(townmap_pak + 4, 1 << 24, d, raw)) { free(d); return 0; }
+    if (!d || !unpack(pak + 4, 1 << 24, d, raw)) { free(d); return 0; }
     memcpy(tm_n, d, 16);
     if (tm_n[1] > TM_FORMS || tm_n[2] > TM_PIECES) { free(d); return 0; }
     tm_gone_at = (const float *)(d + 16);
@@ -82,7 +93,8 @@ static int tm_read(void)
         tm_size[f] = sqrtf(most) / o->fine;
         at += o->vn * 11 + o->sn * 6;
     }
-    if (at + 4 <= raw) { int32_t n; memcpy(&n, d + at, 4); tm_fill_at = malloc(n * 16 + 16); if (tm_fill_at) { memcpy((void *)tm_fill_at, d + at + 4, n * 16); tm_fill_n = n < TM_FILLS ? n : TM_FILLS; } }
+    if (at + 4 <= raw) { int32_t n; memcpy(&n, d + at, 4); free((void *)tm_fill_at); tm_fill_n = 0; tm_fill_at = malloc(n * 16 + 16); if (tm_fill_at) { memcpy((void *)tm_fill_at, d + at + 4, n * 16); tm_fill_n = n < TM_FILLS ? n : TM_FILLS; } at += 4 + n * 16; }
+    tm_tail = at + 24 <= raw ? d + at : 0;
     for (int i = 0; i < tm_n[2]; i++) {
         const TmPiece *q = &tm_piece[i];
         tm_wide[i] = 0;
@@ -151,6 +163,17 @@ static void *tm_worker(void *none)
 /// Asks for the file to be unpacked: already in the menu, when the new map is wanted. 1: it is there, 0: not yet, -1: it is broken.
 static int tm_ready(void)
 {
+    if (tm_which != tm_wants()) {                            // the other file: first everybody lets go of this one
+        if (tm_which && tm_ask_read && !tm_was_read) return 0;
+        for (int i = 0; i < TM_JOBS; i++) if (tm_job[i].state) {
+            pthread_mutex_lock(&tm_lock); int done = tm_job[i].state == 2; pthread_mutex_unlock(&tm_lock);
+            if (!done) return 0;
+            tm_free(&tm_job[i]);
+        }
+        pthread_mutex_lock(&tm_lock);
+        free(tm_raw); tm_raw = 0; tm_ask_read = tm_was_read = 0; tm_which = tm_wants(); tm_fill_n = 0; tm_tail = 0; memset(tm_n, 0, sizeof tm_n);
+        pthread_mutex_unlock(&tm_lock);
+    }
     static int runs;
     if (!runs) { pthread_t p; runs = pthread_create(&p, 0, tm_worker, 0) ? -1 : 1; if (runs > 0) pthread_detach(p); }
     if (runs < 0) { if (!tm_was_read) tm_was_read = tm_read() ? 1 : -1; return tm_was_read; }
@@ -198,6 +221,132 @@ static void tm_fills(int ours)
     for (int i = 0; i < tm_fill_n; i++) { void *o = il2_held(tm_fill[i]); if (il2_alive(o)) go_show(o, ours); }
     go_show(old, !ours);
 }
+// ---- the map of the old game: everything of today's goes, and you and the places of the titans come along. Titans keep the ways of today, because this game cannot work out new ones ----
+static uint32_t tm_root, tm_spawn, tm_begin[12], tm_floor[2], tm_floor_mesh[2], tm_floor_mat[2];
+static V3 tm_spawn_was, tm_begin_was[12];
+static int tm_arrive, tm_away;
+static double tm_move, tm_move_ends;
+
+static void tm_ground(void)
+{
+    static const float grass[12] = { -500, -500, -500, 500, 500, 500, -500, -500, 500, 500, 500, -500 };
+    int32_t titans, blocks, earth;
+    const unsigned char *p = tm_tail + 16;
+    memcpy(&titans, p, 4); p += 4 + titans * 8;
+    memcpy(&blocks, p, 4); p += 4 + blocks * 20;
+    memcpy(&earth, p, 4); p += 4;
+    for (int k = 0; k < 2; k++) {
+        int n = k ? earth : 6, was = town_tn;
+        void *t = town_pic(k ? "old_dirt" : "old_grass"), *m = t && shaded() ? corner_material(t, 1, 1, 1, 0) : 0;
+        int lit = m != 0;
+        if (!m && t) m = picture_material(t, 2000);
+        if (town_tn > was) { town_tn = was; il2_drop(town_tex[was]); town_tex[was] = 0; }
+        V3 *v = malloc(n * sizeof *v), *nn = malloc(n * sizeof *nn);
+        float *uv = malloc(n * 8), *c = malloc(n * 12);
+        int *id = malloc(n * sizeof *id);
+        for (int i = 0; i < n && v && nn && uv && c && id; i++) {
+            float q[2];
+            if (k) memcpy(q, p + i * 8, 8); else { q[0] = grass[i * 2]; q[1] = grass[i * 2 + 1]; }
+            v[i] = (V3){ q[0], .03f + k * .05f, q[1] }; nn[i] = (V3){ 0, 1, 0 }; uv[i * 2] = q[0] / 2; uv[i * 2 + 1] = q[1] / 2; id[i] = i;
+            c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = .5f;
+        }
+        void *me = m && v && nn && uv && c && id ? mesh_raw(v, nn, uv, n, id, n) : 0;
+        if (me) {
+            tm_floor_mesh[k] = il2_hold(me); tm_floor_mat[k] = il2_hold(m);
+            if (lit) corner_light(me, c, n);
+            void *o = thing("DoggoLeveling_OldGround", 0, (V3){ 0, 0, 0 }, me, m);
+            if (o) tm_floor[k] = il2_hold(o);
+        }
+        free(v); free(nn); free(uv); free(c); free(id);
+    }
+}
+static void tm_field(int on)                                 // the ground of today: not drawn, but still there to stand on
+{
+    unsigned char b = on != 0;
+    void *all = m_terrains && m_agent_set_on ? il2_call(m_terrains, 0, 0) : 0, *a[] = { &b };
+    for (int i = 0; i < il2_count(all); i++) if (il2_alive(il2_items(all)[i])) il2_call(m_agent_set_on, il2_items(all)[i], a);
+}
+static void tm_swap(int ours)
+{
+    void *root = il2_held(tm_root);
+    Q4 back = qturn(0, 180, 0);
+    if (ours && tm_tail) {
+        if (!il2_alive(root)) { il2_drop(tm_root); root = find("New Shiganshina"); tm_root = root ? il2_hold(root) : 0; }
+        if (root) go_show(root, 0);
+        tm_field(0);
+        if (!tm_floor[0]) tm_ground(); else for (int k = 0; k < 2; k++) if (il2_alive(il2_held(tm_floor[k]))) go_show(il2_held(tm_floor[k]), 1);
+        float at[4];
+        memcpy(at, tm_tail, 16);
+        if (!il2_alive(il2_held(tm_spawn))) { void *s = find("PlayerSpawn"); il2_drop(tm_spawn); tm_spawn = s ? il2_hold(s) : 0; if (s) tm_spawn_was = game_pos(go_transform(s)); }
+        if (tm_spawn) game_place(go_transform(il2_held(tm_spawn)), (V3){ at[0], at[1], at[2] }, back);
+        int32_t n;
+        memcpy(&n, tm_tail + 16, 4);
+        for (int i = 0; i < 12 && i < n; i++) {
+            char name[40];
+            float q[2];
+            memcpy(q, tm_tail + 20 + i * 8, 8);
+            snprintf(name, sizeof name, "TitanTransforms/Titan%d", i + 1);
+            void *o = il2_held(tm_begin[i]);
+            if (!il2_alive(o)) { il2_drop(tm_begin[i]); o = find(name); tm_begin[i] = o ? il2_hold(o) : 0; if (o) tm_begin_was[i] = game_pos(go_transform(o)); }
+            if (o) game_place(go_transform(o), (V3){ q[0], tm_begin_was[i].y, q[1] }, back);
+        }
+        tm_arrive = 1; tm_away = 0;
+    } else if (!ours) {
+        if (il2_alive(root)) { go_show(root, 1); tm_field(1); }
+        for (int k = 0; k < 2; k++) if (il2_alive(il2_held(tm_floor[k]))) go_show(il2_held(tm_floor[k]), 0);
+        for (int i = 0; i < 12; i++) if (il2_alive(il2_held(tm_begin[i]))) game_place(go_transform(il2_held(tm_begin[i])), tm_begin_was[i], back);
+        if (il2_alive(il2_held(tm_spawn))) { game_place(go_transform(il2_held(tm_spawn)), tm_spawn_was, back); tm_arrive = tm_away = 1; }
+    }
+    tm_move = 0; tm_move_ends = now_s() + 20;
+}
+static void tm_go(void)                                      // everybody to where this map begins, a step apart
+{
+    if (!tm_arrive || now_s() < tm_move) return;
+    tm_move = now_s() + .3;
+    if (now_s() > tm_move_ends || !strstr(map_name(), "Shiganshina")) { tm_arrive = 0; return; }
+    V3 to = tm_spawn_was;
+    float y, at[4];
+    if (!tm_away) { if (!tm_tail) return; memcpy(at, tm_tail, 16); to = (V3){ at[0], at[1], at[2] }; }
+    if (in_room) to.x += (my_actor % 9 - 4) * 1.2f;
+    if (!ground(vup(to, 2), 8, to.y - 6, &y)) return;
+    to.y = y;
+    if (teleport(to, 1)) tm_arrive = 0;
+}
+// ---- the old titans (NetworkTitan): only on the old map, and only the host's game makes them ----
+static int tm_titans_now(void) { return pr_get("set_old_titans") == 1 && town_old_here() && tm_up && tm_hid && in_room && am_host; }
+const char *town_titans_status(void) { return pr_get("set_old_titans") != 1 ? "Off" : tm_titans_now() ? "ON" : !town_old_here() ? "On the old map" : !in_room ? "In a server" : "Host decides"; }
+void town_titans_switch(void)
+{
+    if (!forest_mine()) { note("Only the host can switch this"); return; }
+    int on = pr_get("set_old_titans") != 1;
+    pr_put("set_old_titans", on);
+    note("Only old titans: %s%s", on ? "ON" : "off", on && !town_old_here() ? ". They come on the old Shiganshina" : "");
+}
+static int tm_many(const char *what)
+{
+    void *k = il2_class("", what), *a[] = { k ? il2_type(k) : 0 }, *all = a[0] && m_objects ? il2_call(m_objects, 0, a) : 0;
+    return all ? il2_count(all) : 0;
+}
+int town_old_titan(V3 *at)
+{
+    if (!tm_titans_now() || !tm_tail) return 0;
+    void *a[] = { t_spawner }, *by = t_spawner && m_objects ? il2_call(m_objects, 0, a) : 0;
+    int most = by && f_max && il2_count(by) > 0 ? il2_int(il2_items(by)[0], f_max) : 12;
+    if (tm_many("NetworkEnemyController") + tm_many("TitanAI_Multi") >= most) return -1;
+    int32_t n;
+    float q[2];
+    memcpy(&n, tm_tail + 16, 4);
+    static int turn;
+    turn = (turn + 5) % (n > 0 ? n : 1);
+    memcpy(q, tm_tail + 20 + turn * 8, 8);
+    *at = (V3){ q[0], 0, q[1] };
+    return 1;
+}
+static int tm_all(void)                                      // does every big piece stand, with what you stand on
+{
+    for (int i = 0; i < tm_n[2]; i++) if (tm_piece[i].far > 800 && !tm_p[i].go) return 0;
+    return tm_n[2] > 0;
+}
 static void tm_hide(int yes)
 {
     unsigned char on = !yes;
@@ -211,6 +360,7 @@ static void tm_hide(int yes)
         if (il2_alive(c) && m_col_on) il2_call(m_col_on, c, a);
     }
     tm_fills(yes);
+    if (tm_which == 2 || tm_root) tm_swap(yes);
 }
 static void tm_forget(void) { for (int i = 0; i < tm_olds; i++) { il2_drop(tm_old[i].rend); il2_drop(tm_old[i].col); } tm_olds = 0; }
 static void tm_find(void)
@@ -240,6 +390,9 @@ static void tm_down(void)
     if (tm_hid) tm_hide(0);
     for (int i = 0; i < TM_FILLS; i++) gone(&tm_fill[i]);
     il2_drop(tm_fill_old); tm_fill_old = 0;
+    for (int k = 0; k < 2; k++) { gone(&tm_floor[k]); gone(&tm_floor_mesh[k]); gone(&tm_floor_mat[k]); }
+    for (int i = 0; i < 12; i++) { il2_drop(tm_begin[i]); tm_begin[i] = 0; }
+    il2_drop(tm_root); il2_drop(tm_spawn); tm_root = tm_spawn = 0;
     tm_forget();
     gone(&tm_mat); gone(&tm_tex);
     for (int i = 0; i < TM_JOBS; i++) if (tm_job[i].state == 2) tm_free(&tm_job[i]);      // one that is still at work is used the next time
@@ -260,17 +413,19 @@ static void town_map_tick(void)
     float dt = (float)(now - tm_time);
     tm_time = now;
     tm_ask();
-    if (strcmp(tm_where, map)) { tm_down(); snprintf(tm_where, sizeof tm_where, "%s", map); tm_bad = 0; tm_next = now + .3; tm_began = now; }
+    tm_go();
+    if (strcmp(tm_where, map)) { tm_down(); tm_arrive = 0; snprintf(tm_where, sizeof tm_where, "%s", map); tm_bad = 0; tm_next = now + .3; tm_began = now; }
+    if (tm_up && tm_which != tm_wants()) { tm_down(); tm_next = 0; tm_began = now; }
     if (tm_up) {                                             // the Wall Ripper: everything of ours goes into the ground, and the game's own houses are his
         int open = rip_wall_open();
         if (open && tm_hid) tm_hide(0);
         if (tm_low != (open ? 130 : 0)) { tm_low = open ? fminf(130, tm_low + fminf(dt, .1f) * (12 + tm_low * .6f)) : 0; for (int i = 0; i < tm_n[2]; i++) if (tm_p[i].go) tm_place(i); }
         if (open) return;
-        if (!tm_hid) tm_hide(1);
+        if (!tm_hid && (tm_which != 2 || tm_all())) tm_hide(1);
     }
     if (now < tm_next) return;
     tm_next = now + .06;
-    if (!tm_here()) { if (town_map_wanted()) tm_ready(); if (tm_up) tm_down(); tm_next = now + .5; return; }
+    if (!tm_here()) { if (tm_wants()) tm_ready(); if (tm_up) tm_down(); tm_next = now + .5; return; }
     V3 me;
     if (tm_bad || !my_place(&me)) return;
     if (!tm_up) {
@@ -281,7 +436,7 @@ static void town_map_tick(void)
         town_ready();
         void *t, *m;
         int k = town_tn;                                     // the picture is mine, not the look's: it must stay when the look goes
-        t = town_pic("town_sheet");
+        t = town_pic(tm_which == 2 ? "old_sheet" : "town_sheet");
         if (town_tn > k) { town_tn = k; il2_drop(town_tex[k]); town_tex[k] = 0; }
         if (t) tm_tex = il2_hold(t);
         m = t && shaded() ? corner_material(t, 1, 1, 1, 0) : 0;
@@ -289,9 +444,9 @@ static void town_map_tick(void)
         if (!m && t) m = picture_material(t, 2000);
         if (!m) { tm_down(); tm_bad = 1; say("the new Shiganshina: no material or no picture"); return; }
         tm_mat = il2_hold(m);
-        tm_find();
+        if (tm_which == 1) tm_find();
         tm_up = 1;
-        tm_hide(1);
+        if (tm_which == 1) tm_hide(1);
         return;
     }
     if (tm_p[0].mesh && !il2_alive(il2_held(tm_p[0].go)) && tm_p[0].go) { tm_down(); tm_next = now + 1.5; return; }      // the same map once more

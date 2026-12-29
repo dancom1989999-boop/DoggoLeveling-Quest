@@ -5,6 +5,7 @@
 #define OLD_GAMES 16                                         // the rest has its own page in the menu
 extern const char *const game_names[GAMES], *const game_texts[GAMES];
 void games_init(void);
+int  games_hook(void);
 void games_tick(float dt);
 void games_start(int which);
 void games_stop(const char *why);

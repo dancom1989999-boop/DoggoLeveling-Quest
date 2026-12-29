@@ -64,7 +64,7 @@ static void on_(void *m, uint32_t h, int yes) { unsigned char b = yes != 0; void
 static void *comp(void *go, void *type) { void *a[] = { type }, *c = m_get && il2_alive(go) && type ? il2_call(m_get, go, a) : 0; return il2_alive(c) ? c : 0; }
 static void gone(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
 
-int rip_map(void) { return strstr(map_name(), "Shiganshina") != 0; }
+int rip_map(void) { return strstr(map_name(), "Shiganshina") != 0 && !town_old_here(); }      // the old map has another wall
 int rip_wall_open(void) { return made; }
 
 // ---- the houses ----

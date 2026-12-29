@@ -3,7 +3,7 @@
 import sys,struct,zlib,pickle,os,etcpak,numpy as np
 from PIL import Image
 D,G,P,Q=sys.argv[1:5]; pc=0; out=b''; names=[]
-L=[(f'House_{h}_LOD1_{k}',f'house{h}_{k}',2048,80,1024) for h in('01','02','03','05','06','07','09','10','11') for k in(0,1)]+[(f'House_{h}_LOD1_0',f'house{h}_0',2048,82,1024) for h in('04','08','13')]+[('Castle_0','castle_0',2048,82,1024),('TowerBridge_0','bridge_0',1024,84,512),('BridgeTower_0','tower_0',1024,84,512),('shig_wall','wall',2048,84,1024),('shig_cobble','cobble',2048,82,1024),('shig_dirt','dirt',1024,82,512),('shig_grass','grass',1024,84,512)]+[('cave_'+n,'cave_'+n,a,q,b) for n,a,q,b in(('rock',2048,78,1024),('rock_n',1024,84,0),('floor',1024,80,512),('crystal',2048,84,1024),('glow',1024,80,512),('brick',1024,80,512),('planks',1024,80,512))]+[('town_sheet','town_sheet',4096,84,2048)]
+L=[(f'House_{h}_LOD1_{k}',f'house{h}_{k}',2048,80,1024) for h in('01','02','03','05','06','07','09','10','11') for k in(0,1)]+[(f'House_{h}_LOD1_0',f'house{h}_0',2048,82,1024) for h in('04','08','13')]+[('Castle_0','castle_0',2048,82,1024),('TowerBridge_0','bridge_0',1024,84,512),('BridgeTower_0','tower_0',1024,84,512),('shig_wall','wall',2048,84,1024),('shig_cobble','cobble',2048,82,1024),('shig_dirt','dirt',1024,82,512),('shig_grass','grass',1024,84,512)]+[('cave_'+n,'cave_'+n,a,q,b) for n,a,q,b in(('rock',2048,78,1024),('rock_n',1024,84,0),('floor',1024,80,512),('crystal',2048,84,1024),('glow',1024,80,512),('brick',1024,80,512),('planks',1024,80,512))]+[('town_sheet','town_sheet',4096,84,2048),('old_sheet','old_sheet',4096,81,2048),('old_dirt','old_dirt',512,88,512),('old_grass','old_grass',512,88,512)]
 def half(im,z):
     while im.width>z: im=im.resize((im.width//2,)*2,Image.BOX)
     return im
@@ -16,7 +16,7 @@ def spread(im):                                            # what is not used ta
     for x,w in lv[-2::-1]: u=cv2.resize(f,(x.shape[1],x.shape[0]),interpolation=cv2.INTER_LINEAR); f=np.where(w[...,None]>.02,x/np.maximum(w,1e-3)[...,None],u)
     return Image.fromarray(np.uint8(np.clip(f,0,255)))
 for s,n,a,q,b in L:
-    im=spread(Image.open(f'{D}/{s}.png').convert('RGB')); f=f'{P}/shig_{n}.jpg'.replace('shig_cave','cave').replace('shig_town_','shig_'); half(im,a).save(f,quality=q,subsampling=0 if n.endswith('_n') else 2,optimize=True); pc+=os.path.getsize(f)
+    im=spread(Image.open(f'{D}/{s}.png').convert('RGB')); f=f'{P}/shig_{n}.jpg'.replace('shig_cave','cave').replace('shig_town_','shig_').replace('shig_old_','old_'); half(im,a).save(f,quality=q,subsampling=0 if n.endswith('_n') else 2,optimize=True); pc+=os.path.getsize(f)
     if not b: continue
     m=half(im,b).convert('RGBA').transpose(Image.FLIP_TOP_BOTTOM); w=z=m.width; chain=b''
     while z: g=max(z,4); t=m.resize((g,g),Image.NEAREST) if z<4 else m; chain+=etcpak.compress_etc2_rgb(np.array(t).tobytes(),g,g); z//=2; m=m.resize((max(z,1),)*2,Image.BOX)

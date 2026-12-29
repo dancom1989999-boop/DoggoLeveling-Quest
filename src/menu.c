@@ -845,7 +845,10 @@ static void town_page(void)
 {
     int mine = forest_mine();
     setting(town_map_switch, MINE("<b>The new Shiganshina</b>"), town_map_status());
+    setting(town_old_switch, MINE("<b>The old Shiganshina</b>, of AoQ 0.3"), town_old_status());
+    setting(town_titans_switch, MINE("<b>Only old titans</b>, on the old map"), town_titans_status());
     setting(town_next_look, "Only the new look, for me", town_status());
+    put("\n<size=85%%><color=" GREY ">The old Shiganshina is the map as it was in the old game: 190 houses, the castle, the river and a wall of\n135 m. When a Quest is the host, titans there still walk the ways of today's streets, so some go through houses.</color></size>\n");
     put("\n<size=85%%><color=" GREY ">Tall gates with a crowned sun, the headquarters with its clock tower, six churches, watch towers, stone\nbridges, boats, a home with a garden near the inner gate, 14 houses along the main street to walk into,\nstalls, carts, lamps, trees, and woods outside. While the Wall Ripper is here it sinks into the ground.</color></size>\n");
     put("\n<size=85%%><color=" GREY ">Beams, windows, doors, tiles and stone for all 1,277 houses, the wall, the gates, the headquarters\nand the bridges, and new streets. Only for you, on every server. Every shape stays the game's own,\nso nothing plays differently, and the Wall Ripper throws the houses just the same.</color></size>\n");
 }

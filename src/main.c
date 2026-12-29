@@ -416,7 +416,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     n += hook(scene, "ResetPlayer", 0, on_reset, &old_reset);
     n += hook(scene, "LoadCurrent", 0, on_load, &old_load);
     n += hook(il2_class("", "OVRManager"), "Update", 0, on_frame, &old_frame);
-    n += help_start() + net_start() + mountain_start() + titans_start();
-    say("%d of 23 hooks are in", n);
+    n += help_start() + net_start() + mountain_start() + titans_start() + games_hook();
+    say("%d of 24 hooks are in", n);
     say("menu: %s, or Mods, Configure Mods, DoggoLeveling, OpenMenu in the loader's menu", config_buttons() == 2 ? "hold Y" : config_buttons() == 3 ? "press both sticks" : "hold X or press both sticks");
 }
