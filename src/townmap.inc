@@ -10,6 +10,7 @@ typedef struct { int32_t form; float at[3], turn, size; } TmPut;
 #define TM_PIECES 460
 #define TM_FORMS 140
 #define TM_OLD 60
+#define TM_FILLS 40
 static unsigned char *tm_raw;                                // the file, unpacked: how many of each, the houses that go, the forms, the pieces, what stands in each, then the corners
 static const float *tm_gone_at;
 static const TmForm *tm_form;
@@ -22,6 +23,9 @@ static struct { uint32_t go, mesh, solid, solid_mesh; } tm_p[TM_PIECES];
 static struct { uint32_t rend, col; } tm_old[TM_OLD];
 static uint32_t tm_mat, tm_tex;
 static int tm_lit, tm_olds, tm_up, tm_hid, tm_says = -1, tm_bad;
+static const float *tm_fill_at;                               // where gas and blades are: x, y, z, turn
+static int tm_fill_n;
+static uint32_t tm_fill[TM_FILLS], tm_fill_old;             // ours, and the game's own, which would stand in the walls of our churches
 static float tm_low;
 static double tm_next, tm_time, tm_began;
 // Beside the game, on another core: first the file is unpacked, then the numbers of the pieces that are wanted are worked out. The game itself only hands them to the graphics chip.
@@ -78,6 +82,7 @@ static int tm_read(void)
         tm_size[f] = sqrtf(most) / o->fine;
         at += o->vn * 11 + o->sn * 6;
     }
+    if (at + 4 <= raw) { int32_t n; memcpy(&n, d + at, 4); tm_fill_at = malloc(n * 16 + 16); if (tm_fill_at) { memcpy((void *)tm_fill_at, d + at + 4, n * 16); tm_fill_n = n < TM_FILLS ? n : TM_FILLS; } }
     for (int i = 0; i < tm_n[2]; i++) {
         const TmPiece *q = &tm_piece[i];
         tm_wide[i] = 0;
@@ -170,6 +175,29 @@ static void tm_build(TmJob *j)                               // the numbers beco
 }
 static int tm_wanted(int g) { for (int i = 0; i < TM_JOBS; i++) if (tm_job[i].state && tm_job[i].piece == g) return 1; return 0; }
 
+static void tm_fills(int ours)
+{
+    void *old = il2_held(tm_fill_old);
+    if (!il2_alive(old)) { il2_drop(tm_fill_old); old = find("Refills"); tm_fill_old = old ? il2_hold(old) : 0; }
+    if (!old || !tm_fill_n) return;
+    if (ours && !tm_fill[0]) {
+        void *from = find("Refills/Box-Refill"), *q = from ? il2_call(m_turn, go_transform(from), 0) : 0;
+        Q4 turn = q ? UNBOX(q, Q4) : qturn(0, 0, 0);
+        uint32_t h = from ? il2_hold(from) : 0;
+        for (int i = 0; q && i < tm_fill_n; i++) {           // the same box as the game's, unseen: what you see is a stand of ours
+            void *o = cloned(h, (V3){ tm_fill_at[i * 4], tm_fill_at[i * 4 + 1] + .9f, tm_fill_at[i * 4 + 2] }, 0, turn), *ot = o ? go_transform(o) : 0;
+            if (!ot) continue;
+            tm_fill[i] = il2_hold(o);
+            shown(o, 0);
+            void *n = il2_call(m_children, ot, 0);
+            for (int k = 0, m = n ? UNBOX(n, int32_t) : 0; k < m; k++) { void *a[] = { &k }, *c = il2_call(m_child, ot, a), *g = il2_alive(c) ? il2_call(m_go, c, 0) : 0; go_show(g, 0); }
+            game_scale(ot, (V3){ 18, 18, 18 });
+        }
+        il2_drop(h);
+    }
+    for (int i = 0; i < tm_fill_n; i++) { void *o = il2_held(tm_fill[i]); if (il2_alive(o)) go_show(o, ours); }
+    go_show(old, !ours);
+}
 static void tm_hide(int yes)
 {
     unsigned char on = !yes;
@@ -182,6 +210,7 @@ static void tm_hide(int yes)
         if (il2_alive(r)) il2_call(m_rend_on, r, a);
         if (il2_alive(c) && m_col_on) il2_call(m_col_on, c, a);
     }
+    tm_fills(yes);
 }
 static void tm_forget(void) { for (int i = 0; i < tm_olds; i++) { il2_drop(tm_old[i].rend); il2_drop(tm_old[i].col); } tm_olds = 0; }
 static void tm_find(void)
@@ -209,6 +238,8 @@ static void tm_down(void)
 {
     for (int i = 0; i < TM_PIECES; i++) tm_drop(i);
     if (tm_hid) tm_hide(0);
+    for (int i = 0; i < TM_FILLS; i++) gone(&tm_fill[i]);
+    il2_drop(tm_fill_old); tm_fill_old = 0;
     tm_forget();
     gone(&tm_mat); gone(&tm_tex);
     for (int i = 0; i < TM_JOBS; i++) if (tm_job[i].state == 2) tm_free(&tm_job[i]);      // one that is still at work is used the next time

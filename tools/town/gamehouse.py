@@ -113,6 +113,7 @@ def doorway(k,p,u,n,w,h,th,open_=True,m='dark',leaf='planks',hinge=1):
     k.box(W(0,h,-th/2),(w+.5,th+.14,.2),m,a=a)
     if leaf:                                             # the leaf stands open, inside
         g=a+hinge*math.radians(100 if open_ else 0); hp=W(hinge*(w/2-.03),.03,-th-.08); d=V(-math.cos(g)*hinge,-math.sin(g)*hinge,0); c=hp+d*(w/2-.03); k.box(c,(w-.06,.07,h-.06),leaf,a=g,along=Z); [k.box(c+Z*z,(w-.16,.12,.14),'timber',a=g) for z in(.35,h-.55)]; k.box(c+d*(w/2-.16)+Z*1.2,(.05,.2,.16),'iron',a=g)
+def face_to(k,q,n,mat,**o): m=np.cross(np.asarray(q[1])-q[0],np.asarray(q[2])-q[0]); k.quad(q if m@n>0 else q[::-1],mat,**o)
 def house(shell,ins,t,seed,cellar=False):
     """shell: Kit for the outside, ins: Kit for the rooms"""
     r=np.random.default_rng(seed); W,D,nf,eave=TYPES[t] if not cellar else (10.4,15.8,2,9.4); th=.35; hw,hd=W/2,D/2; k=shell; base=.3
@@ -199,14 +200,14 @@ def house(shell,ins,t,seed,cellar=False):
         A,B=T(ex,.12),T(0,.12+0); A2,B2=A-Z*tk,B-Z*tk
         for a,b,m,f in((A,B,roof,1),(A2,B2,'planks',-1)):
             q=[a+V(0,y0,0),a+V(0,y1,0),b+V(0,y1,0),b+V(0,y0,0)]; q=q if sd*f>0 else q[::-1]; k.quad(q,m,along=V(0,1,0)); k.solid(q)
-        q=[A2+V(0,y0,0),A2+V(0,y1,0),A+V(0,y1,0),A+V(0,y0,0)]; k.quad(q if sd>0 else q[::-1],'dark'); 
-        for y,f in((y0,1),(y1,-1)): q=[A2+V(0,y,0),A+V(0,y,0),B+V(0,y,0),B2+V(0,y,0)]; q=q if sd*f<0 else q[::-1]; k.quad(q,'dark',along=B-A)
+        face_to(k,[A2+V(0,y0,0),A2+V(0,y1,0),A+V(0,y1,0),A+V(0,y0,0)],V(sd,0,0),'dark')
+        for y,f in((y0,-1),(y1,1)): face_to(k,[A2+V(0,y,0),A+V(0,y,0),B+V(0,y,0),B2+V(0,y,0)],V(0,f,0),'dark',along=B-A); k.beam(A+V(-sd*.02,y+f*.05,-.17),B+V(0,y+f*.05,-.17),.10,.38,'dark',up=V(sl*sd,0,1.))      # a board along the edge
         for y in np.arange(-hd+1.,hd-.4,1.9): ins.beam(T(hw-.1,-.27)+V(0,y,0),T(.02,-.27)+V(0,y,0),.16,.22,'dark')
     k.box(V(0,0,z+rise+.02),(.42,y1-y0+.06,.18),roof,along=V(0,1,0))
     for y,f in((-hd,-1),(hd,1)):                         # the gables
         o=V(0,y,0); q=[V(-hw,0,z)+o,V(hw,0,z)+o,V(0,0,z+rise-.02)+o]; q=q if f<0 else q[::-1]; k.quad(q,up,along=V(1,0,0)); k.solid(q); i_=[p-V(0,f*th,0) for p in q][::-1]; ins.quad(i_,'inside',along=V(1,0,0)); ins.solid(i_)
         B=lambda x,zz,w,h:k.box(V(x,y+f*.015,zz),(w,.16,h),'dark'); B(0,z-.14,W+.3,.3)
-        if frame: B(0,z+rise*.52,W*.44,.2); [B(x*W,z+.16,.2,rise*.36+(.0 if abs(x)<.2 else -.35)) for x in(-.2,.2)]; [k.beam(V(sd*(hw-.05),y+f*.02,z+.1),V(sd*.05,y+f*.02,z+rise-.12),.15,.2,'dark',up=V(0,1,0)) for sd in(-1,1)]
+        if frame: B(0,z+rise*.52,W*.44,.2); [B(x*W,z+.16,.2,rise*.36+(.0 if abs(x)<.2 else -.35)) for x in(-.2,.2)]; [k.beam(V(sd*(hw-.2),y+f*.02,z-.12),V(sd*.05,y+f*.02,z+rise-.5),.15,.2,'dark',up=V(0,1,0)) for sd in(-1,1)]
         k.box(V(0,y+f*.02,z+.75),(1.1,.12,1.4),'glass'); [k.box(V(i*.6,y+f*.05,z+.7),(.13,.16,1.5),'dark') for i in(-1,1)]; [k.box(V(0,y+f*.05,zz),(1.33,.17,.13),'dark') for zz in(.62+z,2.15+z)]; k.box(V(0,y+f*.055,z+.75),(.06,.12,1.4),'timber'); k.box(V(0,y+f*.055,z+1.45),(1.08,.12,.06),'timber')
     cx,cy=float(r.choice([-1,1])*W*.2),float(r.uniform(-.2,.25)*D); roof_cut=lambda sd:(V(sd*sl,0,1.),z+hw*sl); k.cut=roof_cut(np.sign(cx)); k.box(V(cx,cy,z+(hw-abs(cx))*sl-.9),(1.15,.85,3.0+abs(cx)*sl*.4),'brick',solid=True); k.cut=None; ins.box(V(cx,cy,z),(1.05,.8,(hw-abs(cx))*sl-.05),'brick',solid=True); k.box(V(cx,cy,z+(hw-abs(cx))*sl-.5+2.6+abs(cx)*sl*.4),(1.4,1.1,.2),'wall')
     for sd in(-1,1):                                     # windows in the roof
@@ -301,8 +302,84 @@ def hq_inside(k):
             for i in range(4): t=V(s*5.6,y-1.8+i*1.2,.95); k.plate(t+V(.3,0,0),True); k.plate(t+V(-.3,.2,0)); k.mug(t+V(.3,.35,0))
             k.candle(V(s*5.6,y,.95)); k.lantern(V(s*5.6,y,8.),1.2)
         a=-s*math.pi/2                                   # along the walls: shelves, blades, chests
-        for i,y in enumerate((-16.4,-11.3,-9.4,-6.9,-5.0,5.0,10.6,12.5)): k.shelf(V(s*19.4,y,0),a,1.8,2.8,'books' if i%3 else 'jars')
-        for y in(-13.8,7.8):                          # racks with swords
+        for i,y in enumerate((-16.4,-11.3,-9.4,-6.9,-5.0)+((5.0,10.6,12.5) if s<0 else ())): k.shelf(V(s*19.4,y,0),a,1.8,2.8,'books' if i%3 else 'jars')
+        for y in((-13.8,7.8) if s<0 else (-13.8,)):                          # racks with swords
             c=V(s*19.35,y,0); k.bx(c,a,0,0,0,2.4,.6,.2,'wood'); [k.bx(c,a,0,.2,z,2.4,.1,.1,'wood') for z in(.75,1.5)]; [k.bx(c,a,i*1.17,.2,.2,.1,.1,1.5,'wood') for i in(-1,1)]; [k.bx(c,a,-1.+i*.25,.08,.2,.05,.02,1.35,(.72,.75,.78)) for i in range(9)]; [k.bx(c,a,-1.+i*.25,.08,1.55,.05,.06,.25,'dark') for i in range(9)]; k.hit(c,a,0,0,0,2.4,.6,1.8)
         k.barrel(V(s*12.4,-20.9,0),1.1); k.barrel(V(s*13.5,-21.,0),1.1); k.crate(V(s*14.9,-20.9,0),.1,1.1); k.crate(V(s*14.9,-20.9,1.11),.5,.7); k.chest(V(s*8.,-21.2,0),math.pi)
         k.table(V(s*14.2,-8,0),math.pi/2,2.8,1.4); k.box(V(s*14.2,-8,.95),(1.1,2.2,.012),(.86,.8,.62)); [k.chair(V(s*14.2+j*1.05,-8+i,0),-j*math.pi/2) for j in(-1,1) for i in(-.6,.6)]; k.table(V(s*14.2,8,0),math.pi/2,2.8,1.4); [k.chair(V(s*14.2+j*1.05,8+i,0),-j*math.pi/2) for j in(-1,1) for i in(-.6,.6)]; k.candle(V(s*14.2,8,.95)); k.books(V(s*14.2,8.6,.95),0.,-.4,.3,0,0,.3)
+
+def pane(k,p,u,n,w,h,cols=None):
+    """a window seen from the inside: light behind glass, in a frame. p: middle of the lower edge, on the wall; n: into the room"""
+    p,u,n=V(*p),V(*u),V(*n); a=math.atan2(u[1],u[0]); W=lambda x,z,o:p+u*x+n*o+Z*z
+    if cols:                                             # coloured glass
+        nx,nz=2,5
+        for i in range(nx):
+            for j in range(nz): x0,x1=-w/2+w*i/nx,-w/2+w*(i+1)/nx; z0,z1=h*j/nz,h*(j+1)/nz; face_to(k,[W(x0,z0,.03),W(x1,z0,.03),W(x1,z1,.03),W(x0,z1,.03)],n,cols[int(k.r.integers(len(cols)))])
+        for j in range(1,nz): k.box(W(0,h*j/nz-.025,.05),(w,.06,.05),'iron',a=a)
+    else: face_to(k,[W(-w/2,0,.03),W(w/2,0,.03),W(w/2,h,.03),W(-w/2,h,.03)],n,(.74,.84,.94)); k.box(W(0,h*.6,.05),(w,.06,.07),'dark',a=a)
+    k.box(W(0,0,.05),(.07,.07,h),'iron' if cols else 'dark',a=a,along=Z)
+    for i in(-1,1): k.box(W(i*(w/2+.09),-.1,.07),(.2,.16,h+.2),'wall' if cols else 'dark',a=a,along=Z)
+    k.box(W(0,h,.08),(w+.5,.2,.22),'wall' if cols else 'dark',a=a); k.box(W(0,-.2,.12),(w+.5,.28,.2),'wall',a=a)
+def rail(k,pts,z):
+    for (ax,ay),(bx,by) in zip(pts[:-1],pts[1:]):
+        k.beam(V(ax,ay,z+1.05),V(bx,by,z+1.05),.1,.1,'wood'); q=max(2,int(math.hypot(bx-ax,by-ay)/.6)); [k.beam(V(ax+(bx-ax)*j/q,ay+(by-ay)*j/q,z),V(ax+(bx-ax)*j/q,ay+(by-ay)*j/q,z+1.02),.07,.07,'wood') for j in range(q+1)]; Q=[V(ax,ay,z),V(bx,by,z),V(bx,by,z+1.1),V(ax,ay,z+1.1)]; k.solid(Q); k.solid(Q[::-1])
+def hq_floors(k):
+    """the two floors above the hall, with stairs you can walk: beds for the soldiers, and the room of the commander"""
+    X,Y=19.72,21.72; z1,z2,z3=10.27,17.07,24.07; ho1=(17.55,10.9,X,17.4); ho2=(-X,7.4,-17.55,13.); k.slab(-X,-Y,X,Y,z1,.35,ho1,'floor','planks'); k.slab(-X,-Y,X,Y,z2,.35,ho2,'floor','planks'); k.slab(-X,-Y,X,Y,z3,.3,None,'floor','planks')
+    k.stairs(17.75,19.6,4.,17.4,0.,z1,-1); k.stairs(-19.6,-17.75,4.,13.,z1,z2,1); rail(k,[(17.5,17.4),(17.5,10.85),(19.7,10.85)],z1); rail(k,[(-17.5,13.),(-17.5,7.35),(-19.7,7.35)],z2)
+    for zz,sp in((z1,2.7),(z2,2.7),(z3,2.7)):
+        for y in np.arange(-19.5,20.5,sp):
+            if zz==z1 and abs(y-14.)<4: a,b=-X,17.5
+            elif zz==z2 and abs(y-10.2)<3.6: a,b=-17.5,X
+            else: a,b=-X,X
+            k.box(V((a+b)/2,y,zz-.75 if zz<z3 else zz-.7),(b-a-.02,.3,.39),'dark')
+    for z,zt in((z1,z2-.35),(z2,z3-.3)):
+        for s in(-1,1):
+            for y in(-16.,-8.,0.,8.,16.): k.box(V(s*9.5,y,z),(.5,.5,zt-z-.4),'dark',along=Z,solid=True); k.box(V(s*9.5,y,z),(.8,.8,.3),'wall'); [k.beam(V(s*9.5,y+j*.1,zt-1.7),V(s*9.5,y+j*1.3,zt-.45),.2,.22,'dark') for j in(-1,1)]
+    k.box(V(0,-2,z1),(3.2,34,.02),(.16,.26,.42)); k.box(V(0,-2,z1+.02),(2.7,33.4,.006),(.24,.36,.52))
+    for s in(-1,1):                                      # the soldiers sleep here
+        for i in range(8):
+            y=-16.4+i*2.7
+            if s<0 and y>3.: continue
+            k.bed(V(s*18.35,y,z1),-s*math.pi/2); k.chest(V(s*16.3,y,z1),-s*math.pi/2)
+        for i in range(7): k.bed(V(s*(4.2+1.*0),-15.8+i*2.7,z1),-s*math.pi/2)
+        for y in(-13.,-5.,3.,11.): k.wardrobe(V(s*7.2,y,z1),s*math.pi/2); k.lantern(V(s*12.5,y,z2-.35),1.6)
+    k.table(V(12.5,18.6,z1),0.,4.4,1.2); [k.bench(V(12.5,18.6+j*1.1,z1),0.,3.8) for j in(-1,1)]; k.table(V(-10,18.6,z1),0.,4.4,1.2); [k.bench(V(-10,18.6+j*1.1,z1),0.,3.8) for j in(-1,1)]; [k.candle(V(x,18.6,z1+.95)) for x in(12.5,-10.)]
+    k.table(V(0,-4,z2),math.pi/2,8.,3.,1.05); k.box(V(0,-4,z2+1.05),(2.6,7.2,.014),(.84,.78,.6)); [k.box(V(*c,z2+1.064),(.5,.04,.012),(.62,.16,.13),a=q) for c,q in(((.3,-5.),.4),((-.4,-3.),1.2),((.5,-2.),2.),((-.2,-6.),.1))]; [k.box(V(x,y,z2+1.064),(.14,.14,.16),(.2,.3,.52) if x>0 else (.62,.16,.13),taper=.4) for x,y in((.8,-5.5),(.6,-4.2),(-.7,-5.),(-.9,-2.6),(.2,-1.6))]; [k.chair(V(j*2.1,y,z2),-j*math.pi/2) for j in(-1,1) for y in(-7.,-5.,-3.,-1.)]; [k.candle(V(j*1.35,-4+j*3.2,z2+1.05)) for j in(-1,1)]
+    k.rug(V(0,14,z2),0.,9.,6.); k.table(V(0,15.4,z2),0.,3.4,1.4,1.); k.chair(V(.0,16.7,z2),0.); k.candle(V(1.3,15.5,z2+1.)); k.books(V(-1.,15.6,z2+1.),0.,-.4,.4,0,0,.3); k.box(V(.2,15.1,z2+1.),(.5,.36,.02),(.88,.84,.72),a=.1); [k.chair(V(x,12.6,z2),math.pi) for x in(-1.4,1.4)]
+    for s in(-1,1):
+        for i,y in enumerate(np.arange(-16.2,17.,3.9)):
+            if s<0 and 3.2<y<14.2: continue
+            k.shelf(V(s*19.4,float(y),z2),-s*math.pi/2,1.8,2.8,'books' if i%4 else 'jars')
+        for y in(-12.,-4.,4.,12.): k.lantern(V(s*6.,y,z3-.3),2.); 
+        for y in(-9.,7.): k.table(V(s*13.6,y,z2),math.pi/2,2.6,1.2); k.chair(V(s*12.4,y,z2),-math.pi/2*-s); k.candle(V(s*13.6,y+.9,z2+.95)); k.books(V(s*13.6,y-.8,z2+.95),0.,-.4,.4,0,0,.3)
+    L=((V(1,0,0),V(0,1,0),40.,lambda c:(-20+c,-Y+.02)),(V(0,1,0),V(-1,0,0),44.,lambda c:(X-.02,-22+c)),(V(1,0,0),V(0,-1,0),40.,lambda c:(-20+c,Y-.02)),(V(0,1,0),V(1,0,0),44.,lambda c:(-X+.02,-22+c)))
+    for u,n,l,f in L:
+        for i in range(8):
+            c=4.2+(l-8.4)*(i+.5)/8; x,y=f(c)
+            if abs(x)>14.2 and abs(y)>17.2: continue
+            for z,w,h in((3.07,1.8,4.6),(11.67,1.7,3.2),(18.27,1.7,3.2)):
+                if z<4 and abs(c-l/2)<3: continue
+                pane(k,(x,y,z),u,n,w,h)
+GLASS=[(.75,.2,.18),(.2,.35,.7),(.85,.68,.25),(.25,.55,.32),(.8,.85,.9),(.55,.3,.6)]
+def church_more(k):
+    for s in(-1,1):
+        for i in range(5): pane(k,(s*6.88,-13.2+6.88*(i+.5),3.9),(0,1,0),(-s,0,0),1.7,6.,GLASS)
+    k.slab(-4.2,-21.2,4.2,-12.75,0.,.3,None,'wall',None); k.slab(-4.1,-21.1,4.1,-12.95,6.4,.25,None,'floor','planks'); [k.box(V(0,y,5.75),(8.2,.3,.4),'dark') for y in(-19.6,-17.,-14.4)]; k.lantern(V(0,-17.,5.75),.8)
+def tower_gables(k,roof):
+    """little roofs over the four gables of the church tower, over the ring of the spire"""
+    T,c,z0,z1=4.2,V(0,-17.,0),23.9,29.4
+    for i in range(4):
+        n=V(*((0,-1),(1,0),(0,1),(-1,0))[i],0); u=V(-n[1],n[0],0); P=lambda x,z,d:c+u*x+n*d+Z*z; w=4.75; d1=T+.95
+        face_to(k,[P(-w,z0,d1),P(w,z0,d1),P(0,z1,d1)],n,'rubble'); k.solid([P(-w,z0,d1),P(w,z0,d1),P(0,z1,d1)]); face_to(k,[P(-w,z0,T-.1),P(w,z0,T-.1),P(w,z0,d1),P(-w,z0,d1)],V(0,0,-1),'wall'); k.box(P(0,z0-.35,d1-.45),(2*w+.5,1.1,.4),'wall',a=math.atan2(u[1],u[0]))
+        for s in(-1,1):
+            q=[P(s*(w+.35),z0-.28,d1+.3),P(0,z1+.18,d1+.3),P(0,z1+.18,.8),P(s*(w+.35),z0-.28,.8)]; m=V(0,0,1); face_to(k,q,m,roof,along=n); face_to(k,[p-Z*.16 for p in q],-m,'planks',along=n); face_to(k,[q[0]-Z*.3,q[1]-Z*.3,q[1],q[0]],n,'dark',along=q[1]-q[0])
+        a=math.atan2(u[1],u[0]); k.box(P(0,z0+.9,d1+.02),(1.1,.1,2.),'shade',a=a); [k.box(P(0,z0+1.05+j*.32,d1+.07),(1.05,.12,.12),'dark',a=a) for j in range(6)]; [k.box(P(j*.62,z0+.8,d1+.05),(.18,.18,2.2),'wall',a=a) for j in(-1,1)]; k.box(P(0,z0+3.,d1+.05),(1.42,.18,.2),'wall',a=a)
+def refill(k):
+    """gas and blades. Its front looks to -y"""
+    k.box(V(0,0,0),(2.5,1.1,.14),'planks',along=V(1,0,0)); k.box(V(0,.42,.14),(2.4,.1,2.1),'planks',along=V(1,0,0)); [k.box(V(i*1.17,j*.45,.14),(.12,.12,2.5 if j<0 else 2.25),'dark',along=Z) for i in(-1,1) for j in(-1,1)]
+    q=[V(-1.45,-.75,2.78),V(1.45,-.75,2.78),V(1.45,.62,2.35),V(-1.45,.62,2.35)]; k.quad(q,'tiles',along=V(1,0,0)); k.quad([p-Z*.09 for p in q][::-1],'planks',along=V(1,0,0)); [k.beam(q[a]-Z*.05,q[b]-Z*.05,.07,.14,'dark') for a,b in((0,1),(1,2),(2,3),(3,0))]
+    for i in range(3): c=V(-.92+i*.36,.12,.14); k.turned(c,[(0,.13),(.06,.155),(.95,.155),(1.08,.09),(1.14,.05)],(.62,.66,.7),10); k.turned(c+Z*1.14,[(0,.06),(.1,.06)],(.75,.6,.25),8); k.turned(c+Z*.3,[(0,.162),(.1,.162)],(.2,.45,.7),10)
+    k.box(V(.58,.08,.14),(1.02,.5,.5),'floor'); [k.box(V(.58+j*.5,.08,.14),(.07,.54,.54),'iron') for j in(-1,1)]
+    for i in range(7): x=.18+i*.135; k.box(V(x,.1,.6),(.03,.07,1.3),(.82,.85,.88),along=Z); k.box(V(x,.1,1.88),(.05,.09,.22),'dark',along=Z)
+    k.box(V(0,.35,1.62),(.9,.05,.5),(.16,.3,.5)); k.box(V(0,.32,1.82),(.5,.04,.1),(.92,.92,.9)); k.box(V(0,.32,1.67),(.1,.04,.4),(.92,.92,.9)); k.lantern(V(-.9,-.5,2.62),.12); k.hit(V(0,.42,0),0,0,0,0,2.5,.3,2.4); k.hit(V(0,0,0),0,0,0,0,2.5,1.1,.14)

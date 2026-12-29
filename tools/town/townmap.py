@@ -1,5 +1,5 @@
 # The new Shiganshina for the game: takes the landmarks, props and some houses to walk into out of the Blender map, puts all pictures on one sheet, cuts everything in pieces.
-#   python3 townmap.py <Shiganshina_Remake.blend> <out folder>      -> town_map.pak, town_sheet.png
+#   python3 townmap.py <Shiganshina map BEFORE toblend.py: /root/shiganshina_source.blend> <out folder>
 import bpy,sys,os,math,struct,zlib,pickle,time,numpy as np,cv2
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from gamehouse import *
 HERE=os.path.dirname(os.path.abspath(__file__)); BL,OUT=sys.argv[1:3]; bpy.ops.wm.open_mainfile(filepath=BL); rng=np.random.default_rng(5)
@@ -59,12 +59,34 @@ def shape(me):
     for p in me.polygons: l=list(p.loop_indices); out.append((v[[me.loops[i].vertex_index for i in l]],uv[l],ms[p.material_index],c[l[0],:3]))
     CACHE[me.name]=out; return out
 SMALL=.2; COUNT={}
+ROOF={}
+def right(o,P,m):
+    """None: gone. Else the corners and what it is made of"""
+    n=o.name
+    if not n.startswith(('Outer_Gate','Inner_Gate','Garrison_Headquarters','Church_','Watch_Tower')): return P,m
+    if n not in ROOF:
+        c={}; bad=0
+        for Q,_,q,_ in shape(o.data):
+            if q.startswith('roof_'): c[q]=c.get(q,0)+1; N=np.cross(Q[1]-Q[0],Q[2]-Q[0]); bad+=N[2]<-.05*np.linalg.norm(N)
+        ROOF[n]=(max(c,key=c.get) if c else None,bad)
+    N=np.cross(P[1]-P[0],P[2]-P[0]); z=N[2]/(np.linalg.norm(N)+1e-12); a=abs(P).max(0)
+    if 'Gate' in n and 'Water' not in n:
+        if P[:,2].min()>90.9 and a[0]<9.4 and (a[1]<7.2 or m=='timber'): return None      # the house of the winch stood where the players arrive
+        if a[0]<17: P=np.where((P[:,2:3]>90.5)&(P[:,2:3]<94.5)&np.array([[0,0,1]],bool),P-[0,0,.45],P)
+        return P,m
+    if n.startswith('Garrison') and m=='in_planks' and a[0]<20.1 and a[1]<22.1 and P[:,2].max()<25: return None      # its floors and stairs are made new
+    if ROOF[n][1]:                                       # small roofs that were made inside out
+        if m.startswith('roof_') and z<-.05: return P,'in_planks'
+        if m=='in_planks' and .1<z<.97: return P,ROOF[n][0]
+    return P,m
 def add(B,o,dz=0,skip=()):
     n0=len(B.p)
     M=np.array(o.matrix_basis); f=np.linalg.det(M[:3,:3])<0
     for P,U,m,t in shape(o.data):
         if m in skip: continue
-        q=P@M[:3,:3].T+M[:3,3]+[0,0,dz]
+        w_=right(o,P,m)
+        if w_ is None: continue
+        P,m=w_; q=P@M[:3,:3].T+M[:3,3]+[0,0,dz]
         if m=='leaves': continue
         if np.linalg.norm(q.max(0)-q.min(0))<SMALL or np.linalg.norm(sum(np.cross(q[i]-q[0],q[i+1]-q[0]) for i in range(1,len(q)-1)))/2<.012: continue
         n=where(m,t)
@@ -96,6 +118,9 @@ def piece(name,far,flags,obs,col=True,dz=0,skip=()):
             M=np.array(o.matrix_basis)
             for P,U,m,t in shape(o.data):
                 if m in('leaves','glass_lit','glass','iron') or m in skip and 0: continue
+                w_=right(o,P,m)
+                if w_ is None: continue
+                P=w_[0]
                 q=P@M[:3,:3].T+M[:3,3]+[0,0,dz]; 
                 if np.linalg.norm(q.max(0)-q.min(0))<.9: continue
                 for i in range(1,len(q)-1): C+=[q[0],q[i],q[i+1]]
@@ -105,9 +130,10 @@ I,M=pickle.load(open(os.path.join(HERE,'ghouse.pkl'),'rb')); GH=[(w[0,3],w[2,3])
 for n in('Outer_Gate','Inner_Gate','Water_Gate_Outer','Water_Gate_Inner'): piece(n,2500,LAND,[OB[n]])
 piece('hq',2500,LAND,[OB['Garrison_Headquarters']]); 
 def made(name,far,make,at,flags=LAND):
-    B=Piece(); B.k=0; C=[]; k=Kit(B,C,np.random.default_rng(11),at); make(k); LAMP.setdefault(name.replace(' in',''),[]).extend(k.lamps); out.append([B,C,far,flags,name])
+    B=Piece(); B.k=0; C=[]; k=Kit(B,C,np.random.default_rng(11),at); make(k); LAMP.setdefault(name.replace(' up','').replace(' in',''),[]).extend(k.lamps); out.append([B,C,far,flags,name])
 LAMP={}
 def at(o,dz): return (*o.location[:2],o.location[2]+dz)
+made('hq up in',75,hq_floors,at(OB['Garrison_Headquarters'],.33))
 made('hq in',120,hq_inside,at(OB['Garrison_Headquarters'],.33))
 def under(o,mx,my):
     x,y=o.location[:2]; a=o.rotation_euler[2]; d=GH-[x,y]; u=np.stack([d[:,0]*math.cos(a)+d[:,1]*math.sin(a),-d[:,0]*math.sin(a)+d[:,1]*math.cos(a)],1); return [i for i in range(len(GH)) if abs(u[i,0])<mx and abs(u[i,1])<my]
@@ -116,7 +142,7 @@ def gables(o,ob,i):                                      # the ends under the ro
     B,C=o[0],o[1]; q=B.k; B.k=0; k=Kit(B,C,np.random.default_rng(1),at(ob,0),ob.rotation_euler[2])
     for y,f in((-13.2,-1),(21.2,1)):
         for o_,m,g in((.03,'plaster' if i%2==0 else 'rubble',f),(-.03,'inside',-f)): P=[V(-7.2,y+f*o_,13.9),V(7.2,y+f*o_,13.9),V(7.2,y+f*o_,14.35),V(0,y+f*o_,25.9),V(-7.2,y+f*o_,14.35)]; P=P if g<0 else P[::-1]; k.quad(P,m,along=V(1,0,0)); k.solid(P)
-    B.k=q
+    tower_gables(k,'tiles' if i%3 else 'slate'); doorway(k,V(0,-21.2,.31),V(1,0,0),V(0,-1,0),2.8,3.9,.3,hinge=1); [k.box(V(0,-21.55-j*.45,-.1),(4.2+j*.6,.5 if j else .8,.4-.14*j),'wall',solid=True) for j in(0,1)]; B.k=q
 for i in range(6):
     piece('church%d'%i,900,LAND,[OB['Church_%d'%i]]); CH.append((i,OB['Church_%d'%i])); gables(out[-1],OB['Church_%d'%i],i); piece('tower%d'%i,900,LAND,[OB['Watch_Tower_%d'%i]]); hide+=under(OB['Church_%d'%i],10,22)+under(OB['Watch_Tower_%d'%i],8,9)
 piece('pier',400,LAND,[OB['Evacuation_Pier']],1,1.4)
@@ -128,6 +154,12 @@ HD=4.0                                                   # the game's ground has
 HB,HC,IB,IC=Piece(),[],Piece(),[]; HB.k=IB.k=0; ki=Kit(IB,IC,np.random.default_rng(21),(YX,YY,0)); house(Kit(HB,HC,np.random.default_rng(20),(YX,YY,0)),ki,0,5,True); out.append([HB,HC,400,LAND,'home']); out.append([IB,IC,70,LAND,'home in']); LAMP['home']=ki.lamps
 piece('garden',200,LAND,[OB[n] for n in OB if n.startswith('Yeager_') and 'Basement' not in n and 'House' not in n and 'Tree' not in n and 'Bush' not in n],0)
 hide+=[i for i in range(len(GH)) if abs(GH[i,0]-YX)<15.5 and abs(GH[i,1]-YY)<17]
+SQ=[]                                                    # a house stood right before the door of four churches: a small square there
+for i,o in CH:
+    r_=o.rotation_euler[2]; c,s_=math.cos(r_),math.sin(r_)
+    for j,(x,yy) in enumerate(GH):
+        lx,ly=(x-o.location[0])*c+(yy-o.location[1])*s_,-(x-o.location[0])*s_+(yy-o.location[1])*c
+        if abs(lx)<7 and -33<ly<-23: hide.append(j); SQ.append((o,ly))
 # houses to walk into
 fl={}
 for o in IN['04 Inside the houses']: fl.setdefault(o.name.split('_floor')[0],[]).append(o)
@@ -221,36 +253,48 @@ def bvh(ps): v=np.concatenate([np.asarray(p,float) for p in ps]); return BVHTree
 hide=sorted(set(hide))
 def planes(d): r=d.T.astype('<i2').tobytes(); return r[0::2]+r[1::2]
 def turn(p): return np.asarray(p,float)[:,[0,2,1]].reshape(-1,3,3)[:,::-1].reshape(-1,3) if len(p) else np.zeros((0,3))
-shapes=[]; pieces=[]; insts=[]; body=[]; stat={}; pre=[]
+NM=[]; shapes=[]; pieces=[]; insts=[]; body=[]; stat={}; pre=[]
 def store(B,C,L):
     p=turn(B.p); c=turn(C); u=np.asarray(B.u).reshape(-1,3,2)[:,::-1].reshape(-1,2); ce=np.round((p.min(0)+p.max(0))/2); sc=min(2.**math.floor(math.log2(32000/max(np.abs(p-ce).max(),np.abs(c-ce).max() if len(c) else 0,1))),1024.); assert max(len(p),len(c))<65000,(len(p),len(c))
     L=L.reshape(-1,3)[:,::-1].ravel(); shapes.append(struct.pack('<4f2i',*ce,sc,len(p),len(c))); body.append(planes(np.c_[np.round((p-ce)*sc),np.round(u*32767)])+np.uint8(np.clip(L/1.2,0,1)*255).tobytes()+(planes(np.round((c-ce)*sc)) if len(c) else b'')); pre.append((p,u,c,L)); return len(shapes)-1,ce
 def note(n,a,b,q=1): k=n.split(' ')[0].rstrip('0123456789_'); t=stat.setdefault(k,[0,0,0]); t[0]+=q;t[1]+=a;t[2]+=b
 by={}
-for B,C,far,fg,n in out: by.setdefault(n.replace(' in',''),[]).append(B.p)
+for B,C,far,fg,n in out: by.setdefault(n.replace(' up','').replace(' in',''),[]).append(B.p)
 TR={}
 for B,C,far,fg,n in out:
     if not B.p: print('empty',n); continue
-    g=n.replace(' in',''); TR.setdefault(g,bvh([p for p in by[g] if p])); LL=light(B.p,TR[g],n.endswith(' in'),14. if g=='hq' or 'Gate' in g else 6.,LAMP.get(g,()))
-    for a in range(0,len(B.p),60000): Q=Piece(); Q.p=B.p[a:a+60000]; Q.u=B.u[a:a+60000]; i,ce=store(Q,C if a==0 else [],LL[a:a+60000]); pieces.append((*ce,far,fg,len(insts),1)); insts.append((i,0,0,0,0,1))
+    g=n.replace(' up','').replace(' in',''); TR.setdefault(g,bvh([p for p in by[g] if p])); LL=light(B.p,TR[g],n.endswith(' in'),14. if g=='hq' or 'Gate' in g else 6.,LAMP.get(g,()))
+    for a in range(0,len(B.p),60000): Q=Piece(); Q.p=B.p[a:a+60000]; Q.u=B.u[a:a+60000]; i,ce=store(Q,C if a==0 else [],LL[a:a+60000]); NM.append((far,fg,len(insts),1,n)); pieces.append((*ce,far,fg,len(insts),1)); insts.append((i,0,0,0,0,1))
     note(n,len(B.p)//3,len(C)//3)
 GROUP=[]                                                 # houses and churches from the inside: a shape once, placed many times
 for t,v in sorted({h[:2] for h in HOME}):
     hb,hc,ib,ic=Piece(),[],Piece(),[]; hb.k=ib.k=0; ki=Kit(ib,ic,np.random.default_rng(t*10+v+50)); house(Kit(hb,hc,np.random.default_rng(t*10+v)),ki,t,t*10+v); T_=bvh([hb.p,ib.p]); GROUP.append(([(x,y,0.,a) for a_,b_,x,y,a in HOME if (a_,b_)==(t,v)],[(hb,hc,light(hb.p,T_,False,6.),260,'house'),(ib,ic,light(ib.p,T_,True,6.,ki.lamps),48,'house in')]))
-B=Piece(); B.k=0; C=[]; k_=Kit(B,C,np.random.default_rng(4)); church_inside(k_); GROUP.append(([(*at(o,.312),o.rotation_euler[2]) for i,o in CH],[(B,C,light(B.p,bvh([B.p]),True,6.,k_.lamps),90,'church in')]))
+B=Piece(); B.k=0; C=[]; k_=Kit(B,C,np.random.default_rng(4)); church_inside(k_); church_more(k_); GROUP.append(([(*at(o,.312),o.rotation_euler[2]) for i,o in CH],[(B,C,light(B.p,bvh([B.p]),True,6.,k_.lamps),90,'church in')]))
 for places,parts in GROUP:
     for B,C,LL,far,n in parts:
         for a in range(0,len(B.p),60000):
             Q=Piece(); Q.p=B.p[a:a+60000]; Q.u=B.u[a:a+60000]; i,ce=store(Q,C if a==0 else [],LL[a:a+60000])
-            for x,y,z,w in places: pieces.append((x,z+6.,y,far,LAND,len(insts),1)); insts.append((i,x,z,y,w,1))
+            for x,y,z,w in places: NM.append((far,LAND,len(insts),1,n)); pieces.append((x,z+6.,y,far,LAND,len(insts),1)); insts.append((i,x,z,y,w,1))
         note(n,len(B.p)//3*len(places),len(C)//3*len(places),len(places))
+FILL=[]                                                  # gas and blades: before and in every church, in the headquarters, and where you arrive on the gate
+def gas(x,y,z,a): FILL.append((x,z,y,a)); inst(bucket('fill',x,y,56,220),'refill',lambda B,C:(setattr(B,'k',0),refill(Kit(B,C,np.random.default_rng(3)))),x,y,z,a)
+def local(o,x,y,z,a): r_=o.rotation_euler[2]; c,s_=math.cos(r_),math.sin(r_); gas(o.location[0]+x*c-y*s_,o.location[1]+x*s_+y*c,o.location[2]+z,r_+a)
+for i,o in CH: local(o,-3.35,-22.4,.02,0.); local(o,5.35,-12.3,.312,math.pi)
+local(OB['Garrison_Headquarters'],5.2,-20.9,.33,math.pi); local(OB['Garrison_Headquarters'],-6.,-24.6,.02,0.); local(OB['Outer_Gate'],-9.,3.,91.2,0.)
+for o,ly in SQ:
+    r_=o.rotation_euler[2]; c,s_=math.cos(r_),math.sin(r_)
+    def put_(n,x,y,a): inst(bucket('props',o.location[0]+x*c-y*s_,o.location[1]+x*s_+y*c,56,150),n,lambda B,C,n=n:(setattr(B,'k',0),PROPS[n](Kit(B,C,np.random.default_rng(3)))),o.location[0]+x*c-y*s_,o.location[1]+x*s_+y*c,0.,r_+a)
+    put_('Well',0.,ly-.5,.3); [put_('Bench',s1*4.2,ly,s1*math.pi/2*-1) for s1 in(-1,1)]; [put_('Planter',s1*6.6,ly+.5,math.pi/2) for s1 in(-1,1)]; [put_('Lamp',s1*4.3,ly-4.6,0.) for s1 in(-1,1)]
+print('refills',[(round(f[0],1),round(f[2],1),in_house(f[0],f[2],.6) and not any(math.hypot(f[0]-GH[i][0],f[2]-GH[i][1])<16 for i in hide)) for f in FILL])
 print('in houses',LOST); print('light',time.time()-T0)
 lb=[store(B,C,light(B.p,bvh([B.p]),False,2.5)*1.0)[0] for B,C in SH]
 for k in sorted(CC):
-    b=CC[k]; q=np.array([t[1:4] for t in b[1]]); c=(q.min(0)+q.max(0))/2; vn=sum(len(SH[t[0]][0].p) for t in b[1]); assert vn<65000,(k,vn); pieces.append((c[0],c[2],c[1],b[2],b[3],len(insts),len(b[1])))
+    b=CC[k]; q=np.array([t[1:4] for t in b[1]]); c=(q.min(0)+q.max(0))/2; vn=sum(len(SH[t[0]][0].p) for t in b[1]); assert vn<65000,(k,vn); NM.append((b[2],b[3],len(insts),len(b[1]),k[0])); pieces.append((c[0],c[2],c[1],b[2],b[3],len(insts),len(b[1])))
     for t in b[1]: insts.append((lb[t[0]],t[1],t[3],t[2],t[4],t[5]))
     note(b[4],vn//3,sum(len(SH[t[0]][1]) for t in b[1])//3)
-r=struct.pack('<4i',len(hide),len(shapes),len(pieces),len(insts))+b''.join(struct.pack('<2f',*GH[i]) for i in hide)+b''.join(shapes)+b''.join(struct.pack('<4f3i',*p) for p in pieces)+b''.join(struct.pack('<i5f',*i) for i in insts)+b''.join(body)
+r=struct.pack('<4i',len(hide),len(shapes),len(pieces),len(insts))+b''.join(struct.pack('<2f',*GH[i]) for i in hide)+b''.join(shapes)+b''.join(struct.pack('<4f3i',*p) for p in pieces)+b''.join(struct.pack('<i5f',*i) for i in insts)+b''.join(body)+struct.pack('<i',len(FILL))+b''.join(struct.pack('<4f',*f) for f in FILL)
 z=zlib.compressobj(9,zlib.DEFLATED,-15); k=struct.pack('<i',len(r))+z.compress(r)+z.flush(); open(OUT+'/town_map.pak','wb').write(k+b'\0'*(-len(k)%4)); cv2.imwrite(OUT+'/town_sheet.png',np.uint8(np.clip(sheet,0,1)*255))
 print('shapes',len(shapes),'pieces',len(pieces),'things',len(insts),'triangles',sum(t[1] for t in stat.values()),'KB',len(k)//1024,'raw',len(r)//1024,'hidden houses',len(hide),'walk in',len(ch)); print(stat); print([(n,round(x),round(y)) for n,x,y in ch])
 pickle.dump((pre,pieces,insts,[tuple(GH[i]) for i in hide]),open(OUT+'/town_map.pkl','wb'))
+
+pickle.dump(NM,open(OUT+'/names.pkl','wb'))

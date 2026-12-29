@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.75.0 - test version
+# DoggoLeveling for Quest (standalone) 1.76.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,17 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.75.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.76.0, test version)
+
+## New in 1.76.0
+
+**The new Shiganshina, repaired:**
+
+- **Where you arrive:** a clear deck on top of the gate. Before, you came out inside a house that stood there.
+- **Refills at all churches:** a stand with gas and blades before every church and one inside, and also at the headquarters and where you arrive. The game's own six boxes were stuck in the church walls.
+- **Churches:** coloured windows, small roofs over the tower's gables, and a square with a well where a house blocked the door.
+- **Headquarters:** stairs you can walk, a floor with beds, a floor for the commander, windows, and the small roofs are the right way round.
+- **Roofs:** the edges of the new houses are closed, beams no longer stick through, and the dormers of the game's houses have wood and a window.
 
 ## New in 1.75.0
 

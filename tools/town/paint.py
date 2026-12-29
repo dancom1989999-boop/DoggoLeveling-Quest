@@ -34,6 +34,10 @@ for tr,n,a in P:
         chim=a<8 and z1>zeave+2 and L<2.4; low=z1-z0<.5
         mat,ti,ax=('timber',h.wd,u) if low else ('brick',(.95,.9,.86),u) if chim else (h.PL if STY in('fach','plaster','mixed') else 'planks',h.pl if STY in('fach','plaster','mixed') else h.wd,u)
         if BIG: mat,ti=('wall_stone',(1,.97,.91))
+        if z0>zeave-.5 and not chim and not low and not BIG and a>.8:      # the front and the sides of a dormer: dark boards, and a window where there is room
+            mat,ti,ax='planks',mulc(h.wd,.95),u; x_=(L0+L1)/2
+            m_=T.reshape(-1,3); hi_=m_[:,2]>z1-.15*(z1-z0); x_=float((m_[hi_]@u).mean()) if hi_.any() else x_; tri_=np.ptp(m_[hi_]@u)<.4*L; w_=min(1.1,L*(.26 if tri_ else .5)); ht_=min(1.4,(z1-z0)*(.42 if tri_ else .62)); c_=m_.mean(0); nh_=n*[1,1,0]; nh_/=np.linalg.norm(nh_)
+            if w_>.4 and ht_>.45: sh_,fl_=h.has_shut,h.box_flowers; h.has_shut=h.box_flowers=False; h.window(nh_*(c_@nh_)+u*(u@V(0,0,0)+x_)+Z*(z0+(z1-z0)*.16)+nh_*.12,u,nh_,w_,ht_,1); h.has_shut,h.box_flowers=sh_,fl_
     else: mat=None
     if mat:
         for q in T: b.face(q,mat,ti,ax,h.off)
