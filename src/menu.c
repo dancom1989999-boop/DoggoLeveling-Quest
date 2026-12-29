@@ -321,6 +321,7 @@ static void action(void (*what)(void), const char *text)
     put("%s\n", text);
 }
 
+static void setting(void (*what)(void), const char *name, const char *value);
 static void home(void)
 {
     if (admin_asking() || admin_active()) {
@@ -332,6 +333,13 @@ static void home(void)
     put("<size=140%%><b>Level %d</b></size>  <color=" GREY ">%s</color>\n", l, pr_title());
     bar((xp - from) / (float)(to - from), BLUE);
     put("  %s / %s XP\n\n", num(xp - from), num(to - from));
+    int say_ = !in_room || am_host;                          // the titans of this server, or of my own game
+    put("<b>Titans</b>  <size=80%%><color=" GREY ">%s</color></size>\n", say_ ? "in the servers you host, and when you play alone" : "the host decides here");
+    setting(titans_next_come, "Titans come", titans_come() ? "<color=" GREEN ">On</color>" : "<color=#FF7A6B>Off</color>");
+    if (!on_bar && rows - 1 == row) put("<size=80%%><color=" GREY ">Off = the game makes no new ones. Those that are there stay until they are killed.</color></size>\n");
+    setting(titans_next_mad, "Super Abnormals", titans_mad() ? "<color=" GREEN ">On</color>" : "<color=#FF7A6B>Off</color>");
+    if (!on_bar && rows - 1 == row) put("<size=80%%><color=" GREY ">Off = new titans are never the mad ones.</color></size>\n");
+    put("\n");
     char left[24], text[100];
     pr_time_left(left, sizeof left);
     put("<b>Challenges</b>  <color=" GREY ">+200 XP and +%d coins each, new ones in %s</color>\n", pr_task_coins(), left);
@@ -572,12 +580,6 @@ static void titan_page(void)
 {
     play_top();
     game_row(G_WAVES); game_row(G_HORDE); game_row(G_SIZES); game_row(G_RUSH);
-    put("\n");
-    setting(titans_next_come, "<b>Titans come</b>", titans_come() ? "On" : "Off");
-    if (rows - 1 == row) put("<size=80%%><color=" GREY ">Off = the game makes no new ones. Those that are there stay until they are killed.</color></size>\n");
-    setting(titans_next_mad, "<b>Super Abnormals</b>", titans_mad() ? "On" : "Off");
-    if (rows - 1 == row) put("<size=80%%><color=" GREY ">Off = new titans are never the mad ones.</color></size>\n");
-    if (in_room && !am_host) put("<size=80%%><color=" GREY ">The host decides these two.</color></size>\n");
     play_text();
     put("\n<size=85%%><color=" GREY ">These work for everyone in the server, also without the mod.\nThis boss rush uses the game's own bosses. The rush with the ten big bosses is on the Bosses page.</color></size>\n");
 }

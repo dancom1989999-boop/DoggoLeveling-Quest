@@ -1,5 +1,5 @@
 // The game's own titans. They have to see you before they come after you, and they lose you when they have not seen you for a while.
-// While there is a boss, players with this mod don't see them, and can't be seen, caught or killed by them; for everybody else they
+// While one of this mod's bosses is here (not with the game's own), players with this mod don't see them, and can't be seen, caught or killed by them; for everybody else they
 // go on as always. The host can switch them off, all of them or only the mad ones. And one of twenty is a Super Abnormal: an abnormal that has gone mad (how it moves: crazy.c).
 // The same as Titans.cs of the PC mod.
 #include "titans.h"
@@ -32,7 +32,7 @@
 
 typedef struct { void *type, *agent, *target, *path, *quarry, *walk, *run, *anim, *skin, *notice, *calm[3], *grab[2], *attack, *looks[3], *turn, *dead; int multi, crawler; } Kind;
 static Kind kinds[4];
-static void *m_ray, *m_on, *m_get_speed, *m_speed, *m_angular, *m_turns, *m_follows, *m_dest, *m_next, *m_put, *m_set_turn, *m_get_turn, *m_get_local, *m_set_local, *m_lpos, *m_set_lpos, *m_enable, *m_children, *m_mats, *m_shape, *m_grow, *m_name, *m_go, *t_tr, *m_clock, *m_scale, *m_active, *m_objects, *m_more, *f_max1, *f_now1, *t_scoring, *t_spawner, *f_max, *f_theirs[3];
+static void *m_ray, *m_on, *m_get_speed, *m_speed, *m_angular, *m_turns, *m_follows, *m_dest, *m_next, *m_put, *m_set_turn, *m_get_turn, *m_get_local, *m_set_local, *m_lpos, *m_set_lpos, *m_enable, *m_children, *m_mats, *m_shape, *m_grow, *m_name, *m_go, *t_tr, *m_clock, *m_scale, *m_active, *m_objects, *m_more, *f_max1, *f_now1, *t_scoring, *t_spawner, *f_max;
 static uint32_t h_spawner;
 
 typedef struct {
@@ -51,10 +51,9 @@ typedef struct {
     int plain, ghost, off_n; uint32_t off_[OFFS]; char off_kind[OFFS]; double next_ghost, next_lose;
 } Titan;
 static Titan all[MANY];
-static int telling, max_was, held, alone, missed, theirs_was;      // alone, and they are switched off; so many new ones did not come because of it
+static int telling, max_was, held, alone, missed;      // alone, and they are switched off; so many new ones did not come because of it
 static int hidden;
 static void *m_gain[2];
-static double boss_since;
 
 static void ghost_init(void);
 void titans_init(void)
@@ -100,7 +99,6 @@ void titans_init(void)
     t_spawner = sc ? il2_held(il2_hold(il2_type(sc))) : 0;
     f_max = il2_field(sc, "maxTitans");
     m_gain[0] = il2_method(il2_class("", "TitanAI_Multi"), "GainAggro", 0, 0); m_gain[1] = il2_method(il2_class("", "CrawlerAIMulti"), "GainAggro", 0, 0);
-    f_theirs[0] = il2_field(pm, "armouredTitan"); f_theirs[1] = il2_field(pm, "femaleTitan"); f_theirs[2] = il2_field(pm, "warhammerTitan");
 }
 
 static int yes(void *r) { return r && UNBOX(r, unsigned char); }
@@ -355,10 +353,9 @@ static void forget_me(Titan *t)
     t->next_lose = now_s() + 1;
     il2_set(t->o, k->target, path);
 }
-static int boss_here(void);
 static void ghost_tick(void)
 {
-    int want = game_player() && boss_here() && !games_titans_wanted();
+    int want = game_player() && frost_here() && !games_titans_wanted();
     if (want && !hidden && dead_or_grabbed()) return;        // first it is over with the one that holds me
     if (!want) {
         if (!hidden) return;
@@ -394,17 +391,6 @@ void titans_next_mad(void) { if (mine_to_say()) { pr_put("off_supers", !pr_get("
 // ---- no new titans while they are switched off ----
 
 int titans_held(void) { return held || alone; }
-static int boss_here(void)
-{
-    if (frost_here()) return 1;
-    void *pm = game_player();                                // the game's own
-    int theirs = 0;
-    for (int i = 0; i < 3 && pm; i++) { void *g = f_theirs[i] ? il2_ref(pm, f_theirs[i]) : 0; theirs += il2_alive(g) && yes(il2_call(m_active, g, 0)); }
-    if (theirs > theirs_was) boss_since = now_s();            // one more: it has its own five minutes
-    theirs_was = theirs;
-    if (!theirs) return 0;
-    return now_s() - boss_since < 330;                       // they leave after five minutes. One that is left over must not stop everything for good
-}
 /// Alone the game makes a new one after every kill. Those that did not come do so when titans are switched on again.
 static void (*old_more)(void *, void *);
 static void on_more(void *self, void *m) { if (alone && !in_room) { missed++; return; } old_more(self, m); }
