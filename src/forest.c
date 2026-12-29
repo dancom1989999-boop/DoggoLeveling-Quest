@@ -24,7 +24,7 @@ DATA(foresttex_bin, "foresttex.bin");
 #define TYPES 8
 #define HIGHS 6
 enum { E_HOUSE, E_REFILL, E_TREE, E_GROVE, KINDS };
-typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, glow, raw, packed; uint32_t mesh, lamps; unsigned char *open; V3 *spot; int spots, tiny; uint32_t small; float wide, low, high; } Shape;      // each building is packed on its own, and there is only one of each
+typedef struct { const char *name; const unsigned char *data; float *box, step; int vn, tn, bn, glow, raw, packed; uint32_t mesh, lamps; unsigned char *open; V3 *spot; int spots, tiny; uint32_t small; float wide, low, high; float x0, x1, z0, z1; } Shape;      // each building is packed on its own, and there is only one of each
 typedef struct { unsigned char kind, what, state; short cell; V3 at; float yaw; uint32_t go; int boxes, felled; uint32_t look, under; signed char far, lit, mist, bare; uint32_t few; } Ent;      // state: 0 not there, 1 being built, 2 there. look: what is seen of a tree, or the lamps of a house. far: nobody can see it now
 typedef struct { int x, z, trees; uint32_t go, mesh, crowns; char shown, failed, near; } Cell;
 #define CELL 160.f
@@ -883,7 +883,8 @@ static void *shape_mesh(Shape *s)
         for (int i = 0; i < s->vn; i++) n[i] = (V3){ (signed char)p[i] / 127.f, (signed char)p[s->vn + i] / 127.f, (signed char)p[s->vn * 2 + i] / 127.f };
         if (s->bn && !s->box && (s->box = malloc(s->bn * 40))) memcpy(s->box, p + s->vn * 3, s->bn * 40);
         int body = s->tn - s->glow, a = 0;
-        s->low = 1e9f; s->high = -1e9f; s->wide = 0;
+        s->low = s->x0 = s->z0 = 1e9f; s->high = s->x1 = s->z1 = -1e9f; s->wide = 0;
+        for (int i = 0; i < s->vn; i++) { s->x0 = fminf(s->x0, v[i].x); s->x1 = fmaxf(s->x1, v[i].x); s->z0 = fminf(s->z0, v[i].z); s->z1 = fmaxf(s->z1, v[i].z); }
         for (int i = 0; i < s->vn; i++) { float r = hypotf(v[i].x, v[i].z); if (r > s->wide) s->wide = r; if (v[i].y < s->low) s->low = v[i].y; if (v[i].y > s->high) s->high = v[i].y; }
         m = mesh_raw(v, n, uv, s->vn, t, body - s->tiny);
         float *c = m && shaded() ? shape_light(s, v, n) : 0;
@@ -1080,6 +1081,11 @@ static void few_see(Ent *e, float d, V3 me, int far)
     static const float seen[] = { 8, 12, 18, 24, 30, 38 };
     const Shape *s = &shape[e->what];
     float by = d - s->wide, up = me.y - e->at.y, dy = up > s->high ? up - s->high : up < s->low ? s->low - up : 0, most = seen[quality()] + (e->bare ? 0 : 4);
+    if (utgard_up == 2) {                                    // Greywatch: only what nobody can see from more than 9 m outside is in there, whole rooms with all that is in them. Measured from its outline: a long hall is no big circle
+        float a = e->yaw * .01745329f, ex = me.x - e->at.x, ez = me.z - e->at.z, lx = ex * cosf(a) - ez * sinf(a), lz = ex * sinf(a) + ez * cosf(a);
+        by = hypotf(fmaxf(0, fmaxf(s->x0 - lx, lx - s->x1)), fmaxf(0, fmaxf(s->z0 - lz, lz - s->z1)));
+        most = e->bare ? 12 : 15;
+    }
     int bare = far || (by > 0 ? by * by : 0) + dy * dy > most * most;
     if (bare != e->bare) { e->bare = bare; go_show(il2_held(e->few), !bare); }
 }

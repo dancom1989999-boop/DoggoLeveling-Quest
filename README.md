@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.59.0 - test version
+# DoggoLeveling for Quest (standalone) 1.60.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 198 awards for your titan kills
@@ -17,13 +17,21 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.59 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.60 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.59.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.60.0, test version)
+
+## New in 1.60
+
+* **Greywatch, every fire and lantern is a real one:** fireplaces have wood, embers and flames (they had a glowing slab with blocks), the beacon on the wick tower is a great fire in its iron bowl (it was a glowing cone), the forges have a bed of coal with small flames, the braziers burn, candles have flames, and the lanterns at the walls and on the pillars of the bridge are lanterns with glass, a roof and a ring (they were glowing blocks).
+* **Floors that do not repeat:** in the stone floors of Greywatch every course, and in wooden floors of all three maps every board, is pushed along by its own amount, so the same stones are not seen again and again. Walls and slate roofs are pushed row by row. The plaster lost its big dark patches: they came back every two metres.
+* **Greywatch: less is drawn for nothing, and all of the map is there:** rooms behind walls and glass are drawn when you are within 12 m of the building. On PC that is about 15 % less in the yard of the castle; elsewhere it is about as much as before. Nothing is left out any more for standing far away in the mist (on Quest: not on the two lowest quality levels).
+* **Greywatch, colliders:** the slopes of the hills are solid as they are, so you walk up them.
+* **Greywatch, stairs:** in the four square towers nobody could walk up or down: a landing at every corner stood half a metre high over the last steps, and the way past the railing was too narrow. All 57 rooms and places of the castle can be reached on foot now.
 
 ## New in 1.59
 
@@ -70,7 +78,7 @@ Greywatch, looked at piece by piece:
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.59.
+Everyone in a server needs 1.60.
 
 ## New in 1.54
 

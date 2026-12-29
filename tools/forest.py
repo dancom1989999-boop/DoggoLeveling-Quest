@@ -44,6 +44,18 @@ class Model:
         flip=out is not None and np.dot(np.cross(f,e),out)<0
         fit=m==0; ue=1. if fit else le/m; uf=1. if fit else lf/mv
         ce=[0]+[k/ue for k in range(1,math.ceil(ue-1e-6))]+[1]; cf=[0]+[k/uf for k in range(1,math.ceil(uf-1e-6))]+[1]
+        if tile==PLANK and not fit and ue*uf>2.5 and abs(np.cross(e,f)[1])>.97*le*lf and abs(e[1])<.01*le:      # a floor of boards: every single board is pushed along by its own amount, so the picture is not seen again and again. The joints are at these heights in the picture
+            rows=globals().get('COURSES',{}).get(PLANK,(0.,.2489,.4989,.7489,1.))
+            for j in range(math.ceil(uf-1e-6)):
+                for r0,r1 in zip(rows[:-1],rows[1:]):
+                    r1=min(r1,uf-j)
+                    if r1-r0<1e-5: continue
+                    push=math.sin((j+r0)*127.1+s.k*3.7)*43758.5453%1; cu=[0.]+[k-push for k in range(1,math.ceil(ue+push-1e-6)) if k-push>1e-5]+[ue]
+                    for x0,x1 in zip(cu[:-1],cu[1:]):
+                        i=math.floor(x0+push+1e-6); ua,ub=x0+push-i,x1+push-i; Q=[p+e*x0/ue+f*(j+r0)/uf,p+e*x0/ue+f*(j+r1)/uf,p+e*x1/ue+f*(j+r1)/uf,p+e*x1/ue+f*(j+r0)/uf]; U=[(ua,r0),(ua,r1),(ub,r1),(ub,r0)]
+                        if flip: Q.reverse(); U.reverse()
+                        s.face(Q,U,tile)
+            return
         for i in range(len(ce)-1):
             for j in range(len(cf)-1):
                 a0,a1,b0,b1=ce[i],ce[i+1],cf[j],cf[j+1]; ua,ub=a0*ue-i,a1*ue-i; va,vb=b0*uf-j,b1*uf-j

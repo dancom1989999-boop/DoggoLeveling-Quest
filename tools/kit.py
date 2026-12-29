@@ -108,6 +108,15 @@ for k in range(7 if LITE else 10): a=2*pi*k/(7 if LITE else 10); stone(t,math.co
 for k in range(5): a=k*1.2566; d=V3((math.cos(a),0,math.sin(a))); t.tube([d*.8+V3((0,.07,0)),d*.35+V3((0,.4,0)),d*-.06+V3((0,.74,0))],.075-.008*(k%2),6,'DARK')
 t.lathe([(.55,.02),(.42,.09),(0,.12)],9,'GLOW',hot=1)
 for x,z,r,h,b,n in((0,0,.24,1.15,(.1,.04),8),(.22,.06,.16,.8,(.12,.1),6),(-.2,.12,.17,.72,(-.1,.08),6),(.05,-.24,.16,.85,(.02,-.14),6),(-.16,-.16,.13,.6,(-.12,-.08),6),(.18,-.2,.1,.5,(.12,-.1),5))[:4 if LITE else 6]: t.flame(x,.06,z,r,h,b,n)
+t=Thing('hearth')                                                # a fire without stones, for a fireplace, a brazier or a beacon: 1 m wide, wood laid across, embers and flames. Scaled when it is put down
+for k,(x0,z0,x1,z1,y) in enumerate(((-.48,-.12,.46,.1,.07),(-.44,.16,.48,-.14,.09),(-.3,-.2,.34,.22,.2),(.3,-.22,-.32,.2,.22))[:3 if LITE else 4]): t.tube([(x0,y,z0),((x0+x1)/2,y+.03,(z0+z1)/2),(x1,y+.01,z1)],.07-.008*(k%2),5 if LITE else 6,'DARK')
+t.lathe([(.4,.01),(.3,.1),(0,.16)],7 if LITE else 9,'GLOW',hot=1)
+for x,z,r,h,b,n in((0,0,.2,1.,(.08,.03),8),(.24,.04,.14,.7,(.12,.06),6),(-.23,.06,.15,.62,(-.1,.05),6),(.06,-.1,.12,.5,(.02,-.08),5),(-.1,-.06,.1,.42,(-.08,-.04),5))[:3 if LITE else 5]: t.flame(x,.08,z,r,h,b,6 if LITE else n)
+t=Thing('embers')                                                # the bed of a forge: glowing coal with small flames, 1 m wide
+t.lathe([(.5,0),(.42,.05),(.2,.09),(0,.1)],7 if LITE else 10,'GLOW',hot=1)
+for k in range(4 if LITE else 7): a=k*2.4; q=.12+.045*k; stone(t,math.cos(a)*q,.07,math.sin(a)*q,(.07,.05,.06),k+20)
+for x,z,r,h,b in((0,.02,.09,.3,(.03,.01)),(.2,-.08,.07,.2,(.05,-.03)),(-.18,.1,.07,.22,(-.04,.03)))[:2 if LITE else 3]: t.flame(x,.07,z,r,h,b,5)
+t=Thing('candle0'); t.lathe([(.05,0),(.055,.012),(.02,.03),(.018,.05)],7,'METAL',.3); t.lathe([(.017,.05),(.016,.2),(0,.205)],6,'CANVAS',.3)      # one that is not lit
 t=Thing('pot'); t.lathe([(0,0),(.16,.015),(.25,.09),(.285,.2),(.26,.32),(.225,.37),(.25,.4),(.265,.41),(.24,.415),(.2,.37),(0,.34)],12,'METAL',.9); t.tube([(math.cos(a)*.255,.38+math.sin(a)*.3,0) for a in np.linspace(0,pi,7)],.012,4,'METAL')
 t=Thing('bell'); t.lathe([(.43,0),(.45,.02),(.42,.09),(.34,.22),(.27,.42),(.25,.62),(.23,.74),(.14,.82),(0,.85)],16,'METAL',1.2); t.lathe([(0,.7),(.2,.68),(.3,.3),(.4,.02),(.43,0)][::1],12,'METAL',1.2); t.lathe([(0,-.09),(.06,-.06),(.06,0),(.02,.05),(.018,.6)],7,'METAL',1.); t.tube([(math.cos(a)*.09,.9+math.sin(a)*.09,0) for a in np.arange(8)*pi/4],.028,5,'METAL',1)
 # ---- wood ----
