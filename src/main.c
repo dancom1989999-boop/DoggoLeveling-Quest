@@ -11,6 +11,7 @@
 #include "beasts.h"
 #include "games.h"
 #include "tidy.h"
+#include "looks.h"
 #include "help.h"
 #include "hooks.h"
 #include "il2.h"
@@ -295,6 +296,7 @@ static void on_frame(void *self, void *m)
             help_tick(dt);
             weapons_tick(dt);
         }
+        looks_tick();
         tidy_tick();
         extra_tick(dt);
         pets_tick(dt);
@@ -387,6 +389,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     mountain_init();
     rebels_init();
     ape_init();
+    looks_init();
     titans_init();
     menu_init();
     pr_load(DATA);

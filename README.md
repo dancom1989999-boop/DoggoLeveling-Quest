@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.66.1 - test version
+# DoggoLeveling for Quest (standalone) 1.67.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -17,13 +17,20 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.66 can play together
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.67 can play together
 if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.66.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.67.0, test version)
+
+## New in 1.67
+* **Better bosses:** the Armoured Titan, the Female Titan, the Warhammer Titan and the Beast Titan with rounder and richer bodies and new pictures: armour plates that really stand out with cracks in them, muscles with fibres, marble skin, thicker fur.
+  * **New weapons for the Warhammer Titan:** hammer, spear, sword, and a whip made of bones, all cut from blue crystal. They still change into each other.
+  * **Its own page in the menu, "Better bosses"**, with two switches. The host's one is for everyone with the mod. The other one is only for you, and works on every server.
+  * Only how they look changes. They are just as strong and as fast, and you hit them in the same places.
+  * They are light on the headset: the Warhammer Titan has fewer triangles than before (12,500 instead of 18,000), and the pictures are only loaded when a boss is there.
 
 ## New in 1.66
 * **The brown flare leaves real smoke:** the same smoke as the game's other flares, only brown. Before, it was a row of balls.
@@ -142,7 +149,7 @@ Greywatch, looked at piece by piece:
 * **Faster on PC:** the side branches of the trees and the blankets have fewer faces.
 * A sheet of paper is drawn with cloth now: its place in the picture is needed for the leaves.
 
-Everyone in a server needs 1.66.
+Everyone in a server needs 1.67.
 
 ## New in 1.54
 
@@ -607,4 +614,4 @@ The files in `tools` make the models, handle patterns and awards from the PC mod
 ## Credits
 `inlineHook`, `relocate` and `modapi.h` come from AoQ-Modloader by TreyoDev, a fork of beatsaber-hook by jakibaki.
 The hook code is Android-Inline-Hook by ele7enxxh.
-The Beast Titan (model, textures, animations, voice) is by the makers of Attack on Quest and is used with their permission.
+The Beast Titan (model, textures, animations, voice) is by the makers of Attack on Quest and is used with their permission. The better bosses are made from the game's own models and textures, also with their permission.

@@ -7,6 +7,7 @@
 #include "ape.h"
 #include "arena.h"
 #include "beasts.h"
+#include "looks.h"
 #include "config.h"
 #include "forest.h"
 #include "frost.h"
@@ -453,8 +454,11 @@ static void *texture_of(int i)
 }
 /// 0 Skin2, 1 Skin1, 2 Skin3, 3 Hair, 4 Bark. The same materials as the original: the game's lit shader with his picture and its bumps, so the light of the map falls on him like
 /// on the other titans. The rock is plain bark. flat: without the bumps, for a piece that has come off.
+static int better;                                           // he has the better look now
 static void *picture_of(int i, int flat_)
 {
+    void *fine = better && i < 4 ? looks_paint(6 + i, 0) : 0;
+    if (fine) return fine;
     uint32_t *slot = flat_ ? &plain_mat[i] : &look_mat[i];
     void *m = il2_held(*slot), *t = il2_held(look_tex[i]), *base;
     static void *m_float, *m_key, *m_tex2;
@@ -754,7 +758,9 @@ static void *with(void *mesh, void *method, void *array) { void *a[] = { array }
 static void *skin_mesh_of(int part, int *mats, int *mats_n)
 {
     int from = range[part][0], n = range[part][1];
-    void *m = il2_new(k_mesh);
+    void *m = better ? looks_beast(part, used, used_n, binds, mats, mats_n) : 0;
+    if (m) return m;
+    m = il2_new(k_mesh);
     if (!m) return 0;
     uint32_t h = il2_hold(m);
     il2_call(m_new, m, 0);
@@ -1228,6 +1234,11 @@ void ape_tick(float dt)
     if (!game_player()) { clear(); return; }                 // a new level
     if (am_host && ape_here()) lead(dt); else if (ape_here() && t - heard > 12) { remove_him(); return; }
     if (phase == OVER && t - phase_at > 10) { remove_him(); return; }
+    if (better != looks_on()) {                              // the other look: he is built again as soon as its pictures are there
+        int all = 1;
+        if (!better) for (int i = 6; i < 10 && all; i++) all = looks_paint(i, 0) != 0;
+        if (all) { better = !better; ape_again(); }
+    }
     int have = my_head(&me, 0);
     float k = 1 - expf(-10 * dt);
     if (vdist(shown, pos) > 60) shown = pos;

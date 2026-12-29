@@ -1,3 +1,4 @@
+#include "looks.h"
 #include "ape.h"
 #include "menu.h"
 #include "admin.h"
@@ -60,9 +61,9 @@
 #define BLUE "#6BC5FF"
 
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
-enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, LEVELS, FOREST, TRAINING, UTGARD, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
-static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Weapons", "Fight perks", "Reward perks",
+static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
 #define GROUPS 7
 static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings" };
@@ -771,6 +772,17 @@ static void join_page(void)
     if (arena_kind() != A_LOBBY) action(open_lobby, "Open the lobby");
 }
 
+#define MINE(name) mine ? name : "<color=" GREY ">" name "</color>"
+static void looks_page(void)
+{
+    int mine = !in_room || am_host;
+    put("The bosses of the game with rounder and richer bodies, new pictures and,\nfor the Warhammer Titan, new weapons.\n\n");
+    setting(looks_switch_all, MINE("<b>Better bosses, for everyone</b>"), looks_all() ? mine ? "ON" : "ON (the host decides)" : mine ? "Off" : "Off (the host decides)");
+    setting(looks_switch_mine, "Better bosses, only for me", looks_mine() ? "ON" : "Off");
+    put("\n%s\n", looks_status());
+    put("\n<size=85%%><color=" GREY ">Armoured Titan, Female Titan, Warhammer Titan with hammer, spear, sword and whip, and the\nBeast Titan. Only how they look changes: they are just as strong and as fast.\nMade from the models of Attack on Quest, with the permission of its makers.</color></size>\n");
+}
+
 static void open_forest(void) { page = FOREST; row = 0; next_draw = 0; }
 static void open_training(void) { page = TRAINING; row = 0; next_draw = 0; }
 static void open_utgard(void) { page = UTGARD; row = 0; next_draw = 0; }
@@ -786,7 +798,6 @@ static void forest_page(void)
 {
     char s[24];
     int mine = forest_mine();
-#define MINE(name) mine ? name : "<color=" GREY ">" name "</color>"
     setting(forest_switch, MINE("<b>Better Titan Forest</b>"), forest_status());
     setting(forest_next_look, "Only the better look, for me", !forest_looks() ? "Off" : forest_here() == 2 ? "Not needed now" : forest_here() ? "ON" : "ON, on that map");
     snprintf(s, sizeof s, "%d", forest_limit());
@@ -1034,6 +1045,7 @@ static void draw(void)
     else if (page == PET_PAGE) pet_page();
     else if (page == HANDLES || page == GRIPS) skin_page(page == GRIPS);
     else if (page == BOSS) boss_page();
+    else if (page == BETTER_BOSSES) looks_page();
     else if (page == FIGHT_PERKS) perk_page(0, FIGHT);
     else if (page == REWARD_PERKS) perk_page(FIGHT, PERKS);
     else if (page == AWARDS) award_page();
