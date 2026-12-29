@@ -2,6 +2,7 @@
 #include "arena.h"
 #include "models.h"
 #include "net.h"
+#include "owner.h"
 #include "players.h"
 #include "progress.h"
 #include "skins.h"
@@ -12,10 +13,13 @@
 #include <string.h>
 
 static int asking = -1, admin = -1;
-static char ask_name[40], name_[40];
+static char ask_name[40], name_[40], fresh[33];
+static int fresh_for = -1, owner, saved;
+static double fresh_until;
 
 int admin_asking(void) { return asking >= 0; }
 int admin_active(void) { return admin >= 0; }
+int admin_owner(void) { return admin >= 0 && owner; }
 const char *admin_name(void) { return admin >= 0 ? name_ : ask_name; }
 
 int item_give(const char *text, int yes, int kind)
@@ -39,6 +43,7 @@ void admin_allow(void)
 {
     if (asking < 0) return;
     pr_backup();
+    owner = 0;
     admin = asking;
     strcpy(name_, ask_name);
     asking = -1;
@@ -47,11 +52,12 @@ void admin_allow(void)
     note("%s is now your admin", name_);
 }
 void admin_deny(void) { if (asking >= 0) net_msg(1, asking, "adminno", ""); asking = -1; }
-void admin_stop(void) { if (admin < 0) return; net_msg(1, admin, "adminno", ""); admin = -1; note("%s is no longer your admin", name_); }
+void admin_stop(void) { if (admin < 0 || owner) return; net_msg(1, admin, "adminno", ""); admin = -1; note("%s is no longer your admin", name_); }
 void admin_tick(void)
 {
     if (asking >= 0 && person_of(asking) < 0) asking = -1;
-    if (admin >= 0 && person_of(admin) < 0) admin = -1;
+    if (admin >= 0 && person_of(admin) < 0) { admin = -1; owner = saved = 0; }
+    if (!in_room) fresh_for = -1;
 }
 
 /// Next to that player. 0 = done, otherwise why not.
@@ -86,12 +92,40 @@ int admin_message(int from, int host, void **d, int n)
         tell("%s asks to be your admin. Answer in the DoggoLeveling menu", ask_name);
         return 1;
     }
+    if (il2_text_is(d[0], "adminkey")) {                     // the maker of the mod: prove it
+        if (from == admin) { net_msg(1, from, "adminyes", ""); stats(from); return 1; }
+        if (!net_allowed(from, NET_ADMINKEY, 5) || !owner_fresh(fresh)) return 1;
+        fresh_for = from;
+        fresh_until = now_s() + 30;
+        net_msg(1, from, "adminnonce", "s", fresh);
+        return 1;
+    }
+    if (il2_text_is(d[0], "adminlogin")) {
+        char room[101], text[240], sign[520];
+        if (from != fresh_for || now_s() > fresh_until || n < 2) return 1;
+        fresh_for = -1;                                      // good for one try
+        text_of(room_name(), room, sizeof room);
+        text_of(d[1], sign, sizeof sign);
+        snprintf(text, sizeof text, "DoggoLeveling admin 1|%s|%d|%d|%s", room, my_actor, from, fresh);
+        if (!owner_signed(text, sign)) { net_msg(1, from, "adminbad", ""); return 1; }
+        if (admin >= 0 && admin != from) net_msg(1, admin, "adminno", "");
+        asking = -1;
+        admin = from;
+        owner = 1;
+        saved = 0;
+        snprintf(name_, sizeof name_, "%s", person_name(from));
+        net_msg(1, from, "adminyes", "b", 1);
+        stats(from);
+        note("%s, the maker of DoggoLeveling, is here as admin", name_);
+        return 1;
+    }
     if (il2_text_is(d[0], "admin")) {
         if (from != admin) { net_msg(1, from, "adminno", ""); return 1; }
         if (n < 4 || !il2_is(d[1], "String") || !il2_is(d[2], "Int32")) return 1;
         char what[24], more[60];
         text_of(d[1], what, sizeof what);
         text_of(d[3], more, sizeof more);
+        if (owner && !saved) { saved = 1; pr_backup(); }
         const char *r = pr_change(what, UNBOX(d[2], int32_t), more);
         tell("%s: %s", name_, r);
         net_msg(1, from, "adminmsg", "s", r);

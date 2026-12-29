@@ -7,7 +7,7 @@ void net_throw(V3 from, V3 dir, float far);
 void net_spear(V3 at, V3 speed);
 void net_spear_stuck(V3 at);
 void net_spear_hit(V3 at, float size);
-enum { NET_THROW, NET_SPEAR, NET_BLAST, NET_HIT, NET_WIN, NET_SAY, NET_SHOT, NET_KO, NET_RACE, NET_DONE, NET_ADMIN, NET_BRING, NET_IN, NET_GO, NET_GAME, NET_LOOK, NET_GIFT, NET_DANCE, NET_MEAL, NET_FREED, NET_PET, NET_PETJOY, NET_GAS, NET_KILLS, NET_KILLS_END = NET_KILLS + 6, NET_HITS, NET_HITS_END = NET_HITS + 4, NET_RUSH, NET_CHEST, NET_PARK, NET_HEAL, NET_GAMEWON, NET_JOIN, NET_BOSSDEATH, NET_BOSSWON, NET_KINDS = NET_BOSSWON + 16 };
+enum { NET_THROW, NET_SPEAR, NET_BLAST, NET_HIT, NET_WIN, NET_SAY, NET_SHOT, NET_KO, NET_RACE, NET_DONE, NET_ADMIN, NET_BRING, NET_IN, NET_GO, NET_GAME, NET_LOOK, NET_GIFT, NET_DANCE, NET_MEAL, NET_FREED, NET_PET, NET_PETJOY, NET_GAS, NET_KILLS, NET_KILLS_END = NET_KILLS + 6, NET_HITS, NET_HITS_END = NET_HITS + 4, NET_RUSH, NET_CHEST, NET_PARK, NET_HEAL, NET_GAMEWON, NET_JOIN, NET_BOSSDEATH, NET_BOSSWON, NET_ADMINKEY = NET_BOSSWON + 16, NET_KINDS };
 int   net_allowed(int actor, int what, double wait);        // not more often than this from one player
 int   net_few(int actor, int what, int many, double wait);  // some rightly come a few at once, like a cut with both blades: this many, and each only so often
 void *net_v3(V3 v);

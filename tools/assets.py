@@ -114,7 +114,10 @@ P=[('SKIN',pic(I(PNG+'/f_skin.png'),512,128)),('SKINGLOW',glow(I(PNG+'/f_skin_gl
    ('GYMFLOOR',pic(I(PNG+'/g_floor.png'),512,336)),('GYMWALL',pic(I(PNG+'/g_wall.png'),256,128)),('GRASS',pic(I(PNG+'/p_ground.png'),512,336)),('FENCE',pic(I(PNG+'/p_fence.png'),512,64)),('WOOD',pic(I(PNG+'/p_wood.png'),128,64)),('CRATE',pic(I(PNG+'/p_crate.png'),64,64)),
    ('FOXHANDLE',pic(I(ART+'/fox_both_handle.jpg'),512,512)),('FOXGRIP',pic(I(ART+'/fox_both_grip.jpg'),512,512))]
 for a in Wl: P.append((('B_' if a[0]=='blade' else 'C_')+a[1].upper(),glowpic(WEAR+'/'+('b_' if a[0]=='blade' else 'c_')+a[1]+'.jpg',*((128,128) if a[0]=='blade' else (512,512)))))
+# the reward capes came later: they have to stay at the very end
+R_=[x for x in P if x[0] in('C_TM','C_SCOUT')]; P=[x for x in P if x not in R_]
 P+=[('PHILHANDLE',pic(I(ART+'/philosopher_handle.jpg'),512,512)),('PHILGRIP',pic(I(ART+'/philosopher_grip.jpg'),512,512))]      # new ones at the end
+P+=R_
 open(OUT+'/wear.inc','w').write('// Made by tools/assets.py from wear.txt\n'+''.join('    { %d, "%s", "%s", %s, 0x%s, %sf, %sf, T_%s },\n'%(a[0]=='cape',a[1],a[2],a[3],a[4],float(a[5]),float(a[6]),('B_' if a[0]=='blade' else 'C_')+a[1].upper()) for a in Wl))
 with open(OUT+'/pictures.bin','wb') as o:
     for _,b in P: o.write(b)

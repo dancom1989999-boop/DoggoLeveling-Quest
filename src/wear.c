@@ -49,6 +49,8 @@ static const char *slot(int cape) { return cape ? "wear_cape" : "wear_blade"; }
 static int nth(int cape, int k) { for (int i = 0; i < wear_count; i++) if (wears[i].cape == cape && !k--) return i; return -1; }      // numbers count for blades and capes apart
 static int number(int i) { int n = 0; for (int k = 0; k <= i; k++) n += wears[k].cape == wears[i].cape; return n; }
 static int worn(int cape) { int i = nth(cape, pr_get(slot(cape)) - 1); return pr_get(slot(cape)) > 0 && i >= 0 && wear_have(i) ? i : -1; }
+int wear_shown(int i) { return wears[i].price > 0 || wear_have(i); }                                // rewards only when you have them
+const char *wear_reward(const char *key) { for (int i = 0; i < wear_count; i++) if (!wears[i].price && !strcmp(wear_key(i), key)) return wears[i].name; return 0; }
 int wear_worn(int i) { return worn(wears[i].cape) == i; }
 
 void wear_use(int i)
@@ -56,7 +58,7 @@ void wear_use(int i)
     next = 0;
     if (wear_worn(i)) { pr_put(slot(wears[i].cape), 0); note("Back to your own"); return; }
     if (!wear_have(i)) {
-        if (!pr_spend(wears[i].price)) return;
+        if (wears[i].price <= 0 || !pr_spend(wears[i].price)) return;
         pr_put(wear_key(i), 1);
         sfx_me("buy", .6f);
         pr_check();

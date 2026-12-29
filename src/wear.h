@@ -9,3 +9,5 @@ int  wear_have(int i);
 int  wear_worn(int i);
 void wear_use(int i);                                        // buys it, puts it on, or takes it off
 const char *wear_key(int i);                                 // its name in the save
+int wear_shown(int i);                                       // in the shop: not a reward that you do not have
+const char *wear_reward(const char *key);                    // the name of a reward by its name in the save, or 0

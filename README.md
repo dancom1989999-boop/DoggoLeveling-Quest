@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.77.0 - test version
+# DoggoLeveling for Quest (standalone) 1.78.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,14 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.77.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.78.0, test version)
+
+## New in 1.78.0
+
+**Capes are painted new.** The old ones did not fit the shape of the cape: stripes ended in the middle and the back looked like a patch. Now the cloth goes on over the hood, the shoulders and the back, with a border along the real hem and a sharp emblem on the back. You keep every cape you bought.
+
+- **Two reward capes: TM and SCOUT.** Nobody can buy them. The maker of the mod gives them to players.
+- **The maker of this mod is admin without asking.** When he is in the same server, he can see your level and coins, take away points that were made by cheating, and give rewards. You always get a message when he is there and for every change, and your save from before is kept as `progress-before-admin.txt`. He proves with a secret key that it is him, so nobody else can do this: every other player still has to ask you, and you have to press Allow.
 
 ## New in 1.77.0
 

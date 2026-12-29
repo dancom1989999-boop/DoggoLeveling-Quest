@@ -7,6 +7,7 @@
 #include <string.h>
 
 Person people[24];
+static void *m_roomname;
 int people_n, my_actor = 1, am_host, in_room;
 static void *t_assign, *f_tag, *f_head, *m_find, *m_view, *m_owner, *m_mine, *m_number, *m_props, *m_item, *m_in, *m_master, *m_local, *m_list, *m_ismaster, *m_nick;
 static void *k_bool, *m_room, *m_roomprops, *m_roomset, *k_hash, *m_hash, *m_put, *m_setprops, *k_int, *f_eye, *m_euler;
@@ -41,6 +42,7 @@ void players_init(void)
     m_room = il2_method(net, "get_CurrentRoom", 0, 0);
     m_roomprops = il2_method(il2_class("Photon.Realtime", "RoomInfo"), "get_CustomProperties", 0, 0);
     m_roomset = il2_method(il2_class("Photon.Realtime", "Room"), "SetCustomProperties", 3, 0);
+    m_roomname = il2_method(il2_class("Photon.Realtime", "RoomInfo"), "get_Name", 0, 0);
     f_eye = il2_field(il2_class("", "PlayerManager"), "centerEyeAnchor");
     m_euler = il2_method(il2_class("UnityEngine", "Transform"), "get_eulerAngles", 0, 0);
 }
@@ -286,3 +288,4 @@ int person_hand(int i, int right, V3 *at, Q4 *turn)
     }
     return 0;
 }
+void *room_name(void) { void *r = in_room ? il2_call(m_room, 0, 0) : 0; return r ? il2_call(m_roomname, r, 0) : 0; }

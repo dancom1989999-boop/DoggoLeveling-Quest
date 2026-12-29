@@ -376,8 +376,8 @@ static void setting(void (*what)(void), const char *name, const char *value);
 static void home(void)
 {
     if (admin_asking() || admin_active()) {
-        put("<color=" GOLD ">%s %s</color>\n", admin_name(), admin_asking() ? "asks to be your admin. They could change your\ncoins, level, stats and awards until one of you leaves." : "is your admin and can change your levels.");
-        if (admin_asking()) { action(admin_allow, "Yes, allow it"); action(admin_deny, "No"); } else action(admin_stop, "Stop that");
+        put("<color=" GOLD ">%s %s</color>\n", admin_name(), admin_asking() ? "asks to be your admin. They could change your\ncoins, level, stats and awards until one of you leaves." : admin_owner() ? "made this mod and is here as admin.\nYou see everything they change." : "is your admin and can change your levels.");
+        if (admin_asking()) { action(admin_allow, "Yes, allow it"); action(admin_deny, "No"); } else if (!admin_owner()) action(admin_stop, "Stop that");
         put("\n");
     }
     int l = pr_level(), from = pr_from(l), to = pr_from(l + 1), xp = pr_get("xp");
@@ -514,9 +514,9 @@ static void skin_page(int grips)
 
 static void wear_page(int capes)
 {
-    put("<color=" GREY ">%s</color>\n\n", capes ? "Players with this mod see each other's capes." : "For your blades, and the spare ones at your hips. Players with this mod see them.");
+    put("<color=" GREY ">%s</color>\n\n", capes ? "Players with this mod see each other's capes. Some can't be bought:\nthey are a reward from the maker of the mod." : "For your blades, and the spare ones at your hips. Players with this mod see them.");
     for (int i = 0; i < wear_count; i++) {
-        if (wears[i].cape != capes) continue;
+        if (wears[i].cape != capes || !wear_shown(i)) continue;
         choice();
         put("<color=#%06X>%s</color><pos=50%%>", wears[i].colour, wears[i].name);
         if (wear_worn(i)) put("<color=" GREEN ">On</color>\n"); else if (wear_have(i)) put("Yours\n"); else put("<color=" GOLD ">%s coins</color>\n", num(wears[i].price));
@@ -1139,7 +1139,7 @@ static void choose(void)
     else if (page == PAINTGUNS) paint_gun_use(row);
     else if (page == GEAR) { if (row < ARMS) arms_use(row); else if (row == ARMS) arms_buy_up(arms_mine()); else if (row == ARMS + 1) arms_use_shield(); else if (row == ARMS + 2) arms_buy_armour(); else arms_buy_item(row - ARMS - 3); }
     else if (page == HANDLES || page == GRIPS) skin_use(skin_at(page == GRIPS, row));
-    else if (page == BLADES || page == CAPES) { int k = row; for (int i = 0; i < wear_count; i++) if (wears[i].cape == (page == CAPES) && !k--) { wear_use(i); break; } }
+    else if (page == BLADES || page == CAPES) { int k = row; for (int i = 0; i < wear_count; i++) if (wears[i].cape == (page == CAPES) && wear_shown(i) && !k--) { wear_use(i); break; } }
     else if (page == FIGHT_PERKS) { if (row < FIGHT) pr_buy(row); else pr_remove_perks(); }
     else if (page == REWARD_PERKS) { if (FIGHT + row < PERKS) pr_buy(FIGHT + row); else pr_remove_perks(); }
     else if (page == SETTINGS && row == 0) pr_set_messages(!pr_messages());

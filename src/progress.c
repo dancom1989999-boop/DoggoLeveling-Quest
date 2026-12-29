@@ -2,6 +2,7 @@
 #include "progress.h"
 #include "rooms.h"
 #include "admin.h"
+#include "wear.h"
 #include "extra.h"
 #include "fair.h"
 #include "frost.h"
@@ -519,6 +520,13 @@ const char *pr_change(const char *what, int amount, const char *text)
         set("xp", now);
         check_awards(1);
         snprintf(s, sizeof s, "%s XP %s", num(abs(now - was)), now >= was ? "added" : "removed");
+    } else if (!strcmp(what, "coinsto")) {
+        set("coins", imax(0, amount));
+        snprintf(s, sizeof s, "coins are now %s", num(pr_get("coins")));
+    } else if (!strcmp(what, "levelto")) {
+        set("xp", pr_from(imin(1000, imax(1, amount))));
+        check_awards(1);
+        snprintf(s, sizeof s, "level is now %d", pr_level());
     } else if (!strcmp(what, "stats")) {
         static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_", "skill_", "prestige", "q_", "clan_", "gift_", "rush_best" };
         backup("progress-before-change.txt");
@@ -558,6 +566,7 @@ const char *pr_change(const char *what, int amount, const char *text)
     } else if (!strcmp(what, "item") || !strcmp(what, "kind")) {
         int n = item_give(text, amount > 0, *what == 'k');
         if (!n) return "that does not exist in this version";
+        if (*what == 'i' && amount > 0 && wear_reward(text)) { snprintf(s, sizeof s, "%s given as a reward! Put it on in the Shop, Custom capes", wear_reward(text)); return s; }
         snprintf(s, sizeof s, "%d %s %s", n, n == 1 ? "thing" : "things", amount > 0 ? "given" : "removed");
     } else if (!strcmp(what, "swap")) { add("coins", pr_refresh_cost()); pr_refresh(); return "three new challenges"; }
     else if (!strcmp(what, "all")) { pr_reset(); return "everything reset"; }
