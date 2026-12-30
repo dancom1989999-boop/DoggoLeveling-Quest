@@ -4,6 +4,7 @@
 #include "beasts.h"
 #include "game.h"
 #include "mountain.h"
+#include "maps.h"
 #include "models.h"
 #include "net.h"
 #include "players.h"
@@ -19,8 +20,8 @@
 #include <string.h>
 
 #define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.balign 4\n.previous\n"); extern const unsigned char name[]
-DATA(forest_pak, "forest.pak");
-DATA(foresttex_bin, "foresttex.bin");
+DATA(air_sheet, "airsheet.bin");                             // leaves in the air: this one picture is in the mod itself
+static const unsigned char *forest_pak, *foresttex_bin;     // out of doggomaps.pak: see forest_files() and maps.c
 
 // ---- what is in the file: tools/forest.py wrote it ----
 #define MODELS 255
@@ -239,7 +240,6 @@ static void init(void)
     f_follow = il2_field(pm, "pathFollower");
     f_scene = il2_field(pm, "loadCurrentScene");
     f_respawning = il2_field(load, "respawning");
-    read_file();
 }
 
 static void *find(const char *path) { void *a[] = { il2_str(path) }, *o = m_find ? il2_call(m_find, 0, a) : 0; return il2_alive(o) ? o : 0; }
@@ -260,7 +260,7 @@ static void *cloned(uint32_t h, V3 at, float yaw, Q4 own)
 
 static int forest_map(void) { return strstr(map_name(), "TitanForest") != 0; }
 static int room_says;                                       // 1 on, 0 off, -1 nothing yet
-int forest_wanted(void) { return in_room ? room_says == 1 : pr_get("set_forest") == 1; }
+int forest_wanted(void) { return !maps_in() ? 0 : in_room ? room_says == 1 : pr_get("set_forest") == 1; }
 static void ask_room(void)
 {
     static double next;
@@ -274,9 +274,10 @@ static int camp_up, utgard_up;
 int forest_shown(void) { return camp_up || utgard_up ? 2 : up; }      // the camp and the keep have the same rules for bosses: around its houses
 int forest_here(void) { return up; }
 int forest_mine(void) { return am_host || !in_room; }        // may I switch it
-int forest_looks(void) { return pr_get("set_forest_look") == 1; }
+int forest_looks(void) { return maps_in() && pr_get("set_forest_look") == 1; }
 void forest_next_look(void)
 {
+    if (maps_need()) return;
     int on = !forest_looks();
     pr_put("set_forest_look", on);
     next_try = 0; tried = 0;
@@ -284,6 +285,7 @@ void forest_next_look(void)
 }
 void forest_switch(void)
 {
+    if (maps_need()) return;
     if (!forest_mine()) { note("Only the host can switch the Better Titan Forest. You can use \"Only the better look\""); return; }
     int on = !forest_wanted();
     pr_put("set_forest", on);
@@ -291,13 +293,15 @@ void forest_switch(void)
     next_try = 0; tried = 0;
     note(on ? forest_map() ? "Better Titan Forest: ON" : "Better Titan Forest: ON. Go to the Titan Forest map to see it" : "Better Titan Forest: off");
 }
-const char *forest_status(void) { return !forest_wanted() ? forest_mine() ? "Off" : "Off (the host decides)" : up == 2 ? "ON" : *why ? why : "ON, on the Titan Forest map"; }
+const char *forest_status(void) { return !maps_in() ? "Needs Doggo Maps" : !forest_wanted() ? forest_mine() ? "Off" : "Off (the host decides)" : up == 2 ? "ON" : *why ? why : "ON, on the Titan Forest map"; }
 
 // ---- the pictures ----
 unsigned char *forest_picture(int i, int *w, int *format, int *bytes)
 {
-    const unsigned char *p = foresttex_bin;
+    const unsigned char *p = i == 4 ? &air_sheet : foresttex_bin;
     int32_t h[5];
+    if (!p) return 0;
+    if (i == 4) i = 0;
     for (memcpy(h, p, 20); i--; memcpy(h, p, 20)) p += 20 + (h[4] + 3) / 4 * 4;
     unsigned char *d = unpacked(p + 20, h[4], h[3]);
     *w = h[0]; *format = h[2]; *bytes = h[3];
@@ -1490,14 +1494,21 @@ static void maps_ahead(void)
     ahead_sweep();
 }
 
+/// Doggo Maps is here: at the start of the game, or it has just been fetched.
+void forest_files(void)
+{
+    forest_pak = maps_file("forest.pak"); foresttex_bin = maps_file("foresttex.bin"); camp_pak = maps_file("camp.pak"); camp_shade = maps_file("campshade.bin");
+    utgard_pak = maps_file("utgard.pak"); utgardtex_bin = maps_file("utgardtex.bin"); utgard_shade = maps_file("utgardshade.bin");
+    towntex_bin = maps_file("towntex.bin"); townwall_pak = maps_file("townwall.pak"); crystals_pak = maps_file("crystals.pak"); townmap_pak = maps_file("townmap.pak"); oldmap_pak = maps_file("old_map.pak");
+}
+
 void forest_tick(float dt)
 {
     if (!started) { if (!game_player()) return; init(); }
-    maps_ahead();
-    camp_tick();
-    utgard_tick();
-    town_map_tick();
-    town_tick();
+    maps_tick();
+    static int read_;
+    if (maps_in() && !read_) { read_ = 1; read_file(); }       // it can come while the game runs
+    if (maps_in()) { maps_ahead(); camp_tick(); utgard_tick(); town_map_tick(); town_tick(); }
     sky_tick(dt);                                            // on whichever map stands
     const char *map = map_name();
     if (strcmp(where, map)) { if (up) clear(0); snprintf(where, sizeof where, "%s", map); tried = 0; next_try = now_s() + 1; why = ""; }

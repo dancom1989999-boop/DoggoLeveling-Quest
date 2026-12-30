@@ -1,9 +1,9 @@
 // The new look of Shiganshina and Crystal Caverns: new pictures for everything that stands there, made by us (tools/paint.py and townpack.py). Only what you see changes, and only for you:
 // every shape you walk on, hook or break stays the game's own. So it works on every server and with every boss, also while the Wall Ripper tears the wall and throws
 // the houses: he takes them as they are. Part of forest.c. The same as Town.cs of the PC version.
-DATA(towntex_bin, "towntex.bin");
-DATA(townwall_pak, "townwall.pak");
-DATA(crystals_pak, "crystals.pak");
+static const unsigned char *towntex_bin;
+static const unsigned char *townwall_pak;
+static const unsigned char *crystals_pak;
 typedef struct { const char *mat, *pic; int kinds; } TownSwap;          // a material of the game, our picture for it. More than one kind: a house gets one by its place
 static const TownSwap town_swaps[] = {
     { "House_01_LOD1", "house01_", 2 }, { "House_02_LOD1", "house02_", 2 }, { "House_03_LOD1", "house03_", 2 }, { "House_05_LOD1", "house05_", 2 }, { "House_06_LOD1", "house06_", 2 },
@@ -33,17 +33,18 @@ static double town_next;
 static char town_where[60];
 static void *m_town_name, *m_town_set, *m_town_data, *m_town_layers, *m_town_get, *m_town_put, *m_town_size, *m_town_resize, *m_town_scale, *m_town_all, *m_town_put_all;
 
-int town_looks(void) { return pr_option("set_town_look", 1) == 1; }
-int cave_looks(void) { return pr_option("set_cave_look", 1) == 1; }
+int town_looks(void) { return maps_in() && pr_option("set_town_look", 1) == 1; }
+int cave_looks(void) { return maps_in() && pr_option("set_cave_look", 1) == 1; }
 static void town_flip(const char *key, int on, const char *name)
 {
+    if (maps_need()) return;
     pr_put(key, on ? 1 : 2);
     town_next = 0; town_tried = 0;
     note("The new look of %s: %s", name, on ? "ON, for you alone" : "off");
 }
 void town_next_look(void) { town_flip("set_town_look", !town_looks(), "Shiganshina"); }
 void cave_next_look(void) { town_flip("set_cave_look", !cave_looks(), "Crystal Caverns"); }
-static const char *look_status(int on, const char *map) { return !on ? "Off" : town_up && !town_done && strstr(map_name(), map) ? "Being painted.." : "ON"; }
+static const char *look_status(int on, const char *map) { return !maps_in() ? "Needs Doggo Maps" : !on ? "Off" : town_up && !town_done && strstr(map_name(), map) ? "Being painted.." : "ON"; }
 const char *town_status(void) { return look_status(town_looks(), "Shiganshina"); }
 const char *cave_status(void) { return look_status(cave_looks(), "CrystalCaves"); }
 

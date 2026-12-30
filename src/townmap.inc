@@ -3,8 +3,8 @@
 // Made from our Blender map by tools/town/townmap.py. The host switches it, and everybody with the mod sees it. The game's houses stay where they are, but for the
 // few that ours replace, and the streets stay free, so titans walk as before. While the Wall Ripper is there it all sinks into the ground, and the game's own
 // houses stand in their places again, so he has all of them. Part of forest.c, after town.inc. The same as TownMap.cs of the PC version.
-DATA(townmap_pak, "townmap.pak");
-DATA(oldmap_pak, "old_map.pak");                          // the Shiganshina of the old game (0.3)
+static const unsigned char *townmap_pak;
+static const unsigned char *oldmap_pak;                          // the Shiganshina of the old game (0.3)
 // Every building is there up to three times (tools/lodpack.py): the simplest one always, a better one over it when you come closer, and all of it from close by. The one under it is not drawn meanwhile.
 typedef struct { float mid[3], fine; int32_t vn, tn, sn; } TmForm;                  // corners, numbers of the triangles, corners of what you stand on
 typedef struct { float at[3], far; int32_t under, first, n; } TmPiece;               // under: the simpler one of the same thing, from 1 on; 0 = none
@@ -43,12 +43,12 @@ static pthread_cond_t tm_wake = PTHREAD_COND_INITIALIZER;
 static char tm_where[60];
 
 static int tm_mine(void) { int v = pr_get("set_town_map"); return v == 1 || v == 2 ? v : 0; }
-static int tm_wants(void) { return in_room ? tm_says == 1 || tm_says == 2 ? tm_says : 0 : tm_mine(); }      // 0 today's map, 1 the new one, 2 the one of the old game
+static int tm_wants(void) { return !maps_in() ? 0 : in_room ? tm_says == 1 || tm_says == 2 ? tm_says : 0 : tm_mine(); }      // 0 today's map, 1 the new one, 2 the one of the old game
 int  town_map_wanted(void) { return tm_wants() == 1; }
 static int tm_here(void) { return tm_wants() && strstr(map_name(), "Shiganshina") != 0; }
 int  town_old_here(void) { return tm_wants() == 2 && tm_here(); }
-const char *town_old_status(void) { return tm_wants() != 2 ? "Off" : tm_bad ? "It could not be built" : tm_up && tm_hid ? "ON" : tm_here() ? "Being built" : "On, in Shiganshina"; }
-const char *town_map_status(void) { return !town_map_wanted() ? "Off" : tm_bad ? "It could not be built" : tm_up && rip_wall_open() ? "Under the ground" : "ON"; }
+const char *town_old_status(void) { return !maps_in() ? "Needs Doggo Maps" : tm_wants() != 2 ? "Off" : tm_bad ? "It could not be built" : tm_up && tm_hid ? "ON" : tm_here() ? "Being built" : "On, in Shiganshina"; }
+const char *town_map_status(void) { return !maps_in() ? "Needs Doggo Maps" : !town_map_wanted() ? "Off" : tm_bad ? "It could not be built" : tm_up && rip_wall_open() ? "Under the ground" : "ON"; }
 static void tm_choose(int to)
 {
     if (!forest_mine()) { note("Only the host can switch the map. You can use the new look"); return; }
@@ -59,8 +59,8 @@ static void tm_choose(int to)
     tm_next = 0; tm_bad = 0;
     note("The %s Shiganshina: %s%s", (to ? to : was) == 2 ? "old" : "new", to ? "ON" : "off", to && !strstr(map_name(), "Shiganshina") ? ". Go to that map to see it" : "");
 }
-void town_map_switch(void) { tm_choose(tm_wants() == 1 ? 0 : 1); }
-void town_old_switch(void) { tm_choose(tm_wants() == 2 ? 0 : 2); }
+void town_map_switch(void) { if (maps_need()) return; tm_choose(tm_wants() == 1 ? 0 : 1); }
+void town_old_switch(void) { if (maps_need()) return; tm_choose(tm_wants() == 2 ? 0 : 2); }
 static void tm_ask(void)
 {
     static double next;
@@ -336,6 +336,7 @@ static int tm_titans_now(void) { return pr_get("set_old_titans") == 1 && town_ol
 const char *town_titans_status(void) { return pr_get("set_old_titans") != 1 ? "Off" : tm_titans_now() ? "ON" : !town_old_here() ? "On the old map" : !in_room ? "In a server" : "Host decides"; }
 void town_titans_switch(void)
 {
+    if (maps_need()) return;
     if (!forest_mine()) { note("Only the host can switch this"); return; }
     int on = pr_get("set_old_titans") != 1;
     pr_put("set_old_titans", on);

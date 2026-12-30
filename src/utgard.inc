@@ -1,9 +1,9 @@
 // The better Utgard map, in two kinds. "The old keep": the game's own castle with our pictures, furniture and surroundings. "Greywatch": a bigger fortress of our own
 // in its place. Part of forest.c, after camp.inc: the same pack format, the same shapes. Forest, camp and this one are never there together.
 // You start on a tower, 65 metres up. So the game's castle only goes when the new floor under that place is solid, and it comes back before ours goes.
-DATA(utgard_pak, "utgard.pak");
-DATA(utgardtex_bin, "utgardtex.bin");
-DATA(utgard_shade, "utgardshade.bin");                        // the light on its houses: tools/campshade.cpp wrote it, with the direction of the moon
+static const unsigned char *utgard_pak;
+static const unsigned char *utgardtex_bin;
+static const unsigned char *utgard_shade;                        // the light on its houses: tools/campshade.cpp wrote it, with the direction of the moon
 #define UT_FLOOR 65.08f                                      // the top of the tower where everybody starts
 #define UT_PICTURES 11                                       // the houses, the ground, then these nine: every one belongs to one material of the game's castle
 static const char *const ut_part[UT_PICTURES - 2] = { "Tower1", "Tower2", "CastleRuinsBottom", "CastleRuinsTop", "Barn", "Bridge", "Stairs", "Staricase", "Door" };
@@ -23,17 +23,18 @@ static const char *ut_why = "", *ut_look_why = "";
 // ---- who wants what ----
 static int utgard_map(void) { return strstr(map_name(), "UtgardKeep") != 0; }
 static int ut_kind(int v) { return v == 1 || v == 2 ? v : 0; }
-int utgard_wanted(void) { return ut_kind(in_room ? ut_says : (int)pr_get("set_utgard")); }
+int utgard_wanted(void) { return !maps_in() ? 0 : ut_kind(in_room ? ut_says : (int)pr_get("set_utgard")); }
 int utgard_shown(void) { return utgard_up; }
-int utgard_looks(void) { return pr_get("set_utgard_look") == 1; }
+int utgard_looks(void) { return maps_in() && pr_get("set_utgard_look") == 1; }
 const char *utgard_status(void)
 {
     int w = utgard_wanted();
-    return !w ? forest_mine() ? "Off" : "Off (the host decides)" : utgard_up == w ? ut_full ? w == 2 ? "Greywatch" : "The old keep" : "Being built.." : *ut_why ? ut_why : utgard_map() ? "Being built.." : w == 2 ? "Greywatch, go to that map" : "The old keep, go to that map";
+    return !maps_in() ? "Needs Doggo Maps" : !w ? forest_mine() ? "Off" : "Off (the host decides)" : utgard_up == w ? ut_full ? w == 2 ? "Greywatch" : "The old keep" : "Being built.." : *ut_why ? ut_why : utgard_map() ? "Being built.." : w == 2 ? "Greywatch, go to that map" : "The old keep, go to that map";
 }
 const char *utgard_look_status(void) { return !utgard_looks() ? "Off" : utgard_wanted() ? "Not needed now" : ut_look ? "ON" : utgard_map() && *ut_look_why ? ut_look_why : "ON, on that map"; }
 void utgard_switch(void)                                     // off, the old keep, Greywatch
 {
+    if (maps_need()) return;
     if (!forest_mine()) { note("Only the host can switch this map. You can use the better look"); return; }
     int to = (utgard_wanted() + 1) % 3;
     pr_put("set_utgard", to);
@@ -43,6 +44,7 @@ void utgard_switch(void)                                     // off, the old kee
 }
 void utgard_next_look(void)
 {
+    if (maps_need()) return;
     int on = !utgard_looks();
     pr_put("set_utgard_look", on);
     ut_look_next = 0; ut_look_tried = 0;

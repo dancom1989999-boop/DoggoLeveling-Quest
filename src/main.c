@@ -21,6 +21,7 @@
 #include "quality.h"
 #include "mountain.h"
 #include "ape.h"
+#include "maps.h"
 #include "eren.h"
 #include "rebels.h"
 #include "net.h"
@@ -392,6 +393,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     beasts_init();
     mountain_init();
     rebels_init();
+    maps_open();
     ape_init();
     eren_init();
     looks_init();

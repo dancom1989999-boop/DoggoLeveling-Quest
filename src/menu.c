@@ -1,6 +1,7 @@
 #include "looks.h"
 #include "ape.h"
 #include "eren.h"
+#include "maps.h"
 #include "menu.h"
 #include "admin.h"
 #include "arena.h"
@@ -68,9 +69,9 @@
 
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
 enum { HOME, PLAY, JOIN, GAME_SET, DUNGEON, ARENAS, RACES, BOSS, BOSS_MORE, TROPHIES, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CLOAKS, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
-    QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, CHAT, QUICK, PAGES };
+    QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, UPDATES, CHAT, QUICK, PAGES };
 static const char *const titles[PAGES] = { "Home", "All games", "Join a game", "Game settings", "Dungeon", "Places", "Races", "Bosses", "Boss options", "Trophies and times", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
-    "Pets", "Blades", "Cloak shapes", "Cloak designs", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings", "Chat", "Quick messages" };
+    "Pets", "Blades", "Cloak shapes", "Cloak designs", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings", "Updates", "Chat", "Quick messages" };
 #define GROUPS 8
 static const char *const group_names[GROUPS] = { "Home", "Play", "Bosses", "Maps", "Shop", "Me", "Settings", "Chat" };
 static const int first_of[GROUPS + 1] = { HOME, PLAY, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, CHAT, PAGES };
@@ -1120,11 +1121,50 @@ static void settings(void)
     choice();
     put(sure ? "<color=#FF7A6B>Choose this again to reset everything</color>\n" : "Reset everything\n");
     choice();
-    put("Get new versions by itself<pos=55%%>%s\n<size=85%%><color=" GREY ">%s</color></size>\n", update_on() ? "<color=" GREEN ">On</color>" : "<color=" GREY ">Off</color>", update_status());
+    put("Look for new versions by itself<pos=55%%>%s\n<size=85%%><color=" GREY ">%s</color></size>\n", update_on() ? "<color=" GREEN ">On</color>" : "<color=" GREY ">Off</color>", update_status());
+    choice();
+    put("<b>Updates and Doggo Maps</b>\n");
     put("\nLeaderboard: %s\n", fair_ready() ? fair_status() : "your kills count");
     put("\n<color=" GREY ">Your save is in DCIM/AoQMods/DoggoLeveling.\nIt has the same format as the one of the PC mod.</color>\n");
 }
 
+static void flip_mod(void) { update_flip(0); }
+static void flip_maps(void) { update_flip(1); }
+static void get_it(void) { update_get(); if (!update_asks()) note("It is loaded in the background. You can go on playing"); }
+static void not_now(void) { update_not_now(); close_menu(); }
+/// What is new, with a box to tick for each part. It opens by itself when there is something new.
+static void updates_page(void)
+{
+    static const char *const name[2] = { "DoggoLeveling", "Doggo Maps" };
+    static void (*const flip[2])(void) = { flip_mod, flip_maps };
+    char s[260];
+    if (!update_asks()) {
+        put("DoggoLeveling<pos=40%%><color=" GOLD ">%s</color>\nDoggo Maps<pos=40%%><color=" GOLD ">%s</color>\n\n", update_status(), update_maps_status());
+        action(update_look, "Look for something new");
+        put("\n<size=85%%><color=" GREY ">Doggo Maps are the better Titan Forest, Foxwood Camp, Utgard, Greywatch, the new and the old Shiganshina\nand Crystal Caverns. The rest of the mod works without them.</color></size>\n");
+        return;
+    }
+    put("<color=" GREEN "><b>Something new is out.</b></color> Tick what you want.\n\n");
+    for (int i = 0; i < 2; i++) if (update_offered(i)) {
+        int new_ = i && !maps_in();
+        snprintf(s, sizeof s, "<color=%s><b>[%s]</b></color>  <b>%s</b> %s<pos=55%%><size=85%%><color=" GREY ">%d MB, %s%s</color></size>", update_ticked(i) ? GREEN : GREY, update_ticked(i) ? "X" : "  ", name[i], update_new(i), update_mb(i),
+            new_ ? "the better maps" : "you have ", new_ ? "" : i ? maps_version() : MOD_VERSION);
+        action(flip[i], s);
+    }
+    const char *n = update_news();
+    if (*n) put("\n<b>What is new</b>\n");
+    for (int i = 0; i < 6 && *n && *n != '\n'; i++) {         // plain text only
+        char line[100];
+        int k = 0;
+        for (; *n && *n != '\n'; n++) if (k < (int)sizeof line - 1 && *n != '<' && *n != '>') line[k++] = *n;
+        line[k] = 0;
+        if (*n) n++;
+        put("<size=88%%><color=" BLUE ">-</color> %s</size>\n", line);
+    }
+    put("\n");
+    action(get_it, "<color=" GREEN "><b>Get what is ticked</b></color>");
+    action(not_now, "<color=#FF7A6B>Not now</color>");
+}
 static void chat_page(void);
 static void quick_page(void);
 static int key_row(void), key_under(float x), key_at_(int set);
@@ -1214,6 +1254,7 @@ static void draw(void)
     else if (page == STATS) stat_page();
     else if (page == CHAT) chat_page();
     else if (page == QUICK) quick_page();
+    else if (page == UPDATES) updates_page();
     else settings();
     if (mark_open) put("</mark>");
     mark_open = 0;
@@ -1269,6 +1310,7 @@ static void choose(void)
     else if (page == SETTINGS && row < 6) weapon_next_button((row - 2) / 2, (row - 2) % 2);
     else if (page == SETTINGS && row == 6) quality_set((quality() + 1) % QUALITIES);
     else if (page == SETTINGS && row == 8) update_switch();
+    else if (page == SETTINGS && row == 9) { page = UPDATES; row = 0; next_draw = 0; }
     else if (page == SETTINGS) { if (was) pr_reset(); else sure = 1; }
 }
 
@@ -1450,6 +1492,13 @@ void menu_tick(void)
     }
     if ((how == 2 || how == 3) && x_was && !x) tap = 1;
     x_was = x;
+    static double tried_;
+    if (update_asks() && !open && !in_room && now > tried_ && !dead_or_grabbed()) {      // not in the middle of a fight with others
+        tried_ = now + 2;
+        if (il2_alive(eyes()) && update_window()) { open_menu(); if (open) { page = UPDATES; row = on_bar = 0; sfx_me("beep", .3f); } }
+    }
+    static int told_;
+    if (!update_asks()) told_ = 0; else if (in_room && !told_) { told_ = 1; note("Something new is out. See the menu: Settings, Updates"); }
     if (config_open) { config_open = 0; if (!open) open_menu(); }   // from the loader's own menu
     if (!open) return;
     if (!il2_alive(il2_held(h_board)) || !il2_alive(il2_held(h_text))) { close_menu(); return; }      // another level was loaded

@@ -1,10 +1,11 @@
-// Keeps the mod up to date by itself. When the game starts it reads one small file from this mod's own GitHub page: the newest version, its file, and what that file must look like
-// (SHA-256). While you play it looks again every quarter of an hour. If there is a newer one, it is loaded in the background, in small pieces right to the disk, so that it needs no memory,
-// and it goes on where it stopped when you leave the game before it is there. Then it is put in the place of the old one in DCIM/AoQMods/mods. The game goes on with the one it has, and the next time
-// it starts it takes the new one. Nothing is sent, and a file that does not look exactly as it must is thrown away. It can be switched off in the menu.
-// The same as Updater.cs of the PC version.
+// Keeps the mod up to date. When the game starts it reads one small file from this mod's own GitHub page: the newest version of the mod and of Doggo Maps (maps.c), what these files must look
+// like (SHA-256), and a few lines about what is new. While you play it looks again every quarter of an hour. If there is something new, the page Updates of the menu opens: you tick what you want, or
+// press Not now. Nothing is loaded before that. Then it comes in the background, in small pieces right to the disk, so that it needs no memory, and it goes on where it stopped when you leave the
+// game before it is there. The game goes on with what it has, and the next time it starts it takes the new one. Only Doggo Maps, if they were not there at all, are used at once.
+// Nothing about you is sent, and a file that does not look exactly as it must is thrown away. The looking can be switched off in the menu. The same as Updater.cs of the PC version.
 #include "update.h"
 #include "il2.h"
+#include "maps.h"
 #include "progress.h"
 #include "vec.h"
 #include "world.h"
@@ -16,7 +17,12 @@
 #include <unistd.h>
 
 #define HOME "https://raw.githubusercontent.com/dancom1989999-boop/doggoleveling-quest/main/"
+#ifndef PLACE
 #define PLACE "/sdcard/DCIM/AoQMods/mods/libdoggoleveling.so"
+#endif
+static int job;                                               // what is being fetched: 0 the mod, 1 the maps
+static const char *const job_place[2] = { PLACE, MAPS_PLACE }, *const job_file[2] = { "libdoggoleveling.so", "doggomaps.pak" };
+static const char *with(const char *end) { static char s[3][160]; static int k; k = (k + 1) % 3; snprintf(s[k], sizeof s[k], "%s%s", job_place[job], end); return s[k]; }
 #define FRESH "https://api.github.com/repos/dancom1989999-boop/doggoleveling-quest/contents/"      // the page above shows an old list for up to five minutes, this one does not
 #define PIECE (1 << 20)
 enum { WAITING, ASKING, LOADING, WRITING, CHECKING, OVER };
@@ -25,14 +31,64 @@ static double from;
 static uint32_t request, bytes;
 static unsigned have;                                        // so much of the new version is on the disk already
 static int old_list, tries;
-static char status[120], ver[16], sha[65], done_[16];         // done_: this one is ready for the next start
+static char said[2][120], ver[16], sha[65], ready[2][16];     // ready: this one is there for the next start
+static char list[2400];                                      // what is on the page: the mod, and after it the maps
+#define status said[job]
+#define done_ ready[job]
 static unsigned size;
 static volatile int written;                                 // 1 well, -1 not
 static void *k_web, *m_get, *m_send, *m_done, *m_bad, *m_bad2, *m_hand, *m_data, *m_free, *m_header;
 
 int  update_on(void) { return pr_get("off_update") != 1; }
-void update_switch(void) { pr_put("off_update", update_on()); if (update_on() && state == OVER && !*done_) { state = WAITING; from = now_s(); *status = 0; } }
-const char *update_status(void) { static char s[40]; if (*status) return status; snprintf(s, sizeof s, "%s", update_on() ? "You have " MOD_VERSION : "It never looks for new versions"); return s; }
+static struct { int on, tick; char ver[16]; unsigned size; } offer[2];      // what is new: the mod, the maps
+static int asks, shown_it, go_;                              // the window waits for an answer; it has opened by itself; the answer was yes
+static char refused[40];                                     // Not now: these two are not asked for again before the next start
+static void again(void) { if (state == OVER) { state = WAITING; from = now_s(); } }
+void update_switch(void) { pr_put("off_update", update_on()); if (update_on()) again(); }
+void update_look(void) { *refused = 0; if (state == OVER) { state = WAITING; from = now_s() - 12; snprintf(said[0], sizeof said[0], "Looking.."); } }
+const char *update_status(void) { static char s[40]; if (*said[0]) return said[0]; snprintf(s, sizeof s, "%s", update_on() ? "You have " MOD_VERSION : "It never looks for new versions"); return s; }
+int  update_maps_on(void) { return pr_get("off_maps") != 1; }
+const char *update_maps_status(void)
+{
+    static char s[60];
+    if (*said[1]) return said[1];
+    if (maps_in()) { snprintf(s, sizeof s, "You have Doggo Maps %s", maps_version()); return s; }
+    return "You can get it in the menu: Settings, Updates";
+}
+int  update_asks(void) { return asks; }
+int  update_offered(int i) { return asks && offer[i].on; }
+int  update_ticked(int i) { return offer[i].tick; }
+const char *update_new(int i) { return offer[i].ver; }
+int  update_mb(int i) { return (int)(offer[i].size / 1000000. + .5); }
+void update_flip(int i)
+{
+    if (!update_offered(i)) return;
+    offer[i].tick = !offer[i].tick;
+    if (offer[0].on && offer[1].tick && !offer[0].tick) {     // the maps are made for the mod they came out with
+        if (i) offer[0].tick = 1; else offer[1].tick = 0;
+        note("The new Doggo Maps needs the new DoggoLeveling too");
+    }
+}
+/// The lines about what is new, or "".
+const char *update_news(void) { const char *n = asks ? strstr(list, "\nnews\n") : 0; return n ? n + 6 : ""; }
+/// The menu may open the page now: 1, once for each thing that is new.
+int  update_window(void) { if (!asks || shown_it) return 0; shown_it = 1; return 1; }
+void update_not_now(void)
+{
+    if (!asks) return;
+    asks = 0;
+    snprintf(refused, sizeof refused, "%s %s", offer[0].on ? offer[0].ver : "-", offer[1].on ? offer[1].ver : "-");
+    state = OVER;
+    from = now_s();
+}
+void update_get(void)
+{
+    if (!asks) return;
+    if (!offer[0].tick && !offer[1].tick) { note("Tick something first, or press Not now"); return; }
+    if (offer[1].on) pr_put("off_maps", !offer[1].tick);     // without the maps: then it does not ask for them alone again
+    asks = 0;
+    go_ = 1;
+}
 
 int update_newer(const char *a, const char *b)
 {
@@ -92,8 +148,8 @@ static void *write_piece(void *none)
 {
     (void)none;
     int well = 1;
-    if (!have) { FILE *n = fopen(PLACE ".part.txt", "wb"); well = n && fwrite(sha, 1, 64, n) == 64; if (n) fclose(n); }
-    FILE *f = well ? fopen(PLACE ".part", have ? "ab" : "wb") : 0;
+    if (!have) { FILE *n = fopen(with(".part.txt"), "wb"); well = n && fwrite(sha, 1, 64, n) == 64; if (n) fclose(n); }
+    FILE *f = well ? fopen(with(".part"), have ? "ab" : "wb") : 0;
     if (f) { well = fwrite(data_, 1, count_, f) == count_; well = !fclose(f) && well; } else well = 0;
     written = well ? 1 : -1;
     return 0;
@@ -105,24 +161,24 @@ static void *check_it(void *none)
     char s[65] = "";
     Sha h;
     unsigned char *b = malloc(1 << 16);
-    FILE *f = b ? fopen(PLACE ".part", "rb") : 0;
+    FILE *f = b ? fopen(with(".part"), "rb") : 0;
     if (f) { sha_begin(&h); for (size_t n; (n = fread(b, 1, 1 << 16, f)) > 0; ) sha_more(&h, b, (unsigned)n); sha_end(&h, s); fclose(f); }
     free(b);
     int well = !strcmp(s, sha);
-    if (well) { f = fopen(PLACE ".part", "rb"); if (f) { fsync(fileno(f)); fclose(f); } well = !rename(PLACE ".part", PLACE); }
-    if (!well) remove(PLACE ".part");
-    remove(PLACE ".part.txt");
+    if (well) { f = fopen(with(".part"), "rb"); if (f) { fsync(fileno(f)); fclose(f); } well = !rename(with(".part"), job_place[job]); }
+    if (!well) remove(with(".part"));
+    remove(with(".part.txt"));
     written = well ? 1 : -1;
     return 0;
 }
 static unsigned found_part(void)                             // what an earlier start has loaded of this very version
 {
     char was[65] = "";
-    FILE *n = fopen(PLACE ".part.txt", "rb");
+    FILE *n = fopen(with(".part.txt"), "rb");
     if (!n) return 0;
     size_t k = fread(was, 1, 64, n);
     fclose(n);
-    FILE *f = k == 64 && !strcmp(was, sha) ? fopen(PLACE ".part", "rb") : 0;
+    FILE *f = k == 64 && !strcmp(was, sha) ? fopen(with(".part"), "rb") : 0;
     long all = 0;
     if (f) { if (!fseek(f, 0, SEEK_END)) all = ftell(f); fclose(f); }
     return all > 0 && (unsigned long)all <= size ? (unsigned)all : 0;
@@ -140,31 +196,82 @@ static int ask(const char *home, const char *file, const char *header, const cha
     il2_call(m_send, r, 0);
     return 1;
 }
+/// What the list has that is newer than what is here. 0: the list can't be read.
+static int offers(void)
+{
+    int parts = 0;
+    for (int i = 0; i < 2; i++) {
+        char file[60] = "", *t = i ? strstr(list, "\nmaps\n") : list;
+        int k = t ? sscanf(i ? t + 6 : t, "%15s %59s %64s %u", ver, file, sha, &size) : 0;
+        offer[i].on = offer[i].tick = 0;
+        if (k != 4 || strlen(sha) != 64 || strcmp(file, job_file[i]) || size < 1000) { if (!i) return 0; continue; }
+        if (!update_newer(ver, *ready[i] ? ready[i] : !i ? MOD_VERSION : maps_in() ? maps_version() : "0.0.0")) continue;
+        offer[i].on = 1; offer[i].tick = !i || maps_in() || update_maps_on(); offer[i].size = size;
+        snprintf(offer[i].ver, sizeof offer[i].ver, "%s", ver);
+        job = i;
+        parts += offer[i].tick && found_part() > 0;
+        job = 0;
+    }
+    if (!*ready[0] && !offer[0].on) snprintf(said[0], sizeof said[0], "You have the newest version, " MOD_VERSION);
+    if (!offer[0].on && !offer[1].tick) offer[1].on = 0;     // only the maps, and you did not want them
+    char both[40];
+    snprintf(both, sizeof both, "%s %s", offer[0].on ? offer[0].ver : "-", offer[1].on ? offer[1].ver : "-");
+    if ((!offer[0].on && !offer[1].on) || !strcmp(both, refused)) { if (offer[0].on) snprintf(said[0], sizeof said[0], "Version %s is out", offer[0].ver); return 1; }
+    if (parts) { go_ = 1; return 1; }      // you said yes in an earlier game: it goes on
+    asks = 1; shown_it = 0;
+    if (offer[0].on) snprintf(said[0], sizeof said[0], "Version %s is out", offer[0].ver);
+    if (offer[1].on) snprintf(said[1], sizeof said[1], maps_in() ? "Doggo Maps %s is out" : "You can get it in the menu: Settings, Updates", offer[1].ver);
+    say("update: something new, %s", both);
+    return 1;
+}
 static int next_piece(void)
 {
     char s[60];
     unsigned to = have + PIECE < size ? have + PIECE : size;
     snprintf(s, sizeof s, "bytes=%u-%u", have, to - 1);
     count_ = to - have;
-    return ask(HOME, "libdoggoleveling.so", "Range", s);
+    return ask(HOME, job_file[job], "Range", s);
 }
 static int yes(void *m) { void *r = il2_held(request), *b = r && m ? il2_call(m, r, 0) : 0; return b && UNBOX(b, unsigned char); }
 static void *answer(void) { void *r = il2_held(request), *h = r ? il2_call(m_hand, r, 0) : 0; return h ? il2_call(m_data, h, 0) : 0; }
 static void end(const char *why) { void *r = il2_held(request); if (r && m_free) il2_call(m_free, r, 0); il2_drop(request); request = 0; if (why) snprintf(status, sizeof status, "%s", why); }
 
-static void over(const char *why)                            // for now: in a while it looks again
+static int look(int which);
+static int offers(void);
+static void over(const char *why)                            // this part is done, for now: in a while it looks again
 {
+    end(why);
+    say("update: %s", job ? update_maps_status() : update_status());
+    if (!job && offer[1].tick && look(1)) return;            // now the maps
+    job = 0;
     state = OVER;
     from = now_s();
-    end(why);
-    say("update: %s", status);
+}
+
+/// One of the parts in the list: is there something to fetch? 1: it goes on by itself, 0: this part is not in the list, or there is nothing to do.
+static int look(int which)
+{
+    char file[60] = "", *t = which ? strstr(list, "\nmaps\n") : list;
+    if (!t || !offer[which].tick) return 0;
+    int k = sscanf(which ? t + 6 : t, "%15s %59s %64s %u", ver, file, sha, &size);
+    if (k != 4 || strlen(sha) != 64 || strcmp(file, job_file[which]) || size < 1000) return 0;
+    job = which;
+    have = found_part();
+    tries = 0;
+    snprintf(status, sizeof status, "%s %s is being loaded..", which ? "Doggo Maps" : "Version", ver);
+    say("update: %s %s, %u of %u bytes are here already", which ? "Doggo Maps" : "the mod", ver, have, size);
+    if (have == size) { beside(check_it); state = CHECKING; return 1; }
+    if (next_piece()) { state = LOADING; from = now_s(); } else over("It could not be loaded");
+    return 1;
 }
 
 void update_tick(void)
 {
     if (!from) from = now_s();
+    if (asks) return;                                        // the window is open, or waits until you have left the server
+    if (go_) { go_ = 0; if (look(0) || look(1)) return; }
     if (state == OVER) {
-        if (*done_ || !m_get || !update_on() || now_s() - from < 900) return;
+        if (!m_get || !update_on() || now_s() - from < 900) return;
         state = WAITING;
         from = now_s() - 12;
     }
@@ -186,22 +293,22 @@ void update_tick(void)
         if (!written) return;
         il2_drop(bytes); bytes = 0;
         end(0);
-        if (written < 0) { over("The new version could not be written on the headset"); return; }
+        if (written < 0) { over("It could not be written on the headset"); return; }
         have += count_;
-        snprintf(status, sizeof status, "Version %s is being loaded.. %d%%", ver, (int)((uint64_t)have * 100 / size));
-        if (have < size) { if (next_piece()) { state = LOADING; from = now_s(); } else over("The new version could not be loaded"); return; }
+        snprintf(status, sizeof status, "%s %s is being loaded.. %d%%", job ? "Doggo Maps" : "Version", ver, (int)((uint64_t)have * 100 / size));
+        if (have < size) { if (next_piece()) { state = LOADING; from = now_s(); } else over("It could not be loaded"); return; }
         beside(check_it);
         state = CHECKING;
         return;
     }
     if (state == CHECKING) {
         if (!written) return;
-        if (written < 0) { over("The new version did not arrive as it should. It tries again"); return; }
+        if (written < 0) { over("It did not arrive as it should. It tries again"); return; }
         snprintf(done_, sizeof done_, "%s", ver);
-        snprintf(status, sizeof status, "Version %s is ready. Start the game again", ver);
-        note("DoggoLeveling %s is ready. You get it the next time you start the game", ver);
-        state = OVER;
-        say("update: %s", status);
+        snprintf(status, sizeof status, "%s %s is ready. Start the game again", job ? "Doggo Maps" : "Version", ver);
+        if (!job) note("DoggoLeveling %s is ready. You get it the next time you start the game", ver);
+        else if (!maps_in() && !*ready[0] && maps_open()) { *status = 0; note("Doggo Maps is ready"); }      // the first time: they are there at once
+        over(0);
         return;
     }
     int bad = !yes(m_done) ? now_s() - from > 40 ? 1 : -1 : yes(m_bad) || yes(m_bad2);
@@ -209,31 +316,20 @@ void update_tick(void)
     void *d = bad ? 0 : answer();
     int n = il2_count(d);
     if (state == ASKING) {                                   // the version, the name of the file, its SHA-256, its size
-        char t[300], file[60] = "";
-        if (n > 299) n = 299;
-        if (n > 0) memcpy(t, il2_items(d), n);
-        t[n > 0 ? n : 0] = 0;
-        int k = bad ? 0 : sscanf(t, "%15s %59s %64s %u", ver, file, sha, &size);
+        if (n > (int)sizeof list - 1) n = sizeof list - 1;
+        if (n > 0 && !bad) memcpy(list, il2_items(d), n); else n = 0;
+        list[n] = 0;
+        for (char *c = list, *to = list; ; c++) { if (*c != '\r') *to++ = *c; if (!*c) break; }
         end(0);
-        if (k != 4 || strlen(sha) != 64 || strcmp(file, "libdoggoleveling.so") || size < 1000) {
-            if (!old_list++ && ask(HOME, "update.txt", 0, 0)) { from = now_s(); return; }      // then from the page itself
-            over(bad ? "GitHub could not be reached" : "The list of versions could not be read");
-            return;
-        }
-        if (!update_newer(ver, MOD_VERSION)) { over("You have the newest version, " MOD_VERSION); return; }
-        have = found_part();
-        tries = 0;
-        snprintf(status, sizeof status, "Version %s is being loaded..", ver);
-        note("DoggoLeveling %s is out. It is being loaded in the background", ver);
-        say("update: %s is out, %u of %u bytes are here already", ver, have, size);
-        if (have == size) { beside(check_it); state = CHECKING; return; }
-        if (next_piece()) { state = LOADING; from = now_s(); } else over("The new version could not be loaded");
+        if (offers()) { state = OVER; from = now_s(); return; }
+        if (!old_list++ && ask(HOME, "update.txt", 0, 0)) { from = now_s(); return; }      // then from the page itself
+        over(bad ? "GitHub could not be reached" : "The list of versions could not be read");
         return;
     }
     if (bad || n <= 0 || (unsigned)n != count_) {            // this piece once more, a few times
         end(0);
         if (++tries < 6 && next_piece()) { from = now_s(); return; }
-        over("The new version could not be loaded. It goes on later");
+        over("It could not be loaded. It goes on later");
         return;
     }
     bytes = il2_hold(d);

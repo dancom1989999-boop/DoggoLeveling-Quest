@@ -1,4 +1,13 @@
-1.83.0
+1.84.0
 libdoggoleveling.so
-4d88d9954ddc67e839bb5b780406e30ec0e685afaa075021b385b6fa7b22d5ff
-99709328
+eaea0470364b18729f0bdd8dde4f4d905706aa5049ad8af28ff428e2d8458c0b
+47525672
+maps
+1.84.0
+doggomaps.pak
+940fa6b207fd29c6c6b265cb02a4f586f23196201faa26043bcdbcbcbdec3d5b
+52193140
+news
+The mod is now two parts: DoggoLeveling and Doggo Maps
+Updates are much smaller: the maps only come again when they change
+This window: tick what you want, nothing is loaded before that

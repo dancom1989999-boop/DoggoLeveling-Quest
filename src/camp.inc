@@ -1,8 +1,8 @@
 // Foxwood Camp: the better Training map. An own camp in the woods around the game's field: barracks, a mess hall, stables, a smithy, tall frames to swing
 // through, a course of beams, walls, nets and ropes. The middle stays open: tools/camp.py keeps everything away from the places of the bosses, from where
 // titans begin, and from the line of the female titan. Part of forest.c: it uses the same shapes, pictures and materials. The two are never there together.
-DATA(camp_pak, "camp.pak");
-DATA(camp_shade, "campshade.bin");                             // the light on its houses: tools/campshade.cpp wrote it
+static const unsigned char *camp_pak;
+static const unsigned char *camp_shade;                             // the light on its houses: tools/campshade.cpp wrote it
 typedef struct { float x, z; int vn, tn; const float *v; const int32_t *t; uint32_t go, mesh; int shown; V3 seen; } Way;
 #define WAYS 90
 typedef struct { Ent *list; Way *way; const float *circle, *trees; int n, ways, circles, tree_n; } Layout;
@@ -105,15 +105,16 @@ static int camp_light(const Shape *s, const V3 *v, const V3 *n, float *rgb)
 static int camp_map(void) { return strstr(map_name(), "Training") != 0; }
 /// 0 off, 1 the whole one, 2 the small one.
 static int camp_size(int v) { return v == 1 || v == 2 ? v : 0; }
-int camp_wanted(void) { return camp_size(in_room ? camp_says : (int)pr_get("set_camp")); }
+int camp_wanted(void) { return !maps_in() ? 0 : camp_size(in_room ? camp_says : (int)pr_get("set_camp")); }
 int camp_shown(void) { return camp_up; }
 const char *camp_status(void)
 {
     int w = camp_wanted();
-    return !w ? forest_mine() ? "Off" : "Off (the host decides)" : camp_up == w ? w == 2 ? "Small" : "Whole" : *camp_why ? camp_why : w == 2 ? "Small, go to Training" : "Whole, go to Training";
+    return !maps_in() ? "Needs Doggo Maps" : !w ? forest_mine() ? "Off" : "Off (the host decides)" : camp_up == w ? w == 2 ? "Small" : "Whole" : *camp_why ? camp_why : w == 2 ? "Small, go to Training" : "Whole, go to Training";
 }
 void camp_switch(void)                                      // off, small, whole
 {
+    if (maps_need()) return;
     if (!forest_mine()) { note("Only the host can switch Foxwood Camp. You can use the better look"); return; }
     static const int after[] = { 2, 0, 1 };
     int to = after[camp_wanted()];
@@ -122,10 +123,11 @@ void camp_switch(void)                                      // off, small, whole
     camp_next = 0; camp_tried = 0;
     note("Foxwood Camp: %s%s", !to ? "off" : to == 2 ? "the small one" : "the whole one", to && !camp_map() ? ". Go to the Training map to see it" : "");
 }
-int camp_looks(void) { return pr_get("set_camp_look") == 1; }
+int camp_looks(void) { return maps_in() && pr_get("set_camp_look") == 1; }
 const char *camp_look_status(void) { return !camp_looks() ? "Off" : camp_up ? "Not needed now" : look_up ? "ON" : camp_map() && *look_why ? look_why : "ON, on that map"; }
 void camp_next_look(void)
 {
+    if (maps_need()) return;
     int on = !camp_looks();
     pr_put("set_camp_look", on);
     look_next = 0; look_tried = 0;

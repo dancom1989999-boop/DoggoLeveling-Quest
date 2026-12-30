@@ -4,7 +4,7 @@ typedef struct { const unsigned char *from; int size, raw, state, order, tag; un
 #define AHEAD 200
 #define AHEAD_MOST (10 << 20)                                // so much may lie there ready: not more, the headset has little memory
 static Ahead ahead[AHEAD];
-static struct { const unsigned char *at; size_t n; } ahead_read[12];
+static struct { const unsigned char *at; size_t n; } ahead_read[40];
 static int ahead_tag, ahead_order, ahead_reads, ahead_done;
 static size_t ahead_ready;
 static pthread_mutex_t ahead_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -101,6 +101,6 @@ static void ahead_sweep(void)
 void ahead_file(const void *at, size_t n)
 {
     pthread_mutex_lock(&ahead_lock);
-    if (ahead_reads < 12) { ahead_read[ahead_reads].at = at; ahead_read[ahead_reads++].n = n; }
+    if (ahead_reads < 40) { ahead_read[ahead_reads].at = at; ahead_read[ahead_reads++].n = n; pthread_cond_broadcast(&ahead_wake); }
     pthread_mutex_unlock(&ahead_lock);
 }

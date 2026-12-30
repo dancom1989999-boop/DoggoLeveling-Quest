@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.83.0 - test version
+# DoggoLeveling for Quest (standalone) 1.84.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 202 awards for your titan kills
@@ -24,7 +24,17 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.83.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.84.0, test version)
+
+The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.84.0
+
+- **The mod is two parts now.** *DoggoLeveling* is the levels, shop, bosses and games. *Doggo Maps* is the better Titan Forest, Foxwood Camp, Utgard and Greywatch, the new and the old Shiganshina and Crystal Caverns. You keep all your levels, coins and settings.
+  - **They come together.** You install DoggoLeveling as always. When you start the game it asks if you want Doggo Maps, already ticked, and fetches them. You don't need to start the game again for that.
+  - **Or without the maps.** Then everything else works as always, and the maps are the game's own. If a server uses a map that you don't have, the mod tells you.
+  - **Updates are much smaller,** because the maps only come again when they have changed.
+- **A window for updates.** When something new is out, the menu opens on the page *Updates*: what is new in a few words, a box to tick for each part, and *Not now*. **Nothing is loaded before you say yes.** It does not open while you are in a server, so it never gets in the way of a fight. You find the page again under Settings, Updates.
 
 ## New in 1.83.0
 
