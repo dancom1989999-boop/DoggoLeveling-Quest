@@ -12,9 +12,15 @@
 #define LOOK 14.f
 #define BODY 2.2f
 static void *m_edge, *m_plan, *m_corners, *m_state, *k_path;
-static float held;
-static double next;
-static int side = 1, loose;
+#define SLOTS 8
+int ways_who;                                                // each of those who walk this way has his own: 0 the Beast Titan, 4 the Attack Titan, 5 the Jaw Titan, 6 the Colossal Titan
+static float held_[SLOTS];
+static double next_[SLOTS];
+static int side_[SLOTS] = { 1, 1, 1, 1, 1, 1, 1, 1 }, loose_[SLOTS];
+#define held held_[ways_who]
+#define next next_[ways_who]
+#define side side_[ways_who]
+#define loose loose_[ways_who]
 
 void ways_init(void) { m_edge = il2_method(il2_class("UnityEngine.AI", "NavMesh"), "Raycast", 4, "Vector3,Vector3");
     k_path = il2_class("UnityEngine.AI", "NavMeshPath");
@@ -24,7 +30,6 @@ void ways_init(void) { m_edge = il2_method(il2_class("UnityEngine.AI", "NavMesh"
 }
 
 // ---- the game's own way there ----
-#define SLOTS 4
 #define CORNERS 48
 static float near2(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static int plan(int slot, V3 from, V3 to, V3 *corner)
@@ -50,6 +55,17 @@ static int plan(int slot, V3 from, V3 to, V3 *corner)
     if (n < 2 || !UNBOX(st, int32_t)) return 0;              // only the last bit is left: straight to it
     *corner = c[n - 1];
     return isfinite(corner->x + corner->z) && near2(*corner, from) > 4;
+}
+int ways_ground(V3 p)
+{
+    static uint32_t path;
+    void *o = path ? il2_held(path) : 0, *ctor;
+    if (!m_plan || !m_state) return 1;
+    if (!o) { if (!(ctor = il2_method(k_path, ".ctor", 0, 0)) || !(o = il2_new(k_path))) return 1; il2_call(ctor, o, 0); path = il2_hold(o); }
+    int all = -1;
+    V3 to = { p.x + 1, p.y, p.z };
+    void *a[] = { &p, &to, &all, o }, *r = il2_call(m_plan, 0, a);
+    return r && UNBOX(r, unsigned char);
 }
 V3 ways_corner(int slot, V3 from, V3 to)
 {

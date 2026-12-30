@@ -155,14 +155,27 @@ static void news_open(int asked)
     sfx_me("beep", .3f);
 }
 
+/// The menu of the game is open from the first second in the level the game starts with. Only one that you have opened yourself is in the way: it was shut before.
+static int own_game_menu(void)
+{
+    static void *level;
+    static int was_shut;
+    void *pc = walker();                                     // another level has another one
+    if (pc != level) { level = pc; was_shut = 0; }
+    if (!game_menu()) { was_shut = 1; return 0; }
+    return was_shut;
+}
+
 static void news_tick(double now, int tap)
 {
     static int was_ready;
-    int busy = dead_or_grabbed() || games_on() || frost_here() || ape_here() || bosses_rushing() || race_on() || game_menu();
+    int busy = dead_or_grabbed() || games_on() || frost_here() || ape_here() || bosses_rushing() || race_on();
+    static V3 stood;
     int kind = news_kind(), done = kind == N_READY || kind == N_TROUBLE;
     if (!done) was_ready = news_seen_ready = 0;
     if (!update_asks()) news_back = 0;
     int wants = update_waits() || news_back ? 1 : done && !was_ready && !news_seen_ready ? 2 : 0;
+    if (news_on || wants) busy = busy || own_game_menu();
     if (news_on) {
         if (!board_there(&news) || busy || open || !news_kind()) { news_back = update_asks() && !open; news_away(); return; }      // another level, or a fight
         float x, y;
@@ -182,8 +195,9 @@ static void news_tick(double now, int tap)
         return;
     }
     if (!wants || open || busy || !game_player()) { news_calm = 0; return; }
-    walker();                                                // so that game_menu() knows about the menu of the game
-    if (!news_calm || !on_ground()) news_calm = now;         // not while you fly
+    V3 at;                                                   // not while you fly or run. Whether you are on the ground can't be asked: in the levels for one player the game does not know it
+    if (!my_place(&at)) return;
+    if (!news_calm || vdist(at, stood) > 1.2f) { news_calm = now; stood = at; }
     if (now - news_calm < 2) return;
     if (wants == 1) update_window(); else was_ready = news_seen_ready = 1;
     news_open(0);

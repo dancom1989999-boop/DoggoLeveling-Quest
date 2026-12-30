@@ -189,7 +189,7 @@ static void hurt_me(int fx, V3 from)
     if (now_s() < safe_until || !on || !il2_alive(scene)) return;
     safe_until = now_s() + 8;
     tell("%s", K->got);
-    records_by_boss();
+    records_by_boss(-1);
     il2_call(m_reset, scene, 0);
 }
 

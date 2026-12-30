@@ -80,6 +80,7 @@ const char *map_name(void)
     return s;
 }
 
+void *game_part(void *go, void *type) { return comp(go, type); }
 int on_ground(void) { void *cc = comp(me(), t_cc); return cc && yes(il2_call(m_ground, cc, 0)); }
 int dead_or_grabbed(void) { return il2_sbool(s_killed) || il2_sbool(s_grabbed); }
 int my_place(V3 *at) { void *tr = go_transform(me()); if (!tr) return 0; *at = game_pos(tr); return 1; }
@@ -117,6 +118,15 @@ void push_me(V3 by)
 {
     void *cc = comp(me(), t_cc), *a[] = { &by };
     if (cc && m_move) il2_call(m_move, cc, a);
+}
+
+void hooks_drop(void)                                        // the game's own way; new ones can be shot at once
+{
+    static void *m[2], *f[2];
+    static int looked;
+    if (!looked) { void *s = il2_class("", "StaticVariables"); f[0] = il2_field(s, "rightFired"); f[1] = il2_field(s, "leftFired"); void *k = il2_class("", "GrapplingHook"); looked = 1; m[0] = il2_method(k, "ReturnRightHook", 0, 0); m[1] = il2_method(k, "ReturnLeftHook", 0, 0); }
+    void *hk = comp(me(), t_hooks);
+    for (int i = 0; i < 2; i++) if (hk && m[i] && f[i] && il2_sbool(f[i])) il2_call(m[i], hk, 0);
 }
 
 void hooks_allowed(int allow)

@@ -15,7 +15,7 @@
 #include <math.h>
 
 typedef struct { uint32_t o; V3 at; double since, seen, self; } Her;
-typedef struct { void *type, *agent, *target, *follower, *dead, *attacking, *close, *object, *m_spawn, *m_loop, *m_zone; } Kind;
+typedef struct { void *type, *agent, *target, *follower, *dead, *attacking, *close, *falls, *object, *m_spawn, *m_loop, *m_zone; } Kind;
 static Her all[4];
 static Kind kind[2];
 static void *m_go, *m_get, *m_on, *m_start, *m_path, *m_point, *t_follow, *t_agent, *f_path, *f_gone, *m_speed;
@@ -26,7 +26,7 @@ void female_init(void)
     static const char *const names[] = { "FemaleControllerMulti", "FemaleTitanController" };
     for (int i = 0; i < 2; i++) {
         void *k = il2_class("", names[i]);
-        kind[i] = (Kind){ k ? il2_held(il2_hold(il2_type(k))) : 0, il2_field(k, "agent"), il2_field(k, "target"), il2_field(k, "follower"), il2_field(k, "dead"), il2_field(k, "attacking"), il2_field(k, "upClose"),
+        kind[i] = (Kind){ k ? il2_held(il2_hold(il2_type(k))) : 0, il2_field(k, "agent"), il2_field(k, "target"), il2_field(k, "follower"), il2_field(k, "dead"), il2_field(k, "attacking"), il2_field(k, "upClose"), il2_field(k, "fleeTransition"),
             i ? 0 : il2_field(k, "followerObject"), i ? 0 : il2_method(k, "InitialSpawn", 0, 0), il2_method(k, "SetDestinationCR", 0, 0), i ? 0 : il2_method(k, "TriggerZone_RPC", 3, 0) };
     }
     void *go = il2_class("UnityEngine", "GameObject"), *f = il2_class("", "FemaleTitanFollower"), *ag = il2_class("UnityEngine.AI", "NavMeshAgent");
@@ -83,6 +83,9 @@ static void watch(const Kind *k, void *o, double t)
         say("Female Titan: the host left, she goes on with me");
         return;
     }
+    // Her legs were cut: she falls, lies there and gets up, for up to 6.5 seconds. The game makes her her own target for that long and says so with this. Hands off:
+    // sent on her way before she stands, she slid over the ground on her knees
+    if (k->falls && il2_bool(o, k->falls)) { h->self = 0; h->at = at; h->since = t; return; }
     void *target = il2_ref(o, k->target);
     if (!il2_alive(target)) {                                // the player she was after has left, and with him the loop that moves her has ended
         il2_set(o, k->target, marker);

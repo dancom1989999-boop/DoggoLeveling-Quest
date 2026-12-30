@@ -26,4 +26,5 @@ void *ape_effect(int which, V3 at, float size, float seconds);
 void *ape_clip(int which);
 void  ape_thunder(V3 p);
 void  ape_blood(V3 p, int n);
+void *ape_stone(int which, V3 at, float wide);               // a stone, this many metres wide. which: 0 a boulder, 1 to 4 broken pieces
 void  ape_torn(V3 p, float size);                           // torn up ground

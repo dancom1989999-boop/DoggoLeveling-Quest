@@ -26,6 +26,8 @@
 #include "sfx.h"
 #include "titans.h"
 #include "vec.h"
+#include "air.h"
+#include "kit.h"
 #include "ways.h"
 #include "world.h"
 #include <stdarg.h>
@@ -39,7 +41,7 @@ DATA(erencrystal_pak, "erencrystal.pak");
 
 enum { REST, GUARD, WALK, RUN, LIMP, HOOK, HEEL, SPIN, JUMP, STOMP, SWEEP, ROAR, DOWNED, KILLED, COMBO, UPPER, CHARGE, HAMMER, OVERHEAT, RAPID, BACK, SIDEL, SIDER, MOVES };
 enum { OFF, COMING, ONE, HARDENS, FIRM, ANGRY, TWO, OVER };
-enum { CRYSTAL, BARE, LAME };                     // how a leg is in the second part
+enum { CRYSTAL, BARE, LAME, HEALS };                     // how a leg is in the second part
 enum { OP_STATE, OP_HIT, OP_GONE, OP_VOICE };
 enum { HIPS, HEAD, LARM, RARM, LFORE, RFORE, LHAND, RHAND, LUPLEG, RUPLEG, LLEG, RLEG, LFOOT, RFOOT, CHEST, NECK };
 enum { V_ROAR, V_HURT, V_KILL, V_BREAK, VOICES };
@@ -48,6 +50,9 @@ enum { RUNS = 2 };                                // what else the host says abo
 #define STRONG 1100                                          // a weaker hit does nothing to crystal
 #define NAPE_BREAKS 1100
 #define CRACKS 3
+#define AGAIN 3                                              // cuts in a leg that heals, and he falls again
+#define BLAST_WIDE 70.f                                      // when his nape breaks: so close it throws you, and so far
+#define BLAST_FAR 55.f
 #define QUICKLY 25                                           // seconds for the cuts, then the crystal is back
 #define HOLD 6.8f                                            // so much longer he lies in the second part
 #define NAPE_FROM 2.3f                                       // while he lies there
@@ -55,10 +60,10 @@ enum { RUNS = 2 };                                // what else the host says abo
 #define BACK_FROM 1.f                                        // while he is too hot
 #define BACK_TO 7.2f
 #define GETS_UP 8.6f                                         // here in the move he starts to get up
-#define HEAT 2.f                                             // so many great blows. Cuts heat him too: this much is one of them
+#define HEAT 3.f                                             // so many great blows. Cuts heat him too: this much is one of them
 #define HEAT_CUTS 3000
 #define COOLDOWN 2.6
-#define COOLDOWN_FIRE 1.2
+#define COOLDOWN_FIRE .65                                    // berserk: hardly a rest between his blows
 #define SEES 120
 #define FORGETS 250
 #define NEAR_STOP 9
@@ -137,27 +142,34 @@ static V3 shown, hip_now, hip_was;
 static float syaw, move_time, blend_for, old_time, head_w;
 static double blend_at, safe_until, next_thrown, next_steam;
 static float burn;
-static double shove_;
+static double shove_, next_rage;
 static V3 shoved;
 static double next_flame, next_hot;
 static int burning;                                          // he wears his burning skin
-static int playing = -1, before = -1, stepped, voice = -1, voice_no;
+static int playing = -1, before = -1, stepped;
 static Q4 q_now[BONES], q_was[BONES];
 static int used[BONES], used_n;
 static struct { V3 at; Q4 q; } w_[BONES];                    // each bone in the world
-static const char *const voice_file[VOICES] = { "erenroar", "erenroar", "erenroar", "erenbreak" };
-static const float voice_pitch[VOICES] = { 1, 1.3f, 1.12f, 1 }, voice_loud[VOICES] = { 1, .6f, .8f, 1 };
+static Voice says = { { { "erenroar" }, { "erenhurt1", "erenhurt2", "erenhurt3" }, { "erenkill1", "erenkill2" }, { "erenbreak" } }, { 1, .8f, .9f, 1 }, { 0 }, 0, 0, 0 };
+#define SAYS (&says)
+static Life life;
+static Passage passage;
+static float drawn_big;
 
 int eren_here(void) { return phase > OFF && phase < OVER; }
 V3  eren_at(void) { return shown; }
 static int fights(void) { return phase == ONE || phase == FIRM || phase == TWO; }
-static int limps(void) { return phase == FIRM && (legs[0].is == LAME || legs[1].is == LAME); }
+static int limps(void) { return phase == FIRM && (legs[0].is >= LAME || legs[1].is >= LAME); }
+/// His nape was not broken. He stands again and his legs heal: now both his legs and his nape can be hurt.
+static int mends(void) { return phase == FIRM && (legs[0].is == HEALS || legs[1].is == HEALS); }
+static float heals_for(void) { return bosses_hard() ? 22 : 32; }
+static float healed(int k) { return clamp01((float)(now_s() - legs[k].at) / heals_for()); }
 static const char *leg_name(int k) { return k ? "right" : "left"; }
 static int down(void) { return act == DOWNED || act == OVERHEAT; }
 static float act_time(void) { return (float)(now_s() - act_at); }
-static int nape_open(void) { return phase == FIRM && act == DOWNED && act_time() > NAPE_FROM && act_time() < NAPE_TO + HOLD; }
+static int nape_open(void) { return mends() || (phase == FIRM && act == DOWNED && act_time() > NAPE_FROM && act_time() < NAPE_TO + HOLD); }
 static int back_open(void) { return phase == TWO && act == OVERHEAT && act_time() > BACK_FROM && act_time() < BACK_TO; }
-static float quick(void) { return (bosses_hard() ? 1.2f : 1) * (phase == TWO ? 1.2f : 1); }
+static float quick(void) { return (bosses_hard() ? 1.2f : 1) * (phase == TWO ? 1.45f : 1); }
 static V3 ahead(float y) { return (V3){ sinf(y * PI / 180), 0, cosf(y * PI / 180) }; }
 static float flat(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static float towards(float a, float b, float step) { float d = angle_to(a, b); return a + clampf(d, -step, step); }
@@ -182,6 +194,7 @@ static void stone_again(void);
 
 void eren_again(void)                                        // the shapes go, he himself stays
 {
+    drawn_big = 0;
     for (int i = 0; i < CAPS; i++) { il2_drop(joint[i]); joint[i] = 0; }
     for (int i = 0; i < BONES; i++) { il2_drop(bone_go[i]); bone_go[i] = 0; }
     il2_drop(speaker); speaker = 0;
@@ -193,8 +206,9 @@ void eren_again(void)                                        // the shapes go, h
 static void clear(void)
 {
     eren_again();
-    if (voice >= 0) sfx_stop(voice, voice_file[voice_no]);
-    phase = OFF; act = playing = voice = -1; flags = leads = hunting = walking = 0;
+    kit_hush(SAYS);
+    memset(&life, 0, sizeof life); memset(&passage, 0, sizeof passage); drawn_big = 0;
+    phase = OFF; act = playing = -1; flags = leads = hunting = walking = 0;
     burn = 0; shoved = (V3){ 0, 0, 0 };
     cuts = 0; nape_done = 0; memset(legs, 0, sizeof legs); saw = -1;
 }
@@ -209,7 +223,8 @@ const char *eren_status(void)
     if (phase == ANGRY) return "The Attack Titan goes berserk!";
     if (!fights()) return "He is not here.";
     if (phase == ONE) snprintf(s, sizeof s, "Attack Titan: cut his legs, %d of %d.", cuts, need);
-    else if (phase == FIRM && down()) snprintf(s, sizeof s, "He is down! The crystal on his nape: %.0f of 1,100 damage.", nape_done);
+    else if (phase == FIRM && down() && !mends()) return "He is down! One hit of 1,100 or more breaks the crystal on his nape.";
+    else if (phase == FIRM && mends()) snprintf(s, sizeof s, "He stands again, but his legs still heal. Hit his nape with 1,100 or more, or cut one leg %d times: left %d, right %d. Hard again in %.0f seconds.", AGAIN, legs[0].count, legs[1].count, fmaxf(0, heals_for() * (1 - healed(0))));
     else if (phase == FIRM) {
         for (int k = 0; k < 2; k++)
             if (legs[k].is == CRYSTAL) snprintf(l[k], sizeof l[k], "crystal, %d of %d hits with 1,100 or more", legs[k].count, CRACKS);
@@ -249,7 +264,7 @@ void eren_summon(V3 where)
     leads = 1;
     home = pos = shown = where;
     yaw = syaw = boss_facing();                              // the way the game's own bosses face here, whoever called him
-    ways_clear();
+    ways_who = 4; ways_clear();
     most_ = health = FIRE_HEALTH * frost_crowd();
     part01 = 1; target = -1; last_hurt = -100; next_way = 0;
     heat = 0; last_blow = chain = -1; roared = 0; angry_until = 0;
@@ -259,15 +274,16 @@ void eren_summon(V3 where)
     send_state(1);
     frost_announce("Lightning! The Attack Titan is here!");
 }
-static void escapes(void) { ape_thunder(shown); if (eren_here()) tell("The Attack Titan is leaving!"); remove_him(); }
+static void escapes(void) { if (!eren_here() || !root) { remove_him(); return; } tell("The Attack Titan is leaving!"); walking = 0; phase = OVER; phase_at = now_s(); act = -1; flags = leads = 0; kit_go(&passage, 1, shown); }
 void eren_dismiss(void) { if (!am_host || !phase) return; net_msg(1, 0, "eren2", "ii", OP_GONE, 0); escapes(); }
 static void falls(void);
 static void leg_done(int k);
+static void nape_goes(void);
 void eren_weaken(int percent)
 {
     if (!am_host || !fights()) { note("Not now: he can't be hurt"); return; }
     if (phase != TWO) {                                      // no health yet: one step further
-        if (down()) { nape_done = NAPE_BREAKS - 1; soon = 1; } else if (phase == ONE) falls(); else leg_done(legs[0].is == LAME);
+        if (down() || mends()) nape_goes(); else if (phase == ONE) falls(); else leg_done(legs[0].is == LAME);
         note("The Attack Titan: on to the next step of the fight");
         return;
     }
@@ -341,7 +357,7 @@ static int blow_for(float far, float high, float side)
 /// What he likes to do right after a blow that he has just done. -1 = nothing.
 static int follow_up(int b, float far, float high)
 {
-    int luck = rolls(100), more = phase == TWO ? 70 : 35;
+    int luck = rolls(100), more = phase == TWO ? 88 : 35;
     if (limps() || luck >= more) return -1;
     if (b == HOOK && high > 6 && far < 17) return rolls(2) ? UPPER : COMBO;
     if (b == CHARGE && far < 22) return high < 6 ? HAMMER : phase == TWO ? RAPID : HOOK;
@@ -370,7 +386,7 @@ static void hunt(double t, float dt)
         }
     }
     int have = target >= 0 && head_of(target, &head), around = 0, was = flags;
-    float far = have ? flat(head, pos) : 1e9f, turn = boss_turn() * (phase == TWO ? 1.7f : 1.35f), side = have ? angle_to(yaw, yaw_of(vsub(head, pos))) : 0;
+    float far = have ? flat(head, pos) : 1e9f, turn = boss_turn() * (phase == TWO ? 2.2f : 1.35f), side = have ? angle_to(yaw, yaw_of(vsub(head, pos))) : 0;
     if (hunting) { if (far > FORGETS && t > last_hurt + 10) hunting = 0; }
     else if (have && ((far < SEES && (t - phase_at < 6 || fabsf(side) < 90)) || t < last_hurt + 3)) { hunting = 1; next_attack = fmax(next_attack, t + 1.5); }
     if (down()) return;
@@ -378,7 +394,7 @@ static void hunt(double t, float dt)
     if (hunting && have) {
         to = head;
         int aims = act < 0 || ((act == HOOK || act == HEEL || act == SPIN || act == COMBO || act == UPPER || act == CHARGE) && t - act_at < .42) || (act == RAPID && t - act_at < 2.1) || (act == HAMMER && t - act_at < .8) || (act == JUMP && t - act_at < 1.2) || (act == STOMP && t - act_at < .5);
-        if (aims && far > 3) yaw = towards(yaw, act < 0 && far > 34 ? ways_steer(pos, ways_corner(0, pos, head), &around) : yaw_of(vsub(head, pos)), turn * dt);
+        if (aims && far > 3) yaw = towards(yaw, act < 0 && far > 34 ? ways_steer(pos, ways_corner(4, pos, head), &around) : yaw_of(vsub(head, pos)), turn * dt);
         if (act < 0 && t > next_attack) {
             int b = chain >= 0 ? chain : blow_for(far, head.y - 1.6f - pos.y, side), linked = chain >= 0;
             chain = -1;
@@ -387,41 +403,37 @@ static void hunt(double t, float dt)
                 next_attack = t + lasts[b] + (phase == TWO ? COOLDOWN_FIRE : COOLDOWN) * rnd(.7f, 1.3f) / quick();
                 if (!linked && (chain = follow_up(b, far, head.y - 1.6f - pos.y)) >= 0) next_attack = t + lasts[b];
                 doit(b);
+                if (phase == TWO && t > next_rage) { next_rage = t + rnd(9, 14); say_voice(rolls(2) ? V_HURT : V_ROAR); }      // he can't keep quiet any more
                 return;
             }
         }
-        if (far > 40 ) flags |= RUNS; else if (was & RUNS && far > 24 ) flags |= RUNS;
+        if (far > (phase == TWO ? 20 : 40) || (was & RUNS && far > (phase == TWO ? 13 : 24))) flags |= RUNS;
     } else {
         if (t > next_way) { next_way = t + 20; way_ = vadd(home, (V3){ rnd(-100, 100), 0, rnd(-100, 100) }); }
         to = way_;
         far = flat(to, pos);
-        if (act < 0 && far > NEAR_STOP) yaw = towards(yaw, ways_steer(pos, ways_corner(0, pos, to), &around), turn * dt);
+        if (act < 0 && far > NEAR_STOP) yaw = towards(yaw, ways_steer(pos, ways_corner(4, pos, to), &around), turn * dt);
     }
-    if (act >= 0 || far < NEAR_STOP || fabsf(angle_to(yaw, ways_steer(pos, ways_corner(0, pos, to), &around))) > (around ? 30 : 60)) return;      // first he turns around
+    if (act >= 0 || far < NEAR_STOP || fabsf(angle_to(yaw, ways_steer(pos, ways_corner(4, pos, to), &around))) > (around ? 30 : 60)) return;      // first he turns around
     walking = 1;
     float step = fminf(speed[gait()] * quick(), far - NEAR_STOP + 2) * dt;
     pos = forest_around(ways_step(pos, vadd(pos, vmul(ahead(yaw), step))), to, 3.5f, step);      // not through walls, and around the new trees and houses
 }
 
 static void grows(int k) { legs[k].is = CRYSTAL; legs[k].count = !bosses_hard(); legs[k].at = now_s(); soon = 1; }      // thinner than the first time, if it is not hard
+static void stands(const char *why);
 static void announce(const char *how, ...) { char b[160]; va_list v; va_start(v, how); vsnprintf(b, sizeof b, how, v); va_end(v); frost_announce(b); }
 static void lead(float dt)
 {
     double t = now_s();
+    ways_who = 4; pos = kit_apart(1, pos, dt);
     if (!leads) { leads = 1; health = part01 * most_; home = pos; next_attack = t + 3; }      // the old host has left: I go on from what I have seen
     if (act >= 0) carry(dt);
     if (act >= 0 && t - act_at > lasts[act] + (act == DOWNED && phase == FIRM ? HOLD : 0)) {
         int done = act;
         act = -1; soon = 1;
         if (done == DOWNED || done == OVERHEAT) { heat = 0; next_attack = t + 1.2; }
-        if (done == DOWNED && phase == FIRM) {               // his nape held: one leg is hard again, on hard both
-            int k = legs[0].at > legs[1].at ? 0 : 1;
-            grows(k);
-            if (bosses_hard()) grows(1 - k);
-            nape_done = 0;
-            if (bosses_hard()) announce("He gets up, and both legs are hard again!"); else announce("He gets up, and his %s leg is hard again!", leg_name(k));
-        }
-        else if (done != OVERHEAT && phase == TWO && heat >= HEAT) { heat = 0; chain = -1; walking = 0; doit(OVERHEAT); say_voice(V_BREAK); frost_announce("He is too hot! Cut his glowing back!"); }
+        if (done != DOWNED && done != OVERHEAT && phase == TWO && heat >= HEAT) { heat = 0; chain = -1; walking = 0; doit(OVERHEAT); say_voice(V_BREAK); frost_announce("He is too hot! Cut his glowing back!"); }
     }
     if (phase == COMING) { if (t - phase_at > 4.2) { cuts = 0; next(ONE); need = needs(); announce("Cut his legs until he falls!"); } }
     else if (phase == HARDENS) {                             // he lies there, gets up, and roars: then his legs are crystal
@@ -437,6 +449,8 @@ static void lead(float dt)
     }
     else if (fights()) {
         need = needs();
+        if (phase == FIRM && act == DOWNED && !mends() && t - act_at > NAPE_TO + HOLD) stands("Nobody broke his nape!");
+        if (mends() && healed(0) >= 1) { for (int k = 0; k < 2; k++) { legs[k].is = CRYSTAL; legs[k].count = 0; legs[k].at = t; } soon = 1; say_voice(V_ROAR); announce("His legs are healed and hard again!"); }
         for (int k = 0; k < 2 && phase == FIRM && !down(); k++) if (legs[k].is == BARE && t - legs[k].at > QUICKLY) { grows(k); announce("Too slow! His %s leg is hard again", leg_name(k)); }
         hunt(t, dt);
     }
@@ -452,6 +466,28 @@ static void falls(void)
     next(HARDENS); doit(DOWNED); say_voice(V_BREAK); send_state(1);
     announce("He falls! But something happens to his legs...");
 }
+/// His nape held: he stands up, and his legs heal slowly.
+static void stands(const char *why)
+{
+    double t = now_s();
+    for (int k = 0; k < 2; k++) { legs[k].is = HEALS; legs[k].count = 0; legs[k].at = t; }
+    chain = -1; nape_done = 0;
+    if (act == DOWNED && t - act_at < GETS_UP + HOLD) { act_at = t - GETS_UP - HOLD; cues |= 0xffff; }      // at once, not when he has rested
+    send_state(1); say_voice(V_HURT);
+    announce("%s He stands up and his legs heal. Cut a leg %d times, or hit his nape with 1,100!", why, AGAIN);
+}
+/// The crystal on his nape is broken: a blast, and he gets up and burns.
+static void nape_goes(void)
+{
+    nape_done = NAPE_BREAKS;
+    next(ANGRY);
+    roared = 0; chain = -1; walking = 0;
+    if (act == DOWNED) act_at = now_s() - GETS_UP; else act = -1;
+    cues |= 0xffff;
+    send_state(1);
+    say_voice(V_HURT);
+    frost_announce("The crystal on his nape breaks! He goes berserk!");
+}
 static void leg_done(int k)
 {
     legs[k].is = LAME; legs[k].count = need; legs[k].at = now_s();
@@ -459,7 +495,7 @@ static void leg_done(int k)
     if (legs[!k].is != LAME) { send_state(1); announce("His %s leg is done! Now the %s one", leg_name(k), leg_name(!k)); return; }
     chain = -1; walking = 0; nape_done = 0;
     doit(DOWNED); send_state(1);
-    announce("He falls! 1,100 damage break the crystal on his nape!");
+    announce("He falls! One hit of 1,100 or more breaks the crystal on his nape!");
 }
 /// Somebody hit him. limb: 0 1 his legs, 2 his nape, 3 his back, -1 the rest. As much as you can do: there is no limit.
 static void damage(int limb, float amount, int who)
@@ -472,7 +508,7 @@ static void damage(int limb, float amount, int who)
     if (phase == TWO && limb == 3 && back_open()) {
         health -= amount;
         part01 = fmaxf(0, health / most_);
-        if (health > 0) { if (t > next_grunt) { next_grunt = t + 3; say_voice(V_HURT); } return; }
+        if (health > 0) { if (t > next_grunt) { next_grunt = t + rnd(6, 10); say_voice(V_HURT); } return; }
         next(OVER);
         doit(KILLED);
         send_state(1);
@@ -481,21 +517,12 @@ static void damage(int limb, float amount, int who)
         return;
     }
     if (nape_open() && limb == 2) {
-        nape_done += amount;
-        if (nape_done < NAPE_BREAKS) return;
-        nape_done = NAPE_BREAKS;
-        next(ANGRY);                                         // he gets up, and now he burns
-        roared = 0; chain = -1;
-        act_at = t - GETS_UP;
-        cues |= 0xffff;
-        send_state(1);
-        say_voice(V_HURT);
-        frost_announce("The crystal on his nape breaks! He goes berserk!");
+        if (amount >= NAPE_BREAKS) nape_goes(); else if (act == DOWNED && !mends()) stands("That was not enough!");
         return;
     }
     if (down()) return;                                      // nothing else counts now
+    if (limb != 0 && limb != 1) return;                      // only his legs
     if (phase == TWO) heat += amount / HEAT_CUTS / frost_crowd();
-    else if (limb != 0 && limb != 1) return;                 // only his legs
     else if (phase == ONE) { if (++cuts >= need) { falls(); return; } }
     else if (legs[limb].is == CRYSTAL) {
         if (amount < STRONG) return;
@@ -506,12 +533,13 @@ static void damage(int limb, float amount, int who)
         return;
     }
     else if (legs[limb].is == BARE) { if (++legs[limb].count >= need) { leg_done(limb); return; } }
+    else if (legs[limb].is == HEALS) { if (++legs[limb].count >= AGAIN) { legs[!limb].is = LAME; legs[!limb].count = need; legs[!limb].at = t; leg_done(limb); return; } }
     else return;
     if (act < 0 && t > next_dodge && hunting && !limps()) {              // sometimes he steps out of the way
         next_dodge = t + 7;
         if (rolls(100) < (phase == TWO ? 60 : 40)) { int b = rolls(3); doit(b == 0 ? BACK : b == 1 ? SIDEL : SIDER); last_blow = act; chain = rolls(2) ? follow_up(act, 15, 12) : -1; next_attack = t + 1; }
     }
-    if (t > next_grunt) { next_grunt = t + 6; say_voice(V_HURT); }
+    if (t > next_grunt) { next_grunt = t + rnd(9, 15); say_voice(V_HURT); }
 }
 
 // ---- messages ----
@@ -524,7 +552,7 @@ int eren_message(int from, int host, void **d, int n)
     int op = UNBOX(d[1], int32_t);
     double t = now_s();
     if (op == OP_STATE) {
-        if (!host || am_host || t < quiet || !IS(2, "Single[]") || il2_count(d[2]) < NUMBERS || !ok) return 1;
+        if (!host || am_host || t < quiet || kit_going(&passage) || !IS(2, "Single[]") || il2_count(d[2]) < NUMBERS || !ok) return 1;
         const float *f = (const float *)il2_items(d[2]);
         for (int i = 0; i < NUMBERS; i++) if (!isfinite(f[i]) || fabsf(f[i]) > 1e9f) return 1;
         int p = (int)f[0], a = (int)f[5];
@@ -535,7 +563,7 @@ int eren_message(int from, int host, void **d, int n)
         double at = t - fmaxf(0, f[6]);
         if (a != act || (a >= 0 && fabs(at - act_at) > .6)) { act = a; act_at = at; cues = 0; }
         part01 = clamp01(f[7]); flags = (int)f[8] & 3; heat = clamp01(f[11]) * HEAT; cuts = (int)clampf(f[14], 0, 99); need = (int)clampf(f[15], 1, 99); nape_done = clampf(f[16], 0, NAPE_BREAKS);
-        for (int k = 0; k < 2; k++) { legs[k].is = (int)clampf(f[17 + k * 3], 0, 2); legs[k].count = (int)clampf(f[18 + k * 3], 0, 99); legs[k].at = t - f[19 + k * 3]; }
+        for (int k = 0; k < 2; k++) { legs[k].is = (int)clampf(f[17 + k * 3], 0, 3); legs[k].count = (int)clampf(f[18 + k * 3], 0, 99); legs[k].at = t - f[19 + k * 3]; }
         target = (int)f[9]; hunting = target >= 0; walking = f[10] > 0; phase_at = t - f[12]; most_ = fmaxf(1, f[13]);
         phase = p; heard = t; leads = 0;
         if (dies) won();
@@ -548,12 +576,7 @@ int eren_message(int from, int host, void **d, int n)
 
 // ---- what everyone sees and hears ----
 
-static void speaks(int what)
-{
-    if (voice >= 0) sfx_stop(voice, voice_file[voice_no]);
-    voice_no = what;
-    voice = sfx(voice_file[what], playing >= 0 ? key_at(what == V_BREAK ? LLEG : HEAD) : vup(shown, 20), voice_loud[what], what == V_ROAR ? 80 : 40, voice_pitch[what]);
-}
+static void speaks(int what) { kit_say(SAYS, what, playing >= 0 ? key_at(what == V_BREAK ? LLEG : HEAD) : vup(shown, 20), what == V_ROAR ? 80 : 40); }
 static void bolt(V3 p) { beast_bit(M_BOLT, p, (V3){ 0, 0, 0 }, .4f, 3.5f, .1f, 0); }
 static void dust(V3 p, float wide, int n) { n = quality_much(n); for (int i = 0; i < n; i++) beast_bit(M_BDUST, vup(vadd(p, vmul(ahead(i * 360.f / n), wide * .3f)), .5f), vup(vmul(ahead(i * 360.f / n), wide), 1), 1.2f, 1.5f, wide * .35f, 0); }
 static void big_dust(V3 p) { p.y = shown.y; if (!ape_effect(E_DUST, p, 1.5f, 12)) dust(p, 12, 14); }
@@ -614,20 +637,6 @@ static void place_bones(int first)
         else { w_[i].at = vadd(w_[p].at, qrot(w_[p].q, rest[i].at)); w_[i].q = qmul(w_[p].q, q_now[i]); }
     }
 }
-/// Turns his head towards something, this much.
-static void look_at(V3 to, float weight, float most)
-{
-    int b = key[HEAD], p = rest[b].parent;
-    V3 from = qrot(w_[b].q, (V3){ 0, 0, 1 }), axis;
-    to = vunit(vsub(to, w_[b].at));
-    axis = vcross(from, to);
-    float l = vlen(axis), a = fminf(atan2f(l, vdot(from, to)), most) * weight;
-    if (l < 1e-4f) return;
-    axis = vmul(axis, sinf(a / 2) / l);
-    Q4 q = qmul((Q4){ axis.x, axis.y, axis.z, cosf(a / 2) }, w_[b].q), up = w_[p].q;
-    q_now[b] = qmul((Q4){ -up.x, -up.y, -up.z, up.w }, q);
-    place_bones(b);
-}
 
 static void pose(float dt)
 {
@@ -665,7 +674,6 @@ static void pose(float dt)
     V3 head = { 0, 0, 0 };
     int have = fights() && target >= 0 && act < 0 && head_of(target, &head);      // his head follows the one he is after
     head_w += ((have ? .85f : 0) - head_w) * fminf(1, 3 * dt);
-    if (have && head_w > .01f) look_at(head, head_w, .9f);
 }
 
 // ---- the skin, the way the game does it itself ----
@@ -882,13 +890,14 @@ static void stones(float dt)
     int change = 0, any = 0;
     if (!stone_idx || !il2_alive(mesh)) return;
     for (int k = 0; k < 3; k++) {
-        int want = (phase == HARDENS && act == ROAR && act_time() > .6f) || (phase == FIRM && (k == 2 || legs[k].is == CRYSTAL)), broken = want && k < 2 && phase == FIRM ? legs[k].count : 0;
+        int want = (phase == HARDENS && act == ROAR && act_time() > .6f) || (phase == FIRM && (k == 2 || legs[k].is == CRYSTAL || legs[k].is == HEALS)), slow = want && k < 2 && phase == FIRM && legs[k].is == HEALS /* it comes back bit by bit */, broken = want && !slow && k < 2 && phase == FIRM ? legs[k].count : 0;
+        float most01 = slow ? healed(k) * .9f : 1;
         if (!want && grown[k] > 0) { bursts(k, gone_[k], 3); grown[k] = 0; gone_[k] = 0; change = 1; }
         if (want && broken != gone_[k]) { if (broken > gone_[k] && grown[k] > .5f) bursts(k, gone_[k], broken); gone_[k] = broken; change = 1; }
-        if (want && grown[k] < 1) {
+        if (want && grown[k] < most01) {
             if (grown[k] == 0) sfx("spikes", key_at(k == 0 ? LLEG : k == 1 ? RLEG : NECK), 1, 90, k == 2 ? 1 : .7f);
             float was = grown[k];
-            grown[k] = fminf(1, grown[k] + dt / .9f);
+            grown[k] = fminf(most01, grown[k] + dt / .9f);
             change |= (int)(was * 10) != (int)(grown[k] * 10) || grown[k] >= 1;
         }
         any |= grown[k] > 0;
@@ -906,14 +915,30 @@ static void stones(float dt)
     }
     if (any != stone_on) { void *o = il2_held(stone_go); if (il2_alive(o)) go_show(o, any); stone_on = any; }
 }
+static void flame(V3 p, V3 way, float size, float heat);
+static void big_dust(V3 at);
+/// His nape breaks: everybody around him is blasted away. Nobody dies of it.
+static void bangs(void)
+{
+    V3 n = nape(), me;
+    kit_burst(KIT_EREN, shown, 1.1f);
+    sfx("blast", n, 1, 260, .7f); sfx("bossarrive", shown, 1, 260, 1.1f); big_dust(shown);
+    for (int i = quality_much(40); i > 0; i--) flame(vadd(n, vmul(rball(), 1.5f)), vup(vmul(rball(), 26), 10), rnd(1.6f, 3.4f), rnd(0, 1));
+    if (!my_head(&me, 0)) return;
+    float d = vdist(me, shown);
+    if (d > BLAST_WIDE) return;
+    safe_until = fmax(safe_until, now_s() + 2);
+    kit_fling(me, shown, BLAST_FAR + (18 - BLAST_FAR) * d / BLAST_WIDE);
+}
 /// What has changed since I last looked, in words.
 static void news(void)
 {
     if (saw == phase) {
         if (phase == ONE && cuts > saw_cuts && cuts < need) tell("His legs: %d of %d", cuts, need);
         for (int k = 0; k < 2 && phase == FIRM; k++)
-            if (legs[k].is == saw_leg[k].is && legs[k].count > saw_leg[k].count) { if (legs[k].is == CRYSTAL) tell("The crystal cracks! %d of %d", legs[k].count, CRACKS); else tell("His %s leg: %d of %d", leg_name(k), legs[k].count, need); }
+            if (legs[k].is == saw_leg[k].is && legs[k].count > saw_leg[k].count) { if (legs[k].is == CRYSTAL) tell("The crystal cracks! %d of %d", legs[k].count, CRACKS); else tell("His %s leg: %d of %d", leg_name(k), legs[k].count, legs[k].is == HEALS ? AGAIN : need); }
     }
+    if (saw == FIRM && phase == ANGRY) bangs();
     saw = phase; saw_cuts = cuts; memcpy(saw_leg, legs, sizeof legs);
 }
 
@@ -968,9 +993,15 @@ static void draw(void)
 {
     void *tr = go_transform(il2_held(root));
     if (!tr) return;
-    game_place(tr, shown, qturn(0, syaw, 0));
-    for (int i = 0; i < caps_n; i++) { void *j = il2_held(joint[i]); if (il2_alive(j)) game_place(j, w_[caps[i].bone].at, w_[caps[i].bone].q); }
-    for (int i = 0; i < used_n; i++) { void *b = il2_held(bone_go[i]); if (il2_alive(b)) game_place(b, w_[used[i]].at, w_[used[i]].q); }
+    float over = phase == OVER && !kit_going(&passage) ? (float)(now_s() - phase_at) : -1, big = kit_size(&passage, over, 10), was_big = drawn_big;
+    V3 foot = vup(shown, -kit_sinks(1, over, 10));
+    drawn_big = big;
+    game_place(tr, foot, qturn(0, syaw, 0));
+    if (big != was_big) game_scale(tr, (V3){ big, big, big });
+#define DRAWN(p) (big == 1 && over < 0 ? (p) : vadd(foot, vmul(vsub(p, shown), big)))
+    for (int i = 0; i < caps_n; i++) { void *j = il2_held(joint[i]); if (il2_alive(j)) game_place(j, DRAWN(w_[caps[i].bone].at), w_[caps[i].bone].q); }
+    for (int i = 0; i < used_n; i++) { void *b = il2_held(bone_go[i]); if (il2_alive(b)) game_place(b, DRAWN(w_[used[i]].at), w_[used[i]].q); }
+#undef DRAWN
 }
 
 // ---- me ----
@@ -980,7 +1011,7 @@ static void got_me(void)
     if (dead_or_grabbed() || inside() || now_s() < safe_until || !eren_here()) return;
     safe_until = now_s() + 8;
     say_voice(V_KILL);
-    frost_hurt_by("The Attack Titan got you");
+    kit_kills("The Attack Titan got you", B_EREN);
 }
 /// How far this line is from one of his touch shapes. 0 = it touches.
 static float from_cap(int c, V3 a, V3 b, V3 *at)
@@ -1006,6 +1037,7 @@ static void catches(V3 me)
     double t = now_s() - act_at;
     V3 feet = vup(me, -1.4f);
     if (phase == COMING && now_s() - phase_at < 3 && flat(me, shown) < 8 && me.y < shown.y + 24) { got_me(); return; }      // the lightning he comes with
+    if (fights() && act < 0 && walking && me.y < shown.y + 5 && (from_cap(0, me, feet, 0) < .1f || from_cap(3, me, feet, 0) < .1f)) { got_me(); return; }      // under his feet while he walks
     if (!fights() || act < HOOK) return;
     for (unsigned i = 0; i < sizeof blows / sizeof *blows; i++)
         if (blows[i].move == act && t > blows[i].from && t < blows[i].to) {
@@ -1033,28 +1065,56 @@ static int closest(V3 a, V3 b, float *away, V3 *at)
     if (phase == TWO && *away < 1.6f) { V3 e = back_point(); for (int i = 0; i <= 4; i++) if (vdist(vlerp(a, b, i * .25f), e) < 2.4f) { *away = 0; *at = e; return 3; } }
     return found;
 }
+/// This part of him can be hurt just now. 0 1 his legs, 2 his nape, 3 his back.
+static int counts(int limb) { return limb == 2 ? nape_open() : limb == 3 ? back_open() : (limb == 0 || limb == 1) && !down() && (phase == ONE || phase == TWO || (phase == FIRM && legs[limb].is != LAME)); }
+static const char *where_(void)
+{
+    if (phase == ONE || phase == HARDENS) return "Cut his legs!";
+    if (phase == FIRM) return down() && !mends() ? "Only the crystal on his nape counts now" : mends() ? "Only his legs and his nape count now" : legs[0].is == LAME ? "Only his right leg counts now" : legs[1].is == LAME ? "Only his left leg counts now" : "Only his legs count now";
+    return back_open() ? "Only his glowing back counts now" : "Cut his legs until he is too hot, then his back";
+}
+static void flame(V3 p, V3 way, float size, float heat);
 static void hurt(int limb, float amount, V3 at, int blade)
 {
     static double again;
-    int leg = limb == 0 || limb == 1, hard = (phase == FIRM && (limb == 2 || (leg && legs[limb].is == CRYSTAL))) || phase == HARDENS;
-    if (hard) { sfx(amount >= STRONG ? "swordclang" : "tink", at, 1, 12, amount >= STRONG ? .8f : 1); for (int i = 0; i < 4; i++) beast_bit(M_BSPARK, at, vup(vmul(rball(), 6), 2), .5f, .25f, .02f, 1); }
-    else ape_blood(at, 5);
-    if (limb == 2 && nape_open()) { tell("The crystal on his nape: %.0f of 1,100", fminf(NAPE_BREAKS, nape_done + amount)); buzz(0, 1, .2f); buzz(1, 1, .2f); }
-    else if (phase == FIRM && !down() && leg && hard && amount < STRONG) { if (now_s() > again) { again = now_s() + 2; tell("%.0f is too weak. His crystal needs 1,100 or more", amount); } }
-    else if (phase < TWO && !down() && (!leg || (phase == FIRM && legs[limb].is == LAME))) { if (now_s() > again) { again = now_s() + 3; if (!leg) tell("Cut his legs!"); else tell("This leg is done. Now the %s one", leg_name(!limb)); } }
-    else if (limb == 3 && back_open()) { tell("His back! %.0f", amount); for (int i = 0; i < 8; i++) beast_bit(M_FIREBALL, at, vup(vmul(rball(), 7), 4), .6f, .7f, .1f, 0); }
-    else if (down()) { if (now_s() > again) { again = now_s() + 2; tell(phase == TWO ? "Only his glowing back counts now" : "Only the crystal on his nape counts now"); } }
+    int leg = limb < 2, hard = phase == FIRM && (!leg || legs[limb].is == CRYSTAL);
+    if (hard) { sfx(amount >= STRONG ? "swordclang" : "tink", at, 1, 12, (amount >= STRONG ? .8f : 1) * rnd(.85f, 1.15f)); for (int i = 0; i < 4; i++) beast_bit(M_BSPARK, at, vup(vmul(rball(), 6), 2), .5f, .25f, .02f, 1); }
+    else kit_cut(at, amount);
+    kit_struck(&life, syaw, shown, at, leg ? 12 : 22);
+    if (limb == 2) { tell(amount >= NAPE_BREAKS ? "%.0f! The crystal on his nape breaks!" : "%.0f is not enough. It takes one hit of 1,100 or more", amount); buzz(0, 1, .2f); buzz(1, 1, .2f); }
+    else if (hard && amount < STRONG) { if (now_s() > again) { again = now_s() + 2; tell("%.0f is too weak. His crystal needs 1,100 or more", amount); } }
+    else if (limb == 3) { tell("His back! %.0f", amount); for (int i = 0; i < 5; i++) flame(at, vup(vmul(rball(), 5), 5), 1.6f, rnd(0, 1)); }
     else if (!blade) tell("%.0f", amount);
     if (am_host) damage(limb, amount, my_actor); else net_msg(1, 0, "eren2", "iifv", OP_HIT, limb, (double)amount, at);
 }
+/// What of him this line cuts, of all that can be hurt just now. -1: nothing. past: it goes into another part of him, and that does nothing.
+static int hits(V3 a, V3 b, float reach, V3 *at, int *past)
+{
+    int found = -1;
+    float best = reach;
+    *at = a; *past = 0;
+    if (playing < 0) return -1;
+    for (int c = 0; c < caps_n; c++) {
+        V3 p;
+        float d = from_cap(c, a, b, &p);
+        if (d < .05f) { if (!*past) *at = p; *past = 1; }
+        if (caps[c].limb != 2 && counts(caps[c].limb) && d < best) { best = d; found = caps[c].limb; *at = p; }
+    }
+    if (counts(2)) { V3 e = nape(); for (int i = 0; i <= 4; i++) { V3 s = vlerp(a, b, i * .25f); float d = vdist(s, e) - 1.5f; if (d < (found == 2 || d <= 0 ? best : fminf(best, reach))) { best = d; found = 2; *at = s; } } }
+    if (counts(3)) { V3 e = back_point(); for (int i = 0; i <= 4; i++) { V3 s = vlerp(a, b, i * .25f); float d = vdist(s, e) - 2.4f; if (d < (found == 3 || d <= 0 ? best : fminf(best, reach))) { best = d; found = 3; *at = s; } } }
+    if (found >= 0) *past = 0;
+    return found;
+}
+static void past_(V3 at) { static double again; kit_dull(at); if (now_s() < again) return; again = now_s() + 5; tell("%s", where_()); }
 static void blades(void)
 {
     for (int h = 0; h < 2 && fights(); h++) {
         V3 e[5], at;
-        float away;
+        int past;
         if (!blade_edge(h, e)) continue;
-        int limb = closest(e[0], e[4], &away, &at);
-        if (away > .35f || !blade_in(CUT_APE, h)) continue;
+        int limb = hits(e[0], e[4], .2f, &at, &past);
+        if (limb < 0) { if (past && blade_in(CUT_PAST, h)) past_(at); continue; }
+        if (!blade_in(CUT_EREN, h)) continue;
         int force = blade_power(h);
         blade_done(h, force, limb >= 2 ? WEAR_WEAK : WEAR_ARMOUR);
         hurt(limb, force, at, 1);
@@ -1064,9 +1124,10 @@ void eren_thrown(V3 p, float reach, int amount)
 {
     float away;
     V3 at;
-    if (!fights() || now_s() < next_thrown) return;
-    int limb = closest(p, p, &away, &at);
-    if (away > reach) return;
+    int past;
+    if (!(fights()) || now_s() < next_thrown) return;
+    int limb = hits(p, p, fminf(reach, 2.5f), &at, &past);
+    if (limb < 0) { if (!past) closest(p, p, &away, &at); if (past || away <= reach) { next_thrown = now_s() + .4; past_(at); } return; }
     next_thrown = now_s() + .4;
     hurt(limb, amount, at, 0);
 }
@@ -1102,13 +1163,53 @@ void eren_init(void)
 
 // ---- every frame ----
 
+/// One tongue of a real fire: bright and small where it starts, then orange, thinner and redder as it climbs, and smoke and sparks out of its top.
+static void flame(V3 p, V3 way, float size, float heat)
+{
+    float live = rnd(.32f, .6f);
+    air_add(&(Air){ AIR_FLAME + rolls(2), 1, p, way, live, size, size * .3f, 0, .9f, -5, heat > .66f ? 0xFFD080F0u : heat > .33f ? 0xFF983AE8u : 0xF85418C8u });
+    if (!rolls(3)) air_add(&(Air){ AIR_GLOW, 1, p, vmul(way, .6f), live * .8f, size * 2.6f, size * 1.2f, 0, 1, -5, 0xFF5A1448u });
+    if (!rolls(6)) air_add(&(Air){ AIR_STAR, 1, p, vup(vadd(way, vmul(rball(), 3.5f)), 3), rnd(.8f, 1.7f), .2f, .03f, 6, .7f, -1.5f, 0xFFB048FFu });
+    if (!rolls(7)) air_smoke(vup(p, size * 1.6f), vup(vmul(way, .7f), 2.5f), size * 2.2f, 1.5f, 0x2C282670u);
+}
+/// The fire out of his nape and over his shoulders, on his fists and forearms, and a great one out of his back when that is open. It bends behind him when he moves.
+static void flames(double t, float dt)
+{
+    static const signed char from[] = { LHAND, RHAND, CHEST, RHAND, LHAND, HEAD, LFORE, RFORE, LUPLEG, RUPLEG };
+    static int turn;
+    static float curl;
+    static V3 was;
+    if (burn < .5f || t < next_flame) return;
+    float much = fmaxf(.3f, quality_much(10) / 10.f);
+    next_flame = t + .034 / much;
+    curl += .034f;
+    V3 neck = nape(), behind = vmul((V3){ sinf(syaw * PI / 180), 0, cosf(syaw * PI / 180) }, -1), across = vcross((V3){ 0, 1, 0 }, behind), wind = vmul(vsub(neck, was), 1 / fmaxf(.03f, dt));
+    was = neck;
+    if (vlen(wind) > 30) wind = vmul(vunit(wind), 30);
+    wind = vmul(wind, .62f);                                 // it goes with him, a little late: that bends it
+    float breath = .85f + .25f * sinf(curl * 2.1f) + .12f * sinf(curl * 7.3f);
+    for (int i = 0; i < 3; i++) {                            // a line of fire from shoulder to shoulder, highest over his nape
+        float x = rnd(-1, 1), mid;
+        x *= fabsf(x); mid = 1 - fabsf(x);
+        float h = rnd(0, 1); h *= h;                         // most of it starts low; what starts higher is thinner and redder
+        V3 p = vadd(vadd(vup(vadd(neck, vmul(across, x * 2.3f)), h * 4 * mid * breath - fabsf(x) * .9f), vsub(vmul(behind, h * 1.2f), vmul(wind, h * .12f))), vmul(rball(), .25f)), way_ = vadd(vadd(vup(vmul(behind, 1.6f + mid), (2.2f + 3 * mid) * breath), vmul(across, sinf(curl * 3.7f + x * 4) * 1.3f)), wind);
+        flame(p, way_, (2.4f + 3.4f * mid) * (1 - .5f * h) * breath * rnd(.75f, 1.2f), 1 - h * 1.1f - .3f * fabsf(x) + rnd(-.3f, .1f));
+    }
+    air_add(&(Air){ AIR_GLOW, 1, vup(vadd(neck, vmul(behind, .5f)), 1.1f), vmul(wind, .4f), .16f, 5.4f * breath, 4.4f, 0, 0, 0, 0xFF621638u });      // the light in the middle of it
+    int w = from[turn++ % 10], fist = w == LHAND || w == RHAND;
+    if (turn % 2) flame(vadd(key_at(w), vmul(rball(), fist ? .7f : 1.3f)), vadd(vup(vmul(rball(), .8f), rnd(2.5f, 5)), wind), fist ? rnd(1.4f, 2.2f) : rnd(.8f, 1.4f), rnd(.1f, .8f));
+    if (!back_open()) return;
+    V3 b = back_point();
+    for (int i = 0; i < 2; i++) flame(vadd(b, vmul(rball(), .6f)), vup(vmul(rball(), 1.6f), rnd(6, 10)), rnd(2.4f, 3.8f), rnd(.3f, 1));
+    air_add(&(Air){ AIR_GLOW, 1, b, (V3){ 0, 0, 0 }, .14f, 4.2f + .7f * sinf((float)fmod(t * 9, 6.283)), 3.6f, 0, 0, 0, 0xFFC87890u });
+}
 static int loud;
 void eren_tick(float dt)
 {
     if (phase > COMING && phase < OVER) { // over the whole fight
         float d = 0;
-        for (int k = 0; k < 2; k++) d += legs[k].is == CRYSTAL ? .5f * legs[k].count / CRACKS : legs[k].is == BARE ? .5f + .5f * legs[k].count / need : 1;
-        boss_left = phase == ONE ? 1 - .15f * cuts / need : phase == HARDENS ? .85f : phase == FIRM ? .85f - .175f * d : phase == TWO ? .5f * part01 : .5f;
+        for (int k = 0; k < 2; k++) d += legs[k].is == CRYSTAL ? .5f * legs[k].count / CRACKS : legs[k].is == BARE ? .5f + .5f * legs[k].count / need : legs[k].is == HEALS ? 1 - healed(k) : 1;
+        kit_left[1] = phase == ONE ? 1 - .15f * cuts / need : phase == HARDENS ? .85f : phase == FIRM ? .85f - .175f * d : phase == TWO ? .5f * part01 : .5f;
     }
     double t = now_s();
     V3 me = { 0, 0, 0 };
@@ -1116,7 +1217,7 @@ void eren_tick(float dt)
     if (!phase || dt <= 0) return;
     if (!game_player()) { clear(); return; }                 // a new level
     if (am_host && eren_here()) lead(dt); else if (eren_here() && t - heard > 12) { remove_him(); return; }
-    if (phase == OVER && t - phase_at > 10) { remove_him(); return; }
+    if (phase == OVER && (kit_going(&passage) ? kit_gone(&passage) : t - phase_at > 10)) { remove_him(); return; }
     int have = my_head(&me, 0);
     float k = 1 - expf(-10 * dt);
     if (vdist(shown, pos) > 60) shown = pos;
@@ -1125,15 +1226,20 @@ void eren_tick(float dt)
     if (playing < 0) pose(0);
     if (!build()) return;
     pose(dt);
+    V3 seen;
+    if (!(hunting && target >= 0 && head_of(target, &seen))) seen = (V3){ shown.x + sinf(syaw * PI / 180) * 60, key_at(HEAD).y, shown.z + cosf(syaw * PI / 180) * 60 };
+    kit_life(&life, (KitBone *)w_, rest, bones, shown, syaw, key[CHEST], key[NECK], key[HEAD], seen, act < 0 || (act >= HOOK && act <= STOMP && t - act_at < .6) || (act == CHARGE && t - act_at < .5) ? 1 : 0, act < 0 ? phase == TWO ? 2 : 1 : .25f, phase == TWO ? .7f : 1.1f, dt);
+    if (phase == COMING && kit_new(&passage) && t - phase_at < 1.5) kit_come(&passage, 1, shown);
     draw();
-    burn += clampf((phase == TWO || phase == OVER || (phase == ANGRY && act == ROAR && t - act_at > IGNITES) ? 1 : 0) - burn, -dt * 3, dt * 3);
+    kit_steam(&passage, 1, (KitBone *)w_, bones, shown, phase == OVER && !kit_going(&passage) ? (float)(t - phase_at) : -1, 10);
+    if (!kit_going(&passage)) burn += clampf((phase == TWO || phase == OVER || (phase == ANGRY && act == ROAR && t - act_at > IGNITES) ? 1 : 0) - burn, -dt * 3, dt * 3);
     dress();
     if (vlen(shoved) > .5f && have && !inside()) { push_me(vmul(shoved, dt)); shoved = vmul(shoved, expf(-3.2f * dt)); } else shoved = (V3){ 0, 0, 0 };
     if (act == ROAR && phase != HARDENS && cue(0, 0)) {                          // he comes with lightning around him, and gets angry with it
         near_(100);
         sound(S_THUNDER, "rumble", 1, .7f);
         sound(S_BOLTS, "blast", 1, .6f);
-        if (!ape_effect(E_LIGHTNING, vup(shown, .03f), 4, 8)) bolt(shown);
+        if (phase != COMING && !ape_effect(E_LIGHTNING, vup(shown, .03f), 4, 8)) bolt(shown);
         loud = 1;
     }
     if (act == ROAR && cue(1, .9)) speaks(V_ROAR);
@@ -1142,8 +1248,8 @@ void eren_tick(float dt)
     if (act == ROAR && phase == ANGRY && cue(4, IGNITES)) {  // he catches fire
         sfx("ignite", key_at(CHEST), 1, 200, .6f); sfx("flame", key_at(CHEST), 1, 200, .6f); sfx("blast", shown, 1, 200, .8f);
         big_dust(shown);
-        for (int i = quality_much(46); i > 0; i--) beast_bit(i % 3 ? M_FIREBALL : M_BSPARK, vadd(key_at(CHEST), vmul(rball(), 4)), vup(vmul(rball(), 22), 6), 1.2f, rnd(.6f, 1.8f), .4f, 0);
-        if (have && flat(me, shown) < 24) throw_back(me, shown, 24);
+        for (int i = quality_much(46); i > 0; i--) flame(vadd(key_at(CHEST), vmul(rball(), 3)), vup(vmul(rball(), 18), 9), rnd(1.2f, 2.8f), rnd(0, 1));
+        if (have && flat(me, shown) < 30) kit_fling(me, shown, 26);
     }
     if (act != ROAR && loud) { loud = 0; near_(10); }
     if (act == STOMP && cue(2, SHOCK_AT)) { sound(S_FALL, "slam", 1, .9f); big_dust(key_at(RFOOT)); }
@@ -1157,27 +1263,19 @@ void eren_tick(float dt)
         p.y = shown.y;
         sound(S_FALL, "slam", 1, .75f); sfx("quake", p, 1, 90, .9f); big_dust(p); ape_torn(p, .9f);
         for (int i = quality_much(14); i > 0; i--) beast_bit(M_BROCK, vup(p, .4f), vup(vmul(rball(), 9), 10), 1.6f, rnd(.3f, .9f), .05f, 1);
-        if (phase == TWO) for (int i = quality_much(26); i > 0; i--) { V3 d = ahead(rnd(0, 360)); beast_bit(M_FIREBALL, vup(vadd(p, vmul(d, 2)), .8f), vup(vmul(d, rnd(14, 26)), 2), .9f, rnd(.8f, 1.7f), .3f, 0); }
+        if (phase == TWO) for (int i = quality_much(26); i > 0; i--) { V3 d = ahead(rnd(0, 360)); flame(vup(vadd(p, vmul(d, 2)), .6f), vup(vmul(d, rnd(14, 26)), 1.5f), rnd(1.4f, 2.6f), rnd(0, 1)); }
     }
     if ((act == RAPID && cue(9, 2.6)) || (act == CHARGE && cue(9, 1.45))) { V3 p = key_at(act == RAPID ? RHAND : RFOOT); sound(S_FALL, "slam", .9f, .95f); big_dust(p); }
     if (act == OVERHEAT && cue(9, 1.15)) { sound(S_FALL, "slam", .9f, .8f); big_dust(shown); sfx("sizzle", back_point(), 1, 120, .5f); }
     if (act == DOWNED && cue(3, 1.6)) { sound(S_FALL, "slam", .7f, 1); big_dust(shown); }
-    if (burn > .5f && t > next_flame) {                      // fire on his fists and out of his skin
-        next_flame = t + .055 / fmaxf(.3f, quality_much(10) / 10.f);
-        static const signed char from[] = { LHAND, RHAND, CHEST, RHAND, LHAND, HEAD, LFORE, RFORE, LUPLEG, RUPLEG };
-        static int turn;
-        int w = from[turn++ % 10], fist = w == LHAND || w == RHAND;
-        beast_bit(M_FIREBALL, vadd(key_at(w), vmul(rball(), fist ? .8f : 1.8f)), vup(vmul(rball(), 1.5f), rnd(3, 7)), fist ? .55f : .7f, fist ? rnd(.9f, 1.6f) : rnd(.6f, 1.3f), .15f, 0);
-        if (turn % 3 == 0) beast_bit(M_BSPARK, vadd(key_at(CHEST), vmul(rball(), 4)), vup(vmul(rball(), 4), 6), 1.1f, .35f, .05f, 0);
-        if (back_open()) { V3 b = back_point(); beast_bit(M_FIREBALL, vadd(b, vmul(rball(), .7f)), vup(vmul(rball(), 2), 9), .6f, rnd(1.2f, 2), .2f, 0); beast_bit(M_LIGHTBALL, b, (V3){ 0, 1, 0 }, .16f, 2.4f + .5f * sinf((float)fmod(t * 9, 6.283)), .5f, 0); }
-    }
+    flames(t, dt);
     if (act == DOWNED && cue(2, 2.4)) { sound(S_FALL, "slam", 1, .7f); big_dust(shown); }
     if (act == KILLED && cue(2, 2.5)) { sound(S_FALL, "slam", 1, .6f); big_dust(key_at(HIPS)); }
     if (t > next_steam && (phase == OVER || down() || act == ROAR || phase == TWO)) {      // steam: all over him when he is beaten, out of his nape when it is open
         next_steam = t + (phase == OVER ? .12 : down() ? .15 : act == ROAR ? .1 : .5) / fmaxf(.3f, quality_much(10) / 10.f);
         steam(act == OVERHEAT ? back_point() : down() ? key_at(rolls(2) ? LLEG : RLEG) : key_at(phase == OVER ? rolls(2) ? CHEST : HIPS : CHEST), down() ? .6f : 4);
     }
-    if (voice >= 0 && playing >= 0) sfx_follow(voice, voice_file[voice_no], key_at(voice_no == V_BREAK ? LLEG : HEAD));
+    if (playing >= 0) kit_follow(SAYS, key_at(HEAD));
     if (!eren_here() || !phase) return;
     if (have && !inside()) { catches(me); if (!eren_here()) return; blades(); }
 }

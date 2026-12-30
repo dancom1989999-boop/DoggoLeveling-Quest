@@ -3,13 +3,13 @@
 void records_tick(void);
 void records_won(const char *stat);
 void records_died(void);
-void records_by_boss(void);
+void records_by_boss(int which);                             // -1: the only one here
 void records_spoil(void);                                    // the host took health from it
-void records_heard(int yes);                                 // from the host: does this one count
+void records_heard(int yes, int boss);                                 // from the host: does this one count
 #define BOSS_TIME 300
 void records_timer(void *timer);                             // the game's own clock on the handle, each time it has written on it
 void records_heard_time(int boss, int left);                 // from the host, in hundredths
-void records_heard_death(const char *who);                   // to the host
+void records_heard_death(const char *who, int boss);                   // to the host
 void records_heard_over(int boss);
 const char *records_colour(int kills);                       // 0 the timer, 1 the kills
 const char *records_colour_code(int kills);
@@ -18,5 +18,5 @@ const char *records_line(int boss);                          // "alone 2:31.40  
 extern const char *const boss_stats[];
 /// How much of the reward for this boss is mine: all of it, or half when he did not have all of his health (boss rush, two at once, or the host took some from him).
 /// Less when I was here for his last seconds only. Stays what it was when he is gone.
-float records_share(void);
+float records_share(int boss);
 extern float boss_left;                                      // how much health the boss who is here has left, 1 = all

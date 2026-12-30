@@ -6,6 +6,7 @@
 #include "beasts.h"
 #include "ape.h"
 #include "eren.h"
+#include "kit.h"
 #include "rebels.h"
 #include "frost.h"
 #include "game.h"
@@ -20,12 +21,12 @@
 #include <string.h>
 
 const char *const boss_stats[] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape", "eren", "jaw", "colossal" };
-static int now_ = -1, deaths, told = -1, counts, late, whole = 1;
-static float share_ = 1;
-static double lost_at = -100;
+/// One boss and his clock. Those who come with a flare can be here together, and the handle shows the one whose time ends first.
+static struct { int on, deaths, told, counts, late, whole; float share, left; double from, end, next_tell, lost_at; } runs[BOSSES];
 float boss_left = 1;
-float records_share(void) { return share_; }
-static double from, came_in, end_, next_tell, last_death, frozen_until;
+float records_share(int boss) { return boss < 0 || boss >= BOSSES ? 1 : runs[boss].share; }
+static int first(void) { int b = -1; for (int i = 0; i < BOSSES; i++) if (runs[i].on && (b < 0 || runs[i].end < runs[b].end)) b = i; return b; }
+static double came_in, last_death, frozen_until;
 static float frozen;
 static char room[64];
 static void *f_counter, *f_kills, *f_scoring, *m_words, *m_ink, *m_ink_get, *f_down;
@@ -90,7 +91,8 @@ void records_timer(void *timer)
         if (il2_alive(sc)) dye(1, il2_ref(sc, f_kills));
     }
     if (f_down && il2_sbool(f_down)) return;                 // one of the game's own bosses: its time stays there
-    if (now_ >= 0) on_handle(text, (float)(end_ - now_s())); else if (now_s() < frozen_until) on_handle(text, frozen);
+    int b = first();
+    if (b >= 0) on_handle(text, (float)(runs[b].end - now_s())); else if (now_s() < frozen_until) on_handle(text, frozen);
 }
 static const char *key(const char *what, int boss, int hard, int group) { static char s[4][28]; static int i; i = (i + 1) % 4; snprintf(s[i], sizeof *s, "%s_%s%s%s", what, boss_stats[boss], hard ? "_h" : "", group ? "_g" : "_s"); return s[i]; }
 static const char *as_time(int t) { static char s[4][16]; static int i; i = (i + 1) % 4; snprintf(s[i], sizeof *s, "%d:%02d.%02d", t / 6000, t / 100 % 60, t % 100); return s[i]; }
@@ -109,51 +111,59 @@ const char *records_line(int boss)
     return s;
 }
 
-static void tell_them(void) { told = counts; if (in_room) net_msg(1, 0, "bosstime", "i", told); }
-void records_spoil(void) { if (now_ < 0 || !counts) return; counts = whole = 0; if (host()) tell_them(); }
+static void tell_them(int b) { runs[b].told = runs[b].counts; if (in_room) net_msg(1, 0, "bosstime", "ii", runs[b].told, b); }
+void records_spoil(void) { for (int b = 0; b < BOSSES; b++) if (runs[b].on && runs[b].counts) { runs[b].counts = runs[b].whole = 0; if (host()) tell_them(b); } }
 static int cost(int boss) { return boss == B_APE ? 60 : 30; }
-static int host(void);
-static void tell_time(void) { next_tell = now_s() + 4; float left = (float)(end_ - now_s()); if (in_room) net_msg(1, 0, "bossclock", "ii", now_, left > 0 ? (int)(left * 100 + .5f) : 0); }
-static void lose(const char *who)
+static void tell_time(int b) { runs[b].next_tell = now_s() + 4; float left = (float)(runs[b].end - now_s()); if (in_room) net_msg(1, 0, "bossclock", "ii", b, left > 0 ? (int)(left * 100 + .5f) : 0); }
+static void lose(const char *who, int b)
 {
-    end_ -= cost(now_);
-    tell_time();
-    tell("%s died: %s less", who, cost(now_) == 60 ? "1 minute" : "30 seconds");
+    runs[b].end -= cost(b);
+    tell_time(b);
+    tell("%s died: %s less", who, cost(b) == 60 ? "1 minute" : "30 seconds");
 }
-static int limit_of(int boss) { return boss == 14 || boss == 16 ? 420 : BOSS_TIME; }       // three parts, and 60 metres to climb
-void records_heard_time(int boss, int left) { if (host() || left < 0 || left > limit_of(boss) * 100 || boss != now_) return; end_ = now_s() + left / 100.; }
-void records_heard_death(const char *who) { if (host() && now_ >= 0) lose(who); }
+static int limit_of(int boss) { return boss == 14 ? 420 : boss == 16 ? 720 : BOSS_TIME; }       // three parts, and 84 metres to climb
+void records_heard_time(int boss, int left) { if (host() || boss < 0 || boss >= BOSSES || left < 0 || left > limit_of(boss) * 100 || !runs[boss].on) return; runs[boss].end = now_s() + left / 100.; }
+void records_heard_death(const char *who, int boss) { if (boss < 0 || boss >= BOSSES || !runs[boss].on) boss = first(); if (host() && boss >= 0) lose(who, boss); }
 static const char *one(int boss) { return boss == 16 ? "The Colossal Titan" : boss == 15 ? "The Jaw Titan" : boss == B_EREN ? "The Attack Titan" : boss == B_APE ? "The Beast Titan" : boss == B_RUSK ? "Captain Rusk" : "The boss"; }
 /// He got away: something for what was done to him, once.
-static void away(void) { if (now_s() - lost_at < 30) return; lost_at = now_s(); pr_lost_boss(now_, boss_left); }
-void records_heard_over(int boss) { if (host() || boss < 0 || boss >= BOSSES) return; tell("The time is over. %s is escaping!", one(boss)); if (boss == now_) away(); }
+static void away(int b) { if (runs[b].lost_at && now_s() - runs[b].lost_at < 30) return; runs[b].lost_at = now_s(); pr_lost_boss(b, runs[b].left); }
+void records_heard_over(int boss) { if (host() || boss < 0 || boss >= BOSSES) return; tell("The time is over. %s is escaping!", one(boss)); if (runs[boss].on) away(boss); }
 static double by_boss = -100;
+static int by_which = -1;
 /// The boss himself is about to kill me. Only such a death costs time: not titans, falls or anything else.
-void records_by_boss(void) { by_boss = now_s(); }
+void records_by_boss(int which) { by_boss = now_s(); by_which = which; }
 void records_died(void)
 {
     if (now_s() - by_boss > 3) return;
-    if (now_ < 0 || now_s() - last_death < 4 || now_s() - came_in < 5) return;      // the game reports one death twice at times
+    int b = by_which >= 0 && by_which < BOSSES && runs[by_which].on ? by_which : first();
+    if (b < 0 || now_s() - last_death < 4 || now_s() - came_in < 5) return;      // the game reports one death twice at times
     last_death = now_s();
-    deaths++;
-    if (host()) lose("You"); else { net_msg(1, 0, "bossdeath", ""); tell(cost(now_) == 60 ? "1 minute less" : "30 seconds less"); }
+    for (int i = 0; i < BOSSES; i++) runs[i].deaths += runs[i].on;
+    if (host()) lose("You", b); else { net_msg(1, 0, "bossdeath", "i", b); tell(cost(b) == 60 ? "1 minute less" : "30 seconds less"); }
 }
-void records_heard(int yes) { if (now_ >= 0 && !host()) { counts = yes == 1 && !late; whole = yes == 1; } else told = yes; }
+/// boss -1: an older version, there is only one boss then.
+void records_heard(int yes, int b)
+{
+    if (b < 0) { b = first(); if (b < 0) { for (int i = 0; i < BOSSES; i++) runs[i].told = yes; return; } }
+    if (b >= BOSSES) return;
+    if (runs[b].on && !host()) { runs[b].counts = yes == 1 && !runs[b].late; runs[b].whole = yes == 1; } else runs[b].told = yes;
+}
 
+static unsigned char here[BOSSES], done[BOSSES];             // done: beaten, but he still lies there
 void records_won(const char *stat)
 {
     int boss = 0;
     while (boss < BOSSES && strcmp(boss_stats[boss], stat)) boss++;
-    if (boss == BOSSES || boss != now_) return;
-    int t = (int)((now_s() - from) * 100 + .5), hard = bosses_hard(), g = group(), best = pr_get(key("bt", boss, hard, g));
-    now_ = -1;
-    frozen = (float)(end_ - now_s());
+    if (boss == BOSSES || !runs[boss].on) return;
+    int t = (int)((now_s() - runs[boss].from) * 100 + .5), hard = bosses_hard(), g = group(), best = pr_get(key("bt", boss, hard, g));
+    runs[boss].on = 0; runs[boss].told = -1; done[boss] = 1;
+    frozen = (float)(runs[boss].end - now_s());
     frozen_until = now_s() + 8;
     if (t < 1) t = 1;
     if (t > 5999999) t = 5999999;
-    if (!counts || t < 300) return;
+    if (!runs[boss].counts || t < 300) return;
     pr_put(key("bl", boss, hard, g), t);
-    if (!deaths) pr_put(key("bn", boss, hard, g), 1);
+    if (!runs[boss].deaths) pr_put(key("bn", boss, hard, g), 1);
     int better = !best || t < best;
     if (better) pr_put(key("bt", boss, hard, g), t);
     if (!better) tell("Time %s. Your best is %s", as_time(t), as_time(best)); else if (best) tell("Time %s. New best! It was %s", as_time(t), as_time(best)); else tell("Time %s. Your first time for this one!", as_time(t));
@@ -163,27 +173,33 @@ void records_tick(void)
 {
     char where[64];
     snprintf(where, sizeof where, "%s%d", map_name(), in_room);
-    if (strcmp(where, room)) { strcpy(room, where); came_in = now_s(); now_ = told = -1; frozen_until = 0; }
-    int here = frost_which();
-    if (here != now_) {
-        now_ = here;
-        if (here >= 0) {
-            from = now_s(); deaths = 0; end_ = from + limit_of(now_);
-            late = !host() && now_s() - came_in < 8;         // it was there before me
-            counts = !late && (host() ? frost_whole() : told == 1);
-            whole = host() ? frost_whole() : told != 0;
-            boss_left = 1;
-            if (host()) { tell_them(); tell_time(); }
-        } else told = -1;
+    static int ready;
+    if (!ready) { ready = 1; for (int b = 0; b < BOSSES; b++) { runs[b].told = -1; runs[b].whole = 1; runs[b].share = runs[b].left = 1; } }
+    if (strcmp(where, room)) { strcpy(room, where); came_in = now_s(); frozen_until = 0; for (int b = 0; b < BOSSES; b++) { runs[b].on = done[b] = 0; runs[b].told = -1; } }
+    frost_list(here);
+    for (int b = 0; b < BOSSES; b++) {
+        if (!here[b]) { done[b] = 0; if (runs[b].on) { runs[b].on = 0; runs[b].told = -1; } continue; }
+        if (done[b]) continue;
+        double now = now_s();
+        if (!runs[b].on) {
+            runs[b].on = 1; runs[b].from = now; runs[b].deaths = 0; runs[b].end = now + limit_of(b);
+            runs[b].late = !host() && now - came_in < 8;     // it was there before me
+            runs[b].counts = !runs[b].late && (host() ? frost_whole() : runs[b].told == 1);
+            runs[b].whole = host() ? frost_whole() : runs[b].told != 0;
+            runs[b].left = 1;
+            if (b < B_APE) boss_left = 1;
+            if (host()) { tell_them(b); tell_time(b); }
+        }
+        if (host() && runs[b].counts && !frost_whole()) { runs[b].counts = runs[b].whole = 0; tell_them(b); }
+        runs[b].share = (runs[b].whole ? 1 : .5f) * clamp01((float)(now - runs[b].from) / 40);
+        runs[b].left = b >= B_APE ? kit_left[b - B_APE] : boss_left;
+        if (!host()) continue;
+        if (now > runs[b].next_tell) tell_time(b);
+        if (now < runs[b].end) continue;
+        tell("The time is over. %s is escaping!", one(b));
+        if (in_room) net_msg(1, 0, "bossover", "i", b);
+        away(b);
+        runs[b].end = now + 5;                               // if it takes a moment
+        if (b < B_APE) frost_dismiss(); else frost_dismiss_one(b);
     }
-    if (now_ >= 0 && host() && counts && !frost_whole()) records_spoil();
-    if (now_ >= 0) { float t = (float)(now_s() - from) / 40; share_ = (whole ? 1 : .5f) * (t < 0 ? 0 : t > 1 ? 1 : t); }
-    if (now_ < 0 || !host()) return;
-    if (now_s() > next_tell) tell_time();
-    if (now_s() < end_) return;
-    tell("The time is over. %s is escaping!", one(now_));
-    if (in_room) net_msg(1, 0, "bossover", "i", now_);
-    away();
-    end_ = now_s() + 5;                                      // if it takes a moment
-    frost_dismiss();
 }

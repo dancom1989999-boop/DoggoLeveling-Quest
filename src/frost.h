@@ -39,6 +39,11 @@ void  frost_root(V3 p, double after);
 void  frost_boulder(V3 p, double after);
 void  frost_ring(V3 p);
 void  frost_hurt_me(void);
-void  frost_hurt_by(const char *what);
+void  frost_list(unsigned char *list);                       // which bosses are here, one flag for each
+int   frost_alone(void);
+void  frost_arrives(int i, V3 p);
+int   frost_taken(int which);
+void  frost_dismiss_one(int which);                          // one of those who come with a flare. The others stay
+int   frost_hurt_by(const char *what, int boss);
 uint32_t frost_bar(uint32_t *fill);
 void frost_again(void);                                    // other graphics: it is built again

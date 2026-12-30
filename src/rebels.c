@@ -905,7 +905,7 @@ static int got(const char *by)                               // 1 = it was a hit
     if (dead_or_grabbed() || inside() || now_s() < got_at + 8) return 0;
     got_at = now_s();
     got_me = 1;
-    frost_hurt_by(by);
+    frost_hurt_by(by, B_RUSK);
     return 1;
 }
 

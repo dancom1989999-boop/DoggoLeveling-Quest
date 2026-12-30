@@ -9,6 +9,7 @@
 #include "titans.h"
 #include "crazy.h"
 #include "frost.h"
+#include "kit.h"
 #include "game.h"
 #include "games.h"
 #include "menu.h"
@@ -383,7 +384,7 @@ static void forget_me(Titan *t)
 }
 static void ghost_tick(void)
 {
-    int want = game_player() && frost_here() && !ape_here() && !games_titans_wanted();      // the Beast Titan is one of the game's own: he calls titans
+    int want = game_player() && frost_here() && !kit_many() && !games_titans_wanted();      // with those who come with a flare the titans stay, like with the game's own bosses
     if (want && !hidden && dead_or_grabbed()) return;        // first it is over with the one that holds me
     if (!want) {
         if (!hidden) return;

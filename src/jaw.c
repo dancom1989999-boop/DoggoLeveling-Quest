@@ -21,6 +21,7 @@
 #include "sfx.h"
 #include "titans.h"
 #include "vec.h"
+#include "kit.h"
 #include "ways.h"
 #include "world.h"
 #include <stdarg.h>
@@ -116,12 +117,15 @@ static uint32_t root, joint[CAPS], bone_go[BONES] /* their Transforms */, look_m
 static V3 shown, hip_now, hip_was, shoved;
 static float syaw, move_time, blend_for, old_time;
 static double blend_at, safe_until, next_thrown, shove_, next_step, next_wind;
-static int playing = -1, before = -1, voice = -1, voice_no;
+static int playing = -1, before = -1;
 static Q4 q_now[BONES], q_was[BONES];
 static int used[BONES], used_n;
 static struct { V3 at; Q4 q; } w_[BONES];
-static const char *const voice_file[VOICES] = { "erenroar", "beasthurt", "beastyell", "growl" };
-static const float voice_pitch[VOICES] = { 1.45f, 1.5f, 1.4f, 1.1f }, voice_loud[VOICES] = { 1, .7f, .9f, 1 };
+static Voice says_[2] = { { { { "porroar" }, { "porhurt1", "porhurt2", "porhurt3" }, { "porkill" }, { "porgrowl1", "porgrowl2" } }, { 1, .85f, .95f, 1 } }, { { { "falroar" }, { "falhurt1", "falhurt2", "falhurt3" }, { "falkill" }, { "falcall1", "falcall2" } }, { 1, .85f, .95f, .9f } } };
+#define SAYS (&says_[kind])
+static Life life;
+static Passage passage;
+static float drawn_big;
 
 int jaw_here(void) { return phase > OFF && phase < ENDED; }
 V3  jaw_at(void) { return shown; }
@@ -147,6 +151,7 @@ static void announce(const char *how, ...) { char b[160]; va_list v; va_start(v,
 
 void jaw_again(void)
 {
+    drawn_big = 0;
     for (int i = 0; i < CAPS; i++) { il2_drop(joint[i]); joint[i] = 0; }
     for (int i = 0; i < BONES; i++) { il2_drop(bone_go[i]); bone_go[i] = 0; }
     drop(&root); drop(&mesh_);
@@ -156,8 +161,9 @@ void jaw_again(void)
 static void clear(void)
 {
     jaw_again();
-    if (voice >= 0) sfx_stop(voice, voice_file[voice_no]);
-    phase = OFF; act = playing = voice = -1; flags = leads = hunting = mode = 0;
+    kit_hush(SAYS);
+    memset(&life, 0, sizeof life); memset(&passage, 0, sizeof passage); drawn_big = 0;
+    phase = OFF; act = playing = -1; flags = leads = hunting = mode = 0;
     shoved = (V3){ 0, 0, 0 };
 }
 static void remove_him(void) { clear(); quiet = now_s() + 2; }
@@ -167,7 +173,7 @@ const char *jaw_status(void)
     static char s[200];
     if (phase == COMING) snprintf(s, sizeof s, "The Jaw Titan (%s) is coming!", who_[kind]);
     else if (phase != BATTLE) return "He is not here.";
-    else snprintf(s, sizeof s, "Jaw Titan (%s): his nape %d%%. %s", who_[kind], (int)ceilf(part01 * 100), down() ? "He is down! Cut his nape!" : kind == PORCO ? mode == GROUND ? "Cut his arms and legs. His mask is too hard." : "Cut him now, and he falls!" : mode == GROUND ? "He is on the ground. Cut him!" : "Cut his wings, and he crashes.");
+    else snprintf(s, sizeof s, "Jaw Titan (%s): his nape %d%%. %s", who_[kind], (int)ceilf(part01 * 100), down() ? "He is down! Cut his nape!" : kind == PORCO ? mode == GROUND ? "Cut his arms and legs. His mask is too hard." : "Cut him now, and he falls!" : mode == GROUND ? "He is on the ground. Cut his wings and legs!" : "Cut his wings, and he crashes.");
     return s;
 }
 
@@ -193,7 +199,7 @@ void jaw_summon(V3 where)
     quiet = 0; leads = 1;
     home = pos = shown = where;
     yaw = syaw = boss_facing();
-    ways_clear();
+    ways_who = 5; ways_clear();
     most_ = health = HEALTH * frost_crowd();
     part01 = 1; worn = 0; target = -1; last_hurt = -100; next_way = safe_from = 0; attacks = 0; angry_until = 0;
     next_attack = next_trick = now_s() + 5;
@@ -202,7 +208,7 @@ void jaw_summon(V3 where)
     send_state(1);
     announce("Lightning! The Jaw Titan is here: %s!", who_[kind]);
 }
-static void escapes(void) { ape_thunder(shown); if (jaw_here()) tell("The Jaw Titan is leaving!"); remove_him(); }
+static void escapes(void) { if (!jaw_here() || !root) { remove_him(); return; } tell("The Jaw Titan is leaving!"); if (mode == PATH) { float y; mode = GROUND; pos = shown; if (ground(vup(pos, 2), 60, pos.y, &y)) pos.y = y; } phase = ENDED; phase_at = now_s(); act = -1; flags = leads = 0; kit_go(&passage, 2, shown); }
 void jaw_dismiss(void) { if (!am_host || !phase) return; net_msg(1, 0, "jaw", "ii", OP_GONE, 0); escapes(); }
 void jaw_weaken(int percent)
 {
@@ -318,7 +324,7 @@ static void find(double t)
 static void runs_(V3 to, float far, float speed, float stop, float dt)
 {
     int around;
-    float want = far > 25 ? ways_steer(pos, ways_corner(0, pos, to), &around) : yaw_of(vsub(to, pos));
+    float want = far > 25 ? ways_steer(pos, ways_corner(5, pos, to), &around) : yaw_of(vsub(to, pos));
     yaw = towards(yaw, want, 230 * dt);
     if (far < stop || fabsf(angle_to(yaw, want)) > 70) return;
     flags |= WALKS | (speed > 12 && far > 12 ? RUNS : 0);
@@ -413,7 +419,8 @@ static void soars(double t, float dt)
 static void lead(float dt)
 {
     double t = now_s();
-    if (!leads) { leads = 1; health = part01 * most_; home = pos; next_attack = next_trick = t + 3; hangs_to = t + 1; lands_at = t + 8; safe_from = 0; ways_clear(); }
+    ways_who = 5; if (mode == GROUND) pos = kit_apart(2, pos, dt);
+    if (!leads) { leads = 1; health = part01 * most_; home = pos; next_attack = next_trick = t + 3; hangs_to = t + 1; lands_at = t + 8; safe_from = 0; ways_who = 5; ways_clear(); }
     if (act >= 0 && t - act_at > lasts[kind][act]) {
         int done = act;
         act = -1; soon = 1;
@@ -437,17 +444,17 @@ static void damage(int limb, float amount, int who)
     if (nape_open() && limb == 2) {
         int calm = !mad();
         health -= amount; part01 = fmaxf(0, health / most_);
-        if (health > 0) { if (calm && mad()) { say_voice(V_ROAR); announce("The Jaw Titan is furious!"); } else if (t > next_grunt) { next_grunt = t + 2; say_voice(V_HURT); } return; }
+        if (health > 0) { if (calm && mad()) { say_voice(V_ROAR); announce("The Jaw Titan is furious!"); } else if (t > next_grunt) { next_grunt = t + rnd(4, 7); say_voice(V_HURT); } return; }
         next(ENDED); doit(KILLED); send_state(1);
         announce("The Jaw Titan is beaten!");
         won();
         return;
     }
-    if (down() || t < safe_from || limb == 5 || (mode == PATH && way == PFALL)) return;
+    if (down() || t < safe_from || limb == 2 || limb == 5 || limb < 0 || (mode == PATH && way == PFALL)) return;
     if (kind == PORCO && mode != GROUND && amount >= KNOCK) { falls(); return; }
     worn += amount * (kind == PORCO ? limb == 0 || limb == 1 ? 1.5f : 1 : limb == 3 || limb == 4 ? 1.5f : .8f) / ((kind == PORCO ? WORN_PORCO : WORN_FALCO) * frost_crowd());
     if (worn >= 1) { falls(); return; }
-    if (t > next_grunt) { next_grunt = t + 4; say_voice(V_HURT); }
+    if (t > next_grunt) { next_grunt = t + rnd(7, 12); say_voice(V_HURT); }
 }
 
 // ---- messages ----
@@ -460,7 +467,7 @@ int jaw_message(int from, int host, void **d, int n)
     int op = UNBOX(d[1], int32_t);
     double t = now_s();
     if (op == OP_STATE) {
-        if (!host || am_host || t < quiet || !IS(2, "Single[]") || il2_count(d[2]) < NUMBERS || !ok) return 1;
+        if (!host || am_host || t < quiet || kit_going(&passage) || !IS(2, "Single[]") || il2_count(d[2]) < NUMBERS || !ok) return 1;
         float f[NUMBERS];
         memcpy(f, il2_items(d[2]), sizeof f);
         for (int i = 0; i < NUMBERS; i++) if (!isfinite(f[i]) || fabsf(f[i]) > 1e9f) return 1;
@@ -490,12 +497,7 @@ int jaw_message(int from, int host, void **d, int n)
 
 // ---- what everyone sees and hears ----
 
-static void speaks(int what)
-{
-    if (voice >= 0) sfx_stop(voice, voice_file[voice_no]);
-    voice_no = what;
-    voice = sfx(voice_file[what], playing >= 0 ? key_at(HEAD) : vup(shown, 8), voice_loud[what], what == V_ROAR ? 70 : 35, voice_pitch[what] * (kind == FALCO ? 1.2f : 1));
-}
+static void speaks(int what) { kit_say(SAYS, what, playing >= 0 ? key_at(HEAD) : vup(shown, 8), what == V_ROAR ? 70 : 35); }
 static void dust(V3 p, float wide, int n) { n = quality_much(n); for (int i = 0; i < n; i++) beast_bit(M_BDUST, vup(vadd(p, vmul(ahead(i * 360.f / n), wide * .3f)), .5f), vup(vmul(ahead(i * 360.f / n), wide), 1), 1.1f, 1.2f, wide * .3f, 0); }
 static int cue(int n, double when) { double t = now_s() - act_at; if (t < when || cues >> n & 1) return 0; cues |= 1 << n; return t < when + 1; }
 static void won(void) { phase_at = now_s(); sfx("death", shown, 1, 60, 1.2f); pr_won_boss("jaw", "Jaw Titan"); }
@@ -715,9 +717,15 @@ static void draw(void)
 {
     void *tr = go_transform(il2_held(root));
     if (!tr) return;
-    game_place(tr, shown, qturn(0, syaw, 0));
-    for (int i = 0; i < caps_n; i++) { void *j = il2_held(joint[i]); if (il2_alive(j)) game_place(j, w_[caps[i].bone].at, w_[caps[i].bone].q); }
-    for (int i = 0; i < used_n; i++) { void *b = il2_held(bone_go[i]); if (il2_alive(b)) game_place(b, w_[used[i]].at, w_[used[i]].q); }
+    float over = phase == ENDED && !kit_going(&passage) ? (float)(now_s() - phase_at) : -1, big = kit_size(&passage, over, 8), was_big = drawn_big;
+    V3 foot = vup(shown, -kit_sinks(2, over, 8));
+    drawn_big = big;
+    game_place(tr, foot, qturn(0, syaw, 0));
+    if (big != was_big) game_scale(tr, (V3){ big, big, big });
+#define DRAWN(p) (big == 1 && over < 0 ? (p) : vadd(foot, vmul(vsub(p, shown), big)))
+    for (int i = 0; i < caps_n; i++) { void *j = il2_held(joint[i]); if (il2_alive(j)) game_place(j, DRAWN(w_[caps[i].bone].at), w_[caps[i].bone].q); }
+    for (int i = 0; i < used_n; i++) { void *b = il2_held(bone_go[i]); if (il2_alive(b)) game_place(b, DRAWN(w_[used[i]].at), w_[used[i]].q); }
+#undef DRAWN
 }
 
 // ---- me ----
@@ -727,7 +735,7 @@ static void got_me(void)
     if (dead_or_grabbed() || inside() || now_s() < safe_until || !jaw_here()) return;
     safe_until = now_s() + 8;
     say_voice(V_KILL);
-    frost_hurt_by("The Jaw Titan got you");
+    kit_kills("The Jaw Titan got you", B_JAW);
 }
 /// How far this line is from one of his touch shapes. 0 = it touches.
 static float from_cap(int c, V3 a, V3 b, V3 *at)
@@ -743,6 +751,13 @@ static float from_cap(int c, V3 a, V3 b, V3 *at)
 }
 static void throw_back(V3 me, V3 from, float how) { V3 away = vsub(me, from); away.y = 0; shoved = vadd(vmul(vunit(away), how), (V3){ 0, how * .25f, 0 }); }
 static float to_line(V3 p, V3 a, V3 b) { V3 l = vsub(b, a); return vdist(p, vadd(a, vmul(l, clamp01(vdot(vsub(p, a), l) / fmaxf(1e-6f, vdot(l, l)))))); }
+/// How far I am from his head, or from this arm of his below the elbow.
+static float near_part(int part, V3 me, V3 feet)
+{
+    float d = to_line(key_at(part), me, feet);
+    if (part == LHAND || part == RHAND) for (int c = 0; c < caps_n; c++) { int b = caps[c].bone; while (b > key[part - 2]) b = rest[b].parent; if (b == key[part - 2]) d = fminf(d, from_cap(c, me, feet, 0) + 1); }
+    return d;
+}
 static void catches(V3 me)
 {
     V3 feet = vup(me, -1.4f);
@@ -756,7 +771,7 @@ static void catches(V3 me)
         return;
     }
     if (act < 0) return;
-    for (unsigned i = 0; i < sizeof blows / sizeof *blows; i++) if (blows[i].kind == kind && blows[i].move == act && t > blows[i].from && t < blows[i].to && to_line(key_at(blows[i].with), me, feet) < blows[i].wide) { got_me(); return; }
+    for (unsigned i = 0; i < sizeof blows / sizeof *blows; i++) if (blows[i].kind == kind && blows[i].move == act && t > blows[i].from && t < blows[i].to && near_part(blows[i].with, me, feet) < blows[i].wide) { got_me(); return; }
     if (kind == FALCO && act == GUST && now_s() > shove_)
         for (int i = 0; i < 3; i++) if (t > gust_at[i] && t < gust_at[i] + .25f && vdist(me, shown) < 55 && fabsf(angle_to(syaw, yaw_of(vsub(me, shown)))) < 55) { shove_ = now_s() + .5; throw_back(me, shown, 26); tell("His wings blow you away!"); }
 }
@@ -769,24 +784,44 @@ static int closest(V3 a, V3 b, float *away, V3 *at)
     if (*away < 1) { V3 e = nape(); for (int i = 0; i <= 4; i++) if (vdist(vlerp(a, b, i * .25f), e) < 1.1f) { *away = 0; *at = e; return 2; } }
     return found;
 }
+/// This part of him can be hurt just now. 0 1 his legs, 2 his nape, 3 4 his arms or wings, 5 his mask.
+static int counts(int limb) { return limb == 2 ? nape_open() : phase == BATTLE && !down() && !(mode == PATH && way == PFALL) && (limb == 3 || limb == 4 || ((limb == 0 || limb == 1) && (kind == PORCO || mode == GROUND))); }
+static const char *where_(void) { return down() ? "Only his nape counts now" : kind == PORCO ? "Only his arms and legs count" : mode == GROUND ? "Only his wings and legs count" : "Only his wings count"; }
 static void hurt(int limb, float amount, V3 at, int blade)
 {
-    static double again;
-    if (limb == 5) { sfx("swordclang", at, 1, 12, 1.2f); for (int i = 0; i < 4; i++) beast_bit(M_BSPARK, at, vmul(rball(), 6), .4f, .2f, .02f, 1); if (now_s() > again) { again = now_s() + 3; tell("His mask is too hard"); } }
-    else ape_blood(at, limb == 2 && nape_open() ? 12 : 4);
-    if (limb == 2 && nape_open()) { tell("His nape! %.0f", amount); buzz(0, 1, .2f); buzz(1, 1, .2f); }
-    else if (down()) { if (now_s() > again) { again = now_s() + 2; tell("Only his nape counts now"); } }
+    kit_cut(at, amount);
+    kit_struck(&life, syaw, shown, at, limb == 2 ? 26 : 16);
+    if (limb == 2) { tell("His nape! %.0f", amount); buzz(0, 1, .2f); buzz(1, 1, .2f); }
     else if (!blade) tell("%.0f", amount);
     if (am_host) damage(limb, amount, my_actor); else net_msg(1, 0, "jaw", "iifv", OP_HIT, limb, (double)amount, at);
 }
+/// What of him this line cuts, of all that can be hurt just now. -1: nothing. past: it goes into another part of him, and that does nothing.
+static int hits(V3 a, V3 b, float reach, V3 *at, int *past)
+{
+    int found = -1;
+    float best = reach;
+    *at = a; *past = 0;
+    if (playing < 0) return -1;
+    for (int c = 0; c < caps_n; c++) {
+        V3 p;
+        float d = from_cap(c, a, b, &p);
+        if (d < .05f) { if (!*past) *at = p; *past = 1; }
+        if (caps[c].limb != 2 && counts(caps[c].limb) && d < best) { best = d; found = caps[c].limb; *at = p; }
+    }
+    if (counts(2)) { V3 e = nape(); for (int i = 0; i <= 4; i++) { V3 s = vlerp(a, b, i * .25f); float d = vdist(s, e) - 1.1f; if (d < (found == 2 || d <= 0 ? best : fminf(best, reach))) { best = d; found = 2; *at = s; } } }
+    if (found >= 0) *past = 0;
+    return found;
+}
+static void past_(V3 at) { static double again; kit_dull(at); if (now_s() < again) return; again = now_s() + 5; tell("%s", where_()); }
 static void blades(void)
 {
     for (int h = 0; h < 2 && phase == BATTLE; h++) {
         V3 e[5], at;
-        float away;
+        int past;
         if (!blade_edge(h, e)) continue;
-        int limb = closest(e[0], e[4], &away, &at);
-        if (away > .35f || !blade_in(CUT_APE, h)) continue;
+        int limb = hits(e[0], e[4], .2f, &at, &past);
+        if (limb < 0) { if (past && blade_in(CUT_PAST, h)) past_(at); continue; }
+        if (!blade_in(CUT_JAW, h)) continue;
         int force = blade_power(h);
         blade_done(h, force, limb == 2 ? WEAR_WEAK : WEAR_ARMOUR);
         hurt(limb, force, at, 1);
@@ -796,9 +831,10 @@ void jaw_thrown(V3 p, float reach, int amount)
 {
     float away;
     V3 at;
-    if (phase != BATTLE || now_s() < next_thrown) return;
-    int limb = closest(p, p, &away, &at);
-    if (away > reach) return;
+    int past;
+    if (!(phase == BATTLE) || now_s() < next_thrown) return;
+    int limb = hits(p, p, fminf(reach, 1.6f), &at, &past);
+    if (limb < 0) { if (!past) closest(p, p, &away, &at); if (past || away <= reach) { next_thrown = now_s() + .4; past_(at); } return; }
     next_thrown = now_s() + .4;
     hurt(limb, amount, at, 0);
 }
@@ -829,14 +865,14 @@ void jaw_init(void)
 
 void jaw_tick(float dt)
 {
-    if (phase > OFF && phase < ENDED) boss_left = phase == COMING ? 1 : part01;
+    if (phase > OFF && phase < ENDED) kit_left[2] = phase == COMING ? 1 : part01;
     double t = now_s();
     V3 me = { 0, 0, 0 };
     if (!in_room) { if (phase) remove_him(); return; }
     if (!phase || dt <= 0) return;
     if (!game_player()) { clear(); return; }                 // a new level
     if (am_host && jaw_here()) lead(dt); else if (jaw_here() && t - heard > 12) { remove_him(); return; }
-    if (phase == ENDED && t - phase_at > 8) { remove_him(); return; }
+    if (phase == ENDED && (kit_going(&passage) ? kit_gone(&passage) : t - phase_at > 8)) { remove_him(); return; }
     int have = my_head(&me, 0);
     V3 to = mode == PATH ? curve(along()) : pos;
     if (vdist(shown, to) > 60) shown = to;
@@ -845,9 +881,14 @@ void jaw_tick(float dt)
     if (playing < 0) pose(0);
     if (!build()) return;
     pose(dt);
+    V3 seen;
+    if (!(hunting && target >= 0 && head_of(target, &seen))) seen = (V3){ shown.x + sinf(syaw * PI / 180) * 60, key_at(HEAD).y, shown.z + cosf(syaw * PI / 180) * 60 };
+    kit_life(&life, (KitBone *)w_, rest, bones, shown, syaw, key[CHEST], key[NECK], key[HEAD], seen, mode == HANGS || (mode == FLIES && flags & HOVERS) || (mode == GROUND && act < 0) ? 1 : 0, mode == GROUND && act < 0 ? 1 : mode == FLIES ? .6f : 0, .6f, dt);
+    if (phase == COMING && kit_new(&passage) && t - phase_at < 1.5) kit_come(&passage, 2, shown);
     draw();
+    kit_steam(&passage, 2, (KitBone *)w_, bones, shown, phase == ENDED && !kit_going(&passage) ? (float)(t - phase_at) : -1, 8);
     if (vlen(shoved) > .5f && have && !inside()) { push_me(vmul(shoved, dt)); shoved = vmul(shoved, expf(-3.2f * dt)); } else shoved = (V3){ 0, 0, 0 };
-    if (phase == COMING && cue(0, 0)) { if (!ape_effect(E_LIGHTNING, vup(shown, .03f), 3, 8)) beast_bit(M_BOLT, shown, (V3){ 0, 0, 0 }, .4f, 3, .1f, 0); sfx("rumble", shown, 1, 120, .9f); sfx("blast", shown, 1, 120, .8f); }
+    if (phase == COMING && cue(0, 0)) { sfx("rumble", shown, 1, 120, .9f); sfx("blast", shown, 1, 120, .8f); }
     if (phase == COMING && cue(1, .8)) speaks(V_ROAR);
     if ((act == DOWN && cue(2, kind == PORCO ? .9f : .3f)) || (act == KILLED && cue(2, kind == PORCO ? 1.8f : 2.05f))) { sfx("slam", shown, 1, 60, 1.1f); dust(shown, 8, 10); }
     if (kind == PORCO && act == LAND && cue(2, .02)) { sfx("thud", shown, 1, 40, .8f); dust(shown, 5, 7); }
@@ -856,7 +897,7 @@ void jaw_tick(float dt)
     if (kind == FALCO && (mode == FLIES || (mode == PATH && way != PFALL)) && t > next_wind) { next_wind = t + (playing == FLY || playing == HOVER || playing == TAKEOFF ? .75 : 2.4); sfx("wings", vup(shown, 6), .7f, 30, .7f); }
     if (mode == GROUND && flags & WALKS && t > next_step) { next_step = t + (flags & RUNS ? .24 : .5); sfx("step", shown, .8f, 25, 1.15f); }
     if (down() && !rolls(8)) beast_bit(M_BFLUFF, vadd(nape(), vmul(rball(), .4f)), (V3){ 0, 4, 0 }, 1.4f, .9f, 2, 0);
-    if (voice >= 0) sfx_follow(voice, voice_file[voice_no], key_at(HEAD));
+    kit_follow(SAYS, key_at(HEAD));
     if (!jaw_here()) return;
     if (have && !inside()) { catches(me); if (!jaw_here()) return; blades(); }
 }

@@ -464,7 +464,7 @@ void pr_won_boss(const char *stat, const char *name)
     if (hard) { snprintf(key, sizeof key, "hard_%s", stat); add(key, 1); }
     int i = 0;
     while (i < BOSSES - 1 && strcmp(boss_stats[i], stat)) i++;
-    int much = worth_tens(worth_boss(i) * (hard ? 2 : 1) * records_share());
+    int much = worth_tens(worth_boss(i) * (hard ? 2 : 1) * records_share(i));
     if (am_host) bosses_won();
     tell(hard ? "%s beaten on hard! %s" : "%s beaten! %s", name, pr_give(more(much, "bounty"), 0));
 }
@@ -473,7 +473,7 @@ void pr_won_boss(const char *stat, const char *name)
 void pr_lost_boss(int boss, float left)
 {
     left = left < 0 ? 0 : left > 1 ? 1 : left;
-    int much = worth_tens(worth_boss(boss) * (bosses_hard() ? 2 : 1) * records_share() * .5f * (1 - left));
+    int much = worth_tens(worth_boss(boss) * (bosses_hard() ? 2 : 1) * records_share(boss) * .5f * (1 - left));
     if (much >= 20) tell("You took %d%% of his health. %s", 100 - (int)ceilf(left * 100), pr_give(more(much, "bounty"), 0));
 }
 

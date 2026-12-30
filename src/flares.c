@@ -12,6 +12,7 @@
 #include "jaw.h"
 #include "colossal.h"
 #include "frost.h"
+#include "kit.h"
 #include "game.h"
 #include "games.h"
 #include "il2.h"
@@ -114,7 +115,7 @@ static void my_gun(void)
         colour = now;
         if (now >= BROWN && now <= PINK) { material_tint(f_ring ? il2_ref(g, f_ring) : 0, rings[now][0], rings[now][1], rings[now][2], 1); if (now == PINK) tell("Pink flare: the Colossal Titan"); else if (now == BLUE) tell("Blue flare: the Jaw Titan, %s", jaw_who()); else tell(now == GOLD ? "Golden flare: the Attack Titan" : "Brown flare: the Beast Titan"); }
     }
-    if (comes_at && t > comes_at) { comes_at = 0; if (am_host && !frost_here()) frost_summon(comes); }
+    if (comes_at && t > comes_at) { comes_at = 0; if (am_host && !frost_taken(comes)) frost_summon(comes); }
 }
 
 static int kind_of(void *data)
@@ -146,9 +147,9 @@ void flares_made(void *name, void *data, void *go)
         say("a %s flare", called[kind]);
         if (kind < 3) net_msg(1, 0, "ape", "ii", 5, kind);                 // for older versions, which don't look at the flare itself
         if (!am_host) tell("Only the host's %s flare calls the %s", called[kind], comer[kind]);
-        else if (!frost_here()) { comes = B_APE + kind - 1; if (!comes_at) comes_at = now_s() + 3; }
-        else if (frost_which() != B_APE + kind - 1) tell("There is a boss here already");
-    } else if (colour == GREEN && am_host && (ape_here() || eren_here() || jaw_here() || colossal_here()) && name_has(name, "GreenFlare")) frost_dismiss();
+        else if (!frost_taken(B_APE + kind - 1)) { if (comes_at && comes != B_APE + kind - 1) frost_summon(comes); comes = B_APE + kind - 1; if (!comes_at) comes_at = now_s() + .8; }
+        else tell(frost_alone() ? "There is a boss here who wants to be alone" : "He is here already");
+    } else if (colour == GREEN && am_host && (kit_many() || kit_comes(-1)) && name_has(name, "GreenFlare")) frost_dismiss();
 }
 
 // ---- the flares of the others ----

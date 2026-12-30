@@ -26,6 +26,7 @@
 #include "sfx.h"
 #include "titans.h"
 #include "vec.h"
+#include "kit.h"
 #include "ways.h"
 #include "world.h"
 #include <stdio.h>
@@ -155,6 +156,8 @@ static int used[BONES], used_n, real;
 static uint32_t raw[4][4], part_r[5];                        // what grows back has its own colours for a while
 static int need_[5][4], need_n[5];
 static float own_[BONES], size_was[BONES];                    // how big a bone is: less than 1 where something grows back
+static Passage passage;
+static float drawn_big;
 static struct { V3 at; Q4 q; float s; } w_[BONES];                    // each bone in the world
 static V3 sv_[11000], sn_[11000];
 static int *map_[4], map_n[4];                               // which corners belong to which picture
@@ -181,6 +184,7 @@ static V3 palm(int right) { return bone_point(key[right ? RHAND : LHAND], (V3){ 
 static void fly_gone(int i) { drop(&fly[i].mesh[0]); drop(&fly[i].mesh[1]); drop(&fly[i].go); memset(&fly[i], 0, sizeof fly[i]); }
 void ape_again(void)                                         // the shapes go, he himself stays
 {
+    drawn_big = 0;
     for (int i = 0; i < 4; i++) { drop(&skin_mesh[i]); il2_drop(skin_go[i]); skin_go[i] = 0; il2_drop(skin_va[i]); il2_drop(skin_na[i]); skin_va[i] = skin_na[i] = 0; }
     for (int i = 0; i < 24; i++) { il2_drop(joint[i]); il2_drop(joint_tr[i]); joint[i] = joint_tr[i] = 0; }
     drop(&rock); drop(&root);
@@ -194,6 +198,7 @@ static void clear(void)
 {
     ape_again();
     if (talk_now >= 0) sfx_stop(voice, voices[talk_now]);
+    memset(&passage, 0, sizeof passage); drawn_big = 0;
     phase = OFF; act = playing = talk_now = -1; limbs = shown_limbs = leads = hunting = walking = carries = 0;
     cover = -1;
     memset(grow, 0, sizeof grow);
@@ -245,7 +250,7 @@ void ape_summon(V3 where, V3 from)
     home = pos = shown = where;
     (void)from;
     yaw = syaw = boss_facing();                              // the way the game's own bosses face here, whoever called him
-    ways_clear();
+    ways_who = 0; ways_clear();
     most_ = health = HEALTH * frost_crowd();
     part01 = 1; left_ = CALLED; target = -1; last_hurt = -100; next_way = 0;
     memset(worn, 0, sizeof worn);
@@ -255,7 +260,7 @@ void ape_summon(V3 where, V3 from)
     send_state(1);
     frost_announce("Lightning! The Beast Titan is here!");
 }
-static void escapes(void) { thunder(shown); if (ape_here()) tell("The Beast Titan is escaping!"); remove_him(); }
+static void escapes(void) { if (!ape_here() || !root) { remove_him(); return; } tell("The Beast Titan is escaping!"); phase = OVER; phase_at = now_s(); act = -1; walking = leads = 0; kit_go(&passage, KIT_APE, shown); }
 void ape_dismiss(void) { if (!am_host || !phase) return; net_msg(1, 0, "ape", "ii", OP_GONE, 0); escapes(); }
 void ape_weaken(int percent)
 {
@@ -444,6 +449,7 @@ static void waits(double t)
 static void lead(float dt)
 {
     double t = now_s();
+    ways_who = 0; pos = kit_apart(0, pos, dt);
     if (!leads) { leads = 1; health = part01 * most_; home = pos; called_at = t; called_n = 0; next_attack = t + 3; for (int i = 0; i < 4; i++) cut_at[i] = t - (grow[i] > 0 ? REGROW_WAIT + grow[i] * REGROW_FOR : 0); }      // the old host has left: I go on from what I have seen
     if (act >= 0) carry(dt);
     if (act >= 0 && t - act_at > lasts[act]) {
@@ -512,7 +518,7 @@ int ape_message(int from, int host, void **d, int n)
     int op = UNBOX(d[1], int32_t);
     double t = now_s();
     if (op == OP_STATE) {
-        if (!host || am_host || t < quiet || !IS(2, "Single[]") || il2_count(d[2]) < NUMBERS || !ok) return 1;
+        if (!host || am_host || t < quiet || kit_going(&passage) || !IS(2, "Single[]") || il2_count(d[2]) < NUMBERS || !ok) return 1;
         int many = il2_count(d[2]) >= MORE ? MORE : NUMBERS;
         const float *f = (const float *)il2_items(d[2]);
         for (int i = 0; i < many; i++) if (!isfinite(f[i]) || fabsf(f[i]) > 1e9f) return 1;
@@ -665,7 +671,7 @@ static void blood(V3 p, int n)
         next_ = now_s() + .1;
         unsigned char yes = 1;
         void *a[] = { t_source, &yes }, *src = m_comp_in ? il2_call(m_comp_in, go, a) : 0;
-        if (il2_alive(src) && m_splay) il2_call(m_splay, src, 0);
+        if (il2_alive(src)) { static void *m_quiet; float none = 0; void *q[] = { &none }; if (!m_quiet) m_quiet = il2_method(il2_class("UnityEngine", "AudioSource"), "set_volume", 1, 0); if (m_quiet) il2_call(m_quiet, src, q); }      // always the same one: the sound of a cut is in kit.c
         return;
     }
     n = quality_much(n);
@@ -1023,14 +1029,19 @@ static void draw(V3 me)
     double t = now_s();
     void *tr = go_transform(il2_held(root));
     if (!tr) return;
-    game_place(tr, shown, qturn(0, syaw, 0));
-    for (int i = 0; i < caps_n && i < 24; i++) { void *j = il2_held(joint_tr[i]); if (il2_alive(j)) game_place(j, w_[caps[i].bone].at, w_[caps[i].bone].q); }
+    float over = phase == OVER && !kit_going(&passage) ? (float)(t - phase_at) : -1, big = kit_size(&passage, over, 10), was_big = drawn_big;
+    V3 foot = vup(shown, -kit_sinks(KIT_APE, over, 10));
+    drawn_big = big;
+    game_place(tr, foot, qturn(0, syaw, 0));
+    if (big != was_big) game_scale(tr, (V3){ big, big, big });
+#define DRAWN(p) (big == 1 && over < 0 ? (p) : vadd(foot, vmul(vsub(p, shown), big)))
+    for (int i = 0; i < caps_n && i < 24; i++) { void *j = il2_held(joint_tr[i]); if (il2_alive(j)) game_place(j, DRAWN(w_[caps[i].bone].at), w_[caps[i].bone].q); }
     if (real) {
         for (int i = 0; i < used_n; i++) {
             void *b = il2_held(bone_go[i]);
             float s = w_[used[i]].s;
             if (!il2_alive(b)) continue;
-            game_place(b, w_[used[i]].at, w_[used[i]].q);
+            game_place(b, DRAWN(w_[used[i]].at), w_[used[i]].q);
             if (s != size_was[i]) { size_was[i] = s; game_scale(b, (V3){ s, s, s }); }
         }
         void *f = il2_held(face);
@@ -1179,6 +1190,18 @@ static void torn(V3 p, float size)
     game_place(go_transform(o), p, qturn(0, fly[f].spin.y, 0));
 }
 void ape_torn(V3 p, float size) { if (ok) torn(p, size); }
+/// A stone with the picture of rock, this many metres wide. which: 0 a boulder, 1 to 4 broken pieces. 0: not ready
+void *ape_stone(int which, V3 at, float wide)
+{
+    int s = which ? SHARD + (which - 1) % 4 : BOULDER;
+    static float big[STONES];
+    if (!ok) return 0;
+    if (!big[s]) { V3 a = { 1e9f, 1e9f, 1e9f }, b = { -1e9f, -1e9f, -1e9f }; for (int i = 0; i < stone[s].vn; i++) { const float *v = stone[s].v[i]; a.x = fminf(a.x, v[0]); a.y = fminf(a.y, v[1]); a.z = fminf(a.z, v[2]); b.x = fmaxf(b.x, v[0]); b.y = fmaxf(b.y, v[1]); b.z = fmaxf(b.z, v[2]); } big[s] = fmaxf(b.x - a.x, fmaxf(b.y - a.y, b.z - a.z)); }
+    void *o = rock_thing(at, s);
+    float k = wide / fmaxf(.01f, big[s]);
+    if (o) game_scale(go_transform(o), (V3){ k, k, k });
+    return o;
+}
 /// Where he holds a limb of his: in his fist, along his hand.
 static void hold_limb(int i, int right, float k)
 {
@@ -1265,7 +1288,7 @@ static void got_me(void)
     if (dead_or_grabbed() || inside() || now_s() < safe_until || !ape_here()) return;
     safe_until = now_s() + 8;
     say_voice(4 + rand() % 4);
-    frost_hurt_by("The Beast Titan got you");
+    kit_kills("The Beast Titan got you", B_APE);
 }
 
 static void flying(float dt, V3 me)
@@ -1361,13 +1384,14 @@ static int closest(V3 a, V3 b, float *away, V3 *at)
 }
 static void hurt(int limb, float amount, V3 at, int blade)
 {
-    blood(at, 5);
-    static double only;
-    if (lying() && limb == 5) { tell("His nape! %.0f", amount); blood(at, 12); buzz(0, 1, .2f); buzz(1, 1, .2f); }
-    else if (lying() && !(cover >= 0 && limb == 2 + cover)) { if (now_s() > only) { only = now_s() + 2.5; tell(cover >= 0 ? "Only his nape counts now: cut the hand off it!" : "Only his nape counts now!"); } }
+    kit_cut(at, amount);
+    if (lying() && limb == 5) { tell("His nape! %.0f", amount); buzz(0, 1, .2f); buzz(1, 1, .2f); }
     else if (!blade) tell("%s%.0f", limb == 4 ? "In his eyes! " : "", amount); else if (limb == 4) tell("In his eyes!");
     if (am_host) damage(limb, amount); else net_msg(1, 0, "ape", "iifv", OP_HIT, limb, (double)amount, at);
 }
+/// While he lies there only his nape counts, or the hand that is on it.
+static int counts(int limb) { return !lying() || limb == 5 || (cover >= 0 && limb == 2 + cover); }
+static void past(V3 at) { static double only; kit_dull(at); if (now_s() > only) { only = now_s() + 4; tell(cover >= 0 ? "Only his nape counts now: cut the hand off it!" : "Only his nape counts now!"); } }
 static void blades(void)
 {
     for (int h = 0; h < 2 && hurts(); h++) {
@@ -1375,7 +1399,9 @@ static void blades(void)
         float away;
         if (!blade_edge(h, e)) continue;
         int limb = closest(e[0], e[4], &away, &at);
-        if (away > .35f || !blade_in(CUT_APE, h)) continue;
+        if (away > .25f) continue;
+        if (!counts(limb)) { if (blade_in(CUT_PAST, h)) past(at); continue; }
+        if (!blade_in(CUT_APE, h)) continue;
         int force = blade_power(h);
         blade_done(h, force, limb >= 4 ? WEAR_WEAK : WEAR_ARMOUR);
         hurt(limb, force, at, 1);
@@ -1389,6 +1415,7 @@ void ape_thrown(V3 p, float reach, int amount)
     int limb = closest(p, p, &away, &at);
     if (away > reach) return;
     next_thrown = now_s() + .4;
+    if (!counts(limb)) { past(at); return; }
     hurt(limb, amount, at, 0);
 }
 int ape_touches(V3 p) { float away; V3 at; if (!ape_here()) return 0; closest(p, p, &away, &at); return away < .5f; }
@@ -1433,7 +1460,7 @@ void ape_init(void)
 static int loud;
 void ape_tick(float dt)
 {
-    if (phase > COMING && phase < OVER) boss_left = phase == ONE ? .5f + .5f * part01 : phase == TWO ? .5f * part01 : .5f;      // over both fights
+    if (phase > COMING && phase < OVER) kit_left[0] = phase == ONE ? .5f + .5f * part01 : phase == TWO ? .5f * part01 : .5f;      // over both fights
     double t = now_s();
     V3 me = { 0, 0, 0 };
     if (!in_room) { if (phase) remove_him(); return; }
@@ -1441,7 +1468,7 @@ void ape_tick(float dt)
     if (!phase || dt <= 0) return;
     if (!game_player()) { clear(); return; }                 // a new level
     if (am_host && ape_here()) lead(dt); else if (ape_here() && t - heard > 12) { remove_him(); return; }
-    if (phase == OVER && t - phase_at > 10) { remove_him(); return; }
+    if (phase == OVER && (kit_going(&passage) ? kit_gone(&passage) : t - phase_at > 10)) { remove_him(); return; }
     if (better != looks_on()) {                              // the other look: he is built again as soon as its pictures are there
         int all = 1;
         if (!better) for (int i = 6; i < 10 && all; i++) all = looks_paint(i, 0) != 0;
@@ -1457,14 +1484,15 @@ void ape_tick(float dt)
     limbs_now();
     pose(dt);
     growing(dt);
+    if (phase == COMING && kit_new(&passage) && t - phase_at < 1.5) kit_come(&passage, KIT_APE, shown);
     draw(me);
+    { KitBone b[16]; for (int i = 0; i < 16; i++) b[i] = (KitBone){ key_at(i), { 0, 0, 0, 1 } }; kit_steam(&passage, KIT_APE, b, 16, shown, phase == OVER && !kit_going(&passage) ? (float)(t - phase_at) : -1, 10); }
     rocks();
     if (phase == COMING && !(cues & 1)) {                    // he comes with lightning around him, like in the game
         cues |= 1;
         near_(100);
         sound(S_THUNDER, "rumble", 1, .7f);
         sound(S_BOLTS, "blast", 1, .6f);
-        if (!effect(E_LIGHTNING, vup(shown, .03f), 4, 8)) bolt(shown);
         loud = 1;
     }
     if (phase != COMING && loud) { loud = 0; near_(10); }

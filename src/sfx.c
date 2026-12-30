@@ -9,7 +9,7 @@
 
 #define RATE 22050
 #define VOICES 22
-#define SOUNDS 128
+#define SOUNDS 176
 __asm__(".section .rodata\n.global sounds_pak\n.hidden sounds_pak\nsounds_pak:\n.incbin \"" SRC "/sounds.pak\"\n.global sounds_pak_end\n.hidden sounds_pak_end\nsounds_pak_end:\n.previous\n");
 extern const unsigned char sounds_pak[], sounds_pak_end[];
 
