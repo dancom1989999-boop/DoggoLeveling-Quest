@@ -3,7 +3,7 @@
 #pragma once
 #include "il2.h"
 #define B_EREN 14                                            // his place in the list of bosses
-enum { EREN_COME = -1, EREN_HOOK = 5, EREN_KICK = 7, EREN_JUMP = 8, EREN_STOMP = 9 };
+enum { EREN_COME = -1, EREN_HOOK = 5, EREN_KICK = 7, EREN_JUMP = 8, EREN_STOMP = 9, EREN_COMBO = 14, EREN_CHARGE = 16, EREN_HAMMER = 17 };
 void  eren_init(void);
 void  eren_tick(float dt);
 void  eren_again(void);                                      // other graphics: he is built again

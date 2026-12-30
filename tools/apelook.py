@@ -11,7 +11,7 @@ for i in range(I(4)):
     for _ in range(shapes): p+=16; p+=4+I(p)*16
     if kind==1: at.append((v0,n,T))
 assert p==len(b) and len(at)==5
-V=np.concatenate([np.frombuffer(bytes(b[a:a+n*56]),VT) for a,n,_ in at]); off=np.cumsum([0]+[n for _,n,_ in at]); class_=type('P',(),{})(); class_.nb=65; class_.T=[t+off[i] for i,(_,_,T) in enumerate(at) for t in T]
+V=np.concatenate([np.frombuffer(bytes(b[a:a+n*56]),VT) for a,n,_ in at]); off=np.cumsum([0]+[n for _,n,_ in at]); class_=type('P',(),{})(); class_.nb=65; class_.key=Pak(sys.argv[2]).key; class_.rest=Pak(sys.argv[2]).rest; class_.T=[t+off[i] for i,(_,_,T) in enumerate(at) for t in T]
 S=smooth_skin(class_,V,6); S=soft_weights(Pak(sys.argv[2]),S,65)
 for i,(a,n,_) in enumerate(at): b[a:a+n*56]=S[off[i]:off[i+1]].tobytes()
 open(sys.argv[1],'wb').write(b)

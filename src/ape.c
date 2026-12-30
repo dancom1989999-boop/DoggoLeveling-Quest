@@ -33,7 +33,7 @@
 DATA(ape_pak, "ape.pak");
 DATA(apetex_bin, "apetex.bin");
 
-enum { IDLE, STAND, WALK, LEGR, LEGL, ARMR, ARML, SLAM, GRAB, PICK, PICKL, PITCH, PITCHL, FALL, GETUP, EYES, KILLED, SWEEP, SWEEPL, GRABL, MOVES };
+enum { IDLE, STAND, WALK, LEGR, LEGL, ARMR, ARML, SLAM, GRAB, PICK, PICKL, PITCH, PITCHL, FALL, GETUP, EYES, KILLED, SWEEP, SWEEPL, GRABL, HOLD, COVERR, COVERL, MOVES };
 enum { OFF, COMING, ONE, DOWN, TWO, OVER };
 enum { OP_STATE, OP_HIT, OP_GONE, OP_THROW, OP_VOICE, OP_FLARE };
 enum { HIPS, HEAD, LARM, RARM, LFORE, RFORE, LHAND, RHAND, LUPLEG, RUPLEG, LLEG, RLEG, LFOOT, RFOOT, CHEST, NECK };
@@ -58,7 +58,8 @@ enum { HIPS, HEAD, LARM, RARM, LFORE, RFORE, LHAND, RHAND, LUPLEG, RUPLEG, LLEG,
 #define GRAVEL_SPEED 170
 #define GRAVEL_WIDE 1.1f
 #define GRAVEL 11
-#define FALLS_AT .93
+#define FALLS_AT 1.12
+#define NAPE_FROM 2.4                                        // he lies there: his nape can be cut, if no hand is on it
 #define YELL_AT 3
 #define ROCK_SPEED 250
 #define ROCK_WIDE 1.5f
@@ -71,9 +72,9 @@ enum { HIPS, HEAD, LARM, RARM, LFORE, RFORE, LHAND, RHAND, LUPLEG, RUPLEG, LLEG,
 #define WAITS_MOST 120
 #define CALLED 4
 // how long each one lasts, and how long the change takes: from the game's own list of moves
-static const float lasts[MOVES] = { 0, 2.53f, 0, 0, 0, 0, 0, 3.2f, 2.7f, 2.6f, 2.6f, 3.3f, 3.3f, 1e9f, 4.97f, 7.47f, 1e9f, 3.1f, 3.1f, 2.7f };
-static const float into[MOVES] = { .5f, .05f, .5f, .75f, .75f, .75f, .75f, .35f, .3f, .35f, .35f, .15f, .15f, .5f, .5f, .5f, .25f, .35f, .35f, .3f };      // from anything else into this one
-static const float out_[MOVES] = { 0, 1, 0, 0, 0, 0, 0, .5f, .5f, .4f, .4f, .5f, .5f, .5f, .25f, 1, 0, .5f, .5f, .5f };                           // from one of his attacks back to standing or walking
+static const float lasts[MOVES] = { 0, 2.53f, 0, 0, 0, 0, 0, 3.2f, 2.7f, 2.6f, 2.6f, 3.3f, 3.3f, 1e9f, 4.85f, 7.47f, 1e9f, 3.1f, 3.1f, 2.7f, 0, 0, 0 };
+static const float into[MOVES] = { .5f, .05f, .5f, .75f, .75f, .75f, .75f, .35f, .3f, .35f, .35f, .15f, .15f, .3f, .4f, .5f, .25f, .35f, .35f, .3f, .45f, .4f, .4f };      // from anything else into this one
+static const float out_[MOVES] = { 0, 1, 0, 0, 0, 0, 0, .5f, .5f, .4f, .4f, .5f, .5f, .5f, .4f, 1, 0, .5f, .5f, .5f, .5f, .5f, .5f };                           // from one of his attacks back to standing or walking
 static const float pace[] = { 0, 0, 10.66f, 8.66f, 8.66f, 10.2f, 10.2f };
 static const char *const voices[8] = { "beastintro", "beastyell", "beasthurt", "beastworry", "beastkill1", "beastkill2", "beastkill3", "beastkill4" };
 
@@ -81,7 +82,7 @@ static const char *const voices[8] = { "beastintro", "beastyell", "beasthurt", "
 
 #define BONES 80
 #define NUMBERS 14
-#define MORE 19                                              // what he has in his hand, and how far each limb has grown back
+#define MORE 20                                              // what he has in his hand, how far each limb has grown back, and which hand is on his nape
 #define FLYS 28
 typedef struct { V3 v, n; float uv[2], t[4]; unsigned char b[4], w[4]; } Vert;
 typedef struct { int bone; V3 a, b; float r; int limb; } Cap;
@@ -133,6 +134,7 @@ static int phase, act = -1, limbs, target = -1, left_, cues, walking, hunting, l
 static double phase_at, act_at, heard, next_send, next_full, quiet, next_attack, next_target, next_way, called_at, last_hurt;
 static float health, most_, part01, yaw;
 static V3 pos, home, way_;                                   // what the host says
+static int cover = -1;                                       // which hand is on his nape: 0 left, 1 right, -1 none
 static int carries;                                          // what he throws next: 0 a rock, 1 a hand full of rubble, 2 and more one of his own limbs that were cut off
 static double cut_at[4];
 static float grow[4];                                        // 0 to 1: how far it has grown back
@@ -160,6 +162,7 @@ int ape_here(void) { return phase > OFF && phase < OVER; }
 V3  ape_at(void) { return shown; }
 static int fights(void) { return phase == ONE || phase == TWO; }
 static int off(int limb) { return limbs >> limb & 1; }
+static int hurts(void) { return fights() || (phase == DOWN && act == FALL && now_s() - act_at > NAPE_FROM); }
 static int limps(void) { return limbs & 15; }              // without an arm or a leg he never stands still
 static int lying(void) { return phase == DOWN || (off(0) && off(1)); }
 static float quick(void) { return bosses_hard() ? 1.2f : 1; }
@@ -169,6 +172,7 @@ static float towards(float a, float b, float step) { float d = angle_to(a, b); r
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
 static V3 bone_point(int b, V3 p) { return vadd(w_[b].at, qrot(w_[b].q, vmul(p, w_[b].s))); }
 static V3 key_at(int k) { return w_[key[k]].at; }
+static V3 nape(void) { return bone_point(key[NECK], (V3){ .221f, -.578f, -1.821f }); }
 static V3 rock_at(int right) { return bone_point(key[right ? RHAND : LHAND], (V3){ 0, 1.5f, .75f }); }
 static V3 palm(int right) { return bone_point(key[right ? RHAND : LHAND], (V3){ 0, 1.3f, 0 }); }
 
@@ -189,6 +193,7 @@ static void clear(void)
     ape_again();
     if (talk_now >= 0) sfx_stop(voice, voices[talk_now]);
     phase = OFF; act = playing = talk_now = -1; limbs = shown_limbs = leads = hunting = walking = carries = 0;
+    cover = -1;
     memset(grow, 0, sizeof grow);
     for (int i = 0; i < called_n; i++) il2_drop(called[i]);
     called_n = 0;
@@ -200,8 +205,8 @@ const char *ape_status(void)
     static char s[200];
     int h = (int)ceilf(part01 * 100);
     if (phase == COMING) return "The Beast Titan is coming!";
-    if (phase == ONE) snprintf(s, sizeof s, "Beast Titan: %d%% health left. %s", h, lying() ? "Both his legs are off!" : "A strong cut takes off an arm or a leg.");
-    else if (phase == DOWN) snprintf(s, sizeof s, "The Beast Titan is down and has called titans. %d left, then he gets up again!", left_);
+    if (phase == ONE) snprintf(s, sizeof s, "Beast Titan: %d%% health left. %s", h, lying() ? cover >= 0 ? "He is down! Cut the hand off his nape!" : "He is down, and his nape is open!" : "A strong cut takes off an arm or a leg.");
+    else if (phase == DOWN) snprintf(s, sizeof s, "The Beast Titan is down and has called titans. %d left, then he gets up again! %s", left_, cover >= 0 ? "Cut the hand off his nape." : "His nape is open: what you cut now he won't have later.");
     else if (phase == TWO) snprintf(s, sizeof s, "Beast Titan, second round: %d%% health left.", h);
     else return "He is not here.";
     return s;
@@ -210,7 +215,11 @@ const char *ape_status(void)
 // ---- the host ----
 
 static void next(int to) { phase = to; phase_at = now_s(); soon = 1; }
-static void doit(int what) { act = what; act_at = now_s(); cues = 0; soon = 1; }
+static void doit(int what)
+{
+    if (what == FALL && act != FALL) cover = !off(3) ? 1 : !off(2) ? 0 : -1;      // on his way down one hand goes over his nape
+    act = what; act_at = now_s(); cues = 0; soon = 1;
+}
 static void speaks(int what);
 static void say_voice(int what) { net_msg(1, 0, "ape", "ii", OP_VOICE, what); speaks(what); }
 
@@ -220,7 +229,7 @@ static void send_state(int sure)
     soon = 0;
     next_send = t + .125;
     heard = t;
-    float f[MORE] = { phase, pos.x, pos.y, pos.z, yaw, act, act >= 0 ? (float)(t - act_at) : 0, part01, limbs, hunting ? target : -1, walking, left_, (float)(t - phase_at), most_, carries, grow[0], grow[1], grow[2], grow[3] };
+    float f[MORE] = { phase, pos.x, pos.y, pos.z, yaw, act, act >= 0 ? (float)(t - act_at) : 0, part01, limbs, hunting ? target : -1, walking, left_, (float)(t - phase_at), most_, carries, grow[0], grow[1], grow[2], grow[3], cover };
     net_msg(sure, 0, "ape", "iF", OP_STATE, f, MORE);
 }
 
@@ -420,8 +429,9 @@ static void waits(double t)
     if (left_ > 0 && t - called_at < (called_n ? WAITS_MOST : 30)) return;
     for (int i = 0; i < called_n; i++) il2_drop(called[i]);
     called_n = 0;
-    health = most_ = HEALTH * frost_crowd();                 // whoever has joined by now counts too
-    part01 = 1; limbs = left_ = 0; hunting = 1;
+    most_ = HEALTH * frost_crowd();                          // whoever has joined by now counts too
+    part01 = fmaxf(.25f, part01); health = most_ * part01;   // cuts into his nape while he was down count
+    limbs = left_ = 0; cover = -1; hunting = 1;
     memset(worn, 0, sizeof worn);
     next_attack = t + 7;
     next(TWO);
@@ -447,24 +457,41 @@ static void lead(float dt)
 }
 
 static void won(void);
-/// Somebody hit him. limb: 0 1 his legs, 2 3 his arms, 4 his eyes, -1 the rest. As much as you can do: there is no limit.
+/// Somebody hit him. limb: 0 1 his legs, 2 3 his arms, 4 his eyes, 5 his nape, -1 the rest. As much as you can do: there is no limit.
 static void damage(int limb, float amount)
 {
-    if (!fights() || !(amount > 0) || limb > 4 || (limb >= 0 && limb < 4 && off(limb))) return;
+    if (!hurts() || !(amount > 0) || limb > 5 || (limb >= 0 && limb < 4 && off(limb))) return;
     last_hurt = now_s();
-    health -= amount;
-    part01 = fmaxf(0, health / most_);
     soon = 1;
-    if (limb >= 0) {
-        worn[limb] += amount;
-        if (amount >= CUTS_OFF || worn[limb] >= ADDS) {
+    if (lying()) {                                           // he is down: only his nape counts, and the hand on it can be cut off
+        if (limb >= 0 && limb == 2 + cover && cover >= 0) {
+            worn[limb] += amount;
+            if (amount < CUTS_OFF && worn[limb] < ADDS) return;
             worn[limb] = 0;
-            if (limb < 4) { limbs |= 1 << limb; cut_at[limb] = last_hurt; grow[limb] = 0; if (health > 0) say_voice(2); if (limb > 1 && act >= PICK && act <= PITCHL) act = -1; }
-            else if (health > 0 && !lying() && act != EYES) { doit(EYES); say_voice(3); }
+            limbs |= 1 << limb; cut_at[limb] = last_hurt; grow[limb] = 0; cover = -1;
+            say_voice(2);
+            frost_announce("His hand is off! His nape is open!");
+            return;
+        }
+        if (limb != 5 || cover >= 0) return;
+        health -= amount;
+        if (phase == DOWN) health = fmaxf(health, .25f * most_);
+        part01 = fmaxf(0, health / most_);
+    } else {
+        if (limb == 5) limb = -1;
+        health -= amount;
+        part01 = fmaxf(0, health / most_);
+        if (limb >= 0) {
+            worn[limb] += amount;
+            if (amount >= CUTS_OFF || worn[limb] >= ADDS) {
+                worn[limb] = 0;
+                if (limb < 4) { limbs |= 1 << limb; cut_at[limb] = last_hurt; grow[limb] = 0; if (health > 0) say_voice(2); if (limb > 1 && act >= PICK && act <= PITCHL) act = -1; }
+                else if (health > 0 && !lying() && act != EYES) { doit(EYES); say_voice(3); }
+            }
         }
     }
-    if (health > 0) return;
-    if (phase == ONE) { called_at = -1e9; left_ = CALLED; next(DOWN); doit(FALL); send_state(1); return; }
+    if (health > 0 || phase == DOWN) return;
+    if (phase == ONE) { health = most_; part01 = 1; called_at = -1e9; left_ = CALLED; next(DOWN); if (act != FALL) doit(FALL); send_state(1); return; }
     next(OVER);
     doit(KILLED);
     send_state(1);
@@ -497,7 +524,7 @@ int ape_message(int from, int host, void **d, int n)
         if (a != act || (a >= 0 && a != FALL && fabs(at - act_at) > .6)) { act = a; act_at = at; cues = 0; }
         part01 = clamp01(f[7]); limbs = (int)f[8] & 15; target = (int)f[9]; hunting = target >= 0; walking = f[10] > 0; left_ = (int)f[11]; phase_at = t - f[12]; most_ = fmaxf(1, f[13]);
         phase = p; heard = t; leads = 0;
-        if (n > 2 && il2_count(d[2]) >= MORE) { carries = (int)clampf(f[14], 0, 5); for (int i = 0; i < 4; i++) grow[i] = clamp01(f[15 + i]); }
+        if (n > 2 && il2_count(d[2]) >= MORE) { carries = (int)clampf(f[14], 0, 5); for (int i = 0; i < 4; i++) grow[i] = clamp01(f[15 + i]); cover = (int)clampf(f[19], -1, 1); }
         if (dies) won();
     } else if (op == OP_HIT) {
         if (am_host && IS(2, "Int32") && IS(3, "Single") && isfinite(UNBOX(d[3], float)) && net_few(from, NET_HITS, 6, .3)) { static double told; if (now_s() > told) { told = now_s() + 10; say("Beast Titan: player %d hit him for %.0f", from, UNBOX(d[3], float)); } damage(UNBOX(d[2], int32_t), UNBOX(d[3], float)); }
@@ -724,6 +751,7 @@ static void pose(float dt)
     sizes();
     int m = act >= 0 ? act : gait(walking);
     double t = now_s();
+    if (act == FALL && t - act_at > moves[FALL].ends) m = cover == 1 ? COVERR : cover == 0 ? COVERL : HOLD;      // he lies there and breathes hard
     if (m != playing) {                                      // the old move goes on while the new one takes over, as in the game
         if (playing < 0) { before = -1; blend_at = -9; blend_for = .01f; }
         else {
@@ -737,7 +765,7 @@ static void pose(float dt)
         move_time = 0; stepped = 0;
     }
     float last = move_time, ends = moves[m].ends, mix = clamp01((float)(t - blend_at) / fmaxf(.01f, blend_for));
-    move_time = act >= 0 ? fminf((float)(t - act_at) * (m == STAND ? .4f : 1), ends) : move_time + dt * (walking ? quick() : 1);
+    move_time = act >= 0 && m < HOLD ? fminf((float)(t - act_at) * (m == STAND ? .4f : 1), ends) : move_time + dt * (walking ? quick() : 1);
     if (moves[m].loop) { move_time = fmodf(move_time, ends); if (move_time < last) stepped = 0; }
     if (mix < 1 && before >= 0) {
         old_time += dt * (before == STAND ? .4f : 1);
@@ -1105,7 +1133,14 @@ static void limbs_now(void)
             blood(at, 10);
         }
         part_show(i + 1, !gone);
-        if (!gone) fresh(i, 1);
+        if (!gone) {                                         // the new one is there: the old one that lies around goes up in steam
+            fresh(i, 1);
+            for (int k = 0; k < FLYS; k++) if (fly[k].used && fly[k].limb == i + 1 && !fly[k].held && fly[k].rock != 2) {
+                for (int n = quality_much(9); n > 0; n--) beast_bit(M_BFLUFF, vadd(fly[k].at, vmul(rball(), 1.5f)), (V3){ rnd(-1, 1), rnd(3, 6), rnd(-1, 1) }, 1.6f, rnd(1, 2), 2, 0);
+                sfx("sizzle", fly[k].at, .8f, 40, .6f);
+                fly_gone(k);
+            }
+        }
         for (int k = 0; k < caps_n && k < 24; k++) if (caps[k].limb == i) { void *o = il2_held(joint[k]); if (il2_alive(o)) go_show(o, !gone); }
     }
     shown_limbs = limbs;
@@ -1140,6 +1175,7 @@ static void torn(V3 p, float size)
     game_scale(go_transform(o), (V3){ size, size, size });
     game_place(go_transform(o), p, qturn(0, fly[f].spin.y, 0));
 }
+void ape_torn(V3 p, float size) { if (ok) torn(p, size); }
 /// Where he holds a limb of his: in his fist, along his hand.
 static void hold_limb(int i, int right, float k)
 {
@@ -1310,6 +1346,10 @@ static int closest(V3 a, V3 b, float *away, V3 *at)
             if (d < *away) { *away = d; found = caps[c].limb; *at = vadd(on, vmul(vunit(vsub(s, on)), caps[c].r)); }
         }
     }
+    if (lying() && act == FALL && now_s() - act_at > 1.5) {  // his nape, or the hand on it
+        V3 e = nape();
+        for (int i = 0; i <= 4; i++) if (vdist(vlerp(a, b, i * .25f), e) < 2) { *away = 0; *at = e; return cover >= 0 ? 2 + cover : 5; }
+    }
     if (*away < .9f) {                                       // a cut across his face is one in his eyes
         V3 e = bone_point(key[HEAD], (V3){ 0, 1.1f, 1.3f });
         for (int i = 0; i <= 4; i++) if (vdist(vlerp(a, b, i * .25f), e) < .8f) { *away = 0; *at = e; return 4; }
@@ -1319,19 +1359,22 @@ static int closest(V3 a, V3 b, float *away, V3 *at)
 static void hurt(int limb, float amount, V3 at, int blade)
 {
     blood(at, 5);
-    if (!blade) tell("%s%.0f", limb == 4 ? "In his eyes! " : "", amount); else if (limb == 4) tell("In his eyes!");
+    static double only;
+    if (lying() && limb == 5) { tell("His nape! %.0f", amount); blood(at, 12); buzz(0, 1, .2f); buzz(1, 1, .2f); }
+    else if (lying() && !(cover >= 0 && limb == 2 + cover)) { if (now_s() > only) { only = now_s() + 2.5; tell(cover >= 0 ? "Only his nape counts now: cut the hand off it!" : "Only his nape counts now!"); } }
+    else if (!blade) tell("%s%.0f", limb == 4 ? "In his eyes! " : "", amount); else if (limb == 4) tell("In his eyes!");
     if (am_host) damage(limb, amount); else net_msg(1, 0, "ape", "iifv", OP_HIT, limb, (double)amount, at);
 }
 static void blades(void)
 {
-    for (int h = 0; h < 2 && fights(); h++) {
+    for (int h = 0; h < 2 && hurts(); h++) {
         V3 e[5], at;
         float away;
         if (!blade_edge(h, e)) continue;
         int limb = closest(e[0], e[4], &away, &at);
         if (away > .35f || !blade_in(CUT_APE, h)) continue;
         int force = blade_power(h);
-        blade_done(h, force, limb == 4 ? WEAR_WEAK : WEAR_ARMOUR);
+        blade_done(h, force, limb >= 4 ? WEAR_WEAK : WEAR_ARMOUR);
         hurt(limb, force, at, 1);
     }
 }
@@ -1339,7 +1382,7 @@ void ape_thrown(V3 p, float reach, int amount)
 {
     float away;
     V3 at;
-    if (!fights() || now_s() < next_thrown) return;
+    if (!hurts() || now_s() < next_thrown) return;
     int limb = closest(p, p, &away, &at);
     if (away > reach) return;
     next_thrown = now_s() + .4;
@@ -1351,7 +1394,8 @@ int ape_aim(V3 from, V3 dir, float far, V3 *out)
     static const signed char spots[][2] = { { HEAD, -1 }, { CHEST, -1 }, { LFORE, 2 }, { RFORE, 3 }, { LLEG, 0 }, { RLEG, 1 } };
     float least = .8f;
     int found = 0;
-    if (!fights() || playing < 0) return 0;
+    if (!hurts() || playing < 0) return 0;
+    if (lying()) { V3 n = nape(), w = vsub(n, from); *out = n; return vlen(w) < far && vdot(vunit(w), dir) > least; }
     for (int i = 0; i < 6; i++) {
         if (spots[i][1] >= 0 && off(spots[i][1])) continue;
         V3 p = bone_point(key[spots[i][0]], (V3){ 0, i < 2 ? 0 : i < 4 ? 3.5f : 1, 0 }), w = vsub(p, from);      // the middle of the part that can come off
@@ -1523,6 +1567,7 @@ void ape_tick(float dt)
     if (!in_room) { if (phase) remove_him(); comes_at = 0; return; }
     flares();
     smoke();
+    if (!phase && dt > 0) flying(dt, (V3){ 0, -9999, 0 });   // the torn up ground of the Attack Titan
     if (!phase || dt <= 0) return;
     if (!game_player()) { clear(); return; }                 // a new level
     if (am_host && ape_here()) lead(dt); else if (ape_here() && t - heard > 12) { remove_him(); return; }

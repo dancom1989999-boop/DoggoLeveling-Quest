@@ -31,16 +31,21 @@ def elbow_way(e,side):
     """Which way an elbow points when the arm points along e (as his chest sees it): out and down in front of him, out and back when it hangs, out when it is up."""
     e0=unit([side*.3,-.35,.85]); n0=np.array([side*.86,-.5,-.1]); n0=unit(n0-e0*n0.dot(e0)); return rot(fro(e0,e),n0)
 class Body:
-    def __init__(s,p):
-        s.p=p; s.k=list(p.key); m=p.moves[0]; s.q0=m['q'][0].copy(); s.h0=m['hip'][0].copy(); s.P,s.Q=p.fk(s.q0,s.h0); s.par=[r[0] for r in p.rest]
+    def __init__(s,p,m=None):
+        s.p=p; s.k=list(p.key); m=m or p.moves[0]; s.q0=m['q'][0].copy(); s.h0=m['hip'][0].copy(); s.P,s.Q=p.fk(s.q0,s.h0); s.par=[r[0] for r in p.rest]
         s.spine=[]; b=s.k[CHEST]
         while b!=s.k[HIPS]: s.spine.insert(0,b); b=s.par[b]
-        s.fingers=[[c for c in s.kids(s.k[h])] for h in(LHAND,RHAND)]; s.thumb=[f[-4:] for f in s.fingers]
+        s.fingers=[[c for c in s.kids(s.k[h])] for h in(LHAND,RHAND)]; root_=[min([c for c in f if s.par[c]==s.k[h]],key=lambda c:np.linalg.norm(p.rest[c][1:4])) for f,h in zip(s.fingers,(LHAND,RHAND))]; s.thumb=[[c for c in f if c==r_ or c in s.kids(r_)] for f,r_ in zip(s.fingers,root_)]
     def kids(s,b):
         o=[]
         for i in range(b+1,s.p.nb):
             if s.par[i]==b or s.par[i] in o: o.append(i)
         return o
+    def palm(s,side):
+        """Which way the palm looks as he stands there: where the fingertips go when he makes a fist."""
+        q=s.q0.copy(); f=[i for i in s.fingers[side] if i not in s.thumb[side]]
+        for i in f: q[i]=qm(q[i],ax([1,0,0],np.radians(25)))
+        P,_=s.p.fk(q,s.h0); return unit((P[f]-s.P[f]).sum(0))
     def solve(s,c):
         """c: hip (from where he stands), turn (lean, yaw, roll), back (the same, spread over the spine), look (the same), and for each side hand, elbow, wrist, curl, foot, toe, knee."""
         k,par=s.k,s.par; G=s.Q.copy(); D=np.tile([0,0,0,1.],(s.p.nb,1)); turn=eul(*c['turn']); n=len(s.spine)
@@ -63,13 +68,20 @@ class Body:
             for a,f,h,goal,pole in((LARM,LFORE,LHAND,c['hand'][side],c['elbow'][side]),(LUP,LLEG,LFOOT,c['foot'][side],c['knee'][side])):
                 a,f,h=k[a+side],k[f+side],k[h+side]; l1,l2=np.linalg.norm(s.P[f]-s.P[a]),np.linalg.norm(s.P[h]-s.P[f]); v=np.asarray(goal,float)-P[a]; far=np.linalg.norm(v); top=(l1+l2)*(.955 if a in(k[LARM],k[RARM]) else .985); w_=.78 if a in(k[LARM],k[RARM]) else .9
                 if far>top*w_: far=top-(top-top*w_)*np.exp(-(far-top*w_)/(top*(1-w_)))      # softly to its full length, so that nothing snaps straight
-                if a in(k[LARM],k[RARM]): dc=D[k[CHEST]]; pole=rot(dc,elbow_way(rot(con(dc),unit(v)),1 if side else -1))
+                if a in(k[LARM],k[RARM]): dc=D[k[CHEST]]; pole=rot(dc,elbow_way(rot(con(dc),unit(v)),1 if side else -1)); pole=c.get('pole',{}).get(side,pole)
                 e=unit(v); x=(far*far+l1*l1-l2*l2)/(2*far); y=np.sqrt(max(1e-6,l1*l1-x*x)); n_=np.asarray(pole,float); n_=unit(n_-e*n_.dot(e)); mid=P[a]+e*x+n_*y; end=P[a]+e*far
                 b0=s.P[f]-s.P[a]; b1=s.P[h]-s.P[f]; bend0=np.cross(b0,b1); bend=np.cross(mid-P[a],end-mid)
                 if h in(k[LFOOT],k[RFOOT]) or np.linalg.norm(bend0)<.05*l1*l2: bend0=np.cross(b0,b1) if np.linalg.norm(bend0)>.02*l1*l2 else np.cross(b0,[0,0,-1])
                 da=qc=m2q(frame(mid-P[a],bend)@frame(b0,bend0).T); df=m2q(frame(end-mid,bend)@frame(b1,bend0).T)
+                if a in(k[LARM],k[RARM]) and side in c.get('pole',{}):      # an arm far over the shoulder: no wringing, each part only swings and takes a share of the turn
+                    base=D[par[a]]; u=unit(mid-P[a]); sw=qm(fro(rot(base,b0),u),base); tw=qm(da,con(sw)); an=2*np.degrees(np.arctan2(tw[:3].dot(u),tw[3])); an=(an+180)%360-180; da=qm(ax(u,np.radians(an*c['turned'])),sw)
+                    u2=unit(end-mid); df=qm(fro(rot(da,b1),u2),da)
+                    if side in c['lay']:                                    # and the lower arm turns half of the way to the hand
+                        F_,N_=c['lay'][side]; mf=[i for i in s.fingers[side] if i not in s.thumb[side]]; r0=s.P[mf].mean(0)-s.P[h]; hq=m2q(frame(F_,N_)@frame(r0,s.palm(side)).T); hs=qm(fro(rot(df,b1),rot(hq,b1)),df); t2=qm(hq,con(hs)); u3=unit(rot(hq,b1)); a2=2*np.degrees(np.arctan2(t2[:3].dot(u3),t2[3])); a2=(a2+180)%360-180; df=qm(ax(u2,np.radians(a2*.6)),df); s.told=(an,a2)
                 done=set(); drop(a,da); done=set(); drop(f,df)
                 if h==k[LHAND+side]:
+                    if side in c.get('lay',{}):                             # this hand lies flat on something: where its fingers and its palm point
+                        F_,N_=c['lay'][side]; mf=[i for i in s.fingers[side] if i not in s.thumb[side]]; r0=s.P[mf].mean(0)-s.P[h]; done=set(); drop(h,m2q(frame(F_,N_)@frame(r0,s.palm(side)).T)); P=place(); continue
                     w=c['wrist'][side]; along=unit(end-mid); hinge=unit(bend); done=set(); drop(h,qm(ax(hinge,np.radians(w[0])),qm(ax(along,np.radians(w[1])),df)))
                 else: done=set(); drop(h,eul(*c['toe'][side]))
                 P=place()
@@ -86,16 +98,16 @@ class Body:
 # R and L: the hands, the way they go over the ground he started on; RF and LF: the feet. c: how much the fingers are closed. w: wrist.
 RH,LH=(7.0,8.5,3.0),(-7.1,9.1,3.1); RF0,LF0=(2.55,.95,-.75),(-2.8,.92,-.4); OUT=(1,-.1,-.55)
 def move(T,ways,mirror=False,fps=30,loop=0):
-    d=dict(hip=[(0,(0,0,0))],turn=[(0,(0,0,0))],back=[(0,(0,0,0))],look=[(0,(0,0,0))],goes=[(0,0)],R=[(0,RH)],L=[(0,LH)],RE=[(0,OUT)],LE=[(0,(-1,-.1,-.55))],RF=[(0,RF0)],LF=[(0,LF0)],RT=[(0,(0,0,0))],LT=[(0,(0,0,0))],
+    d=dict(hip=[(0,(0,0,0))],turn=[(0,(0,0,0))],back=[(0,(0,0,0))],look=[(0,(0,0,0))],goes=[(0,0)],side=[(0,0)],R=[(0,RH)],L=[(0,LH)],RE=[(0,OUT)],LE=[(0,(-1,-.1,-.55))],RF=[(0,RF0)],LF=[(0,LF0)],RT=[(0,(0,0,0))],LT=[(0,(0,0,0))],
         RK=[(0,(.35,0,1))],LK=[(0,(-.35,0,1))],Rc=[(0,12)],Lc=[(0,12)],Rw=[(0,(0,0))],Lw=[(0,(0,0))]); d.update(ways)
     C={k:Curve(v) for k,v in d.items()}; n=int(round(T*fps))+1; out=[]
     for i in range(n):
-        t=min(i/fps,T); g=float(C['goes'](t)[0]); G=np.array([0,0,g]); v={k:C[k](t) for k in C}
+        t=min(i/fps,T); g=float(C['goes'](t)[0]); sx=float(C['side'](t)[0]); G=np.array([sx,0,g]); v={k:C[k](t) for k in C}
         c=dict(hip=v['hip'],turn=v['turn'],back=v['back'],look=v['look'],hand=[v['L']-G,v['R']-G],elbow=[v['LE'],v['RE']],foot=[v['LF']-G,v['RF']-G],knee=[v['LK'],v['RK']],toe=[v['LT'],v['RT']],curl=[v['Lc'][0],v['Rc'][0]],wrist=[v['Lw']*[1,-1],v['Rw']])
         if mirror:
             X=np.array([-1,1,1]); Y=np.array([1,-1,-1])
             c=dict(hip=c['hip']*X,turn=c['turn']*Y,back=c['back']*Y,look=c['look']*Y,hand=[c['hand'][1]*X,c['hand'][0]*X],elbow=[c['elbow'][1]*X,c['elbow'][0]*X],foot=[c['foot'][1]*X,c['foot'][0]*X],knee=[c['knee'][1]*X,c['knee'][0]*X],toe=[c['toe'][1]*Y,c['toe'][0]*Y],curl=c['curl'][::-1],wrist=[c['wrist'][1]*[1,-1],c['wrist'][0]*[1,-1]])
-        out.append((c,g))
+        out.append((c,(-sx if mirror else sx,g)))
     return out
 def step(foot,ways,name): pass
 F=lambda f,z,y=0,x=0:(f[0]+x,f[1]+y,f[2]+z)
@@ -160,11 +172,29 @@ PITCH=dict(goes=[(0,0),(.85,0),(1.62,7),(2.0,8),(3.3,8)],
     RF=[(0,READY['RF']),(1.2,READY['RF']),(1.5,(3.6,1.8,-2.0)),(1.8,(3.8,3.6,2.4)),(2.05,(3.6,3.0,7)),(2.35,F(RF0,8,0,.6)),(3.3,F(RF0,8))],
     RT=[(0,READY['RT']),(1.2,READY['RT']),(1.5,(46,12,0)),(1.8,(60,0,0)),(2.35,(0,0,0)),(3.3,(0,0,0))],
     Rc=[(0,48),(1.52,46),(1.64,2),(1.95,20),(3.3,12)],Rw=[(0,READY['Rw']),(1.3,(-34,0)),(1.6,(6,0)),(1.75,(26,0)),(3.3,(0,0))])
+# he falls forward onto his knees and fists, with his nape up; one hand goes over it. Then he gets up.
+KNEEL=dict(hip=(0,-6.0,.6),turn=(62,0,0),back=(30,0,0),look=(66,0,0),R=(4.9,1.5,10.6),L=(-4.7,1.5,11.2),RF=(2.6,1.5,-6.2),LF=(-2.8,1.5,-5.8),RT=(58,0,0),LT=(58,0,0))
+FALL_=dict(hip=[(0,(0,0,0)),(.3,(0,-1.0,-1.2)),(.75,(.2,-3.4,-.6)),(1.1,(0,-6.3,.6)),(1.3,(0,-5.8,.7)),(1.6,(0,-6.2,.6)),(2.4,KNEEL['hip'])],
+    turn=[(0,(0,0,0)),(.3,(-10,6,3)),(.75,(16,-5,-4)),(1.1,(40,0,0)),(1.5,(66,0,0)),(1.8,(61,0,0)),(2.4,KNEEL['turn'])],back=[(0,(0,0,0)),(.3,(-14,8,4)),(.75,(16,-6,0)),(1.1,(26,0,0)),(1.5,(36,0,0)),(2.4,KNEEL['back'])],look=[(0,(0,0,0)),(.3,(-20,0,0)),(.9,(20,0,0)),(1.5,(74,0,0)),(2.4,KNEEL['look'])],
+    R=[(0,RH),(.35,(9.2,14,-2)),(.8,(8,12,5)),(1.15,(6,7.5,9.6)),(1.48,(5,1.3,10.8)),(2.4,KNEEL['R'])],L=[(0,LH),(.35,(-9.2,13,-1)),(.8,(-8,13,5)),(1.15,(-6,8,10)),(1.44,(-4.8,1.3,11.4)),(2.4,KNEEL['L'])],
+    RF=[(0,RF0),(.5,RF0),(.9,(2.6,2.4,-3.6)),(1.1,KNEEL['RF']),(2.4,KNEEL['RF'])],LF=[(0,LF0),(.6,LF0),(.95,(-2.8,2.2,-3.4)),(1.15,KNEEL['LF']),(2.4,KNEEL['LF'])],RT=[(0,(0,0,0)),(.5,(0,0,0)),(1.1,KNEEL['RT']),(2.4,KNEEL['RT'])],LT=[(0,(0,0,0)),(.6,(0,0,0)),(1.15,KNEEL['LT']),(2.4,KNEEL['LT'])],
+    Rc=[(0,12),(.6,-10),(1.5,60),(2.4,60)],Lc=[(0,12),(.6,-10),(1.5,60),(2.4,60)])
+UP_=dict(hip=[(0,KNEEL['hip']),(.8,(0,-6.4,.2)),(1.9,(0,-4.6,-.2)),(3.1,(0,-3.0,0)),(4.9,(0,0,0))],turn=[(0,KNEEL['turn']),(.8,(66,0,0)),(1.9,(40,0,0)),(3.1,(20,0,0)),(4.9,(0,0,0))],back=[(0,KNEEL['back']),(.8,(34,0,0)),(1.9,(26,0,0)),(3.1,(22,0,0)),(4.2,(-6,0,0)),(4.9,(0,0,0))],look=[(0,KNEEL['look']),(1.9,(24,0,0)),(3.1,(4,0,0)),(4.9,(0,0,0))],
+    R=[(0,KNEEL['R']),(1.2,KNEEL['R']),(2.2,(4.6,5.0,7.4)),(3.3,(6.4,6.6,4.2)),(4.9,RH)],L=[(0,KNEEL['L']),(1.6,KNEEL['L']),(2.6,(-3.6,6.4,6.0)),(3.5,(-6.2,7,4)),(4.9,LH)],
+    RF=[(0,KNEEL['RF']),(2.2,KNEEL['RF']),(2.8,(2.6,2.6,-3.2)),(3.3,RF0),(4.9,RF0)],LF=[(0,KNEEL['LF']),(1.0,KNEEL['LF']),(1.5,(-2.8,2.8,-2)),(2.0,F(LF0,1.6)),(3.6,F(LF0,1.6)),(3.9,F(LF0,.8,.6)),(4.2,LF0),(4.9,LF0)],RT=[(0,KNEEL['RT']),(2.2,KNEEL['RT']),(3.3,(0,0,0)),(4.9,(0,0,0))],LT=[(0,KNEEL['LT']),(1.0,KNEEL['LT']),(2.0,(0,0,0)),(4.9,(0,0,0))],Rc=[(0,60),(3,40),(4.9,12)],Lc=[(0,60),(3,40),(4.9,12)])
+def kneels(cover,at=None):
+    """He kneels there and breathes hard. cover: 1 his right hand is over his nape, -1 his left one, 0 none."""
+    T=2.6; w=lambda v,a:[(0,v),(T/2,tuple(np.array(v,float)+np.array(a,float))),(T,v)]; d=dict(hip=w(KNEEL['hip'],(0,.22,0)),turn=w(KNEEL['turn'],(-2,0,0)),back=w(KNEEL['back'],(-5,0,0)),look=w(KNEEL['look'],(-5,3,0)))
+    for k in('R','L','RF','LF','RT','LT'): d[k]=[(0,KNEEL[k]),(T,KNEEL[k])]
+    d['Rc']=d['Lc']=[(0,60),(T,60)]
+    if cover: k='R' if cover>0 else 'L'; d[k]=w(at,(0,.22,-.1)); d[k+'c']=[(0,14),(T,14)]
+    return d,T
+NAPE=(.221,-.578,-1.821)                                     # in the space of his neck
 # which one goes where in the list of moves; the first 17 are the ones of the game
-OURS={7:('slam',SLAM,3.2,0),8:('grab',GRAB,2.7,0),9:('pick',PICK,2.6,0),10:('pick left',PICK,2.6,1),11:('pitch',PITCH,3.3,0),12:('pitch left',PITCH,3.3,1),17:('sweep',SWEEP,3.1,0),18:('sweep left',SWEEP,3.1,1),19:('grab left',GRAB,2.7,1)}
-def bake(b,T,ways,mirror):
+OURS={7:('slam',SLAM,3.2,0),8:('grab',GRAB,2.7,0),9:('pick',PICK,2.6,0),10:('pick left',PICK,2.6,1),11:('pitch',PITCH,3.3,0),12:('pitch left',PITCH,3.3,1),17:('sweep',SWEEP,3.1,0),18:('sweep left',SWEEP,3.1,1),19:('grab left',GRAB,2.7,1),13:('fall',FALL_,2.4,0),14:('get up',UP_,4.9,0)}
+def bake(b,T,ways,mirror,**more):
     Q=[];H_=[];D=[]
-    for c,g in move(T,ways,mirror): q,h=b.solve(c); Q.append(q); H_.append(h); D.append((0,g))
+    for c,g in move(T,ways,mirror): c.update(more); q,h=b.solve(c); Q.append(q); H_.append(h); D.append(g)
     Q=np.array(Q)
     for i in range(1,len(Q)): f=(Q[i]*Q[i-1]).sum(-1)<0; Q[i][f]*=-1
     return dict(q=soften(Q,1.),hip=np.array(H_),goes=np.array(D,float),ends=T,loop=0)
@@ -173,12 +203,17 @@ def soften(Q,sigma,loop=False):
     r=int(np.ceil(sigma*3)); w=np.exp(-.5*(np.arange(-r,r+1)/sigma)**2); w/=w.sum(); n=len(Q); i=np.arange(n)[:,None]+np.arange(-r,r+1)
     i=i%(n-1) if loop else np.clip(i,0,n-1); X=Q[i]; s=np.sign((X*Q[:,None]).sum(-1,keepdims=True)); s[s==0]=1; o=np.einsum('j,ijbk->ibk',w,X*s); return o/np.linalg.norm(o,axis=-1,keepdims=True)
 
+def any_up(p,i,top):
+    while i>=0:
+        if i==top: return True
+        i=p.rest[i][0]
+    return False
 def smooth_skin(p,V,times=4):
     """The bones share the skin at the joints more softly. Only where two bones meet; the parts that can come off keep to themselves."""
     pos=np.round(V['v'],3); _,same=np.unique(pos,axis=0,return_inverse=True); same=same.ravel(); m=same.max()+1; W=np.zeros((m,p.nb)); cnt=np.zeros(m); np.add.at(cnt,same,1)
     for k in range(4): np.add.at(W,(same,V['b'][:,k]),V['w'][:,k]/255.)
     W/=cnt[:,None]; T=np.concatenate([same[t] for t in p.T]); E=np.unique(np.sort(np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]),1),axis=0); E=E[E[:,0]!=E[:,1]]; d=np.zeros(m); np.add.at(d,E.ravel(),1)
-    fine=np.zeros(m,bool); fine[same]=True; hands=set(range(17,38))|set(range(44,65)); stay=W[:,list(hands)].sum(1)>.5      # fingers stay as they are
+    fine=np.zeros(m,bool); fine[same]=True; hands={i for h in(LHAND,RHAND) for i in range(p.nb) if i==p.key[h] or any_up(p,i,p.key[h])}; stay=W[:,list(hands)].sum(1)>.5      # fingers stay as they are
     for _ in range(times):
         N=np.zeros_like(W); np.add.at(N,E[:,0],W[E[:,1]]); np.add.at(N,E[:,1],W[E[:,0]]); N/=np.maximum(d,1)[:,None]; N=np.where((d>0)[:,None]&~stay[:,None],W*.5+N*.5,W); W=N
     W=W[same]; top=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,top,1); w/=w.sum(1,keepdims=True); q=np.round(w*255).astype(int); q[:,0]+=255-q.sum(1); o=V.copy(); o['b']=np.where(q>0,top,0); o['w']=q; return o
@@ -282,9 +317,12 @@ def build(path):
     breathe(p,p.moves[0]); b=Body(p); L=p.moves[:17]
     for i,m in enumerate(L):
         if i not in OURS: m['q']=soften(m['q'],.8,bool(m['loop']))
-    L+=[None]*3
+    L+=[None]*6
     for k,(name,w,T,mi) in OURS.items(): L[k]=bake(b,T,w,mi)
-    w0=[elbows(p,b,m,bool(m['loop'])) for m in L]; w1=[elbows(p,b,dict(m,q=m['q'].copy()),bool(m['loop'])) for m in L]; print('elbows wrong by, before',np.round(w0).astype(int),'now',np.round(w1).astype(int))
+    w,T=kneels(0); L[20]=dict(bake(b,T,w,0),loop=1); P_,Q_=p.fk(L[20]['q'][0],L[20]['hip'][0]); N=P_[b.k[NECK]]+rot(Q_[b.k[NECK]],np.array(NAPE)); print('nape of him kneeling',N.round(2))
+    for i,s_ in((21,1),(22,-1)): side=1 if s_>0 else 0; w,T=kneels(s_,tuple(N+[1.55*s_,1.0,.75])); L[i]=dict(bake(b,T,w,0,pole={side:np.array([.75*s_,.75,.55])},turned=.35,lay={side:(np.array([-.86*s_,-.12,-.5]),np.array([-.12*s_,-1.,.1]))}),loop=1)
+    guard=L[21:23]; keep=[m['q'].copy() for m in guard]; print('turn of the arm over his shoulder and of its hand',np.round(b.told)); w0=[elbows(p,b,m,bool(m['loop'])) for m in L]; w1=[elbows(p,b,dict(m,q=m['q'].copy()),bool(m['loop'])) for m in L]; print('elbows wrong by, before',np.round(w0).astype(int),'now',np.round(w1).astype(int))
+    for m,q in zip(guard,keep): m['q']=q                         # the arm that comes over his shoulder is right as it is
     p.moves=L; was=p.V; p.V=smooth_skin(p,p.V); first=add_soft(p)
     for m in L: alive(p,b,m,first)
     return p,was

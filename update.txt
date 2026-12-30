@@ -1,15 +1,14 @@
-1.85.0
+1.86.0
 libdoggoleveling.so
-0fe7891cca41f2417aefa5268f08589dcba8ae2453110a5bd901f71b4bd6610e
-48201032
+bc94e5f526de69db0fb10f8ff3edc0b9a700b5afe9fc259d8650808afcfd3f7b
+50163056
 maps
 1.84.0
 doggomaps.pak
 940fa6b207fd29c6c6b265cb02a4f586f23196201faa26043bcdbcbcbdec3d5b
 52193140
 news
-The Beast Titan has all new attacks: a two-fist slam, claw sweeps, a snatch upwards, rock throws and rubble he crushes in his fist
-His arms and legs grow back, slowly, and he throws the ones you cut off
-Bosses: only when the boss himself kills somebody, time is lost
-Fixed: hits of other players on the Beast Titan did not always count
-Quest: his rock can be seen now
+The Attack Titan is new: first he boxes, then he burns
+Knock him off his feet, then only his nape counts. When he burns, wait until he is too hot and cut his glowing back
+The Beast Titan guards his nape with a hand when he is down. Cut it off first
+Lost limbs disappear when the new ones have grown

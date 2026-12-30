@@ -576,8 +576,8 @@ static const char *const boss_texts[BOSSES] = {
     "Only in Shiganshina. It tears the back wall in two and waits outside: first cut the glowing napes of its titans.\nThen it comes in. ONE hook into a slab on it, the OTHER into a tower of rubble, and hold on: the slab tears off.\nCut the wound under it before it is covered again.",
     "Only in the Better Titan Forest: he sleeps in the giant house. Then press Take me there.\nAxe: cut the glowing notch in both his boots, then BOTH hooks into him and pull him over.\nChainsaw: cut open his three red cans of fuel, then hit the saw: sparks set him on fire.\nIf he gets up again: pull the trees with a glowing ring down on him, with both hooks.",
     "Only on Training, in Foxwood Camp. She gives a speech, points at one of you, and all her soldiers come.\nOne cut or one bullet each: your flare gun is a pistol now. Then she fights herself: jump away from her lunge,\nor shoot the three buckles off her coat. Hit her while she staggers.",
-    "The real one of the game, in every version. On a normal map. Or shoot a <color=#C08A55>brown flare</color> (B changes the colour): he comes\n3 seconds later, and a green flare sends him away. A cut of 1,000 takes off an arm or a leg. When his health is gone\nhe calls four titans: kill them, then beat him once more. What you cut off grows back.\nClose he slams, sweeps and snatches. Far away he throws rocks, rubble, and his own arms and legs.\n<color=#8C94A6>Model, textures, animations and voice by the makers of Attack on Quest, used with their permission.</color>",
-    "A boxer, 22 metres tall, with fists and feet. On a normal map, or shoot a <color=#FFC83C>golden flare</color> (B changes the colour): he comes\n3 seconds later, and a green one sends him away. Cut one leg until he falls, then cut his nape: it counts three times,\nand twice while he stands. At half his health he gets angry and faster. Nearly beaten he covers his nape: cut his legs again.\n<color=#8C94A6>Model, textures, animations and sounds by the makers of Attack on Quest, used with their permission.</color>" };
+    "The real one of the game, in every version. On a normal map. Or shoot a <color=#C08A55>brown flare</color> (B changes the colour): he comes\n3 seconds later, and a green flare sends him away. A cut of 1,000 takes off an arm or a leg. When his health is gone\nhe calls four titans: kill them, then beat him once more. What you cut off grows back. With both legs off he is down:\nonly his nape counts, and first you must cut off the hand he holds over it.\nClose he slams, sweeps and snatches. Far away he throws rocks, rubble, and his own arms and legs.\n<color=#8C94A6>Model, textures, animations and voice by the makers of Attack on Quest, used with their permission.</color>",
+    "A boxer, 22 metres tall, with fists and feet. On a normal map, or shoot a <color=#FFC83C>golden flare</color> (B changes the colour): he comes\n3 seconds later, and a green one sends him away. <b>First:</b> every cut takes his balance, his legs most of all. When he falls\nonly his nape counts. <b>Then he burns:</b> his great blows and your cuts make him too hot. He breaks down, and only his\nglowing back counts. His fists on the ground throw you back, a shoulder charge comes from far away.\n<color=#8C94A6>Model, textures, animations and sounds by the makers of Attack on Quest, used with their permission.</color>" };
 static int boss_pick;
 static void boss_two(void) { if (boss_pick < 2) note("Pick another one: the second is the Frost Titan"); else bosses_pair(boss_pick); }
 static void setting(void (*what)(void), const char *name, const char *value);
@@ -592,6 +592,9 @@ static void eren_punch(void) { eren_order(EREN_HOOK); }
 static void eren_kick(void) { eren_order(EREN_KICK); }
 static void eren_jump(void) { eren_order(EREN_JUMP); }
 static void eren_stomp(void) { eren_order(EREN_STOMP); }
+static void eren_combo(void) { eren_order(EREN_COMBO); }
+static void eren_charge(void) { eren_order(EREN_CHARGE); }
+static void eren_hammer(void) { eren_order(EREN_HAMMER); }
 static void timer_colour(void) { records_next_colour(0); }
 static void kills_colour(void) { records_next_colour(1); }
 
@@ -761,7 +764,7 @@ static void boss_page(void)
         action(go_boss, "Take me to it");
         action(frost_dismiss, "<color=#FF7A6B>Send it away</color>");
         if (ape_here()) { action(ape_come, "Tell him: come to me"); action(ape_slams, "Tell him: slam the ground"); action(ape_sweeps, "Tell him: swing your arms"); action(ape_grabs, "Tell him: snatch upwards"); action(ape_throws, "Tell him: throw something"); }
-        if (eren_here()) { action(eren_come, "Tell him: come to me"); action(eren_punch, "Tell him: left hook"); action(eren_kick, "Tell him: spinning kick"); action(eren_jump, "Tell him: flying kick"); action(eren_stomp, "Tell him: stomp"); }
+        if (eren_here()) { action(eren_come, "Tell him: come to me"); action(eren_punch, "Tell him: punch"); action(eren_combo, "Tell him: jab, cross and hook"); action(eren_charge, "Tell him: shoulder charge"); action(eren_hammer, "Tell him: both fists into the ground"); action(eren_kick, "Tell him: spinning kick"); action(eren_jump, "Tell him: flying kick"); action(eren_stomp, "Tell him: stomp"); }
     } else put("<color=" GREY ">%s</color>\n", !in_room ? "You are in no server. Host one first, it can be a private one." : am_host ? "Press a boss to summon it." : "Only the host can summon a boss.");
     put("\n");
     for (unsigned i = 0; i < sizeof list / sizeof *list; i++) cells(list[i].kind, list[i].b, list[i].n, boss_name_, boss_colour, cell_summon);

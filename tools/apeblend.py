@@ -85,9 +85,13 @@ for k,what in((7,'slam'),(17,0),(18,0),(8,0),(19,0),(9,'rock'),(11,'rock'),(10,'
     if what=='limb': seq+=[(now(p.moves[k]['q'][i],p.moves[k]['hip'][i],(1,1,0.,1)),p.moves[k]['goes'][i][1]) for i in range(len(p.moves[k]['q']))]
     else: seq+=f
     if k not in(9,10): stand(14 if what!='limb' else 40,(lambda i:(1,1,0.,1)) if what=='limb' else (lambda i:(1,1,1,1)))
-marks.append((len(seq)+1,'Both arms and a leg grow back')); 
+marks.append((len(seq)+1,'Both arms and a leg grow back')); GROW0=len(seq)
 def g(i): t=i/30; c=lambda a:min(1,max(0,(t-a)/6)); return (1,c(1.5),c(0),c(.8))
 stand(30*9,g)
+for n,ks in(('Falls to his knees',(13,)),('Guards his nape with his hand',(21,)*4),('Without that hand: nape open',(20,)*3),('Gets up',(14,))):
+    marks.append((len(seq)+1,n))
+    for k in ks: seq+=fr(k)[:-1]
+stand(14)
 a=key('Beast Titan - all new attacks',seq)
 for m in list(sc.timeline_markers): sc.timeline_markers.remove(m)
 for f,n in marks: sc.timeline_markers.new(n,frame=f)
@@ -145,7 +149,7 @@ for what,k,s0 in TH:
                 if f<f0+8: u_=np.linalg.svd(m[:3,:3]); m[:3,:3]=u_[0]@u_[2]
             keys(o,[(1,None),(LIMB0+1,lie),(f0-1,lie)]+mv+fly_((0,-12,85),(11,0,0))+[(pitch0+70,None)])
 # his left arm is gone in that part
-for f,hd in((1,False),(LIMB0+1,True),(len(seq)-30*9+1,False)): larm.hide_viewport=hd; larm.hide_render=hd; larm.keyframe_insert('hide_viewport',frame=f); larm.keyframe_insert('hide_render',frame=f)
+for f,hd in((1,False),(LIMB0+1,True),(GROW0+1,False)): larm.hide_viewport=hd; larm.hide_render=hd; larm.keyframe_insert('hide_viewport',frame=f); larm.keyframe_insert('hide_render',frame=f)
 # check: his skin in Blender is where the game puts it
 for o in bpy.data.objects:
     if o.name.startswith('Beast Titan - ') and 'Rocks' in o.name: o.hide_set(True); o.hide_render=True

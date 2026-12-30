@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.85.0 - test version
+# DoggoLeveling for Quest (standalone) 1.86.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 202 awards for your titan kills
@@ -24,9 +24,17 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.85.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.86.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.86.0
+* **The Attack Titan is a new boss, in two parts.** Stronger body, new skin, and new moves: jab, cross and hook, haymaker, uppercut, shoulder charge, both fists into the ground, kicks, and steps back and to the side when you cut him.
+  * **First he boxes.** Cuts take his balance, most of all on his legs. Then he staggers and falls on his face, and **only his nape counts**. If you are too slow he gets up again.
+  * **Then he burns.** Faster, fire on his skin, five punches in a row, and a wave of fire along the ground. His great blows make him too hot: he breaks down and **only his glowing back counts**.
+* **The Beast Titan guards his nape.** When both legs are gone, only his nape counts, and he holds a hand over it. Cut the hand off first.
+* **A limb he lost disappears** when the new one has grown.
+* Everyone in a fight with these two needs 1.86.
 
 ## New in 1.85.0
 * **The Beast Titan fights in a new way.** Every attack is new: he slams both fists down, sweeps an arm along the ground, snatches at you when you are high up, tears a boulder out of the ground and pitches it, or crushes it in his fist and throws the rubble.
