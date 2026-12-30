@@ -1,5 +1,6 @@
 // Photon event 164, the same messages as in the PC mod (Link.cs). A game without the mod ignores them.
 // What comes in can show things, and play the bosses, games and races with you. Your save only changes if you let someone be your admin.
+#include "menu.h"
 #include "net.h"
 #include "titans.h"
 #include "extra.h"
@@ -154,6 +155,7 @@ static void on_event(void *self, void *ev, void *m)
         else fight_message(from, d, n);
         return;
     }
+    if (il2_text_is(d[0], "chat")) { if (n > 1 && il2_is(d[1], "String")) chat_heard(from, d[1]); return; }
     if (pets_message(from, d, n) || frost_message(from, host, d, n) || arena_message(from, host, d, n) || games_message(from, host, d, n) || races_message(from, host, d, n) || admin_message(from, host, d, n) || titans_message(from, d, n) || extra_message(from, d, n) || !IS_V3(1)) return;
     V3 at = UNBOX(d[1], V3);
     if (il2_text_is(d[0], "spear") && IS_V3(2)) { if (net_allowed(from, NET_SPEAR, .5)) spear_seen(from, at, UNBOX(d[2], V3)); }

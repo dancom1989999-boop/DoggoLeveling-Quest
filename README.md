@@ -1,8 +1,8 @@
-# DoggoLeveling for Quest (standalone) 1.78.1 - test version
+# DoggoLeveling for Quest (standalone) 1.79.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
-- Shop: boomerang, thunder spears, 14 custom blades, 14 custom capes, 25 pets, 109 handles and grips
+- Shop: boomerang, thunder spears, 14 custom blades, 26 custom capes, 25 pets, 109 handles and grips
 - Eleven bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
   the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai
 - Quests, a skill tree, prestige, hats, trails, kill effects, titles, clans and giving coins
@@ -23,7 +23,14 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.78.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.79.0, test version)
+
+## New in 1.79.0
+
+- **Chat.** Write to everyone in your server who has DoggoLeveling, on PC and Quest. Menu: Chat. There is a keyboard to type with, and twelve quick messages for when you have no time. New messages show at the lower left while you play. You can switch the chat off, and mute one player until you leave the server. Messages are sent through the game's own server, only to players in it, and nothing is saved. They are written by other players, so never tell anyone your real name, address or passwords.
+- **Twelve new capes in the shop:** Doggo paw, Toxic, Crystal, Rose, Angel, Skull, Spider web, Forest, Racing, Heart, Camouflage and Mountain night. 500 to 2,000 coins.
+- **Messages are easier to read.** A dark card with large letters a little above the middle of your view. Gold is for coins, levels and wins, red means careful, blue is the rest. At most three at once, and nothing hides them.
+- **Fewer messages.** The number of every hit, what you just switched on or off, checkpoints, who knocked out somebody else and so on are gone. If you want them back: Small messages too, in the settings (Quest: Chat, Quick messages).
 
 ## New in 1.78.1
 

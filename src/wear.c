@@ -15,7 +15,7 @@ const int wear_count = sizeof wears / sizeof *wears;
 
 static void *k_mat, *t_mesh, *t_net, *t_own, *m_all, *m_get, *m_set, *m_find, *m_view, *m_owner, *m_active;
 static void *f_left, *f_right, *f_mats, *f_nleft, *f_nright, *f_nmats, *f_cloak, *f_cmesh, *f_cloaks, *f_spare[8];
-static uint32_t made[40];
+static uint32_t made[sizeof wears / sizeof *wears];
 static struct { uint32_t rend, old; int look; } on[200];     // what I changed, and how it looked before
 static struct { uint32_t cloak; int look; } hidden[24];
 static double next;

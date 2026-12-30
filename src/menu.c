@@ -15,6 +15,7 @@
 #include "games.h"
 #include "il2.h"
 #include "models.h"
+#include "net.h"
 #include "pets.h"
 #include "players.h"
 #include "records.h"
@@ -64,12 +65,12 @@
 
 // The pages, in groups. Left and right walk through all of them; on the top line they jump a whole group.
 enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, ARENAS, RACES, BOSS, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
-    QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, PAGES };
+    QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, CHAT, QUICK, PAGES };
 static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
-    "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings" };
-#define GROUPS 7
-static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings" };
-static const int first_of[GROUPS + 1] = { HOME, JOIN, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, PAGES };
+    "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings", "Chat", "Quick messages" };
+#define GROUPS 8
+static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings", "Chat" };
+static const int first_of[GROUPS + 1] = { HOME, JOIN, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, CHAT, PAGES };
 static int group_of(int p) { int g = 0; while (g < GROUPS - 1 && p >= first_of[g + 1]) g++; return g; }
 static int on_bar;                                           // the cursor is on the line with the groups
 
@@ -294,6 +295,7 @@ static void open_menu(void)
     }
     text_lines.n = side_lines.n = 0;
     over_tab = -1;
+    if (page == CHAT) row = 0;                               // not on the keys, or the stick would only choose letters
     shown[0] = shown_head[0] = shown_side[0] = shown_foot[0] = 0;
     sure = 0;
     next_draw = 0;
@@ -515,8 +517,12 @@ static void skin_page(int grips)
 static void wear_page(int capes)
 {
     put("<color=" GREY ">%s</color>\n\n", capes ? "Players with this mod see each other's capes. Some can't be bought:\nthey are a reward from the maker of the mod." : "For your blades, and the spare ones at your hips. Players with this mod see them.");
+    int n = 0, k = 0;
+    for (int i = 0; i < wear_count; i++) n += wears[i].cape == capes && wear_shown(i);
+    if (capes) list(n, 0);
     for (int i = 0; i < wear_count; i++) {
         if (wears[i].cape != capes || !wear_shown(i)) continue;
+        if (capes && (k++ < list_first || k > list_first + SHOW)) { skip_row(); continue; }
         choice();
         put("<color=#%06X>%s</color><pos=50%%>", wears[i].colour, wears[i].name);
         if (wear_worn(i)) put("<color=" GREEN ">On</color>\n"); else if (wear_have(i)) put("Yours\n"); else put("<color=" GOLD ">%s coins</color>\n", num(wears[i].price));
@@ -1017,6 +1023,11 @@ static void settings(void)
     put("\n<color=" GREY ">Your save is in DCIM/AoQMods/DoggoLeveling.\nIt has the same format as the one of the PC mod.</color>\n");
 }
 
+static void chat_page(void);
+static void quick_page(void);
+static int key_row(void), key_under(float x), key_at_(int set);
+static void key_press(void), quick_choose(void);
+
 /// One of the small texts of the board: only sent to the game when it changed.
 static void show_text(uint32_t h, char *was, size_t room, const char *now_)
 {
@@ -1098,6 +1109,8 @@ static void draw(void)
     else if (page == REWARD_PERKS) perk_page(FIGHT, PERKS);
     else if (page == AWARDS) award_page();
     else if (page == STATS) stat_page();
+    else if (page == CHAT) chat_page();
+    else if (page == QUICK) quick_page();
     else settings();
     if (mark_open) put("</mark>");
     mark_open = 0;
@@ -1132,6 +1145,8 @@ static void choose(void)
         else if (row) pr_buy_weapon("own_spear", "The thunder spears are", "Fire them with the buttons shown here");
         else pr_buy_weapon("own_boomerang", "The boomerang is", "Throw it with the buttons shown here");
     }
+    else if (page == CHAT) key_press();
+    else if (page == QUICK) quick_choose();
     else if (page == PET_PAGE) { if (row >= PET_ROWS) pet_use(row - PET_ROWS); }
     else if (page == QUEST_PAGE) quest_choose(was);
     else if (page == STYLE) style_choose();
@@ -1275,6 +1290,7 @@ static void pointer(void)
     int line = line_at(&text_lines, y), on = -1;
     for (int i = 0; i < rows && i < ROWS && line >= 0; i++) if (row_line[i] >= 0 && line >= row_line[i] && line <= row_end[i]) on = i;
     if (on < 0) return;
+    if (page == CHAT && on >= 1 && key_at_(-1) != key_under(x)) { key_at_(key_under(x)); next_draw = 0; }
     if (on != row || on_bar) { row = on; on_bar = 0; sure = 0; next_draw = 0; }
     if (click) { sfx_me("beep", .2f); choose(); next_draw = 0; }
 }
@@ -1313,6 +1329,7 @@ void menu_tick(void)
         if (go) page = first_of[(group_of(page) + go + GROUPS) % GROUPS];
         else if (step) { on_bar = 0; if (step < 0 && rows > 0) row = rows - 1; }
     }
+    else if (go && key_row()) key_at_((key_at_(-1) + go + 10) % 10);      // on the keys: the next letter
     else if (go) page = (page + go + PAGES) % PAGES;
     else if (step) { if (row + step < 0) on_bar = 1; else if (row + step >= rows) row = 0; else row += step; }      // up from the first line: the top row. Down from the last: the first
     if (page != before) row = 0;
@@ -1325,3 +1342,6 @@ void menu_tick(void)
     draw();
     next_draw = now + .5;
 }
+
+#include "notice.inc"
+static int key_at_(int set) { if (set >= 0) key_at = set; return key_at; }

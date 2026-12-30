@@ -1,4 +1,4 @@
-// Made by tools/assets.py from wear.txt
+// Made by tools/pack_capes.py from wear.txt
     { 0, "ice", "Ice blades", 1500, 0x8FDCFF, 0.45f, 0.35f, T_B_ICE },
     { 0, "fire", "Fire blades", 1500, 0xFF7A1A, 0.95f, 0.2f, T_B_FIRE },
     { 0, "lava", "Lava blades", 1500, 0xFF6A1A, 1.0f, 0.45f, T_B_LAVA },
@@ -29,3 +29,15 @@
     { 1, "rainbow", "Rainbow cape", 800, 0x97BFE4, 0.35f, 0.45f, T_C_RAINBOW },
     { 1, "tm", "TM cape", 0, 0xD9A83A, 0.35f, 0.45f, T_C_TM },
     { 1, "scout", "SCOUT cape", 0, 0x00E02A, 0.12f, 0.45f, T_C_SCOUT },
+    { 1, "paw", "Doggo paw cape", 600, 0x9E6E43, 0.12f, 0.45f, T_C_PAW },
+    { 1, "toxic", "Toxic cape", 1000, 0x345930, 0.7f, 0.45f, T_C_TOXIC },
+    { 1, "crystal", "Crystal cape", 1200, 0x643889, 0.4f, 0.45f, T_C_CRYSTAL },
+    { 1, "rose", "Rose cape", 800, 0x623030, 0.15f, 0.45f, T_C_ROSE },
+    { 1, "angel", "Angel cape", 2000, 0xE9EBE8, 0.2f, 0.45f, T_C_ANGEL },
+    { 1, "skull", "Skull cape", 1200, 0x303031, 0.2f, 0.45f, T_C_SKULL },
+    { 1, "web", "Spider web cape", 1000, 0x303030, 0.3f, 0.45f, T_C_WEB },
+    { 1, "forest", "Forest cape", 600, 0x598775, 0.12f, 0.45f, T_C_FOREST },
+    { 1, "racing", "Racing cape", 800, 0xCF3038, 0.12f, 0.45f, T_C_RACING },
+    { 1, "heart", "Heart cape", 500, 0xB84069, 0.2f, 0.45f, T_C_HEART },
+    { 1, "camo", "Camouflage cape", 500, 0x596239, 0.08f, 0.45f, T_C_CAMO },
+    { 1, "night", "Mountain night cape", 1000, 0x303A64, 0.35f, 0.45f, T_C_NIGHT },

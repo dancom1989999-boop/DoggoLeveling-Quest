@@ -96,7 +96,7 @@ const char *num(int v)
 typedef struct { void *klass, *type, *trigger, *dead, *abnormal; int crawler, solo; } Kind;
 static Kind kinds[4];
 static void *k_pm, *k_static;
-static void *f_player, *f_popup, *m_message, *t_popup, *m_getcomp;
+static void *f_player;
 static void *t_awards, *f_canvas, *f_text, *m_find, *m_active, *m_set_active, *m_set_text, *m_invoke;
 static void *s_lforce, *s_rforce, *s_lhook, *s_rhook, *s_lgas, *s_rgas, *s_lblade, *s_rblade;
 
@@ -154,13 +154,11 @@ void tell(const char *fmt, ...)
     va_start(a, fmt);
     vsnprintf(s, sizeof s, fmt, a);
     va_end(a);
-    if (menu_open()) { note("%s", s); return; }
-    void *go = il2_ref(player(), f_popup);
-    if (!il2_alive(go) || !t_popup) return;
-    void *arg[] = { t_popup }, *sp = il2_call(m_getcomp, go, arg);
-    if (!il2_alive(sp)) return;
-    void *text[] = { il2_str(s) };
-    il2_call(m_message, sp, text);
+#ifdef NOTICE_SEEN
+    void notice_seen(const char *s); notice_seen(s);         // for the tests
+#endif
+    if (!notice_wanted(s)) return;
+    if (menu_open()) note("%s", s); else notice_add(s);
 }
 
 // An award shows like the game's own achievements: its pop-up, with the name, for 4 seconds. They take turns.
@@ -318,6 +316,7 @@ static void on_frame(void *self, void *m)
         races_tick();
         admin_tick();
         buzz_tick();
+        notice_tick();
     }
     pr_save(0);
 }
@@ -359,10 +358,6 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     void *pm = il2_class("", "PlayerManager"), *sp = il2_class("", "ScorePopup"), *ach = il2_class("", "Achievements");
     k_pm = pm;
     f_player = il2_field(pm, "instance");
-    f_popup = il2_field(pm, "scorePopup");
-    m_message = il2_method(sp, "DisplayMessage", 1, "String");
-    t_popup = il2_type(sp);
-    m_getcomp = il2_method(go, "GetComponent", 1, "Type");
     t_awards = il2_type(ach);
     f_canvas = il2_field(ach, "AchievementCanvas");
     f_text = il2_field(ach, "achievementText");
@@ -377,7 +372,6 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     s_lhook = il2_field(v, "leftHooked");      s_rhook = il2_field(v, "rightHooked");
     s_lgas = il2_field(v, "leftGas");          s_rgas = il2_field(v, "rightGas");
     s_lblade = il2_field(v, "leftBladeHealth"); s_rblade = il2_field(v, "rightBladeHealth");
-    t_popup = t_popup ? il2_held(il2_hold(t_popup)) : 0;       // kept for good, never freed
     t_awards = t_awards ? il2_held(il2_hold(t_awards)) : 0;
     game_init();
     fair_init();

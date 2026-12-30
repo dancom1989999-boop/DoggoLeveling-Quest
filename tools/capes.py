@@ -92,6 +92,64 @@ th=np.arctan2(Y-CY,X-CX); rr=np.hypot(X-CX,Y-CY); sw=.5+.5*np.sin(6*th+rr/24.); 
 c=cloth('4E9BE6','D6ECFF','FFFFFF')
 for q,col in enumerate(('FF3B3B','FF9A2A','FFE23A','42D05A','3A8CFF','8A4AE8')): c=lay(c,Ink().ring(CX,CY+120,290-q*32,33,180,360).a(),col)
 cl=Ink(); [cl.disk(CX+s*x,CY+120+y,q) for s in(-1,1) for x,y,q in((210,0,52),(265,8,42),(158,10,40),(220,-30,42))]; C['rainbow']=lay(c,cl.a(),'FFFFFF')
+# ---- twelve more (1.79) ----
+def mirror(p): return [(2*CX-x,y) for x,y in p]
+def el(x,y,a,b,t=0,n=40): return [(x+math.cos(q)*a*math.cos(t)-math.sin(q)*b*math.sin(t),y+math.cos(q)*a*math.sin(t)+math.sin(q)*b*math.cos(t)) for q in np.arange(n)*2*math.pi/n]
+# paw
+i_=Ink().poly(bez([(CX,CY-10),(CX+75,CY+40),(CX+122,CY+120),(CX+70,CY+165),(CX,CY+145),(CX-70,CY+165),(CX-122,CY+120),(CX-75,CY+40)]))
+for x,y,t in((-150,-10,-.45),(-58,-105,-.15),(58,-105,.15),(150,-10,.45)): i_.poly(el(CX+x,CY+y,44,64,t))
+c=cloth('6B4226','C98A4B','FFF1D6'); C['paw']=lay(c,i_.a(),ramp('FFF8EA','F3D9AE',380,690))
+# toxic: slime runs down from the shoulders, and a bubbling drop
+c=cloth('14210A','28420F','9CFF3A'); run=.30+.10*np.sin(ang*7)+.07*np.sin(ang*17+1)+.03*np.sin(ang*31); m=1-sm(-.004,.004,low-run); c=lay(c,m,'8CF02A'); c=lay(c,m*sm(-.03,-.012,low-run),'5DBA14')
+a=Ink().poly(bez([(CX,CY-170),(CX+62,CY-40),(CX+118,CY+55),(CX+80,CY+150),(CX,CY+182),(CX-80,CY+150),(CX-118,CY+55),(CX-62,CY-40)])).a(); c=lay(halo(c,a,'7CFF20',24,.7),a,ramp('C8FF6A','5BC814',350,720)); C['toxic']=lay(lay(c,Ink().disk(CX-42,CY+20,24).disk(CX+44,CY+20,24).poly([(CX-14,CY+72),(CX,CY+48),(CX+14,CY+72)]).a(),'14300A'),Ink().poly([(CX-52,CY+96),(CX+52,CY+96),(CX+42,CY+124),(CX-42,CY+124)]).a()*(1-.0),'14300A')
+# crystal
+c=cloth('2B1144','8E4FC0','F4D4FF')
+for x,h,w,t,h0,h1 in((-135,250,54,-.42,'E9B8FF','8A3FD0'),(135,250,54,.42,'D9A0FF','7A34C4'),(-70,330,60,-.18,'F6DCFF','A458E6'),(72,320,60,.2,'EFC8FF','9448DA'),(0,400,72,0,'FFF2FF','B868F4')):
+    bx,by=CX+x*.45,CY+175; q=lambda u,v,t=t,bx=bx,by=by:(bx+u*math.cos(t)-v*math.sin(-t)*-1*-1 if False else bx+u*math.cos(t)+v*math.sin(t),by+u*math.sin(t)-v*math.cos(t))
+    a=Ink().poly([q(-w*.5,0),q(-w,h*.72),q(0,h),q(w,h*.72),q(w*.5,0)]).a(); c=lay(halo(c,a,'D080FF',16,.25),a,ramp(h0,h1,330,720)); c=lay(c,Ink().poly([q(0,0),q(0,h),q(w,h*.72),q(w*.5,0)]).a()*.35,'5A1E9A'); c=lay(c,Ink().line([q(-w,h*.72),q(0,h*.62),q(w,h*.72)],4).line([q(0,0),q(0,h*.62)],4).a()*.8,'FFFFFF')
+C['crystal']=c
+# rose
+c=cloth('2A060C','8C1226','E8C46A'); a=Ink().line([(CX,CY+30),(CX-10,CY+130),(CX+6,CY+215)],13).poly(bez([(CX-6,CY+140),(CX-70,CY+90),(CX-130,CY+105),(CX-85,CY+150)])).poly(bez([(CX,CY+175),(CX+60,CY+115),(CX+128,CY+125),(CX+80,CY+178)])).a(); c=lay(c,a,'3FA052')
+for r_,k,col in((150,7,'A8122E'),(122,6,'D01F42'),(92,5,'E83A5C'),(62,5,'C4183A'),(34,3,'F2607C')):
+    i_=Ink(); [i_.poly(el(CX+math.cos(q*2*math.pi/k+r_)*r_*.5,CY-55+math.sin(q*2*math.pi/k+r_)*r_*.46,r_*.62,r_*.52,q*2*math.pi/k+r_)) for q in range(k)]; a=i_.a(); c=lay(c,gaussian_filter(a,6)*near*.35,'4A0612'); c=lay(c,a,col)
+C['rose']=c
+# angel wings
+c=cloth('DCE8F6','F9FBFF','F0CF72'); i_=Ink(); j_=Ink()
+for s in(-1,1):
+    for q in range(9):
+        t=-1.12+q*.23; L=250-q*17; x0=CX+s*(26+q*2); y0=CY-60+q*15; e=(x0+s*math.cos(t)*L,y0+math.sin(t)*L+q*6); m_=((x0+e[0])/2,(y0+e[1])/2); an=math.atan2(e[1]-y0,e[0]-x0); i_.poly(el(m_[0],m_[1],L*.53,21,an)); j_.line([(x0,y0),e],3)
+a=i_.a(); c=halo(c,a,'9CC4FF',12,-.35); c=lay(c,a,ramp('F7DE94','DDA63A',300,720)); C['angel']=lay(c,j_.a()*.8,'FFF6DC')
+# skull
+c=cloth('121214','2C2C33','D8D8E0'); a=Ink().poly(bez([(CX,CY-175),(CX+120,CY-130),(CX+152,CY-20),(CX+112,CY+62),(CX+70,CY+84),(CX-70,CY+84),(CX-112,CY+62),(CX-152,CY-20),(CX-120,CY-130)])).poly([(CX-68,CY+70),(CX+68,CY+70),(CX+58,CY+158),(CX-58,CY+158)]).a(); c=lay(c,a,ramp('FFFFFF','B9BAC6',350,700))
+C['skull']=lay(c,Ink().poly(el(CX-62,CY-12,42,36,.25)).poly(el(CX+62,CY-12,42,36,-.25)).poly([(CX,CY+22),(CX+20,CY+60),(CX-20,CY+60)]).line([(CX-34,CY+108),(CX-34,CY+158)],7).line([(CX,CY+106),(CX,CY+158)],7).line([(CX+34,CY+108),(CX+34,CY+158)],7).a(),'16161A')
+# spider web
+c=cloth('0E0E16','26262F','B8C0D8'); i_=Ink(); [i_.line([pol(8,q*math.pi/6),pol(520,q*math.pi/6)],4) for q in range(12)]
+for r_ in(55,110,170,235,305,380): [i_.line([(pol(r_,q*math.pi/6)[0]*(1-t)**2+pol(r_*.86,(q+.5)*math.pi/6)[0]*2*t*(1-t)+pol(r_,(q+1)*math.pi/6)[0]*t*t,pol(r_,q*math.pi/6)[1]*(1-t)**2+pol(r_*.86,(q+.5)*math.pi/6)[1]*2*t*(1-t)+pol(r_,(q+1)*math.pi/6)[1]*t*t) for t in np.arange(9)/8],4) for q in range(12)]
+c=lay(c,i_.a()*soft*.85,'D8E0F2'); i_=Ink().poly(el(CX,CY+28,36,48)).disk(CX,CY-32,25)
+for s in(-1,1): [i_.line([(CX+s*18,CY-20+k*10),(CX+s*(70+k*6),CY-78+k*36),(CX+s*(98+k*3),CY-40+k*52)],8) for k in range(4)]
+c=lay(c,i_.a(),'C8102E'); C['web']=lay(c,Ink().poly([(CX-14,CY+8),(CX+14,CY+8),(CX,CY+28),(CX+14,CY+50),(CX-14,CY+50),(CX,CY+28)]).a(),'14060A')
+# forest: fir trees all the way round
+c=cloth('9CC6B4','E4F0D8')
+for q,(col,y0,k,h) in enumerate((('6FA48E',.50,17,.13),('3F7A62',.62,13,.17),('1E5040',.76,10,.21),('0C2E24',.95,8,.24))):
+    ph=((ang/(2*math.pi)+.5)*k+q*.37)%1; tri=np.abs(ph-.5)*2; saw=(low*9+q)%1*.16; c=lay(c,sm(-.004,.004,low-(y0-h*(1-tri)*1.0-saw*(1-tri)*.35)),col)
+C['forest']=c; a=Ink().disk(CX,CY-120,62).a(); C['forest']=lay(halo(np.where((a>.5)[...,None],c,c),a,'FFFFFF',20,.3),a*(low<.45),'FFFBE6')
+# racing: checks along the hem, two stripes down the back
+c=cloth('C4101E','E8202E'); m=(np.floor(low*16)+np.floor((ang/(2*math.pi)+.5)*30))%2; c=lay(c,sm(.795,.80,low),'F6F6F6'); c=lay(c,sm(.795,.80,low)*m,'101014'); C['racing']=lay(c,Ink().poly([(CX-46,200),(CX-14,200),(CX-14,900),(CX-46,900)]).poly([(CX+14,200),(CX+46,200),(CX+46,900),(CX+14,900)]).a()*(1-sm(.78,.79,low))*(1-Ink().disk(CX,CY,122).a()),'FFFFFF')
+d_=Ink().disk(CX,CY,122).a(); C['racing']=lay(C['racing'],d_,'FFFFFF'); C['racing']=lay(C['racing'],Ink().poly([(CX+22,CY-84),(CX+22,CY+84),(CX-14,CY+84),(CX-14,CY-34),(CX-46,CY-18),(CX-46,CY-52),(CX-6,CY-84)]).a(),'101014')
+# hearts
+def heart(x,y,k): return [(x+k*16*math.sin(q)**3,y-k*(13*math.cos(q)-5*math.cos(2*q)-2*math.cos(3*q)-math.cos(4*q))) for q in np.arange(60)*math.pi/30]
+c=cloth('7A1238','F06A96','FFE3EC'); i_=Ink(); [i_.poly(heart(CX+x,CY+y,k)) for x,y,k in((-235,120,3.1),(238,110,3.3),(-190,-130,2.2),(188,-138,2.1),(-120,205,2.),(130,205,2.2))]; c=lay(c,i_.a()*.85,'FFC2D6'); a=Ink().poly(heart(CX,CY,10.5)).a(); c=lay(halo(c,a,'FF6FA0',20,.4),a,ramp('FF5C86','D8143E',350,700)); C['heart']=lay(c,Ink().poly(el(CX-82,CY-68,34,20,-.7)).a()*.75,'FFFFFF')
+# camouflage
+def blot(s,seed): g=gaussian_filter(np.random.default_rng(seed).random((90,90,90)),s,mode='wrap'); g=(g-g.mean())/g.std(); u=((pos-v.min(0))/np.ptp(v,0).max()*88).clip(0,88); from scipy.ndimage import map_coordinates; return map_coordinates(g,[u[...,0],u[...,1],u[...,2]],order=1)
+c=cloth('6E7A48','6E7A48'); c=lay(c,sm(.30,.36,blot(3.4,3)),'3F4F2A'); c=lay(c,sm(.75,.81,blot(3.2,5)),'8E7B4E'); C['camo']=lay(c,sm(1.0,1.06,blot(2.8,8)),'20281A')
+# night over the mountains
+c=cloth('050A24','24407A'); r=np.random.default_rng(21); s_=Ink()
+for _ in range(130): x,y=r.uniform(60,960),r.uniform(240,640); s_.disk(x,y,r.choice([1.6,2.3,3.3],p=[.6,.3,.1]))
+c=lay(c,s_.a()*soft,'FFFFFF'); a=Ink().disk(CX+95,CY-85,58).a(); c=lay(halo(c,a,'BFD4FF',30,.6),a,'F4F6FF')
+for q,(col,y0,k,h) in enumerate((('3E5C96',.66,7,.20),('20376A',.80,9,.17),('0B1734',.95,11,.13))):
+    ph=((ang/(2*math.pi)+.5)*k+q*.31+.5*(k%2==0))%1; tri=1-np.abs(ph-.5)*2; top=y0-h*tri-.02*np.sin(ang*23+q); c=lay(c,sm(-.004,.004,low-top),col); 
+    if q==0: c=lay(c,sm(-.004,.004,low-top)*(1-sm(.045,.05,low-top+.012*np.sin(ang*61)))*sm(.45,.55,tri),'F2F6FF')
+C['night']=c
 # ---- the reward capes ----
 im=Image.open(REW+'/tm.png').convert('RGB').crop((470,262,1970,1212)); W_=860; im=im.resize((W_,int(W_*950/1500)),Image.LANCZOS); a=np.zeros((M,M,3)); y0=CY-im.height//2-8; x0=CX-W_//2-4; a[y0:y0+im.height,x0:x0+W_]=np.asarray(im)/255.
 c=cloth('0B0A0A','141111','D9A83A'); C['tm']=np.where(soft[...,None]>.01,np.clip(c*(1-np.clip(a.max(2)*3,0,1))[...,None]+np.clip(a*1.35,0,1),0,1),c)
