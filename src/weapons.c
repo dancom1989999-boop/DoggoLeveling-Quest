@@ -389,9 +389,7 @@ static int ray(V3 from, V3 way)
 
 static int bosses(int kind, void **out, int max)
 {
-    static void *m_find;
-    if (!m_find) m_find = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
-    void *a[] = { t_boss[kind] }, *arr = t_boss[kind] ? il2_call(m_find, 0, a) : 0;
+    void *arr = all_of(t_boss[kind], 1);
     int n = 0;
     for (int i = 0; i < il2_count(arr) && n < max; i++) if (il2_alive(il2_items(arr)[i])) out[n++] = il2_items(arr)[i];
     return n;

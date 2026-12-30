@@ -123,7 +123,7 @@ static float health, most_, part01, yaw, worn, heat;
 static int last_blow, chain, roared, angry_at;                // whom he is after because that one hurt him
 static V3 pos, home, way_;                                   // what the host says
 // what I see
-static uint32_t root, joint[CAPS], bone_go[BONES], look_mat[PARTS + 2], look_tex[PARTS + 2], bump_tex[2], glow_tex[2], skin_r, mesh_, speaker;
+static uint32_t root, joint[CAPS], bone_go[BONES] /* their Transforms */, look_mat[PARTS + 2], look_tex[PARTS + 2], bump_tex[2], glow_tex[2], skin_r, mesh_, speaker;
 static V3 shown, hip_now, hip_was;
 static float syaw, move_time, blend_for, old_time, head_w;
 static double blend_at, safe_until, next_thrown, next_steam;
@@ -725,7 +725,7 @@ static int build(void)
     for (int i = 0; i < used_n; i++) {
         void *o = thing("bone", tr, (V3){ 0, 0, 0 }, 0, 0), *bt = go_transform(o);
         il2_drop(bone_go[i]);
-        bone_go[i] = o ? il2_hold(o) : 0;
+        bone_go[i] = bt ? il2_hold(bt) : 0;
         if (bt) { game_place(bt, w_[used[i]].at, w_[used[i]].q); trs[i] = il2_hold(bt); }
     }
     void *o = thing("skin", tr, (V3){ 0, 0, 0 }, 0, 0), *r = o ? game_add(o, t_smr) : 0, *l = il2_alive(r) ? il2_array(k_mat, PARTS) : 0, *b = l ? il2_array(k_tr, used_n) : 0;
@@ -742,7 +742,7 @@ static int build(void)
     for (int i = 0; i < caps_n; i++) {
         void *t = thing("touch", 0, w_[caps[i].bone].at, 0, 0);
         il2_drop(joint[i]);
-        joint[i] = t ? il2_hold(t) : 0;
+        joint[i] = t ? il2_hold(go_transform(t)) : 0;
         if (!t) continue;
         tr_under(go_transform(t), tr);
         boss_bar(go_transform(t), caps[i].a, caps[i].b, caps[i].r, layer);
@@ -759,8 +759,8 @@ static void draw(void)
     void *tr = go_transform(il2_held(root));
     if (!tr) return;
     game_place(tr, shown, qturn(0, syaw, 0));
-    for (int i = 0; i < caps_n; i++) { void *j = go_transform(il2_held(joint[i])); if (j) game_place(j, w_[caps[i].bone].at, w_[caps[i].bone].q); }
-    for (int i = 0; i < used_n; i++) { void *b = go_transform(il2_held(bone_go[i])); if (b) game_place(b, w_[used[i]].at, w_[used[i]].q); }
+    for (int i = 0; i < caps_n; i++) { void *j = il2_held(joint[i]); if (il2_alive(j)) game_place(j, w_[caps[i].bone].at, w_[caps[i].bone].q); }
+    for (int i = 0; i < used_n; i++) { void *b = il2_held(bone_go[i]); if (il2_alive(b)) game_place(b, w_[used[i]].at, w_[used[i]].q); }
 }
 
 // ---- me ----

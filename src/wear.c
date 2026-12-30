@@ -17,7 +17,7 @@ const Wear wears[] = {
 };
 const int wear_count = sizeof wears / sizeof *wears;
 
-static void *k_mat, *t_mesh, *t_net, *t_own, *m_all, *m_get, *m_set, *m_find, *m_view, *m_owner, *m_active;
+static void *k_mat, *t_mesh, *t_net, *t_own, *m_all, *m_get, *m_set, *m_view, *m_owner, *m_active;
 static void *f_left, *f_right, *f_mats, *f_nleft, *f_nright, *f_nmats, *f_cloak, *f_cmesh, *f_cloaks, *f_spare[8];
 static uint32_t made[sizeof wears / sizeof *wears];
 static struct { uint32_t rend, old, filter, shape; int look; } on[200];     // what I changed, and how it looked before
@@ -49,7 +49,6 @@ void wear_init(void)
     m_active = il2_method(go, "get_activeSelf", 0, 0);
     m_get = il2_method(rend, "get_sharedMaterials", 0, 0);
     m_set = il2_method(rend, "set_sharedMaterials", 1, 0);
-    m_find = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
     m_view = il2_method(il2_class("Photon.Pun", "MonoBehaviourPun"), "get_photonView", 0, 0);
     m_owner = il2_method(il2_class("Photon.Pun", "PhotonView"), "get_OwnerActorNr", 0, 0);
     f_left = il2_field(cos, "leftBlade"); f_right = il2_field(cos, "rightBlade"); f_mats = il2_field(cos, "handleMat");
@@ -257,14 +256,14 @@ void wear_tick(void)
     if (mats) {
         blade(il2_ref(rig, f_left), b, mats);
         blade(il2_ref(rig, f_right), b, mats);
-        void *a[] = { t_own }, *arr = b >= 0 && t_own ? il2_call(m_find, 0, a) : 0, *own = il2_count(arr) ? il2_items(arr)[0] : 0;
+        void *arr = b >= 0 ? all_of(t_own, 2) : 0, *own = il2_count(arr) ? il2_items(arr)[0] : 0;
         for (int i = 0; i < 8 && own; i++) blade(il2_ref(own, f_spare[i]), b, mats);                     // the spare ones at your hips
     }
     if (!in_room) return;
     publish_int("dgBlade", b >= 0 ? number(b) : 0);
     publish_int("dgCape", c >= 0 ? number(c) : 0);
     publish_int("dgCloak", cloak_worn());
-    void *a[] = { t_net }, *arr = t_net ? il2_call(m_find, 0, a) : 0;
+    void *arr = all_of(t_net, 2);
     for (int i = 0; i < il2_count(arr); i++) {
         void *nc = il2_items(arr)[i], *view = il2_alive(nc) ? il2_call(m_view, nc, 0) : 0, *who = il2_alive(view) ? il2_call(m_owner, view, 0) : 0;
         int k = who ? person_of(UNBOX(who, int32_t)) : -1;

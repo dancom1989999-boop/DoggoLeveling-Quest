@@ -4,6 +4,7 @@
 #include "net.h"
 #include "titans.h"
 #include "extra.h"
+#include "flares.h"
 #include "frost.h"
 #include "hooks.h"
 #include "admin.h"
@@ -164,13 +165,16 @@ static void on_event(void *self, void *ev, void *m)
     unsigned char code = 0;
     void *sender = 0, *data = 0;
     il2_get(ev, f_code, &code);
-    if (code == EVENT || code == 163) { sender = il2_call(m_sender, ev, 0); data = il2_call(m_data, ev, 0); }   // before the game reuses it
+    if (code == EVENT || code == 163 || code == 202) { sender = il2_call(m_sender, ev, 0); data = il2_call(m_data, ev, 0); }   // before the game reuses it
     int from = sender ? UNBOX(sender, int32_t) : 0;
     old_event(self, ev, m);
+    if (code == 202) { if (data && from) flares_came(from, data); return; }        // Photon has just made something that another player asked for
+    if (code == 254 || code == 255) { players_soon(); return; }                   // somebody came or went: who is here, and who is the host now
     if (!data || !from || !il2_is(data, "Object[]")) return;
     int n = il2_count(data);
     void **d = il2_items(data);
     if (code == EVENT && n > 0) hears(from);
+    if (person_of(from) < 0) players_now();                  // his first words can be here before I have looked who is in the room
 #define IS_V3(i) (n > (i) && il2_is(d[i], "Vector3"))
     if (code == EVENT && IS_V3(0) && IS_V3(1)) { if (net_allowed(from, NET_THROW, 1)) boom_seen(from, UNBOX(d[0], V3), UNBOX(d[1], V3), n > 2 && il2_is(d[2], "Single") ? UNBOX(d[2], float) : 45); return; }
     if (n < 1 || !il2_is(d[0], "String")) return;

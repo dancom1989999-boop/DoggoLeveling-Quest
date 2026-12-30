@@ -1,0 +1,258 @@
+// The flare gun in a server, and what everyone holds. Every player sees the same flare:
+//   - Two more colours. The game's gun has red, green, black, purple and white in a server. Brown calls the Beast Titan, like the game's own brown flare of single
+//     player in 0.5.0h, and gold the Attack Titan. For players without the mod both are white ones: that is what the game knows.
+//   - The colour of the smoke comes with the flare itself, so it is right for everyone at once, and also for who joins while it still burns.
+//   - The copy of somebody else's flare does not fall on its own any more. The game lets it fall while it also pulls it to its real place, metres beside it.
+//   - Which gun or blade somebody holds and the ring of his gun are only told once by the game, so who joined later saw them wrong until the end. Here they are put right.
+// The same as Flares.cs of the PC mod.
+#include "flares.h"
+#include "ape.h"
+#include "beasts.h"
+#include "eren.h"
+#include "frost.h"
+#include "game.h"
+#include "games.h"
+#include "il2.h"
+#include "lists.h"
+#include "models.h"
+#include "net.h"
+#include "players.h"
+#include "progress.h"
+#include "rebels.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { GREEN = 1, WHITE = 4, BROWN, GOLD, OUT = 8 };
+#define MARK "dgFlare"                                       // the first word in the data of a brown (1) or golden (2) flare
+static const float rings[7][3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 0 }, { .5f, 0, 1 }, { 1, 1, 1 }, { .36f, .19f, .07f }, { 1, .72f, .08f } };
+static void *t_gun, *k_go, *k_obj, *k_byte, *f_colours, *f_colour, *f_ring, *f_mesh, *m_objects, *m_view, *m_owner, *m_vid, *m_name, *m_setname, *m_active, *m_comp, *m_find, *m_goof, *m_item;
+static void *t_view, *t_body, *t_renderer, *m_still, *m_getmat, *m_setmat, *f_hold[5];
+
+void flares_init(void)
+{
+    void *gun = il2_class("", "NetworkFlareGun"), *ob = il2_class("UnityEngine", "Object"), *pv = il2_class("Photon.Pun", "PhotonView"), *as = il2_class("", "NetworkAssign"), *body = il2_class("UnityEngine", "Rigidbody"), *re = il2_class("UnityEngine", "Renderer");
+    k_go = il2_class("UnityEngine", "GameObject"); k_obj = il2_class("System", "Object"); k_byte = il2_class("System", "Byte");
+    t_gun = gun ? il2_held(il2_hold(il2_type(gun))) : 0; t_view = pv ? il2_held(il2_hold(il2_type(pv))) : 0; t_body = body ? il2_held(il2_hold(il2_type(body))) : 0; t_renderer = re ? il2_held(il2_hold(il2_type(re))) : 0;
+    f_colours = il2_field(gun, "flareColours"); f_colour = il2_field(gun, "currentColour"); f_ring = il2_field(gun, "flareGunRing"); f_mesh = il2_field(gun, "flareGun");
+    m_objects = il2_method(ob, "FindObjectsOfType", 1, "Type"); m_name = il2_method(ob, "get_name", 0, 0); m_setname = il2_method(ob, "set_name", 1, 0);
+    m_view = il2_method(il2_class("Photon.Pun", "MonoBehaviourPun"), "get_photonView", 0, 0); m_owner = il2_method(pv, "get_OwnerActorNr", 0, 0); m_vid = il2_method(pv, "get_ViewID", 0, 0);
+    m_active = il2_method(k_go, "get_activeSelf", 0, 0); m_comp = il2_method(k_go, "GetComponent", 1, "Type"); m_find = il2_method(il2_class("UnityEngine", "Transform"), "Find", 1, 0); m_goof = il2_method(il2_class("UnityEngine", "Component"), "get_gameObject", 0, 0);
+    m_item = il2_method(il2_class("ExitGames.Client.Photon", "Hashtable"), "get_Item", 1, "Object"); m_still = il2_method(body, "set_isKinematic", 1, 0);
+    m_getmat = il2_method(re, "get_sharedMaterial", 0, 0); m_setmat = il2_method(re, "set_sharedMaterial", 1, 0);
+    static const char *const hold[5] = { "leftBlade", "leftBladeStub", "rightBlade", "rightBladeStub", "rightSword" };
+    for (int i = 0; i < 5; i++) f_hold[i] = il2_field(as, hold[i]);
+    if (!f_colours || !f_colour) t_gun = 0;
+}
+
+static int name_has(void *o, const char *what) { char s[60]; text_plain(o, s, sizeof s); return strstr(s, what) != 0; }
+static int num_of(void *m, void *o) { void *r = il2_alive(o) ? il2_call(m, o, 0) : 0; return r ? UNBOX(r, int32_t) : 0; }
+static int is_on(void *go) { void *r = il2_alive(go) ? il2_call(m_active, go, 0) : 0; return r && UNBOX(r, unsigned char); }
+
+/// Somebody's gun, 0 = not there (yet).
+static void *gun_of(int actor)
+{
+    void *a[] = { t_gun }, *all = t_gun && m_objects ? il2_call(m_objects, 0, a) : 0;
+    for (int i = 0; i < il2_count(all); i++) {
+        void *g = il2_items(all)[i], *v = il2_alive(g) ? il2_call(m_view, g, 0) : 0;
+        if (num_of(m_owner, v) == actor) return g;
+    }
+    return 0;
+}
+
+// ---- my own gun ----
+
+static uint32_t gun;
+static double next_gun, comes_at;
+static int colour, comes;
+
+static void my_gun(void)
+{
+    double t = now_s();
+    void *g = il2_held(gun);
+    if (!il2_alive(g)) {
+        static int looked;
+        if (!t_gun || t < next_gun) return;
+        next_gun = t + 1;
+        il2_drop(gun); gun = 0;
+        g = gun_of(my_actor);
+        if (!g && ++looked == 20) say("coloured flares: my flare gun is not found");
+        if (!g) return;
+        gun = il2_hold(g);
+        looked = 0;
+        say("coloured flares: my gun is ready, %d colours", il2_count(il2_ref(g, f_colours)));
+    }
+    void *all = il2_ref(g, f_colours);
+    if (all && il2_count(all) > WHITE && il2_count(all) <= GOLD) {
+        void *more = il2_array(k_go, GOLD + 1);
+        if (more) { for (int i = 0; i <= GOLD; i++) il2_items(more)[i] = il2_items(all)[i < WHITE ? i : WHITE]; il2_set(g, f_colours, more); }
+    }
+    int now = il2_int(g, f_colour);
+    if (now != colour) {
+        colour = now;
+        if (now == BROWN || now == GOLD) { material_tint(f_ring ? il2_ref(g, f_ring) : 0, rings[now][0], rings[now][1], rings[now][2], 1); tell(now == GOLD ? "Golden flare: the Attack Titan" : "Brown flare: the Beast Titan"); }
+    }
+    if (comes_at && t > comes_at) { comes_at = 0; if (am_host && !frost_here()) frost_summon(comes); }
+}
+
+static int kind_of(void *data)
+{
+    if (!data || !il2_is(data, "Object[]") || il2_count(data) < 2) return 0;
+    void **d = il2_items(data);
+    return il2_is(d[0], "String") && il2_text_is(d[0], MARK) && il2_is(d[1], "Int32") ? UNBOX(d[1], int32_t) : 0;
+}
+
+/// A brown or a golden flare of mine is about to be made: the word for it goes along with it.
+void *flares_making(void *name, void *data)
+{
+    if (data || !gun || (colour != BROWN && colour != GOLD) || rebels_here() || !name_has(name, "WhiteFlare")) return data;
+    void *d = il2_array(k_obj, 2);
+    if (!d) return 0;
+    il2_items(d)[0] = il2_str(MARK);
+    il2_items(d)[1] = net_int(colour == GOLD ? 2 : 1);
+    return d;
+}
+
+static void trails(void *go, int gold);
+void flares_made(void *name, void *data, void *go)
+{
+    int kind = kind_of(data);
+    if (!gun || !il2_alive(go) || (!kind && data) || rebels_here() || !name_has(name, "Flare")) return;
+    if (kind) {
+        int gold = kind == 2;
+        trails(go, gold);
+        say(gold ? "a golden flare" : "a brown flare");
+        net_msg(1, 0, "ape", "ii", 5, kind);                 // for older versions, which don't look at the flare itself
+        if (!am_host) tell(gold ? "Only the host's golden flare calls the Attack Titan" : "Only the host's brown flare calls the Beast Titan");
+        else if (!frost_here()) { comes = gold ? B_EREN : B_APE; if (!comes_at) comes_at = now_s() + 3; }
+        else if (!(gold ? eren_here() : ape_here())) tell("There is a boss here already");
+    } else if (colour == GREEN && am_host && (ape_here() || eren_here()) && name_has(name, "GreenFlare")) frost_dismiss();
+}
+
+// ---- the flares of the others ----
+
+static struct { int actor, gold; double until; } expected[16];
+static int expected_n;
+
+/// Photon's own words for something that was made: 0 its name, 5 the data that went along, 7 its number.
+void flares_came(int from, void *event)
+{
+    unsigned char n0 = 0, n5 = 5, n7 = 7;
+    if (!event || !m_item || !k_byte || !il2_is(event, "Hashtable")) return;
+    void *a[] = { il2_box(k_byte, &n0) }, *name = il2_call(m_item, event, a);
+    lists_made(name);
+    if (!il2_is(name, "String") || !name_has(name, "Flare-Network")) return;
+    void *b[] = { il2_box(k_byte, &n5) }, *c[] = { il2_box(k_byte, &n7) }, *id = il2_call(m_item, event, c), *go = il2_is(id, "Int32") ? photon_find(UNBOX(id, int32_t)) : 0;
+    if (!il2_alive(go)) return;
+    int kind = kind_of(il2_call(m_item, event, b));
+    if (kind) trails(go, kind == 2);
+    else if (name_has(name, "WhiteFlare")) for (int i = 0; i < expected_n; i++) if (expected[i].actor == from) { trails(go, expected[i].gold); expected[i] = expected[--expected_n]; break; }
+    unsigned char yes = 1;
+    void *t[] = { t_body }, *body = t_body ? il2_call(m_comp, go, t) : 0, *y[] = { &yes };
+    if (il2_alive(body)) il2_call(m_still, body, y);         // it goes where its owner's one goes, and nowhere else
+}
+
+/// Versions before 1.88 say it in a message of its own, and that one can be here before or after the flare.
+void flares_told(int actor, int gold)
+{
+    void *a[] = { t_view }, *all = t_view && m_objects ? il2_call(m_objects, 0, a) : 0, *best = 0;
+    int top = 0;
+    for (int i = 0; i < il2_count(all); i++) {
+        void *v = il2_items(all)[i];
+        if (num_of(m_owner, v) != actor || !name_has(il2_call(m_name, v, 0), "WhiteFlare")) continue;
+        int id = num_of(m_vid, v);
+        if (id > top) { top = id; best = v; }
+    }
+    void *go = best ? il2_call(m_goof, best, 0) : 0;
+    if (go) trails(go, gold);
+    else if (expected_n < 16) { expected[expected_n].actor = actor; expected[expected_n].gold = gold; expected[expected_n++].until = now_s() + 3; }
+}
+
+/// The flare keeps the game's own smoke, only brown or golden. Its shader takes no colour, so the soft puff itself has it.
+static void trails(void *go, int gold)
+{
+    static uint32_t smoke[2];
+    void *a[] = { il2_str("GreenFlareParticles") }, *tr = go_transform(go), *kid = tr && m_find ? il2_call(m_find, tr, a) : 0, *o = il2_alive(kid) ? il2_call(m_goof, kid, 0) : 0;      // the white flare's smoke has this name in the game
+    void *b[] = { t_renderer }, *r = o ? il2_call(m_comp, o, b) : 0, *m = il2_held(smoke[gold]);
+    if (!il2_alive(r)) return;
+    if (!il2_alive(m)) {
+        void *was = il2_call(m_getmat, r, 0);
+        unsigned char *px = malloc(64 * 64 * 4 * 2), *p = px;
+        if (!px) return;
+        for (int n = 64; n; n /= 2) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++, p += 4) {
+            float d = hypotf(x + .5f - n * .5f, y + .5f - n * .5f) / (n * .5f), k = d < .97f ? (1 - d / .97f) * (1 - d / .97f) : 0;
+            if (n == 1) k = .13f;
+            p[0] = (gold ? 255 : 127) * k; p[1] = (gold ? 178 : 64) * k; p[2] = (gold ? 16 : 0) * k; p[3] = 255 * k;
+        }
+        void *pic = texture_small(px, (int)(p - px), 64, 64, 4);
+        free(px);
+        if (!pic || !il2_alive(was) || !(m = material_like(was))) return;
+        material_picture_only(m, pic);
+        il2_drop(smoke[gold]);
+        smoke[gold] = il2_hold(m);
+    }
+    void *c[] = { m }, *d[] = { il2_str("BrownFlareParticles") };
+    il2_call(m_setmat, r, c);
+    il2_call(m_setname, o, d);
+}
+
+// ---- what everyone holds ----
+// One number for each player: the colour of the flare gun, + 8 when it is out, + 16 for a broken and 32 for no left blade, + 64 and 128 for the right one.
+
+static struct { int actor; uint32_t gun; double wrong; } other[24];
+
+static int blade(void *as, int k) { return is_on(il2_ref(as, f_hold[k])) ? 0 : is_on(il2_ref(as, f_hold[k + 1])) ? 1 : 2; }
+static int held(void *as, int ring, void *flare_gun) { return ring + (is_on(flare_gun) ? OUT : 0) + blade(as, 0) * 16 + blade(as, 2) * 64; }
+static void show(void *go, int on) { if (il2_alive(go) && is_on(go) != (on != 0)) go_show(go, on); }
+
+static void hands(void)
+{
+    static double next, next_look;
+    static int told = -1, last;
+    double t = now_s();
+    if (t < next || !f_mesh || !f_hold[0] || !f_hold[1] || !f_hold[2] || !f_hold[3] || !f_hold[4]) return;
+    next = t + .5;
+    void *g = il2_held(gun);
+    for (int i = 0; i < people_n; i++) {
+        Person *p = &people[i];
+        void *as = il2_held(p->h_assign);
+        if (!il2_alive(as)) continue;
+        if (p->mine) {
+            if (!il2_alive(g)) continue;
+            int now = held(as, colour < 0 ? 0 : colour > GOLD ? GOLD : colour, il2_ref(g, f_mesh));
+            if (now == last && now != told && (now || told > 0 || p->hands > 0)) { told = now; publish_int("dgHands", now); }      // only what stays that way for a moment
+            last = now;
+            continue;
+        }
+        if (p->hands < 0 || p->hands > 255 || (p->hands & 7) > GOLD) continue;
+        int k = -1, v = p->hands;
+        for (int j = 0; j < 24; j++) if (other[j].actor == p->actor) k = j;
+        for (int j = 0; j < 24 && k < 0; j++) if (!other[j].actor || person_of(other[j].actor) < 0) { k = j; il2_drop(other[j].gun); memset(&other[j], 0, sizeof other[j]); other[j].actor = p->actor; }
+        if (k < 0) continue;
+        void *his = il2_held(other[k].gun);
+        if (!il2_alive(his)) {
+            if (t < next_look) continue;
+            his = gun_of(p->actor);
+            if (!his) { next_look = t + 2; continue; }
+            il2_drop(other[k].gun);
+            other[k].gun = il2_hold(his);
+        }
+        void *mesh = il2_ref(his, f_mesh);
+        material_tint(f_ring ? il2_ref(his, f_ring) : 0, rings[v & 7][0], rings[v & 7][1], rings[v & 7][2], 1);
+        if (held(as, v & 7, mesh) == v) { other[k].wrong = 0; continue; }
+        if (!other[k].wrong) { other[k].wrong = t; continue; }                                                                   // the game's own message may still be on its way
+        if (t < other[k].wrong + 1.4) continue;
+        other[k].wrong = 0;
+        show(mesh, v & OUT); show(il2_ref(as, f_hold[4]), !(v & OUT));
+        show(il2_ref(as, f_hold[0]), (v >> 4 & 3) == 0); show(il2_ref(as, f_hold[1]), (v >> 4 & 3) == 1);
+        show(il2_ref(as, f_hold[2]), (v >> 6 & 3) == 0); show(il2_ref(as, f_hold[3]), (v >> 6 & 3) == 1);
+    }
+}
+
+void flares_tick(void)
+{
+    if (!in_room) { comes_at = 0; expected_n = 0; return; }
+    my_gun();
+    for (int i = expected_n - 1; i >= 0; i--) if (now_s() > expected[i].until) expected[i] = expected[--expected_n];
+    hands();
+}

@@ -258,7 +258,7 @@ void skins_tick(void)
     if (!in_room) return;
     publish_int("dgHandle", custom(handle) ? handle + 1 : 0);
     publish_int("dgGrip", custom(grip) ? grip + 1 : 0);
-    void *a[] = { t_net }, *arr = t_net ? il2_call(m_find, 0, a) : 0;
+    void *arr = all_of(t_net, 2);
     for (int i = 0; i < il2_count(arr); i++) {
         void *nc = il2_items(arr)[i], *view = il2_alive(nc) ? il2_call(m_view, nc, 0) : 0, *number = il2_alive(view) ? il2_call(m_owner, view, 0) : 0;
         if (!number) continue;

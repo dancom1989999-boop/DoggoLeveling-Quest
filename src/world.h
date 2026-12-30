@@ -3,6 +3,7 @@
 #include "il2.h"
 void  world_init(void);
 const char *map_name(void);
+void map_frame(int begins);                                   // around my own frame: the name is asked for only once
 int   teleport(V3 to, int feet);                             // feet: that is the floor there. 0 = not now
 int   my_place(V3 *at);                                      // where my body is
 void  push_me(V3 by);                                        // a bit to the side, not through walls

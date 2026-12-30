@@ -65,9 +65,14 @@ static void *comp(void *go, void *type) { void *a[] = { type }, *c = il2_alive(g
 static void *me(void) { void *g = il2_ref(game_player(), f_body); return il2_alive(g) ? g : 0; }
 static void set_yes(void *f, int v) { unsigned char b = v != 0; il2_sset(f, &b); }
 
+// Many ask for the level's name in every frame, and the game makes a new String of it each time. While my own frame runs it stays the same.
+static int name_known;
+void map_frame(int begins) { name_known = 0; if (begins) { map_name(); name_known = 1; } }
+
 const char *map_name(void)
 {
     static char s[60];
+    if (name_known) return s;
     void *scene = m_scene ? il2_call(m_scene, 0, 0) : 0, *t = scene && m_scene_name ? il2_call(m_scene_name, &UNBOX(scene, char), 0) : 0;      // a Scene is a plain number, not an object
     int n = 0;
     if (il2_is(t, "String")) { const uint16_t *c = (const uint16_t *)((char *)t + 2 * sizeof(void *) + 4); for (; n < UNBOX(t, int32_t) && n < 59; n++) s[n] = (char)c[n]; }

@@ -12,6 +12,7 @@
 #include "config.h"
 #include "eren.h"
 #include "forest.h"
+#include "flares.h"
 #include "frost.h"
 #include "game.h"
 #include "games.h"
@@ -142,13 +143,13 @@ static float worn[5];                                        // what each limb t
 static uint32_t called[CALLED];
 static int called_n;
 // what I see
-static uint32_t root, rock, joint[24], look_mat[5], look_tex[5], bump_tex[4], skin_mesh[4], skin_go[4], skin_va[4], skin_na[4], rock_mesh[STONES];
+static uint32_t root, rock, joint[24], joint_tr[24], look_mat[5], look_tex[5], bump_tex[4], skin_mesh[4], skin_go[4], skin_va[4], skin_na[4], rock_mesh[STONES];
 static V3 shown, hip_now, hip_was;
 static float syaw, move_time, blend_for, old_time, head_w, left_w, right_w, mouth_;
 static double blend_at, next_skin, safe_until, next_thrown, talk_at;
 static int playing = -1, before = -1, shown_limbs, stepped, talk_now = -1, voice = -1;
 static Q4 q_now[BONES], q_was[BONES];
-static uint32_t face, bone_go[BONES], part_go[5], part_mesh[5], plain_mat[5], speaker;      // the real skin: its bones, the body and the four limbs
+static uint32_t face, bone_go[BONES] /* their Transforms */, part_go[5], part_mesh[5], plain_mat[5], speaker;      // the real skin: its bones, the body and the four limbs
 static int used[BONES], used_n, real;
 static uint32_t raw[4][4], part_r[5];                        // what grows back has its own colours for a while
 static int need_[5][4], need_n[5];
@@ -180,7 +181,7 @@ static void fly_gone(int i) { drop(&fly[i].mesh[0]); drop(&fly[i].mesh[1]); drop
 void ape_again(void)                                         // the shapes go, he himself stays
 {
     for (int i = 0; i < 4; i++) { drop(&skin_mesh[i]); il2_drop(skin_go[i]); skin_go[i] = 0; il2_drop(skin_va[i]); il2_drop(skin_na[i]); skin_va[i] = skin_na[i] = 0; }
-    for (int i = 0; i < 24; i++) { il2_drop(joint[i]); joint[i] = 0; }
+    for (int i = 0; i < 24; i++) { il2_drop(joint[i]); il2_drop(joint_tr[i]); joint[i] = joint_tr[i] = 0; }
     drop(&rock); drop(&root);
     for (int i = 0; i < FLYS; i++) if (fly[i].used) fly_gone(i);
     il2_drop(face); il2_drop(speaker); face = speaker = 0;
@@ -502,7 +503,6 @@ static void damage(int limb, float amount)
 // ---- messages ----
 
 static void throws(V3 a, V3 w, int what);
-static void expect(int actor, int gold);
 int ape_message(int from, int host, void **d, int n)
 {
 #define IS(i, t) (n > (i) && il2_is(d[i], t))
@@ -531,7 +531,7 @@ int ape_message(int from, int host, void **d, int n)
     } else if (op == OP_GONE) { if (host && !am_host && phase) escapes(); }
     else if (op == OP_THROW) { if (host && !am_host && phase && IS(2, "Vector3") && IS(3, "Vector3") && vfine(UNBOX(d[2], V3)) && vfine(UNBOX(d[3], V3))) throws(UNBOX(d[2], V3), UNBOX(d[3], V3), IS(4, "Int32") ? UNBOX(d[4], int32_t) : 0); }
     else if (op == OP_VOICE) { if (IS(2, "Int32") && phase) { int v = UNBOX(d[2], int32_t); if (v >= 0 && v < 8 && (v > 3 || host)) speaks(v); } }
-    else if (op == OP_FLARE) expect(from, IS(2, "Int32") && UNBOX(d[2], int32_t) == 2);
+    else if (op == OP_FLARE) flares_told(from, IS(2, "Int32") && UNBOX(d[2], int32_t) == 2);
     return 1;
 }
 
@@ -962,7 +962,7 @@ static int build(void)
         for (int i = 0; i < used_n; i++) {
             void *o = thing("bone", tr, (V3){ 0, 0, 0 }, 0, 0), *bt = go_transform(o);
             il2_drop(bone_go[i]);
-            bone_go[i] = o ? il2_hold(o) : 0;
+            bone_go[i] = bt ? il2_hold(bt) : 0;
             size_was[i] = 1;
             if (bt) { game_place(bt, w_[used[i]].at, w_[used[i]].q); trs[i] = il2_hold(bt); }
         }
@@ -1002,7 +1002,9 @@ static int build(void)
     for (int i = 0; i < caps_n && i < 24; i++) {
         void *o = thing("touch", 0, w_[caps[i].bone].at, 0, 0);
         il2_drop(joint[i]);
+        il2_drop(joint_tr[i]);
         joint[i] = o ? il2_hold(o) : 0;
+        joint_tr[i] = o ? il2_hold(go_transform(o)) : 0;
         if (!o) continue;
         tr_under(go_transform(o), tr);
         boss_bar(go_transform(o), caps[i].a, caps[i].b, caps[i].r, layer);
@@ -1021,12 +1023,12 @@ static void draw(V3 me)
     void *tr = go_transform(il2_held(root));
     if (!tr) return;
     game_place(tr, shown, qturn(0, syaw, 0));
-    for (int i = 0; i < caps_n && i < 24; i++) { void *j = go_transform(il2_held(joint[i])); if (j) game_place(j, w_[caps[i].bone].at, w_[caps[i].bone].q); }
+    for (int i = 0; i < caps_n && i < 24; i++) { void *j = il2_held(joint_tr[i]); if (il2_alive(j)) game_place(j, w_[caps[i].bone].at, w_[caps[i].bone].q); }
     if (real) {
         for (int i = 0; i < used_n; i++) {
-            void *b = go_transform(il2_held(bone_go[i]));
+            void *b = il2_held(bone_go[i]);
             float s = w_[used[i]].s;
-            if (!b) continue;
+            if (!il2_alive(b)) continue;
             game_place(b, w_[used[i]].at, w_[used[i]].q);
             if (s != size_was[i]) { size_was[i] = s; game_scale(b, (V3){ s, s, s }); }
         }
@@ -1407,152 +1409,19 @@ int ape_aim(V3 from, V3 dir, float far, V3 *out)
     return found;
 }
 
-// ---- the brown and the golden flare ----
-// The game's gun has five colours in a server: red, green, black, purple, white. Brown is the sixth, for him, like the game's own brown flare of single player in 0.5.0h.
-// Gold is the seventh, for the Attack Titan. For players without the mod both are white ones: that is what the game knows.
-
-#define GREEN 1
-#define WHITE 4
-#define BROWN 5
-#define GOLD_ 6
-static void *t_gun, *k_go, *f_colours, *f_colour, *f_can, *f_ring, *m_objects, *m_view, *m_mine;
-static uint32_t gun;
-static double next_gun, comes_at;
-static int comes;
-static int could, colour_was;
-static void *t_renderer, *m_getmat, *m_setmat, *m_name;
-
-static void flares(void)
-{
-    double t = now_s();
-    void *g = il2_held(gun);
-    if (!il2_alive(g)) {
-        could = 0;
-        if (!t_gun || !m_objects || t < next_gun) return;
-        next_gun = t + 1;
-        il2_drop(gun); gun = 0; g = 0;
-        void *a[] = { t_gun }, *all = il2_call(m_objects, 0, a);
-        for (int i = 0; i < il2_count(all) && !g; i++) {
-            void *o = il2_items(all)[i], *v = il2_alive(o) && m_view ? il2_call(m_view, o, 0) : 0, *mine = il2_alive(v) && m_mine ? il2_call(m_mine, v, 0) : 0;
-            if (mine && UNBOX(mine, unsigned char)) g = o;
-        }
-        static int looked;
-        if (!g && ++looked == 20) say("coloured flares: my flare gun is not found, %d guns here", il2_count(all));
-        if (!g) return;
-        gun = il2_hold(g);
-        looked = 0;
-        say("coloured flares: my gun is ready, %d colours", il2_count(il2_ref(g, f_colours)));
-    }
-    void *all = il2_ref(g, f_colours);
-    if (all && il2_count(all) > WHITE && il2_count(all) <= GOLD_) {
-        void *more = il2_array(k_go, GOLD_ + 1);
-        if (more) { for (int i = 0; i <= GOLD_; i++) il2_items(more)[i] = il2_items(all)[i < WHITE ? i : WHITE]; il2_set(g, f_colours, more); }
-    }
-    int colour = il2_int(g, f_colour), can = il2_bool(g, f_can);
-    if (colour != colour_was) { colour_was = colour; if (colour == BROWN) { material_tint(f_ring ? il2_ref(g, f_ring) : 0, .36f, .19f, .07f, 1); tell("Brown flare: the Beast Titan"); } else if (colour == GOLD_) { material_tint(f_ring ? il2_ref(g, f_ring) : 0, 1, .72f, .08f, 1); tell("Golden flare: the Attack Titan"); } }
-    if (could && !can && !rebels_here()) {
-        if (colour == BROWN || colour == GOLD_) {
-            int gold = colour == GOLD_;
-            net_msg(1, 0, "ape", "ii", OP_FLARE, gold ? 2 : 1);
-            say(gold ? "a golden flare" : "a brown flare");
-            expect(my_actor, gold);
-            if (!am_host) tell(gold ? "Only the host's golden flare calls the Attack Titan" : "Only the host's brown flare calls the Beast Titan");
-            else if (!frost_here()) { comes_at = t + 3; comes = gold ? B_EREN : B_APE; }
-            else if (!(gold ? eren_here() : ape_here())) tell("There is a boss here already");
-        } else if (colour == GREEN && am_host && (ape_here() || eren_here())) frost_dismiss();
-    }
-    could = can;
-    if (comes_at && t > comes_at) { comes_at = 0; if (am_host && !frost_here()) frost_summon(comes); }
-}
-/// The flare keeps the game's own smoke, only brown, like the brown flare of single player in 0.5.0h. Its shader takes no colour, so the soft puff itself is brown.
-// Brown flares, also mine: each one is a white flare that has just come, or comes in a moment. It is the newest white one of whoever fired it.
-static struct { int actor, gold; double until; } awaited[16];
-static int awaited_n;
-static void *t_view, *m_owner, *m_vid, *m_getname, *m_trof;
-static void expect(int actor, int gold) { if (awaited_n < 16) { awaited[awaited_n].actor = actor; awaited[awaited_n].gold = gold; awaited[awaited_n++].until = now_s() + 3; } }
-/// The smoke of that player's newest flare that is still white, or 0.
-static void *white_of(int actor, void *views)
-{
-    int top = -1;
-    void *best = 0;
-    for (int i = 0; i < il2_count(views); i++) {
-        void *v = il2_items(views)[i], *who = il2_alive(v) ? il2_call(m_owner, v, 0) : 0;
-        if (!who || UNBOX(who, int32_t) != actor) continue;
-        char name[40];
-        text_plain(il2_call(m_getname, v, 0), name, sizeof name);
-        if (strncmp(name, "WhiteFlare", 10)) continue;
-        void *id = il2_call(m_vid, v, 0), *a[] = { il2_str("GreenFlareParticles") }, *tr = il2_call(m_trof, v, 0), *kid = il2_alive(tr) ? il2_call(m_trfind, tr, a) : 0;
-        if (id && UNBOX(id, int32_t) > top && il2_alive(kid)) { top = UNBOX(id, int32_t); best = kid; }
-    }
-    return best ? il2_call(m_goof, best, 0) : 0;
-}
-static void paint_smoke(void *o, int gold);
-static void smoke(void)
-{
-    static double next_look;
-    double t = now_s();
-    if (!awaited_n || t < next_look || !t_view || !m_owner || !m_vid || !m_getname || !m_trof || !m_trfind || !m_goof || !m_name || !t_renderer || !m_getmat || !m_setmat) return;
-    next_look = t + .1;
-    void *a[] = { t_view }, *all = il2_call(m_objects, 0, a);
-    uint32_t keep = all ? il2_hold(all) : 0;
-    for (int i = awaited_n - 1; i >= 0; i--) {
-        void *o = all ? white_of(awaited[i].actor, il2_held(keep)) : 0;
-        if (il2_alive(o)) paint_smoke(o, awaited[i].gold);
-        if (o || t > awaited[i].until) { memmove(awaited + i, awaited + i + 1, sizeof *awaited * (awaited_n - i - 1)); awaited_n--; }
-    }
-    il2_drop(keep);
-}
-static void paint_smoke(void *o, int gold)
-{
-    static uint32_t browns[2];
-    uint32_t *brown = &browns[gold];
-    void *b[] = { t_renderer };
-    void *r = il2_call(m_comp, o, b), *was = il2_alive(r) ? il2_call(m_getmat, r, 0) : 0, *m = il2_held(*brown);
-    if (!il2_alive(m)) {
-        unsigned char *px = malloc(64 * 64 * 4 * 2), *p = px;
-        for (int n = 64; n; n /= 2) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++, p += 4) {
-            float d = hypotf(x + .5f - n * .5f, y + .5f - n * .5f) / (n * .5f), k = d < .97f ? (1 - d / .97f) * (1 - d / .97f) : 0;
-            if (n == 1) k = .13f;
-            p[0] = (gold ? 255 : 127) * k; p[1] = (gold ? 178 : 64) * k; p[2] = (gold ? 16 : 0) * k; p[3] = 255 * k;
-        }
-        void *pic = texture_small(px, (int)(p - px), 64, 64, 4);
-        free(px);
-        if (!pic || !il2_alive(was) || !(m = material_like(was))) return;
-        material_picture_only(m, pic);
-        il2_drop(*brown);
-        *brown = il2_hold(m);
-    }
-    void *c[] = { m }, *d[] = { il2_str("BrownFlareParticles") };
-    if (il2_alive(r)) il2_call(m_setmat, r, c);
-    il2_call(m_name, o, d);                                  // so the next brown flare finds its own
-}
-
 void ape_init(void)
 {
-    void *k = il2_class("", "NetworkFlareGun"), *go = k_go = il2_class("UnityEngine", "GameObject");
+    void *go = il2_class("UnityEngine", "GameObject");
     ahead_file(ape_pak, ape_pak_end - ape_pak);
     ahead_file(apetex_bin, apetex_bin_end - apetex_bin);
     ok = unpack();
     if (!ok) say("the Beast Titan's pack is broken");
-    t_gun = k ? il2_held(il2_hold(il2_type(k))) : 0;
-    f_colours = il2_field(k, "flareColours"); f_colour = il2_field(k, "currentColour"); f_can = il2_field(k, "canFire"); f_ring = il2_field(k, "flareGunRing");
-    m_objects = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
-    m_view = il2_method(il2_class("Photon.Pun", "MonoBehaviourPun"), "get_photonView", 0, 0);
-    m_mine = il2_method(il2_class("Photon.Pun", "PhotonView"), "get_IsMine", 0, 0);
-    void *pv = il2_class("Photon.Pun", "PhotonView");
-    t_view = pv ? il2_held(il2_hold(il2_type(pv))) : 0;
-    m_owner = il2_method(pv, "get_OwnerActorNr", 0, 0); m_vid = il2_method(pv, "get_ViewID", 0, 0);
-    m_trof = il2_method(il2_class("UnityEngine", "Component"), "get_transform", 0, 0);
-    m_getname = il2_method(il2_class("UnityEngine", "Object"), "get_name", 0, 0);
-    if (!f_colours || !f_colour || !f_can) t_gun = 0;
     if (ok) skin_init();
     void *ob = il2_class("UnityEngine", "Object"), *part = il2_class("UnityEngine", "ParticleSystem"), *src = il2_class("UnityEngine", "AudioSource"), *war = il2_class("Prefabs.WarhammerTitan.Scripts", "WarhammerController"), *st = il2_class("Prefabs.WarhammerTitan.Scripts", "Footstep"), *bo = il2_class("DigitalRuby.LightningBolt", "LightningBoltScript"), *box = il2_class("UnityEngine", "CapsuleCollider"), *res = il2_class("UnityEngine", "Resources"), *trf = il2_class("UnityEngine", "Transform"), *co = il2_class("UnityEngine", "Component");
     m_load = il2_method(res, "Load", 2, "String");               // the one with only a name is a generic one there: it can not be called
      m_trfind = il2_method(trf, "Find", 1, 0); m_goof = il2_method(co, "get_gameObject", 0, 0); m_clone = il2_method(ob, "Instantiate", 1, "Object"); m_die = il2_method(ob, "Destroy", 2, "Object");
     m_comp = il2_method(go, "GetComponent", 1, "Type"); m_comp_in = il2_method(go, "GetComponentInChildren", 2, "Type"); m_pplay = il2_method(part, "Play", 1, "Boolean"); m_splay = il2_method(src, "Play", 0, 0);
     m_shot = il2_method(src, "PlayOneShot", 2, 0); m_space = il2_method(src, "set_spatialBlend", 1, 0); m_near = il2_method(src, "set_minDistance", 1, 0); m_far = il2_method(src, "set_maxDistance", 1, 0);
-    void *re = il2_class("UnityEngine", "Renderer");
-    t_renderer = re ? il2_held(il2_hold(il2_type(re))) : 0; m_getmat = il2_method(re, "get_sharedMaterial", 0, 0); m_setmat = il2_method(re, "set_sharedMaterial", 1, 0); m_name = il2_method(ob, "set_name", 1, 0);
     t_part = part ? il2_held(il2_hold(il2_type(part))) : 0; t_source = src ? il2_held(il2_hold(il2_type(src))) : 0; t_warhammer = war ? il2_held(il2_hold(il2_type(war))) : 0; t_step = st ? il2_held(il2_hold(il2_type(st))) : 0; t_bolt = bo ? il2_held(il2_hold(il2_type(bo))) : 0; t_box = box ? il2_held(il2_hold(il2_type(box))) : 0;
     f_clip[S_THUNDER] = il2_field(war, "_thunder"); f_clip[S_BOLTS] = il2_field(war, "_lightningBolts"); f_clip[S_FALL] = il2_field(war, "_fall"); f_clip[S_DEAD] = il2_field(war, "_death"); f_clip[S_STEP] = il2_field(st, "_footStep");
     f_bolt[0] = il2_field(bo, "StartObject"); f_bolt[1] = il2_field(bo, "EndObject"); f_bolt[2] = il2_field(bo, "StartPosition"); f_bolt[3] = il2_field(bo, "EndPosition");
@@ -1565,9 +1434,7 @@ void ape_tick(float dt)
 {
     double t = now_s();
     V3 me = { 0, 0, 0 };
-    if (!in_room) { if (phase) remove_him(); comes_at = 0; return; }
-    flares();
-    smoke();
+    if (!in_room) { if (phase) remove_him(); return; }
     if (!phase && dt > 0) flying(dt, (V3){ 0, -9999, 0 });   // the torn up ground of the Attack Titan
     if (!phase || dt <= 0) return;
     if (!game_player()) { clear(); return; }                 // a new level

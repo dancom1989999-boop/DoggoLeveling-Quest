@@ -1,0 +1,8 @@
+// The flare gun in a server and what everyone holds: every player sees the same flare, the same ring and the same gun or blades. See flares.c.
+#pragma once
+void  flares_init(void);
+void  flares_tick(void);
+void *flares_making(void *name, void *data);                 // I am about to make something for everybody: gives the data that goes along with it
+void  flares_made(void *name, void *data, void *go);         // and here it is
+void  flares_came(int from, void *event);                    // somebody else made something: what Photon says about it
+void  flares_told(int actor, int gold);                      // versions before 1.88 say in a message that their flare is brown or golden

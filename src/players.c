@@ -10,7 +10,7 @@
 Person people[24];
 static void *m_roomname;
 int people_n, my_actor = 1, am_host, in_room;
-static void *t_assign, *f_tag, *f_head, *m_find, *m_view, *m_owner, *m_mine, *m_number, *m_props, *m_item, *m_in, *m_master, *m_local, *m_list, *m_ismaster, *m_nick;
+static void *t_assign, *f_tag, *f_head, *m_view, *m_owner, *m_mine, *m_number, *m_props, *m_item, *m_in, *m_master, *m_local, *m_list, *m_ismaster, *m_nick;
 static void *k_bool, *m_room, *m_roomprops, *m_roomset, *k_hash, *m_hash, *m_put, *m_setprops, *k_int, *f_eye, *m_euler;
 static double next;
 
@@ -21,7 +21,6 @@ void players_init(void)
     t_assign = il2_held(il2_hold(il2_type(as)));
     f_tag = il2_field(as, "nameTag");
     f_head = il2_field(as, "headPrefab");
-    m_find = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
     m_view = il2_method(il2_class("Photon.Pun", "MonoBehaviourPun"), "get_photonView", 0, 0);
     m_owner = il2_method(view, "get_Owner", 0, 0);
     m_mine = il2_method(view, "get_IsMine", 0, 0);
@@ -119,6 +118,7 @@ static void look(void)
         q->arm = il2_is(v = prop(props, "dgArm"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 18 ? UNBOX(v, int32_t) : 0;
         q->gun = il2_is(v = prop(props, "dgGun"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 5 ? UNBOX(v, int32_t) : 0;
         q->look = il2_is(v = prop(props, "dgLook"), "Int32") ? UNBOX(v, int32_t) & 0x1fffff : 0;
+        q->hands = il2_is(v = prop(props, "dgHands"), "Int32") ? UNBOX(v, int32_t) : -1;
         q->prop = il2_is(v = prop(props, "dgProp"), "Int32") ? UNBOX(v, int32_t) : 1;
         char clan[40];
         text_of(prop(props, "dgClan"), clan, sizeof clan);
@@ -132,7 +132,7 @@ static void look(void)
         if (strcmp(q->on, "PC") && strcmp(q->on, "Quest")) q->on[0] = 0;
         if (sscanf(ver, "%d.%d", &big, &small) == 2) q->version = big * 100 + small;
     }
-    void *a[] = { t_assign }, *arr = t_assign ? il2_call(m_find, 0, a) : 0;
+    void *arr = all_of(t_assign, 2);                         // somebody new is announced
     for (int i = 0; i < il2_count(arr); i++) {
         void *as = il2_items(arr)[i], *view = il2_alive(as) ? il2_call(m_view, as, 0) : 0, *owner = il2_alive(view) ? il2_call(m_owner, view, 0) : 0;
         void *number = owner ? il2_call(m_number, owner, 0) : 0;
@@ -166,6 +166,9 @@ static void lock_look(void)
     } else if (!locked && told) { told = 0; if (in_room) tell("Everyone here has DoggoLeveling: perks, boomerang and thunder spears work again"); }
 }
 
+void players_soon(void) { next = 0; }
+void players_now(void) { static double wait; if (now_s() < wait) return; wait = now_s() + .2; look(); }
+
 void players_tick(void)
 {
     net_hi();
@@ -193,33 +196,66 @@ const char *person_name(int actor)
 
 // ---- telling the others ----
 
-static void publish(const char *key, void *value)
+// What I tell about myself goes out together, once in a frame: a message for each of the twenty things was twenty for everybody whenever somebody came in.
+static uint32_t telling;
+static struct { char key[16], what[44]; double until; } way[24];
+
+/// 1 = this has been sent, and the server has not answered yet.
+static int on_its_way(const char *key, const char *what)
 {
-    void *me = in_room ? il2_call(m_local, 0, 0) : 0, *h = me ? il2_new(k_hash) : 0;
-    if (!h) return;
-    il2_call(m_hash, h, 0);
-    void *a[] = { il2_str(key), value }, *b[] = { h, 0, 0 };
+    int k = 0;
+    for (int i = 0; i < 24; i++) {
+        if (!strcmp(way[i].key, key)) { k = i; if (!strcmp(way[i].what, what) && now_s() < way[i].until) return 1; break; }
+        if (now_s() > way[i].until && now_s() <= way[k].until) k = i;
+    }
+    snprintf(way[k].key, sizeof way[k].key, "%s", key);
+    snprintf(way[k].what, sizeof way[k].what, "%s", what);
+    way[k].until = now_s() + 2;
+    return 0;
+}
+
+static void publish(const char *key, const char *what, void *value)
+{
+    if (!in_room || on_its_way(key, what)) return;
+    void *h = il2_held(telling);
+    if (!h) {
+        if (!(h = il2_new(k_hash))) return;
+        il2_call(m_hash, h, 0);
+        telling = il2_hold(h);
+    }
+    void *a[] = { il2_str(key), value };
     il2_call(m_put, h, a);
-    il2_call(m_setprops, me, b);
+}
+
+/// At the end of every frame.
+void players_tell(void)
+{
+    void *h = il2_held(telling), *me = h && in_room ? il2_call(m_local, 0, 0) : 0, *b[] = { h, 0, 0 };
+    if (!h) return;
+    if (me) il2_call(m_setprops, me, b);
+    il2_drop(telling);
+    telling = 0;
 }
 
 void publish_int(const char *key, int v)
 {
+    char s[16];
     void *me = in_room ? il2_call(m_local, 0, 0) : 0, *old = me ? prop(il2_call(m_props, me, 0), key) : 0;
-    if (me && (!il2_is(old, "Int32") || UNBOX(old, int32_t) != v)) publish(key, il2_box(k_int, &v));
+    snprintf(s, sizeof s, "%d", v);
+    if (me && (!il2_is(old, "Int32") || UNBOX(old, int32_t) != v)) publish(key, s, il2_box(k_int, &v));
 }
 
 void publish_text(const char *key, const char *v)
 {
     void *me = in_room ? il2_call(m_local, 0, 0) : 0, *old = me ? prop(il2_call(m_props, me, 0), key) : 0;
-    if (me && !(il2_is(old, "String") && il2_text_is(old, v))) publish(key, il2_str(v));
+    if (me && !(il2_is(old, "String") && il2_text_is(old, v))) publish(key, v, il2_str(v));
 }
 
 void publish_bool(const char *key, int v)
 {
     void *me = in_room ? il2_call(m_local, 0, 0) : 0, *old = me ? prop(il2_call(m_props, me, 0), key) : 0;
     unsigned char b = v != 0;
-    if (me && (!il2_is(old, "Boolean") || UNBOX(old, unsigned char) != b)) publish(key, il2_box(k_bool, &b));
+    if (me && (!il2_is(old, "Boolean") || UNBOX(old, unsigned char) != b)) publish(key, b ? "yes" : "no", il2_box(k_bool, &b));
 }
 
 // ---- the room ----
@@ -275,7 +311,7 @@ int person_hand(int i, int right, V3 *at, Q4 *turn)
     if (now_s() > next_look) {
         next_look = now_s() + 1;
         for (int k = 0; k < 24; k++) { il2_drop(hold[k]); hold[k] = 0; who[k] = 0; }
-        void *a[] = { t_look }, *arr = t_look ? il2_call(m_find, 0, a) : 0;
+        void *arr = all_of(t_look, 2);
         for (int k = 0, n = 0; k < il2_count(arr) && n < 24; k++) {
             void *c = il2_items(arr)[k], *view = il2_alive(c) ? il2_call(m_view, c, 0) : 0, *owner = il2_alive(view) ? il2_call(m_owner, view, 0) : 0, *num_ = owner ? il2_call(m_number, owner, 0) : 0;
             if (num_) { who[n] = UNBOX(num_, int32_t); hold[n++] = il2_hold(c); }

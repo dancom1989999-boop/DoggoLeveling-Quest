@@ -18,7 +18,7 @@ typedef struct { uint32_t o; V3 at; double since, seen, self; } Her;
 typedef struct { void *type, *agent, *target, *follower, *dead, *attacking, *close, *object, *m_spawn, *m_loop, *m_zone; } Kind;
 static Her all[4];
 static Kind kind[2];
-static void *m_find, *m_go, *m_get, *m_on, *m_start, *m_path, *m_point, *t_follow, *t_agent, *f_path, *f_gone, *m_speed;
+static void *m_go, *m_get, *m_on, *m_start, *m_path, *m_point, *t_follow, *t_agent, *f_path, *f_gone, *m_speed;
 static double next;
 
 void female_init(void)
@@ -30,7 +30,6 @@ void female_init(void)
             i ? 0 : il2_field(k, "followerObject"), i ? 0 : il2_method(k, "InitialSpawn", 0, 0), il2_method(k, "SetDestinationCR", 0, 0), i ? 0 : il2_method(k, "TriggerZone_RPC", 3, 0) };
     }
     void *go = il2_class("UnityEngine", "GameObject"), *f = il2_class("", "FemaleTitanFollower"), *ag = il2_class("UnityEngine.AI", "NavMeshAgent");
-    m_find = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
     m_go = il2_method(il2_class("UnityEngine", "Component"), "get_gameObject", 0, 0);
     m_get = il2_method(go, "GetComponent", 1, "Type"); m_on = il2_method(go, "SetActive", 1, 0);
     m_start = il2_method(il2_class("UnityEngine", "MonoBehaviour"), "StartCoroutine", 1, "IEnumerator");
@@ -139,11 +138,11 @@ static void watch(const Kind *k, void *o, double t)
 void female_tick(void)
 {
     double t = now_s();
-    if (t < next || !m_find || !m_go || !m_get || !m_path || !m_point || !f_path || !f_gone || !t_follow) return;
+    if (t < next || !m_go || !m_get || !m_path || !m_point || !f_path || !f_gone || !t_follow) return;
     next = t + .5;
     for (int k = 0; k < 2; k++) {
         if (!kind[k].type || !kind[k].target || !kind[k].follower || !kind[k].agent || !kind[k].dead || !kind[k].attacking || !kind[k].close || (!k && !(in_room && am_host))) continue;
-        void *a[] = { kind[k].type }, *l = il2_call(m_find, 0, a);
+        void *l = all_of(kind[k].type, 1);
         uint32_t keep = l ? il2_hold(l) : 0;
         for (int i = 0; i < il2_count(l); i++) if (il2_alive(il2_items(l)[i])) watch(&kind[k], il2_items(l)[i], t);
         il2_drop(keep);

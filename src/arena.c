@@ -107,7 +107,7 @@ void arena_open(int k)
     if (!boss()) { note("Only the host of a server can open it"); return; }
     if (!my_place(&me)) { note("Go into a level first"); return; }
     if (wanted(&p) != k) {
-        if (k == A_DUNGEON) arena_room_put(1); else if (A_FIGHTS(k)) arena_room_put(0); else if (k == A_HALL && (arena_room() < 1 || arena_room() > 3)) arena_room_put(1);
+        if (k == A_DUNGEON) arena_room_put(1); else if (A_FIGHTS(k)) arena_room_put(0); else if (k == A_HALL) arena_room_put(off_room >= 1 && off_room <= 3 ? off_room : 1);      // the sport that was asked for a moment ago, not the one that stands there now
         if (inside()) p = place; else p = vup(me, 150);
         if (in_room) room_put("dgGym", net_v3(p), "dgArena", il2_str(names[k])); else { off_place = p; off_kind = k; }
         red = blue = 0;

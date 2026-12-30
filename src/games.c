@@ -5,6 +5,7 @@
 #include "dungeon.h"
 #include "weapons.h"
 #include "fair.h"
+#include "flares.h"
 #include "game.h"
 #include "help.h"
 #include "menu.h"
@@ -99,7 +100,11 @@ static void *on_make(void *name, V3 at, Q4 turn, unsigned char group, void *data
             break;
         }
     }
-    return old_make(name, at, turn, group, data, mi);
+    if (!making) data = flares_making(name, data);
+    void *go = old_make(name, at, turn, group, data, mi);
+    if (!making) flares_made(name, data, go);
+    lists_made(name);
+    return go;
 }
 int games_hook(void) { return hook(il2_class("Photon.Pun", "PhotonNetwork"), "Instantiate", 5, on_make, &old_make); }
 

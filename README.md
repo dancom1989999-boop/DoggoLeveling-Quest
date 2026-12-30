@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.87.0 - test version
+# DoggoLeveling for Quest (standalone) 1.88.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 202 awards for your titan kills
@@ -24,9 +24,16 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.87.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.88.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.88.0
+* **Flares are the same for everyone.** The others saw your flare fly up to 7 metres beside where it really was, and brown and golden flares were white for whoever came in later. Now everybody sees the same path and the same colour. For the best result everyone needs 1.88.0.
+* **Whoever comes in later sees what the others hold:** sword or flare gun, the colour that is loaded, and broken blades.
+* **Fixed: Volleyball and Bowling as the first game.** With a host on Quest the sports hall never opened.
+* **Smoother.** The mod looks through the whole level much less often: 4 times a second on Quest instead of 18, and 5 on PC instead of 27. In a fight with the Beast Titan or the Attack Titan the Quest has less than half of the work in every frame.
+* **Checked with PC and Quest players in one server:** dungeon, all 15 bosses, and most of the games. Everyone sees the same, also who comes in later.
 
 ## New in 1.87.0
 * **Quest players could never send anything to the others. Fixed.** The game threw away every message this mod sent from a Quest: a boss a Quest player called was seen by nobody else, and hits, boomerangs, spears, pets and flares of Quest players did not reach anybody. **Everyone on Quest needs 1.87.0 for this.**

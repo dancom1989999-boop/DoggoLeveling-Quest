@@ -5,6 +5,7 @@
 #include "arena.h"
 #include "config.h"
 #include "fair.h"
+#include "flares.h"
 #include "game.h"
 #include "extra.h"
 #include "frost.h"
@@ -104,7 +105,7 @@ static void *s_lforce, *s_rforce, *s_lhook, *s_rhook, *s_lgas, *s_rgas, *s_lblad
 
 // ---- small things the other files use ----
 
-static void *k_go, *m_new, *m_add, *m_destroy, *m_tr, *m_pos, *m_set_pos, *m_forward, *m_set_rot, *m_scale, *m_get, *m_die[4];
+static void *k_go, *m_new, *m_add, *m_destroy, *m_tr, *m_pos, *m_set_pos, *m_forward, *m_set_rot, *m_set_both, *m_scale, *m_get, *m_die[4];
 
 static void game_init(void)
 {
@@ -118,6 +119,7 @@ static void game_init(void)
     m_set_pos = il2_method(tr, "set_position", 1, 0);
     m_forward = il2_method(tr, "get_forward", 0, 0);
     m_set_rot = il2_method(tr, "set_rotation", 1, 0);
+    m_set_both = il2_method(tr, "SetPositionAndRotation", 2, 0);
     m_scale = il2_method(tr, "set_localScale", 1, 0);
     m_get = il2_method(il2_class("", "OVRInput"), "Get", 2, "Button");
 }
@@ -134,7 +136,7 @@ void *game_transform(void *c) { return il2_alive(c) ? il2_call(m_tr, c, 0) : 0; 
 static V3 v3(void *m, void *tr) { void *r = il2_alive(tr) ? il2_call(m, tr, 0) : 0; return r ? UNBOX(r, V3) : (V3){ 0, 0, 0 }; }
 V3 game_pos(void *tr) { return v3(m_pos, tr); }
 V3 game_forward(void *tr) { return v3(m_forward, tr); }
-void game_place(void *tr, V3 at, Q4 turn) { void *a[] = { &at }, *b[] = { &turn }; il2_call(m_set_pos, tr, a); il2_call(m_set_rot, tr, b); }
+void game_place(void *tr, V3 at, Q4 turn) { void *a[] = { &at, &turn }; if (m_set_both) { il2_call(m_set_both, tr, a); return; } il2_call(m_set_pos, tr, a); il2_call(m_set_rot, tr, a + 1); }
 void game_scale(void *tr, V3 s) { void *a[] = { &s }; il2_call(m_scale, tr, a); }
 int game_button(int b)
 {
@@ -207,7 +209,7 @@ int game_titans(void **out, int max)
 {
     int n = 0;
     for (int k = 0; k < 4; k++) {
-        void *a[] = { kinds[k].type }, *arr = kinds[k].type ? il2_call(m_find, 0, a) : 0;
+        void *arr = all_of(kinds[k].type, in_room ? 1.5f : .5f);      // in a room every new one is announced
         for (int i = 0; i < il2_count(arr) && n < max; i++) {
             void *t = il2_items(arr)[i];
             if (il2_alive(t) && !dead(&kinds[k], t)) out[n++] = t;
@@ -292,6 +294,7 @@ static void on_frame(void *self, void *m)
     float dt = last > 0 && now - last < .1 ? (float)(now - last) : .0139f;
     last = now;
     if (frames == 200) quality_level();
+    map_frame(1);
     config_tick();
     menu_tick();
     popup_tick();
@@ -312,6 +315,7 @@ static void on_frame(void *self, void *m)
         skins_tick();
         wear_tick();
         titans_tick(dt);
+        flares_tick();
         frost_tick(dt);
         arena_tick(dt);
         games_tick(dt);
@@ -320,6 +324,9 @@ static void on_frame(void *self, void *m)
         buzz_tick();
         notice_tick();
     }
+    players_tell();
+    lists_tick();
+    map_frame(0);
     pr_save(0);
 }
 
@@ -394,6 +401,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     mountain_init();
     rebels_init();
     maps_open();
+    flares_init();
     ape_init();
     eren_init();
     looks_init();

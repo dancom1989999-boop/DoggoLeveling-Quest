@@ -316,7 +316,7 @@ static void find_spikes(void *w)
 static int warhammers(void)
 {
     if (!t_war || !t_filter || !t_render || !m_kids || !m_comp || !m_fget || !m_fset || !m_go || !m_parent) return 1;
-    void *a[] = { t_war }, *l = il2_call(m_all, 0, a);
+    void *l = all_of(t_war, 1.5f);
     uint32_t keep = l ? il2_hold(l) : 0;
     int all = 1;
     for (int i = 0; i < il2_count(l) && all; i++) {
@@ -370,7 +370,7 @@ void looks_tick(void)
     was_on = 1;
     for (int i = 0; i < MANY; i++) if (was[i].r && !il2_alive(il2_held(was[i].r))) forget(i);
     if (!warhammers()) { if (++stuck < 60) next = t + .05; return; }
-    void *a[] = { t_smr }, *all = il2_call(m_all, 0, a);
+    void *all = all_of(t_smr, 1.5f);
     uint32_t keep = all ? il2_hold(all) : 0;
     int waits = 0;
     for (int i = 0; i < il2_count(all) && !waits; i++) if (il2_alive(il2_items(all)[i])) waits = !better(il2_items(all)[i]);

@@ -1,6 +1,7 @@
 // What main.c offers to the other files.
 #pragma once
 #include "il2.h"
+#include "lists.h"
 void *game_player(void);                                     // PlayerManager, 0 outside a level
 int   game_button(int b);                                    // OVRInput.Button, held
 void *game_make(const char *name);                           // a new GameObject

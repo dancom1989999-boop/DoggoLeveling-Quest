@@ -647,7 +647,7 @@ int ground(V3 from, float down, float near, float *y)
     int found = 0, layers = -1, no_triggers = 1;
     float best = 1e9f, left = down;
     V3 way = { 0, -1, 0 };
-    for (int i = 0; i < 5 && left > .1f && m_ray; i++) {
+    for (int i = 0; i < 24 && left > .1f && m_ray; i++) {     // everything on the way down, a boss is many things himself: with five he stood on his own shoulders and climbed up into the sky
         float hit[16] = { 0 };                               // a RaycastHit: place, direction, face, distance...
         void *a[] = { &from, &way, hit, &left, &layers, &no_triggers }, *r = il2_call(m_ray, 0, a);
         if (!r || !UNBOX(r, unsigned char)) break;
