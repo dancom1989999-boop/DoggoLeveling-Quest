@@ -598,7 +598,15 @@ int flesh_of(char group, void **mesh, void **material)
 
 // ---- objects ----
 
-void *go_transform(void *go) { return il2_alive(go) ? il2_call(m_gotr, go, 0) : 0; }
+/// Of an object, or of something on it, like what draws it or what you stand on. The two have different ways to say it, and the wrong one ends the game.
+void *go_transform(void *go)
+{
+    static void *of_part;
+    if (!il2_alive(go)) return 0;
+    if (il2_is(go, "GameObject")) return il2_call(m_gotr, go, 0);
+    if (!of_part) of_part = il2_method(il2_class("UnityEngine", "Component"), "get_transform", 0, 0);
+    return il2_call(of_part, go, 0);
+}
 void go_show(void *go, int on) { unsigned char b = on != 0; void *a[] = { &b }; if (il2_alive(go)) il2_call(m_goactive, go, a); }
 void tr_local(void *tr, V3 at) { void *a[] = { &at }; if (il2_alive(tr)) il2_call(m_lpos, tr, a); }
 /// Below another one, without moving.

@@ -2,6 +2,7 @@
 #include "il2.h"
 #include <dlfcn.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 static void *lib;
@@ -36,6 +37,10 @@ static void *(*p_class_of)(void *);
 static void *(*p_nested)(void *, void **);
 static const char *(*p_cname)(void *);
 static void *(*p_icall)(const char *);
+static void *(*p_owner)(void *);
+static unsigned char (*p_instance)(void *), (*p_value)(void *);
+static unsigned char (*p_fits)(void *, void *);
+static void *(*p_of_type)(void *);
 
 int il2_init(void)
 {
@@ -44,6 +49,8 @@ int il2_init(void)
     if (!lib) { say("libil2cpp.so was not found"); return 0; }
     int ok = 1;
 #define NEED(v, n) do { *(void **)&v = dlsym(lib, "il2cpp_" n); if (!v) { say("missing: il2cpp_" n); ok = 0; } } while (0)
+    *(void **)&p_owner = dlsym(lib, "il2cpp_method_get_class"); *(void **)&p_fits = dlsym(lib, "il2cpp_class_is_assignable_from"); *(void **)&p_value = dlsym(lib, "il2cpp_class_is_valuetype");
+    *(void **)&p_instance = dlsym(lib, "il2cpp_method_is_instance"); *(void **)&p_of_type = dlsym(lib, "il2cpp_class_from_type");
     NEED(p_domain, "domain_get");
     NEED(p_asms, "domain_get_assemblies");
     NEED(p_image, "assembly_get_image");
@@ -167,10 +174,45 @@ void *il2_field(void *klass, const char *name)
     return f;
 }
 
+/// The engine takes whatever it is given: the wrong kind of thing, or nothing at all, and the whole game is gone. So every call is looked at first: does this method belong to this thing,
+/// and are the things handed to it of the kind it wants? What a method wants is worked out once.
+typedef struct { void *m, *owner, *want[6]; int n, instance; } Known;
+static Known known_[1024];
+static int right(void *m, void *self, void **args)
+{
+    static int told;
+    const char *what = "nothing";
+    if (!p_owner || !p_fits || !p_value || !p_instance) return 1;
+    unsigned h = (unsigned)((uintptr_t)m >> 3) * 2654435761u >> 22;
+    Known *k = 0;
+    for (int i = 0; i < 1024; i++) { k = &known_[(h + i) & 1023]; if (k->m == m || !k->m) break; k = 0; }
+    if (!k) return 1;
+    if (!k->m) {
+        k->owner = p_owner(m);
+        k->instance = p_instance(m);
+        if (!k->owner || p_value(k->owner)) k->owner = 0;    // Vector3 and the like: there it is only a place in the memory
+        k->n = p_of_type ? (int)p_margs(m) : 0;
+        if (k->n > 6) k->n = 6;
+        for (int i = 0; i < k->n; i++) {
+            void *t = p_marg(m, (uint32_t)i), *c;
+            char *name = t ? p_tname(t) : 0;
+            k->want[i] = name && name[0] && name[strlen(name) - 1] != '&' && name[strlen(name) - 1] != '*' && (c = p_of_type(t)) && !p_value(c) ? c : 0;
+            if (name) p_free(name);
+        }
+        k->m = m;
+    }
+    int bad = 0;
+    if (k->owner && k->instance) { if (!self) bad = 1; else if (!p_fits(k->owner, p_class_of(self))) { bad = 1; what = p_cname(p_class_of(self)); } }
+    for (int i = 0; i < k->n && !bad && args; i++) if (k->want[i] && args[i] && !p_fits(k->want[i], p_class_of(args[i]))) { bad = 2 + i; what = p_cname(p_class_of(args[i])); }
+    if (bad && told < 30) { told++; say("wrong kind of thing: %s.%s, %s %d is %s", k->owner ? p_cname(k->owner) : "?", p_mname(m), bad == 1 ? "itself" : "number", bad - 1, what); }
+    return !bad;
+}
+
 void *il2_call(void *m, void *self, void **args)
 {
     if (!m) return 0;
-    if ((char *)m >= (char *)engine_ && (char *)m < (char *)(engine_ + 16)) return engine_call((int)(((char *)m - (char *)engine_) / (int)sizeof *engine_), self, args);
+    if ((char *)m >= (char *)engine_ && (char *)m < (char *)(engine_ + 32)) return engine_call((int)(((char *)m - (char *)engine_) / (int)sizeof *engine_), self, args);
+    if (!right(m, self, args)) return 0;
     void *err = 0, *r = p_invoke(m, self, args, &err);
     if (!err) return r;
     static int told;

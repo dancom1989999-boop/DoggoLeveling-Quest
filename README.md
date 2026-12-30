@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.82.0 - test version
+# DoggoLeveling for Quest (standalone) 1.82.1 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,11 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.82.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.82.1, test version)
+
+## New in 1.82.1
+
+- **Quest: the crash in Shiganshina is found and fixed.** It came from the new look of the map, not from how big it is: the mod asked the game where a house is in a way that only works for another kind of thing. Every call to the game is checked now before it is made. If one is wrong, it is left out and written in the log, and the game goes on.
 
 ## New in 1.82.0
 
