@@ -20,7 +20,11 @@
 #include <string.h>
 
 const char *const boss_stats[] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape", "eren" };
-static int now_ = -1, deaths, told = -1, counts, late;
+static int now_ = -1, deaths, told = -1, counts, late, whole = 1;
+static float share_ = 1;
+static double lost_at = -100;
+float boss_left = 1;
+float records_share(void) { return share_; }
 static double from, came_in, end_, next_tell, last_death, frozen_until;
 static float frozen;
 static char room[64];
@@ -106,7 +110,7 @@ const char *records_line(int boss)
 }
 
 static void tell_them(void) { told = counts; if (in_room) net_msg(1, 0, "bosstime", "i", told); }
-void records_spoil(void) { if (now_ < 0 || !counts) return; counts = 0; if (host()) tell_them(); }
+void records_spoil(void) { if (now_ < 0 || !counts) return; counts = whole = 0; if (host()) tell_them(); }
 static int cost(int boss) { return boss == B_APE ? 60 : 30; }
 static int host(void);
 static void tell_time(void) { next_tell = now_s() + 4; float left = (float)(end_ - now_s()); if (in_room) net_msg(1, 0, "bossclock", "ii", now_, left > 0 ? (int)(left * 100 + .5f) : 0); }
@@ -119,7 +123,9 @@ static void lose(const char *who)
 void records_heard_time(int boss, int left) { if (host() || left < 0 || left > BOSS_TIME * 100 || boss != now_) return; end_ = now_s() + left / 100.; }
 void records_heard_death(const char *who) { if (host() && now_ >= 0) lose(who); }
 static const char *one(int boss) { return boss == B_EREN ? "The Attack Titan" : boss == B_APE ? "The Beast Titan" : boss == B_RUSK ? "Captain Rusk" : "The boss"; }
-void records_heard_over(int boss) { if (!host() && boss >= 0 && boss < BOSSES) tell("The time is over. %s is escaping!", one(boss)); }
+/// He got away: something for what was done to him, once.
+static void away(void) { if (now_s() - lost_at < 30) return; lost_at = now_s(); pr_lost_boss(now_, boss_left); }
+void records_heard_over(int boss) { if (host() || boss < 0 || boss >= BOSSES) return; tell("The time is over. %s is escaping!", one(boss)); if (boss == now_) away(); }
 static double by_boss = -100;
 /// The boss himself is about to kill me. Only such a death costs time: not titans, falls or anything else.
 void records_by_boss(void) { by_boss = now_s(); }
@@ -131,7 +137,7 @@ void records_died(void)
     deaths++;
     if (host()) lose("You"); else { net_msg(1, 0, "bossdeath", ""); tell(cost(now_) == 60 ? "1 minute less" : "30 seconds less"); }
 }
-void records_heard(int yes) { if (now_ >= 0 && !host()) counts = yes == 1 && !late; else told = yes; }
+void records_heard(int yes) { if (now_ >= 0 && !host()) { counts = yes == 1 && !late; whole = yes == 1; } else told = yes; }
 
 void records_won(const char *stat)
 {
@@ -164,15 +170,19 @@ void records_tick(void)
             from = now_s(); deaths = 0; end_ = from + BOSS_TIME;
             late = !host() && now_s() - came_in < 8;         // it was there before me
             counts = !late && (host() ? frost_whole() : told == 1);
+            whole = host() ? frost_whole() : told != 0;
+            boss_left = 1;
             if (host()) { tell_them(); tell_time(); }
         } else told = -1;
     }
     if (now_ >= 0 && host() && counts && !frost_whole()) records_spoil();
+    if (now_ >= 0) { float t = (float)(now_s() - from) / 40; share_ = (whole ? 1 : .5f) * (t < 0 ? 0 : t > 1 ? 1 : t); }
     if (now_ < 0 || !host()) return;
     if (now_s() > next_tell) tell_time();
     if (now_s() < end_) return;
     tell("The time is over. %s is escaping!", one(now_));
     if (in_room) net_msg(1, 0, "bossover", "i", now_);
+    away();
     end_ = now_s() + 5;                                      // if it takes a moment
     frost_dismiss();
 }

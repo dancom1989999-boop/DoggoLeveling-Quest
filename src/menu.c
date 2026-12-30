@@ -125,6 +125,7 @@ void note(const char *fmt, ...)
     note_until = now_s() + 5;
     next_draw = 0;
 }
+void not_host(const char *what) { note("%s%s", in_room ? "Only the host can " : "You are in no server. Host one first, then you can ", what); }
 
 void menu_init(void)
 {

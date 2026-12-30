@@ -56,6 +56,7 @@ const char *const game_texts[GAMES] = {
 };
 
 static void *m_make, *m_rpc, *m_id, *m_find, *m_go, *k_obj, *m_destroy, *f_reset, *m_reset, *m_parent, *t_view;
+static int first_seeker;
 static int running = -1, waiting = -1, wave, left_, size_, it, seekers[24], seeker_n, score[24], score_of[24], caps[2], sized[80], sized_n, fight_max;
 static Teams team;
 static int arena_game(int g), paints(int g), sports(int g);
@@ -466,7 +467,7 @@ void games_stop(const char *why)
 void games_start(int g)
 {
     int l[24], n = 0;
-    if (!am_host) { note("Only the host of a server can start games"); return; }
+    if (!am_host) { not_host("start games"); return; }
     if (g >= G_TAG) {
         int need = g == G_PROPS ? 164 : g >= G_ZOMBIES ? 133 : g == G_DUNGEON ? 131 : g > G_DUNGEON || (g == G_PAINT && pr_get("set_paint_fort")) ? 127 : g == G_FLAGS ? 126 : g == G_PAINT ? 121 : g == G_BALL ? 119 : 0;
         n = players(l, need);
@@ -483,7 +484,7 @@ void games_start(int g)
     safe_until = now_s() + 5;
     for (int i = n - 1; i > 0; i--) { int j = rand() % (i + 1), x = l[i]; l[i] = l[j]; l[j] = x; }
     if (g == G_TAG) { it = l[0]; all("Tag! %s is it", person_name(it)); }
-    else if (g == G_HIDE) { seekers[seeker_n++] = l[0]; seek_at = now_s() + 30; all("Hide! %s seeks in 30 seconds", person_name(l[0])); }
+    else if (g == G_HIDE) { seekers[seeker_n++] = first_seeker = l[0]; seek_at = now_s() + 30; all("Hide! %s seeks in 30 seconds", person_name(l[0])); }
     else if (g == G_ROYALE) {
         memcpy(alive, l, sizeof alive);
         alive_n = n;
@@ -540,8 +541,43 @@ void games_start(int g)
     publish();
 }
 
+// ---- the pay for a game: by the minute, for everyone in it, and twice as much for who wins. The numbers are in worth.h ----
+
+static int playing = -1;                                     // the game I am paid for
+static float played, over_for;
+static double last_look, over_at = -100;
+static int in_it(int g)
+{
+    int l[24], n = 0, me = 0;
+    if (!sided(g) && !arena_game(g)) return players(l, 0) > 1;                                   // these are for everyone in the server
+    if (am_host) { for (int i = 0; i < team.n; i++) { n++; me |= team.actor[i] == my_actor; } return n > 1 && me; }
+    for (const char *p = on_sides; *p;) { n++; me |= atoi(p) == my_actor; while (*p && *p != ',') p++; if (*p) p++; }
+    return n > 1 && me;
+}
+/// Twice a second, for everyone: how long I am in the game that is on. The titan games pay by the titan, the dungeon and the waves by the room.
+static void pay_clock(void)
+{
+    double now = now_s();
+    float dt = now - last_look > 2 ? 2 : (float)(now - last_look);
+    last_look = now;
+    int g = !in_room ? -1 : am_host ? running : *on_name ? named(on_name) : -1;
+    if (g >= 0 && (g < G_TAG || fights(g))) g = -1;
+    if (g == playing) { if (g >= 0 && in_it(g)) played += dt; return; }
+    if (playing >= 0) { over_at = now; over_for = played; pr_played_game(played); }
+    playing = g;
+    played = 0;
+}
+/// From the host: I won. It can come a moment after the end, which has paid me already.
+static void i_won(void)
+{
+    int after = playing < 0 && now_s() - over_at < 5;
+    if (after) over_at = -100;
+    pr_won_game(after ? over_for : played, after);
+    played = 0;
+}
+
 /// Coins and XP for everyone on the team that won. Each player's own DoggoLeveling adds them.
-static void reward_one(int actor) { if (actor == my_actor) pr_won_game(); else if (person_of(actor) >= 0) net_msg(1, actor, "gamewon", ""); }
+static void reward_one(int actor) { if (actor == my_actor) i_won(); else if (person_of(actor) >= 0) net_msg(1, actor, "gamewon", ""); }
 static int best_player(void) { int b = -1; for (int i = 0; i < 24; i++) if (score_of[i] && score[i] > 0 && (b < 0 || score[i] > score[b])) b = i; return b < 0 ? 0 : score_of[b]; }
 
 static void reward(int side)
@@ -550,7 +586,7 @@ static void reward(int side)
     if (side < 0) return;
     for (int i = 0; i < team.n; i++) {
         if (team.side[i] != side) continue;
-        if (team.actor[i] == my_actor) pr_won_game(); else if (person_of(team.actor[i]) >= 0) net_msg(1, team.actor[i], "gamewon", "");
+        if (team.actor[i] == my_actor) i_won(); else if (person_of(team.actor[i]) >= 0) net_msg(1, team.actor[i], "gamewon", "");
     }
 }
 
@@ -689,7 +725,7 @@ static void hide_tick(void)
         seekers[seeker_n++] = l[i];
         all("%s was found and now seeks", person_name(l[i]));
     }
-    if (!hiding) games_stop("Everyone was found. Seekers win");
+    if (!hiding) { reward_one(first_seeker); games_stop("Everyone was found. Seekers win"); }
 }
 
 static void ball_tick(void)
@@ -853,6 +889,7 @@ static void slow(void)
     host_look();
     if (in_room) publish_int("dgTeam", pick);
     if (am_host) tell_on(); else if (in_room) hear_on(); else on_name[0] = on_sides[0] = 0;
+    pay_clock();
     size_tick();
     place_tick();
     if (!am_host) { waiting = -1; if (running >= 0) { running = -1; reset(); } return; }
@@ -871,6 +908,12 @@ static void slow(void)
     if (fights(running)) return;                             // it has no clock, and goes on every frame
     if (running == G_RACE) return;
     if (now_s() > ends && running == G_PROPS) { for (int i = 0; i < team.n; i++) if (paint_is_prop(team.actor[i])) reward_one(team.actor[i]); games_stop("Time's up. The things win"); return; }
+    if (now_s() > ends && running == G_HIDE) {
+        int l[24], n = players(l, 0);
+        for (int i = 0; i < n; i++) { int seeks = 0; for (int k = 0; k < seeker_n; k++) seeks |= seekers[k] == l[i]; if (!seeks) reward_one(l[i]); }
+        games_stop("Time's up. Who was not found wins");
+        return;
+    }
     if (now_s() > ends) { reward(leader()); games_stop("Time's up"); return; }
     if (running == G_TAG) tag_tick();
     else if (running == G_HIDE) hide_tick();
@@ -1010,7 +1053,7 @@ void games_prop_found(int hit, int by)
     all("%s found %s! %d still hide", a, person_name(hit), paint_props());
     add(by, 1);
     if (paint_props()) return;
-    if (best_player()) reward_one(best_player());
+    for (int i = 0; i < team.n; i++) if (!team.side[i]) reward_one(team.actor[i]);      // those who sought from the beginning
     games_stop("Everyone was found. The seekers win");
 }
 
@@ -1078,6 +1121,6 @@ int games_message(int from, int host, void **d, int n)
     if (il2_text_is(d[0], "royalout")) { if (am_host && net_allowed(from, NET_GAME, 2)) royale_out(from); return 1; }
     if (il2_text_is(d[0], "lavaout")) { if (am_host && net_allowed(from, NET_GAME, 2)) lava_gone(from); return 1; }
     if (!il2_text_is(d[0], "gamewon")) return 0;
-    if (host && net_allowed(from, NET_GAMEWON, 30)) pr_won_game();
+    if (host && net_allowed(from, NET_GAMEWON, 30)) i_won();
     return 1;
 }

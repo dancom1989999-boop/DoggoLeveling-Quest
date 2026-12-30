@@ -78,11 +78,11 @@ static void home_page(void)
     for (int i = 0; i < 3; i++) {
         int have, goal, done;
         pr_task(i, text, sizeof text, &have, &goal, &done);
-        fact(text, done ? "done" : "%s of %s", num(have), num(goal));
+        fact(text, done ? "done" : "%s of %s   <color=" GOLD ">+%d</color>", num(have), num(goal), pr_task_pay(i));
         part(goal > 0 ? done ? 1 : have / (float)goal : 0);
     }
     thing_to(pr_refresh, "Three new ones now"); face(P_I_AGAIN); price(pr_refresh_cost());
-    tip("Each challenge gives 200 XP and %d coins. New ones come by themselves in %s.", pr_task_coins(), left); does("Press to swap them");
+    tip("A challenge gives 250 to 650 coins and as much XP: the harder, the more. All three together give %d on top.\n\nNew ones come by themselves in %s.", W_SWEEP, left); does("Press to swap them");
     head("Titans");
     int may = i_decide();
     thing_to(titans_next_come, "New titans come"); face(P_I_BOSS); turned(titans_come());
@@ -258,6 +258,7 @@ static const char *const boss_texts[BOSSES] = {
     "The real one of the game. Or shoot a <color=#C08A55>brown flare</color> (B changes the colour): he comes 3 seconds later, and a green flare sends him away.\n\nA cut of 1,000 takes off an arm or a leg. When his health is gone he calls four titans: kill them, then beat him once more. What you cut off grows back. With both legs off he is down: only his nape counts, and first you must cut off the hand he holds over it.\n\n<color=#8C94A6>Model, animations and voice by the makers of Attack on Quest, used with their permission.</color>",
     "A boxer, 22 metres tall. Or shoot a <color=#FFC83C>golden flare</color> (B changes the colour): he comes 3 seconds later, and a green one sends him away.\n\n<b>First</b> every cut takes his balance, his legs most of all. When he falls only his nape counts. <b>Then he burns:</b> his great blows and your cuts make him too hot. He breaks down, and only his glowing back counts.\n\n<color=#8C94A6>Model, animations and sounds by the makers of Attack on Quest, used with their permission.</color>" };
 static void boss_call(int b) { boss_pick = b; pr_put("set_lastboss", b); frost_summon(b); }
+static const char *boss_pays(int i) { static char t[60]; snprintf(t, sizeof t, "%s coins and XP%s", num(worth_boss(i) * (bosses_hard() ? 2 : 1)), bosses_hard() ? ", and a purple trophy" : ""); return t; }
 static int boss_hard_n(int i) { char k[24]; snprintf(k, sizeof k, "hard_%s", boss_stats[i]); return pr_get(k); }
 static void boss_order(int o) { if (o < 100) ape_order(o); else eren_order(o - 100); }
 static void boss_page(void)
@@ -275,12 +276,12 @@ static void boss_page(void)
         thing_n(boss_call, i, "%s", boss_name(i));
         face(P_BOSS_FROST + i);
         if (n) value(h ? "<color=#C39BEE>beaten on hard</color>" : "<color=" GOLD ">beaten %d x</color>", n); else value("not beaten yet");
-        tip("%s\n\n%s%s%sReward for everyone with the mod: %s. You have 5 minutes, and each death costs %s.", boss_texts[i], n && *boss_time(i) ? "<color=" GOLD ">Your best: " : "", n ? boss_time(i) : "", n && *boss_time(i) ? "</color>\n\n" : "", bosses_hard() ? "5,000 coins, 7,000 XP and a purple trophy" : "2,000 coins and 3,000 XP", i == B_APE ? "1 minute" : "30 seconds");
+        tip("%s\n\n%s%s%sReward for everyone with the mod: %s. You have 5 minutes, and each death costs %s.", boss_texts[i], n && *boss_time(i) ? "<color=" GOLD ">Your best: " : "", n ? boss_time(i) : "", n && *boss_time(i) ? "</color>\n\n" : "", boss_pays(i), i == B_APE ? "1 minute" : "30 seconds");
         does("Press to call it");
     }
     tiles(1, 0);
-    thing_to(bosses_next_hard, "Hard version"); face(P_I_FIRE); turned(bosses_hard()); tip("Twice the health, and faster. For it you get 5,000 coins, 7,000 XP and a purple trophy.");
-    about(P_I_BOSS, "Bosses", "Point at one to see how to beat it, and pull the trigger to call it.\n\nThey come on a normal map. Three of them live on one map only.");
+    thing_to(bosses_next_hard, "Hard version"); face(P_I_FIRE); turned(bosses_hard()); tip("Twice the health, and faster. For it you get twice the coins and XP, and a purple trophy.");
+    about(P_I_BOSS, "Bosses", "Point at one to see how to beat it, and pull the trigger to call it.\n\nThey come on a normal map. Three of them live on one map only.\n\nIf the time runs out you still get up to half of the reward, by how much health it lost.");
 }
 
 static void boss_two(void) { if (boss_pick < 2) note("Pick another one: the second is the Frost Titan"); else bosses_pair(boss_pick); }
@@ -294,9 +295,9 @@ static void boss_more_page(void)
     static const char *const third[] = { "By chance, 1 of 5", "Always", "Never" };
     int best = pr_get("rush_best"), v = pr_get("set_jack3");
     head("More than one");
-    thing_to(boss_two, "The Frost Titan and one more"); face(P_I_PEOPLE); tip("Two at once: the Frost Titan, and the one you called last (%s). Both have a bit less health, and you get the reward for both.", boss_name(boss_pick)); does("Press to call them");
+    thing_to(boss_two, "The Frost Titan and one more"); face(P_I_PEOPLE); tip("Two at once: the Frost Titan, and the one you called last (%s). Both have a bit less health, and each gives half of its reward.", boss_name(boss_pick)); does("Press to call them");
     if (!bosses_rushing()) thing_to(bosses_rush, "Boss rush"); else thing_to(frost_dismiss, "Stop the boss rush");
-    face(P_I_WATCH);
+    face(P_I_WATCH); tip("Nine bosses against the clock, with less than half of their health.\n\nEach gives half of its reward, and at the end %s more.", num(W_RUSH));
     if (best) value("best %d:%02d", best / 60, best % 60);
     tip("Nine bosses against the clock."); does(bosses_rushing() ? "Press to stop it" : "Press to start it");
     head("Where they come");
@@ -415,8 +416,8 @@ static void lock_word(void) { if (mods_locked()) words("<color=" RED "><b>Locked
 static void buy_weapon(int i)
 {
     if (pr_get(i ? "own_spear" : "own_boomerang") == 1) note("You own it already");
-    else if (i) pr_buy_weapon("own_spear", "The thunder spears are", "Fire them with the buttons shown here");
-    else pr_buy_weapon("own_boomerang", "The boomerang is", "Throw it with the buttons shown here");
+    else if (i) pr_buy_weapon("own_spear", "The thunder spears are", "Fire them with the buttons shown here", W_SPEARS);
+    else pr_buy_weapon("own_boomerang", "The boomerang is", "Throw it with the buttons shown here", W_BOOMERANG);
 }
 static void weapon_next(int k) { weapon_next_button(k / 2, k % 2); }
 static void shop(void)
@@ -428,7 +429,7 @@ static void shop(void)
     for (int i = 0; i < 2; i++) {
         int have = pr_get(w[i].key) == 1;
         head("%s", w[i].name);
-        thing_n(buy_weapon, i, have ? "You have it" : "Buy it"); face(w[i].pic); called("%s", w[i].name); if (have) state(S_MINE); else price(WEAPON_COST);
+        thing_n(buy_weapon, i, have ? "You have it" : "Buy it"); face(w[i].pic); called("%s", w[i].name); if (have) state(S_MINE); else price(i ? W_SPEARS : W_BOOMERANG);
         tip("%s\n\n<color=#F0A650>Kills with it don't count for the leaderboard.</color>", w[i].text); if (have) does("It is yours. Fire it with the buttons below");
         tiles(2, 74);
         thing_n(weapon_next, i * 2, "Press"); face(P_I_HAND); value("%s", weapon_button(i, 0)); tip("The button that fires it."); does("Press for the next button");
@@ -447,12 +448,13 @@ static void perk_page(int from, int to)
         int have = pr_owned(i);
         thing_n(pr_buy, i, "%s", perks[i].name); face(perk_pics[i]); sub("%s", perks[i].text);
         part(have / (float)MAXPERK);
-        if (have >= MAXPERK) { state(S_MINE); value("all of it"); } else price(pr_cost(have + 1));
+        int need = have >= MAXPERK ? 0 : pr_needs(i);
+        if (have >= MAXPERK) { state(S_MINE); value("all of it"); } else if (need) { state(S_NOT); value("level %d", need); } else price(worth_perk(have + 1));
         tip("%s.\n\nYou have level %d of %d.", perks[i].text, have, MAXPERK);
-        does(have >= MAXPERK ? "You have all of it" : have ? "Press for level %d" : "Press to buy it", have + 1);
+        if (need) does("You need level %d for the next one. You are level %d", need, pr_level()); else does(have >= MAXPERK ? "You have all of it" : have ? "Press for level %d" : "Press to buy it", have + 1);
     }
-    thing_to(pr_remove_perks, "Give all perks back"); face(P_I_AGAIN); tint_(RED_); tip("You get all their coins back."); again("Press again to give them back");
-    about(from ? P_I_SACK : P_I_FIST, from ? "Reward perks" : "Fight perks", from ? "More coins and XP. They don't change anything for the leaderboard." : "They make you faster and stronger.\n\n<color=#F0A650>While these are on, your kills don't count for the leaderboard.</color> You can switch them off in Settings.");
+    thing_to(pr_remove_perks, "Give all perks back"); face(P_I_AGAIN); tint_(RED_); tip("You get back what they cost you."); again("Press again to give them back");
+    about(from ? P_I_SACK : P_I_FIST, from ? "Reward perks" : "Fight perks", from ? "More coins and XP. They don't change anything for the leaderboard.\n\nThe five levels of a perk open with your own level: 1, 5, 10, 20 and 30." : "They make you faster and stronger.\n\nThe five levels of a perk open with your own level: 1, 5, 10, 20 and 30.\n\n<color=#F0A650>While these are on, your kills don't count for the leaderboard.</color> You can switch them off in Settings.");
 }
 static void fight_page(void) { perk_page(0, FIGHT); }
 static void reward_page(void) { perk_page(FIGHT, PERKS); }
@@ -478,9 +480,9 @@ static void skin_page(int grips)
         int p = board_named("skin_", skins[i].id);
         thing_n(skin_use, i, "%s", skins[i].name);
         if (p >= 0) face(p); else if (skins[i].colour) tint_((uint32_t)skins[i].colour << 8 | 255);
-        if (skin_worn(i)) state(S_ON); else if (skin_have(i)) state(S_MINE); else price(250);
+        if (skin_worn(i)) state(S_ON); else if (skin_have(i)) state(S_MINE); else price(skin_price(i));
     }
-    about(P_I_GRIP, grips ? "Grips" : "Handles", grips ? "For the grip of your blades. Handles with a name on them cover the grip too." : "For the handles of your blades, 250 coins each. The last one that you chose is on them.");
+    about(P_I_GRIP, grips ? "Grips" : "Handles", grips ? "For the grip of your blades. Handles with a name on them cover the grip too." : "For the handles of your blades. The last one that you chose is on them.");
 }
 static void handle_page(void) { skin_page(0); }
 static void grip_page(void) { skin_page(1); }
@@ -576,7 +578,7 @@ static void quest_page(void)
         int have, goal, done;
         quest_text(i, s, sizeof s, &have, &goal, &done);
         if (i == 3) head("Quest of this week");
-        fact(s, done ? "done" : "%d of %d,  %s coins", have, goal, num(quest_coins(i)));
+        fact(s, done ? "done" : "%d of %d   <color=" GOLD ">+%s</color>", have, goal, num(quest_coins(i)));
         part(goal > 0 ? have / (float)goal : 0);
     }
     head("Skills");
@@ -589,9 +591,9 @@ static void quest_page(void)
     thing_to(skill_reset, "Take all skill points back"); face(P_I_AGAIN); again("Press again to take them back");
     head("Prestige");
     thing_to(prestige_up, "Start again at level 1"); face(P_I_STAR); tint_(PURPLE); value("%d of %d stars", prestige(), PRESTIGE_MOST);
-    tip("From level %d on: your level starts at 1 again, and you get 10%% more coins and XP for ever, 10,000 coins, 25 skill points and a star that others see. You keep everything else.", PRESTIGE_LEVEL);
+    tip("From level %d on: your level starts at 1 again, and you get 10%% more coins and XP for ever, %s coins, 25 skill points and a star that others see. You keep everything else.", PRESTIGE_LEVEL, num(W_PRESTIGE));
     if (pr_level() >= PRESTIGE_LEVEL) again("Press again to go back to level 1"); else does("You need level %d", PRESTIGE_LEVEL);
-    about(P_I_TASKS, "Quests and skills", "Quests give coins. New ones come every day, and one every week.\n\nSkills help you in the dungeon. You have <color=" GOLD ">%d points</color> to spend.", skill_points() < 0 ? 0 : skill_points());
+    about(P_I_TASKS, "Quests and skills", "Quests give coins and XP. New ones come every day, and one every week.\n\nSkills help you in the dungeon. You have <color=" GOLD ">%d points</color> to spend.", skill_points() < 0 ? 0 : skill_points());
 }
 
 static void award_page(void)
@@ -605,10 +607,10 @@ static void award_page(void)
         thing_to(0, "%s", a->name); face(p[group % 10]); sub("%s", a->how); last()->still = 1;
         if (got) { state(S_ON); value(" "); } else value("+%s", num(a->coins));
         if (!got && g > 1) part(v / (float)g);
-        if (got) tip("%s.\n\n<color=" GREEN ">Done.</color> It gave you %s coins.", a->how, num(a->coins)); else tip("%s.\n\nYou are at %s of %s. It gives %s coins.", a->how, num(v < g ? v : g), num(g), num(a->coins));
+        if (got) tip("%s.\n\n<color=" GREEN ">Done.</color> It gave you %s coins and as much XP.", a->how, num(a->coins)); else tip("%s.\n\nYou are at %s of %s. It gives %s coins and as much XP.", a->how, num(v < g ? v : g), num(g), num(a->coins));
     }
     tiles(1, 0);
-    about(P_TROPHY, "Awards", "You have <color=" GOLD ">%d of %d</color>.\n\nThey give coins, and some pets come only with them.", pr_awards_got(), award_count);
+    about(P_TROPHY, "Awards", "You have <color=" GOLD ">%d of %d</color>.\n\nThey give coins and XP, once, and some pets come only with them.", pr_awards_got(), award_count);
 }
 static void stat_page(void)
 {
@@ -616,8 +618,10 @@ static void stat_page(void)
         { "Titans killed", "kills" }, { "Normal titans", "normals" }, { "Abnormals", "abnormals" }, { "Crawlers", "crawlers" }, { "Bosses", "bosses" }, { "Solo kills", "solo" }, { "Multiplayer kills", "online" }, { "Best force", "best_force" },
         { "Most kills in one life", "best_life" }, { "Best combo", "best_combo" }, { "Most kills in 2 minutes", "best_rush" }, { "Most kills in one day", "best_day" }, { "Challenges done", "challenges" }, { "Coins earned", "earned" }, { "Coins spent", "spent" } };
     for (unsigned i = 0; i < sizeof s / sizeof *s; i++) fact(s[i].name, "%s", num(pr_get(s[i].key)));
-    about(P_CHEST, "Where coins come from", "- A titan %d, a crawler 12, an abnormal 15\n- A hard cut %d more, and 1 more for each kill in a row, up to %d\n- A boss: %s for every player in the server\n- The dungeon: %d to %d a room for everyone in it, three times that with a mini boss\n- Winning a game %d, a new level %d, awards 100 to 5,000",
-        KILL_COINS, HARD_COINS, COMBO_COINS, num(WIN_BOSS_COINS), pr_room_coins(1), pr_room_coins(20), WIN_GAME_COINS, LEVEL_COINS);
+    about(P_CHEST, "Where coins come from", "Coins and XP come together, the same number of both.\n\n"
+        "- Titan %d, crawler %d, abnormal %d\n- Hard cut %d more, and 1 more for each kill in a row, up to %d\n- Boss %s to %s, twice that on hard\n"
+        "- Game %d a minute, %d if you win\n- Dungeon %d to %d a room\n- Waves %d to %d\n- Challenge 250 to 650\n- Quest %d, of the week %s\n- Award 100 to 20,000\n- New level: ten times its number",
+        W_TITAN, W_CRAWLER, W_ABNORMAL, W_HARD, W_ROW, num(W_GAMEBOSS), num(W_BIGBOSS), W_MINUTE, W_MINUTE * 2, worth_room(1), worth_room(30), worth_wave(1), worth_wave(20), W_QUEST, num(W_WEEKLY));
 }
 
 static int gift_pick, gift_size;

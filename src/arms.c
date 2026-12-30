@@ -18,28 +18,28 @@
 enum { BLADES, SWORD, HAMMER, BOW, FIRE, ICE, STORM, HEAL, KNIFE, BOMB };       // the last two are thrown
 const Arm arms[ARMS] = {
     { "Blades", "What you always have: one in each hand. Fast.", 0, 0 },
-    { "Long sword", "Twice as long as a blade. One swing cuts everything it goes through.", 2000, M_W_SWORD },
-    { "War hammer", "Slow and heavy. Stuns what it hits, and hurts what stands next to it.", 3000, M_W_HAMMER },
-    { "Bow", "In your left hand. Hold the right trigger, pull your right hand back, let go. Heads count double.", 3500, M_W_BOW },
-    { "Fire staff", "Right trigger: a ball of fire that bursts and hurts everything around it.", 4500, M_W_FIRE },
+    { "Long sword", "Twice as long as a blade. One swing cuts everything it goes through.", 2500, M_W_SWORD },
+    { "War hammer", "Slow and heavy. Stuns what it hits, and hurts what stands next to it.", 4000, M_W_HAMMER },
+    { "Bow", "In your left hand. Hold the right trigger, pull your right hand back, let go. Heads count double.", 4000, M_W_BOW },
+    { "Fire staff", "Right trigger: a ball of fire that bursts and hurts everything around it.", 6000, M_W_FIRE },
     { "Ice staff", "Right trigger: fast shards of ice. What they hit is slow for 3 seconds.", 4000, M_W_ICE },
     { "Storm staff", "Right trigger: lightning that finds a monster in front of you and jumps to 3 more.", 6000, M_W_STORM },
-    { "Healing staff", "Right trigger: a bolt of light. Right grip: gives 1 health to everyone near you, every 12 seconds.", 3000, M_W_HEAL } };
+    { "Healing staff", "Right trigger: a bolt of light. Right grip: gives 1 health to everyone near you, every 12 seconds.", 2500, M_W_HEAL } };
 
 int arms_owned(int w) { char k[16]; snprintf(k, sizeof k, "own_arm%d", w); return w == 0 || pr_get(k); }
 int arms_mine(void) { int w = pr_get("dg_arm"); return w > 0 && w < ARMS && arms_owned(w) ? w : 0; }
 int arms_shield(void) { return !pr_get("own_shield") ? 0 : pr_get("dg_shield") ? 2 : 1; }
 int arms_armour(void) { int a = pr_get("dg_armour"); return a < 0 ? 0 : a > 3 ? 3 : a; }
-int arms_armour_price(void) { static const int price[3] = { 1500, 3000, 5000 }; return arms_armour() < 3 ? price[arms_armour()] : 0; }
+int arms_armour_price(void) { static const int price[3] = { 2500, 4000, 6000 }; return arms_armour() < 3 ? price[arms_armour()] : 0; }
 /// The shield needs a free left hand.
 static int shield_on(int w) { return arms_shield() == 2 && w != BLADES && w != BOW; }
 
 static int pay(int price);
 
 const Up arms_ups[ARMS] = {
-    { "Poisoned blades", "What you cut is poisoned for 5 seconds.", 2500 }, { "Burning sword", "What you cut burns for 3 seconds.", 3000 }, { "Earthquake", "The hammer hits everything within 3.6 metres, not 1.8.", 3500 },
-    { "Triple arrows", "Three arrows at once.", 4500 }, { "Big fire", "The ball bursts half as wide again, and sets monsters on fire.", 5000 }, { "Deep freeze", "Ice stops small monsters completely.", 4500 },
-    { "Thunderstorm", "The lightning jumps to 6 more monsters, not 3.", 6000 }, { "Holy light", "Heals 2 health, every 8 seconds.", 3500 } };
+    { "Poisoned blades", "What you cut is poisoned for 5 seconds.", 2500 }, { "Burning sword", "What you cut burns for 3 seconds.", 4000 }, { "Earthquake", "The hammer hits everything within 3.6 metres, not 1.8.", 4000 },
+    { "Triple arrows", "Three arrows at once.", 4000 }, { "Big fire", "The ball bursts half as wide again, and sets monsters on fire.", 6000 }, { "Deep freeze", "Ice stops small monsters completely.", 4000 },
+    { "Thunderstorm", "The lightning jumps to 6 more monsters, not 3.", 6000 }, { "Holy light", "Heals 2 health, every 8 seconds.", 4000 } };
 int arms_up(int w) { char k[16]; snprintf(k, sizeof k, "own_up%d", w); return w >= 0 && w < ARMS && pr_get(k) == 1; }
 void arms_buy_up(int w)
 {

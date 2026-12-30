@@ -16,5 +16,5 @@
     { 16, "solo", "Kill {0} titans playing solo", { 15, 30, 50 }, 3 },
     { 17, "boom", "Kill {0} titans with the boomerang", { 3, 6, 10, 15 }, 4 },
     { 20, "spear", "Kill {0} titans with thunder spears", { 5, 10, 15, 25 }, 4 },
-    { 18, "xp", "Earn {0} XP from kills", { 200, 400, 700 }, 3 },
+    { 18, "xp", "Earn {0} XP from kills", { 300, 600, 1000, 1500 }, 4 },
     { 19, "mix", "In one life: {0} normal, {0} abnormal, {0} crawler kills", { 1, 2, 3 }, 3 },

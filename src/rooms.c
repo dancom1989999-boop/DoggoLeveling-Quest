@@ -20,7 +20,6 @@
 
 int rooms_theme(int room) { return room >= SHOP_ROOM ? R_MARKET : room >= LAST_ROOM ? R_LAVA : (room < 1 ? 0 : (room - 1) / 5) % 4; }
 const char *rooms_name(int room) { static const char *const n[] = { "the old dungeon", "the jungle", "the ice caves", "the lava halls", "the shop" }; return n[rooms_theme(room)]; }
-int rooms_coins(int coins, int hard) { return hard == 0 ? coins * 3 / 4 : hard == 2 ? coins * 7 / 4 : coins; }
 
 uint32_t rooms_tint(uint32_t c, int room)
 {
@@ -188,9 +187,9 @@ void rooms_chest(int tier, V3 local)
 
 static void loot(int hard)
 {
-    static const int least[3] = { 60, 150, 400 }, most[3] = { 150, 350, 800 };
+    static const int least[3] = { 30, 50, 100 }, most[3] = { 60, 100, 200 };
     char s[200];
-    int coins = rooms_coins((int)rnd(least[box.tier], most[box.tier] + 1), hard), n = 0;
+    int coins = worth_for((int)rnd(least[box.tier], most[box.tier] + 1), hard), n = 0;
     if (skill(S_COINS) >= 1) coins = coins * 3 / 2;
     pr_found(coins);
     n += snprintf(s, sizeof s, "+%s coins", num(coins));

@@ -1,3 +1,4 @@
+#include "records.h"
 #include "ruins.h"
 #include "mountain.h"
 #include "frost.h"
@@ -575,6 +576,7 @@ void mountain_tick(float dt)
         game_place(go_transform(b), p, qlook(vsub(p, me)));
         float now = 0, all = 0;
         for (int i = 0; i < 5; i++) { now += health[i]; all += most(i); }
+        boss_left = now / fmaxf(1, all);
         if (f) game_scale(f, (V3){ clampf(now / fmaxf(1, all), .001f, 1), 1, 1 });
     }
     cut();

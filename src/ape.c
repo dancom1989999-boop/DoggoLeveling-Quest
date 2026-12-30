@@ -4,6 +4,7 @@
 // He fights the way he does there. The same numbers and messages as BeastTitan.cs of the PC mod: change them only in both.
 // The host moves him and counts. Every player's own game says whether he got that player, and what that player's blades hit.
 // He has the same materials, moves, lightning, blood, dust and sounds as the original. A build without the functions for skin on bones gets it laid over them here.
+#include "records.h"
 #include "ahead.h"
 #include "ape.h"
 #include "arena.h"
@@ -1432,6 +1433,7 @@ void ape_init(void)
 static int loud;
 void ape_tick(float dt)
 {
+    if (phase > COMING && phase < OVER) boss_left = phase == ONE ? .5f + .5f * part01 : phase == TWO ? .5f * part01 : .5f;      // over both fights
     double t = now_s();
     V3 me = { 0, 0, 0 };
     if (!in_room) { if (phase) remove_him(); return; }

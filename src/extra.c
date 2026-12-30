@@ -28,7 +28,7 @@ void prestige_up(void)
     if (pr_level() < PRESTIGE_LEVEL) { note("You need level %d", PRESTIGE_LEVEL); return; }
     pr_put("prestige", prestige() + 1);
     pr_put("xp", 0);
-    pr_found(10000);
+    pr_found(W_PRESTIGE);
     sfx_me("flagwin", 1);
     tell("Prestige %d! 10%% more coins and XP for ever", prestige());
     note("Prestige %d. You start at level 1 again and keep everything else", prestige());
@@ -60,7 +60,7 @@ static void quest_fresh(int i)
     pr_put(key("q_from", i), pr_get(quest(i)->stat));
     pr_put(key("q_done", i), 0);
 }
-int quest_coins(int i) { return i == 3 ? 5000 : 600; }
+int quest_coins(int i) { return pr_quest_pay(i == 3); }
 void quest_text(int i, char *text, int size, int *have, int *goal, int *done)
 {
     quest_fresh(i);
@@ -79,8 +79,7 @@ void quests_check(void)
         quest_text(i, t, sizeof t, &have, &goal, &done);
         if (done || have < goal) continue;
         pr_put(key("q_done", i), 1);
-        pr_found(quest_coins(i));
-        tell(i == 3 ? "Weekly quest done! +%s coins" : "Daily quest done! +%s coins", num(quest_coins(i)));
+        tell(i == 3 ? "Weekly quest done! %s" : "Daily quest done! %s", pr_give(quest_coins(i), 0));
         sfx_me("flagwin", .7f);
     }
 }
@@ -108,10 +107,10 @@ void skill_reset(void) { for (int t = 0; t < TREES; t++) pr_put(key("skill_", t)
 
 // ---- hats, trails, kill effects, titles ----
 
-static const Look hats[] = { { "", "No hat", 0, 0, 0, 0 }, { "crown", "Crown", 6000, M_H_CROWN, 0, 0 }, { "top", "Top hat", 2000, M_H_TOP, 0, 0 }, { "wizard", "Wizard hat", 3000, M_H_WIZARD, 0, 0 }, { "viking", "Viking helmet", 3500, M_H_VIKING, 0, 0 },
-    { "horns", "Demon horns", 4000, M_H_HORNS, 0, 0 }, { "halo", "Halo", 5000, M_H_HALO, 0, 0 }, { "party", "Party hat", 1000, M_H_PARTY, 0, 0 }, { "cowboy", "Cowboy hat", 2500, M_H_COWBOY, 0, 0 }, { "banana", "Banana crown", 4500, M_H_BANANA, 0, 0 }, { "dragon", "Dragon crest", 8000, M_H_DRAGON, 0, 0 } };
-static const Look trails[] = { { "", "No trail", 0, 0, 0, 0 }, { "spark", "Sparks", 1500, M_BSPARK, 0, 0 }, { "leaf", "Leaves", 1500, M_BLEAF, 0, 0 }, { "fluff", "Clouds", 2000, M_BFLUFF, 0, 0 }, { "goo", "Slime", 2000, M_BGOO, 0, 0 }, { "fire", "Fire", 5000, M_BURST, 0, 0 }, { "ice", "Ice", 4000, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 7000, M_GEMBIT, 0, 0 }, { "volt", "Lightning", 8000, M_BSPARK, 0, 0 } };
-static const Look effects[] = { { "", "No effect", 0, 0, 0, 0 }, { "ring", "Golden pieces", 2500, M_RINGBIT, 0, 0 }, { "feather", "Feathers", 2000, M_FEATHER, 0, 0 }, { "fire", "Explosion", 4000, M_BURST, 0, 0 }, { "ice", "Ice", 3500, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 6000, M_GEMBIT, 0, 0 }, { "bone", "Bones", 3000, M_BBONE, 0, 0 } };
+static const Look hats[] = { { "", "No hat", 0, 0, 0, 0 }, { "crown", "Crown", 6000, M_H_CROWN, 0, 0 }, { "top", "Top hat", 2500, M_H_TOP, 0, 0 }, { "wizard", "Wizard hat", 2500, M_H_WIZARD, 0, 0 }, { "viking", "Viking helmet", 4000, M_H_VIKING, 0, 0 },
+    { "horns", "Demon horns", 4000, M_H_HORNS, 0, 0 }, { "halo", "Halo", 6000, M_H_HALO, 0, 0 }, { "party", "Party hat", 1000, M_H_PARTY, 0, 0 }, { "cowboy", "Cowboy hat", 2500, M_H_COWBOY, 0, 0 }, { "banana", "Banana crown", 4000, M_H_BANANA, 0, 0 }, { "dragon", "Dragon crest", 10000, M_H_DRAGON, 0, 0 } };
+static const Look trails[] = { { "", "No trail", 0, 0, 0, 0 }, { "spark", "Sparks", 1500, M_BSPARK, 0, 0 }, { "leaf", "Leaves", 1500, M_BLEAF, 0, 0 }, { "fluff", "Clouds", 2500, M_BFLUFF, 0, 0 }, { "goo", "Slime", 2500, M_BGOO, 0, 0 }, { "fire", "Fire", 6000, M_BURST, 0, 0 }, { "ice", "Ice", 4000, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 6000, M_GEMBIT, 0, 0 }, { "volt", "Lightning", 10000, M_BSPARK, 0, 0 } };
+static const Look effects[] = { { "", "No effect", 0, 0, 0, 0 }, { "ring", "Golden pieces", 2500, M_RINGBIT, 0, 0 }, { "feather", "Feathers", 1500, M_FEATHER, 0, 0 }, { "fire", "Explosion", 4000, M_BURST, 0, 0 }, { "ice", "Ice", 4000, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 6000, M_GEMBIT, 0, 0 }, { "bone", "Bones", 2500, M_BBONE, 0, 0 } };
 static const Look titles[] = { { "", "No title", 0, 0, 0, 0 }, { "slayer", "Titan Slayer", 0, 0, "kills", 250 }, { "crawl", "Crawler Crusher", 0, 0, "crawlers", 100 }, { "diver", "Dungeon Diver", 0, 0, "dungeon_best", 10 }, { "dragon", "Dragonslayer", 0, 0, "dragons", 1 }, { "king", "King Breaker", 0, 0, "monkey", 3 },
     { "ghost", "Ghost Hunter", 0, 0, "samurai", 1 }, { "hunter", "Boss Hunter", 0, 0, "all_bosses", 25 }, { "night", "Nightmare Walker", 0, 0, "dg_best_nightmare", 10 }, { "champ", "Champion", 0, 0, "wins", 25 }, { "rich", "Golden Hands", 0, 0, "best_coins", 50000 }, { "fast", "Speedrunner", 0, 0, "rush_best", 1 }, { "star", "Prestige", 0, 0, "prestige", 1 } };
 #define N(a) ((int)(sizeof(a) / sizeof *(a)))
@@ -211,7 +210,7 @@ void gift(int actor, int coins)
 
 // ---- clans ----
 
-const int clan_goals[3] = { 250, 1000, 3000 }, clan_coins[3] = { 2000, 5000, 12000 };
+const int clan_goals[3] = { 250, 1000, 3000 }, clan_coins[3] = { 1000, 2500, 6000 };
 const char *clan_tag(void)
 {
     static char t[5];
@@ -266,7 +265,7 @@ void extra_tick(float dt)
         quests_check();
         if (*clan_tag()) {
             int sum = clan_kills(0);
-            for (int i = 0; i < 3; i++) if (sum >= clan_goals[i] && !clan_got(i)) { pr_put(key("clan_got", i), 1); pr_found(clan_coins[i]); tell("Your clan killed %s titans this week! +%s coins", num(clan_goals[i]), num(clan_coins[i])); }
+            for (int i = 0; i < 3; i++) if (sum >= clan_goals[i] && !clan_got(i)) { pr_put(key("clan_got", i), 1); tell("Your clan killed %s titans this week! %s", num(clan_goals[i]), pr_give(clan_coins[i], 0)); }
         }
         if (in_room) {
             char c[40] = "";

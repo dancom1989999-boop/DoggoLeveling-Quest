@@ -1,6 +1,7 @@
 // Captain Rusk and her soldiers. The host moves everyone and counts; what a sword or a bullet does to you, your own game decides, like with the other bosses.
 // Speech, then up to 48 soldiers who fall from one cut or bullet, then she herself: she can only be hurt while she staggers, after a lunge that missed
 // or when the three buckles are shot off her coat. While it lasts, your flare gun is a pistol. The same messages as Rebels.cs of the PC mod.
+#include "records.h"
 #include "rebels.h"
 #include "arena.h"
 #include "beasts.h"
@@ -386,7 +387,7 @@ static void begin(void)
 
 void rebels_summon(void)
 {
-    if (!am_host) { note("Only the host of a server can summon it"); return; }
+    if (!am_host) { not_host("summon it"); return; }
     if (rebels_here() || wait_from) { note("She is here already"); return; }
     if (!training()) { note("Captain Rusk only comes to the Training map"); return; }
     if (inside()) { note("Go to the normal map first"); return; }
@@ -1146,6 +1147,7 @@ void rebels_tick(float dt)
         void *b = go_transform(il2_held(bar)), *f = go_transform(il2_held(fill));
         V3 p = { r->sx, r->sy + 2.5f, r->sz };
         if (b) game_place(b, p, qlook(vsub(p, me)));
+        boss_left = seen_health;
         if (f) game_scale(f, (V3){ clampf(seen_health, .001f, 1), 1, 1 });
     } else if (bar) { il2_drop(fill); fill = 0; drop(&bar); }
 }

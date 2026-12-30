@@ -104,7 +104,7 @@ static int wanted(V3 *at)
 void arena_open(int k)
 {
     V3 p, me;
-    if (!boss()) { note("Only the host of a server can open it"); return; }
+    if (!boss()) { not_host("open it"); return; }
     if (!my_place(&me)) { note("Go into a level first"); return; }
     if (wanted(&p) != k) {
         if (k == A_DUNGEON) arena_room_put(1); else if (A_FIGHTS(k)) arena_room_put(0); else if (k == A_HALL) arena_room_put(off_room >= 1 && off_room <= 3 ? off_room : 1);      // the sport that was asked for a moment ago, not the one that stands there now
@@ -120,7 +120,7 @@ void arena_open(int k)
 
 void arena_close(void)
 {
-    if (!boss()) { note("Only the host of a server can close it"); return; }
+    if (!boss()) { not_host("close it"); return; }
     if (in_room) room_put("dgGym", 0, "dgArena", 0);
     off_kind = A_NONE;
     next = 0;

@@ -13,4 +13,3 @@ void     rooms_clear(void);
 void     rooms_tick(float dt, int phase, int hard);          // phase: 0 fighting, 1 a break, 3 the shop
 void     rooms_chest(int tier, V3 local);                    // 0 wood, 1 silver, 2 gold
 V3       rooms_spot(void);                                   // a place for a chest, away from pillars and traps
-int      rooms_coins(int coins, int hard);                   // easy pays less, nightmare more

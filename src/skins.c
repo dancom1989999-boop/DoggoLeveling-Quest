@@ -102,13 +102,15 @@ static const char *own(int i) { static char k[48]; snprintf(k, sizeof k, "own_%s
 int skin_have(int i) { return pr_get(own(i)) == 1 || (earned[i / 32] >> (i % 32) & 1); }
 static int worn(int grip) { int i = pr_get(grip ? "wear_grip" : "wear_handle") - 1; return i >= 0 && i < skin_count && skins[i].grip == grip && skin_have(i) ? i : -1; }
 int skin_worn(int i) { return worn(skins[i].grip) == i; }
+/// The game's own, named ones, wraps and braids 500; our patterns 750; those with a whole picture 1,500.
+int skin_price(int i) { const Skin *s = &skins[i]; return s->painted ? 1500 : !s->paint || !strncmp(s->id, "wrap_", 5) || !strncmp(s->id, "braid_", 6) ? 500 : 750; }
 
 void skin_use(int i)
 {
     next = 0;
     if (skin_worn(i)) { pr_put(skins[i].grip ? "wear_grip" : "wear_handle", 0); note("Back to your own"); return; }
     if (!skin_have(i)) {
-        if (!pr_spend(250)) return;
+        if (!pr_spend(skin_price(i))) return;
         pr_put(own(i), 1);
         pr_check();
     }

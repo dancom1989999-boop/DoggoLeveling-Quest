@@ -16,3 +16,7 @@ const char *records_colour_code(int kills);
 void records_next_colour(int kills);
 const char *records_line(int boss);                          // "alone 2:31.40   together 1:58.02", or nothing
 extern const char *const boss_stats[];
+/// How much of the reward for this boss is mine: all of it, or half when he did not have all of his health (boss rush, two at once, or the host took some from him).
+/// Less when I was here for his last seconds only. Stays what it was when he is gone.
+float records_share(void);
+extern float boss_left;                                      // how much health the boss who is here has left, 1 = all

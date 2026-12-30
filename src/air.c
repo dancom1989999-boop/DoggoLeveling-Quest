@@ -13,7 +13,7 @@
 #define MOST 260
 typedef struct { Air a; float age, spin; } Bit;
 static Bit bits[2][MOST];                                    // 0: soft ones, 1: those that shine
-static int many[2], tried, in_forest, dusts;
+static int many[2], tried, in_forest, dusts, seen[2];
 static uint32_t tex, mat[2], mesh[2], go[2], arr_v, arr_c;
 static void *k_mesh, *m_ctor, *m_verts, *m_uv, *m_col, *m_tris, *m_bounds;
 
@@ -162,10 +162,10 @@ void air_trail(int which, V3 a, V3 b, unsigned *dice)
 
 static void init(void)
 {
-    void *k_v3 = il2_class("UnityEngine", "Vector3"), *k_c = il2_class("UnityEngine", "Color");
+    void *k_v3 = il2_class("UnityEngine", "Vector3"), *k_c = il2_class("UnityEngine", "Color32");
     k_mesh = il2_class("UnityEngine", "Mesh");
     m_ctor = il2_method(k_mesh, ".ctor", 0, 0); m_verts = il2_method(k_mesh, "set_vertices", 1, 0); m_uv = il2_method(k_mesh, "set_uv", 1, 0); m_tris = il2_method(k_mesh, "set_triangles", 1, 0);
-    m_col = il2_method(k_mesh, "set_colors", 1, 0); m_bounds = il2_method(k_mesh, "set_bounds", 1, 0);
+    m_col = il2_method(k_mesh, "set_colors32", 1, 0); m_bounds = il2_method(k_mesh, "set_bounds", 1, 0);
     void *v = il2_array(k_v3, MOST * 4);
     arr_v = v ? il2_hold(v) : 0;
     void *c = il2_array(k_c, MOST * 4);
@@ -206,6 +206,7 @@ static int make(int k)
     il2_drop(mesh[k]); mesh[k] = il2_hold(m);
     void *o = thing(k ? "DoggoLeveling_Lights" : "DoggoLeveling_Air", 0, (V3){ 0, 0, 0 }, m, il2_held(mat[k]));
     il2_drop(go[k]); go[k] = o ? il2_hold(o) : 0;
+    seen[k] = 1;
     return o != 0;
 }
 
@@ -225,7 +226,7 @@ void air_tick(float dt)
         if (!many[k] && !was[k]) continue;
         if (!il2_alive(il2_held(go[k]))) { if (tried > 6) { many[k] = 0; continue; } if (!make(k)) { tried++; many[k] = 0; continue; } }
         V3 *v = (V3 *)il2_items(il2_held(arr_v));
-        float *c = (float *)il2_items(il2_held(arr_c)), *u = (float *)il2_items(il2_held(arr_uv));
+        unsigned char *c = (unsigned char *)il2_items(il2_held(arr_c)); float *u = (float *)il2_items(il2_held(arr_uv));
         for (int i = 0; i < many[k];) {
             Bit *b = &bits[k][i];
             b->age += dt;
@@ -242,7 +243,8 @@ void air_tick(float dt)
             float co = cosf(b->spin) * s, si = sinf(b->spin) * s;
             V3 X = vadd(vmul(x, co), vmul(y, si)), Y = vadd(vmul(x, -si), vmul(y, co)), p = b->a.at;
             v[i * 4] = vsub(vsub(p, X), Y); v[i * 4 + 1] = vadd(vsub(p, X), Y); v[i * 4 + 2] = vadd(vadd(p, X), Y); v[i * 4 + 3] = vsub(vadd(p, X), Y);
-            float u0 = (b->a.pic % 4) * .25f + .003f, v1 = 1 - (b->a.pic / 4) * .25f - .003f, e = .244f, uv[8] = { u0, v1 - e, u0, v1, u0 + e, v1, u0 + e, v1 - e }, col[4] = { (b->a.colour >> 24) / 255.f, (b->a.colour >> 16 & 255) / 255.f, (b->a.colour >> 8 & 255) / 255.f, a };
+            float u0 = (b->a.pic % 4) * .25f + .003f, v1 = 1 - (b->a.pic / 4) * .25f - .003f, e = .244f, uv[8] = { u0, v1 - e, u0, v1, u0 + e, v1, u0 + e, v1 - e };
+            unsigned char col[4] = { b->a.colour >> 24, b->a.colour >> 16, b->a.colour >> 8, (unsigned char)(clamp01(a) * 255) };
             memcpy(u + i * 8, uv, sizeof uv);
             for (int j = 0; j < 4; j++) memcpy(c + (i * 4 + j) * 4, col, sizeof col);
             i++;
@@ -252,5 +254,6 @@ void air_tick(float dt)
         il2_call(m_verts, m, a1); il2_call(m_uv, m, a2); il2_call(m_col, m, a3);
         for (int i = 0; i < many[k]; i++) for (int j = 0; j < 4; j++) v[i * 4 + j] = (V3){ 0, -50, 0 };       // clean for the other shape
         was[k] = many[k];
+        if (seen[k] != (many[k] > 0)) { seen[k] = many[k] > 0; go_show(il2_held(go[k]), seen[k]); }      // nothing in the air: nothing to draw
     }
 }

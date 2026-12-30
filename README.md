@@ -1,7 +1,7 @@
-# DoggoLeveling for Quest (standalone) 1.89.1 - test version
+# DoggoLeveling for Quest (standalone) 1.90.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
-- Levels, XP, coins, 20 perks, challenges and 202 awards for your titan kills
+- Levels, XP, coins, 20 perks, challenges and 218 awards for your titan kills
 - Shop: boomerang, thunder spears, 24 custom blades, 26 custom capes and 11 cloak shapes for them, 25 pets, 109 handles and grips
 - Fifteen bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
   the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem, the Ghost Samurai, the Wall Ripper, the Giant Lumberjack, Captain Rusk,
@@ -24,9 +24,25 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.89.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.90.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.90.0
+**Coins, XP, levels, prices and rewards are redone, so that they fit each other.** The same on PC and Quest.
+* **Coins and XP come together,** the same number of both, and a minute of play is worth about 150, whatever you do. Harder things pay more. Before, one big boss gave as much XP as 300 titans.
+* **Titans pay double:** 20, a crawler 25, an abnormal 30. A hard cut 10 more, and 1 more for each kill in a row, up to 10. One of the game's own bosses: 500 instead of 150.
+* **Big bosses:** 800, and 1,200 for the Wall Ripper, the Giant Lumberjack, Captain Rusk, the Beast Titan and the Attack Titan. Twice that on hard. **If the time runs out you still get up to half,** by how much health it lost.
+* **Games pay everyone who plays,** not only the winner: 100 a minute, and 200 a minute if you win. Hide and seek paid nobody before, now it does.
+* **Challenges pay by how hard they are,** 250 to 650, and all three together 300 on top. Quests, clan goals, races, parkour and the shooting range give XP too.
+* **A new level pays more the higher it is:** ten times its number in coins, and every fifth level fifty times.
+* **Awards** pay by how long they take, 100 to 20,000, and give XP too. **16 new ones:** for every big boss that had none, the dragon, the zombies and the castle.
+* **Perks** cost 250 to 2,500 a level, and their five levels open with your own level: 1, 5, 10, 20 and 30. The ones for more coins and XP are weaker, because they doubled everything.
+* **Prices** go by the same clock, from 500 for a simple handle to 15,000 for the Phoenix.
+* **You keep your level, your coins and everything you bought.** A perk you bought before gives back what you paid for it.
+
+* Bosses, spikes and dust are lighter to draw: parts that nobody can see are gone. They look the same.
+* When something needs the host, the message now says if you have to start a server first.
 
 ## New in 1.89.1
 * Nothing new on Quest, only the number, so that PC and Quest players still match. On PC, pressing *Mods* does not open the Quest menu any more.

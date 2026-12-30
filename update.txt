@@ -1,16 +1,15 @@
-1.89.1
+1.90.0
 libdoggoleveling.so
-b1d850d10b0ea9c587707ad4da59c4d66943844459065d7ee6bc1add61c2d72f
-55835712
+094169dc2336e3dc914969c23d4b54efceb1433f78b18edf4076f18f42107e3f
+55844412
 maps
 1.84.0
 doggomaps.pak
 940fa6b207fd29c6c6b265cb02a4f586f23196201faa26043bcdbcbcbdec3d5b
 52193140
 news
-PC: Mods shows the list of mods again. The Quest menu comes when you pick DoggoLeveling
-Quest: a new menu, a board with pictures that says what the thing you point at does
-PC: you can use that menu too. Menu, Settings, Use the Quest menu
-The window for updates is new: it opens by itself and says what happens next
-When the host leaves, every boss and game ends, so the next host starts fresh
-A press in the menu does not shoot the flare gun any more
+Coins, XP, levels, prices and rewards fit each other now. You keep all you have
+Titans pay double, big bosses less than before, and games pay everyone who plays
+A boss that gets away still pays up to half, by how much health it lost
+Harder challenges pay more, and a new level pays more the higher it is
+16 new awards, and all awards give XP too

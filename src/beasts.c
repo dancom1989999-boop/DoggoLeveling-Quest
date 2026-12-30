@@ -1086,6 +1086,7 @@ void beasts_tick(float dt)
     extras();
     float all = 0, left = 0;
     for (int i = OWN ? CORE : 0; i < 5; i++) { left += health[i]; all += most(i); }
+    if (have) boss_left = left / fmaxf(all, 1);
     void *tr = go_transform(il2_held(bar)), *f = go_transform(il2_held(fill));
     V3 top = vup(shown, K->top);
     if (kind == B_WYRM) top.y = fmaxf(top.y, gy + 6);

@@ -20,10 +20,10 @@
 // The paint guns. Everyone has the marker; the others are bought with coins. speed, how fast it falls, seconds between shots, seconds to reload, how much it spreads.
 const PaintGun paint_guns[PAINT_GUNS] = {
     { "Marker", "The gun everyone has. 30 shots, steady fire.", 0, 48, 5, .25f, 1.4f, .008f, 30, 1, 1, .43f, 0 },
-    { "Pistol", "Fast and exact, and quick to reload. 12 shots, one for each pull.", 1000, 60, 4, .14f, .8f, .004f, 12, 1, 0, .21f, M_PISTOL },
+    { "Pistol", "Fast and exact, and quick to reload. 12 shots, one for each pull.", 1500, 60, 4, .14f, .8f, .004f, 12, 1, 0, .21f, M_PISTOL },
     { "Shotgun", "Seven balls of paint at once. Best up close. 6 shots.", 2500, 42, 7, .9f, 2, .06f, 6, 7, 0, .53f, M_SHOTGUN },
-    { "Rifle", "Automatic: hold the trigger. 40 shots, but they spread.", 3500, 52, 5, .09f, 1.8f, .022f, 40, 1, 1, .51f, M_RIFLE },
-    { "Sniper", "One fast, straight shot that reaches across the map. 5 shots, and slow.", 5000, 150, .6f, 1.6f, 2.4f, 0, 5, 1, 0, .88f, M_SNIPER },
+    { "Rifle", "Automatic: hold the trigger. 40 shots, but they spread.", 4000, 52, 5, .09f, 1.8f, .022f, 40, 1, 1, .51f, M_RIFLE },
+    { "Sniper", "One fast, straight shot that reaches across the map. 5 shots, and slow.", 6000, 150, .6f, 1.6f, 2.4f, 0, 5, 1, 0, .88f, M_SNIPER },
 };
 typedef struct { uint32_t go; V3 at, way; int owner; double ends; float drop; } Pellet;
 static Pellet balls[60];

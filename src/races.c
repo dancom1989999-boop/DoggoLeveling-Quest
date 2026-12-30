@@ -209,6 +209,9 @@ static void run(void)
     if (record) { best = (float)t; save(); }
     sfx_me("flagwin", .5f);
     tell("Finished%s%s: %.2f s%s", alone ? "" : " ", alone ? "" : place(results_n), t, record ? ". New best!" : "");
+    int others = results_n > 1;
+    for (int i = 0; i < 24; i++) others |= reached_of[i] != 0;
+    if (!alone && others) pr_raced(t, results_n == 1);
     race_leave();
 }
 

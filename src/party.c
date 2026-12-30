@@ -355,7 +355,7 @@ static void park_done(int c, float t)
     sfx_me("flagwin", .8f);
     tell("%s course done in %.2f s!%s", course_names[c], t, !old || h < old ? " Your best time" : "");
     if (!old || h < old) pr_put(k, h);
-    if (now_s() > next_paid) { next_paid = now_s() + 180; pr_found(200 * c); }
+    if (now_s() > next_paid) { next_paid = now_s() + 120; tell("%s", pr_give(W_COURSE * c, 0)); }
     net_msg(1, 0, "parkdone", "if", c, t);
     if (am_host) games_park_won(my_actor, c, t);
 }
@@ -439,7 +439,7 @@ static void lobby_tick(void)
         int best = hits > range_best();
         if (best) pr_put("range_best", hits);
         tell("Time! %d points%s", hits, best ? ". Your best" : "");
-        if (now_s() > next_pay && hits > 4) { next_pay = now_s() + 120; pr_found(hits * 5 > 250 ? 250 : hits * 5); }
+        if (now_s() > next_pay && hits > 4) { next_pay = now_s() + 120; tell("%s", pr_give(hits * 5 > W_RANGE ? W_RANGE : hits * 5, 0)); }
     }
     going = now;
 }

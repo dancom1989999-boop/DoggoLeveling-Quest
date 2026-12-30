@@ -136,7 +136,7 @@ float frost_crowd(void) { int n = 0; for (int i = 0; i < people_n; i++) n += peo
 
 int bosses_rushing(void) { return rush >= 0; }
 int bosses_hard(void) { void *v = room_prop("dgHardB"); return in_room && il2_is(v, "Int32") && UNBOX(v, int32_t) == 1; }
-static int may_change(void) { if (!am_host) { note("Only the host of a server can do that"); return 0; } return 1; }
+static int may_change(void) { if (!am_host) { not_host("do that"); return 0; } return 1; }
 void bosses_next_hard(void)
 {
     if (!may_change()) return;
@@ -176,8 +176,7 @@ void bosses_over(int seconds)
     int best = pr_get("rush_best");
     if (seconds < 30 || seconds > 36000) return;
     if (!best || seconds < best) pr_put("rush_best", seconds);
-    pr_found(bosses_hard() ? 12000 : 5000);
-    tell("Boss rush in %d:%02d! %s", seconds / 60, seconds % 60, !best || seconds < best ? "Your best time" : "");
+    tell("Boss rush in %d:%02d! %s%s", seconds / 60, seconds % 60, !best || seconds < best ? "Your best time. " : "", pr_give(bosses_hard() ? W_RUSH * 2 : W_RUSH, 0));
 }
 static void rush_tick(void)
 {
@@ -313,7 +312,7 @@ static void arrive(V3 where, float turn, float age)
 void frost_summon(int which)
 {
     V3 head;
-    if (!am_host) { note("Only the host of a server can summon it"); return; }
+    if (!am_host) { not_host("summon it"); return; }
     if (on || mountain_here() || rebels_here() || ape_here() || eren_here() || (beasts_here() && !second)) { note("There is a boss here already"); return; }
     if (which == B_RUSK) { if (pair || second || rush >= 0) { pair = 0; note("Captain Rusk brings her own people. She comes alone"); return; } rebels_summon(); return; }
     if (which == B_APE || which == B_EREN) {
@@ -1051,6 +1050,7 @@ void frost_tick(float dt)
     if (tr) game_place(tr, vup(at, S->top), qlook(vsub(vup(at, S->top), head)));
     int risen = act != MV_RISE;
     if (tr && risen != wide_shown) { wide_shown = risen; game_scale(tr, risen ? (V3){ 1, 1, 1 } : (V3){ .001f, .001f, .001f }); }
+    if (!beasts_here()) boss_left = now / all;
     if (f) game_scale(f, (V3){ clampf(now / all, .001f, 1), 1, 1 });
     cut();
     attacking(head, dt);

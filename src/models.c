@@ -258,8 +258,23 @@ void *paint_of(int id)
 typedef struct { float x, y; } V2;
 static struct { V3 *v, *n; V2 *uv; int *t; int vn, tn, vmax, tmax; } mk;
 
+/// Triangles without any surface go away: the tips of cones, the ends of balls. Nobody sees them, but the headset would work on them.
+static int full_triangles(const V3 *v, int *t, int tn)
+{
+    int n = 0;
+    for (int i = 0; i + 2 < tn; i += 3) {
+        V3 a = vsub(v[t[i + 1]], v[t[i]]), b = vsub(v[t[i + 2]], v[t[i]]), c = vsub(b, a), x = vcross(a, b);
+        float l = fmaxf(vdot(a, a), fmaxf(vdot(b, b), vdot(c, c)));
+        if (vdot(x, x) <= l * l * 1e-10f) continue;
+        t[n] = t[i]; t[n + 1] = t[i + 1]; t[n + 2] = t[i + 2];
+        n += 3;
+    }
+    return n;
+}
+
 static void *build_mesh(void)
 {
+    mk.tn = full_triangles(mk.v, mk.t, mk.tn);
     if (!mk.vn || !mk.tn) return 0;
     void *m = il2_new(k_mesh), *v = il2_array(k_v3, mk.vn), *n = il2_array(k_v3, mk.vn), *uv = il2_array(k_v2, mk.vn), *t = il2_array(k_int, mk.tn);
     if (!m || !v || !n || !uv || !t) return 0;

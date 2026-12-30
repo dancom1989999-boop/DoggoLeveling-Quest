@@ -14,6 +14,7 @@
 #include "pets.h"
 #include "skins.h"
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,12 +50,12 @@ const PerkInfo perks[PERKS] = {
     { "boomwait", "Quick Hands", "Throw the boomerang again 0.3 seconds sooner per level" },
     { "boomfar", "Strong Arm", "+10% boomerang distance per level" },
     { "boomwide", "Wide Blade", "+10% wider boomerang cut per level" },
-    { "xp", "Fast Learner", "+10% XP per level" },
-    { "coins", "Greedy", "+20% coins per level" },
-    { "lucky", "Lucky Cut", "5% chance per level of 25 extra coins from a kill" },
-    { "bounty", "Bounty", "+20% XP and coins per level from bosses" },
-    { "tasks", "Go-Getter", "+40 coins per level from each challenge" },
-    { "cheap", "Haggler", "New challenges cost 15 coins less per level" },
+    { "xp", "Fast Learner", "+5% XP per level" },
+    { "coins", "Greedy", "+5% coins per level" },
+    { "lucky", "Lucky Cut", "5% chance per level of 40 extra coins from a kill" },
+    { "bounty", "Bounty", "+10% coins and XP per level from every boss" },
+    { "tasks", "Go-Getter", "+10% coins and XP per level from challenges and quests" },
+    { "cheap", "Haggler", "New challenges cost 20 coins less per level" },
     { "combo", "Combo Keeper", "+2 seconds per level to keep a combo going" },
 };
 
@@ -124,7 +125,11 @@ void pr_put(const char *k, int v) { set(k, v); }
 int pr_owned(int p) { return perk(perks[p].id); }
 static int perk_levels(void) { int c = 0; for (int i = 0; i < PERKS; i++) c += pr_owned(i); return c; }
 static int perks_at(int level) { int c = 0; for (int i = 0; i < PERKS; i++) c += pr_owned(i) >= level; return c; }
-int pr_cost(int level) { return 100 * level; }
+int pr_needs(int p) { int need = worth_perk_needs(pr_owned(p) + 1); return pr_level() >= need ? 0 : need; }
+/// What this level gives back: what it cost when you bought it. Before 1.90.0 that was 100 for the first, 200 for the second, and so on.
+static int back(int p, int level) { return level <= get2("was_", perks[p].id) ? 100 * level : worth_perk(level); }
+/// 10% more for each level of this perk.
+static int more(int pay, const char *id) { return pay * (10 + live(id)) / 10; }
 
 int pr_messages(void) { return !pr_get("off_messages"); }
 void pr_set_messages(int on) { set("off_messages", !on); }
@@ -135,16 +140,40 @@ void pr_set_messages(int on) { set("off_messages", !on); }
 static void pay(int coins) { add("coins", coins); add("earned", coins); best("best_coins", pr_get("coins")); }
 static void refund(int coins) { add("coins", coins); set("spent", imax(0, pr_get("spent") - coins)); }
 
-static void earn(int xp, int coins)
+/// XP, and the coins for every new level.
+static void gain(int xp, int quiet)
 {
-    int before = pr_level();
-    add("xp", (int)(xp * (1.f + .1f * live("xp") + .1f * prestige()) + .5f));
-    add("cents", coins * (100 + 20 * live("coins") + 10 * prestige() + (skill(S_COINS) >= NODES ? 10 : 0)));          // whole coins only, the rest waits here
-    pay(pr_get("cents") / 100);
+    int before = pr_level(), coins = 0, open = 0;
+    add("xp", xp);
+    int now = pr_level();
+    for (int l = before + 1; l <= now; l++) { coins += worth_level(l); if (worth_perks_open(l) > open) open = worth_perks_open(l); }
+    if (now <= before) return;
+    pay(coins);
+    if (quiet) return;
+    if (open) TELL("Level %d! +%s coins. Perks can go up to level %d now", now, num(coins), open); else TELL("Level %d! +%s coins", now, num(coins));
+}
+
+/// The same number of coins and XP, each with its own bonus. extra: coins on top.
+static void earn(int much, int extra, int *coins, int *xp)
+{
+    *xp = (int)rintf(much * (1.f + .05f * live("xp") + .1f * prestige()));
+    add("cents", (much + extra) * (100 + 5 * live("coins") + 10 * prestige() + (skill(S_COINS) >= NODES ? 10 : 0)));          // whole coins only, the rest waits here
+    *coins = pr_get("cents") / 100;
     set("cents", pr_get("cents") % 100);
-    if (pr_level() <= before) return;
-    pay(LEVEL_COINS);
-    TELL("Level %d! +%d coins", pr_level(), LEVEL_COINS);
+    pay(*coins);
+    gain(*xp, 0);
+}
+static void check_awards(int show);
+const char *pr_give(int much, int extra)
+{
+    static char s[2][64];
+    static int k;
+    int coins, xp;
+    earn(much, extra, &coins, &xp);
+    check_awards(1);
+    char *t = s[k ^= 1];
+    if (coins == xp) snprintf(t, sizeof *s, "+%s coins and XP", num(coins)); else snprintf(t, sizeof *s, "+%s coins, +%s XP", num(coins), num(xp));
+    return t;
 }
 
 int pr_spend(int cost)
@@ -174,11 +203,12 @@ int pr_award_value(const Award *a)
     return pr_get(a->stat);
 }
 
-static int reward(const Award *a)
+static int reward(const Award *a, int quiet)
 {
     if (get2("paid_", a->id) == 1) return 0;                    // never twice
     set2("paid_", a->id, 1);
     pay(a->coins);
+    gain(a->coins, quiet);
     return a->coins;
 }
 
@@ -190,7 +220,7 @@ static void check_awards(int show)
         const Award *a = &awards[i];
         if (pr_award_got(a) || pr_award_value(a) < pr_award_goal(a) || get2("off_", a->id) == 1) continue;
         set2("got_", a->id, 1);
-        sum += reward(a);
+        sum += reward(a, !show);
         if (count < 3) names[count] = a->name;
         count++;
     }
@@ -198,7 +228,7 @@ static void check_awards(int show)
     int one = count > 3 ? 2 : count;
     for (int i = 0; i < one; i++) award_popup(names[i]);
     if (count > one) { char t[40]; snprintf(t, sizeof t, "%d more awards", count - one); award_popup(t); }
-    if (sum > 0) tell("+%s coins", num(sum));
+    if (sum > 0) tell("+%s coins and XP", num(sum));
 }
 
 // ---- challenges: three at a time, new ones at midnight and at noon, or right away for coins ----
@@ -258,8 +288,17 @@ static void fresh(void)
     set("period", period());
 }
 
-int pr_refresh_cost(void) { return 150 - 15 * live("cheap"); }
-int pr_task_coins(void) { return 400 + 40 * live("tasks"); }
+int pr_refresh_cost(void) { return W_SWAP - 20 * live("cheap"); }
+/// What this challenge pays.
+int pr_task_pay(int slot)
+{
+    fresh();
+    const Challenge *c = at(slot);
+    int g = geti("goal", slot), i = 0;
+    while (i < c->count && c->goals[i] != g) i++;
+    return more(worth_challenge(i == c->count ? c->count / 2 : i, c->count), "tasks");
+}
+int pr_quest_pay(int week) { return more(week ? W_WEEKLY : W_QUEST, "tasks"); }
 
 void pr_refresh(void)
 {
@@ -281,9 +320,10 @@ static void move_task(const char *what, int value, int adds)
         if (v < geti("goal", i)) continue;
         seti("done", i, 1);
         add("challenges", 1);
-        if (geti("done", 0) + geti("done", 1) + geti("done", 2) == 3) add("sweeps", 1);
-        TELL("Challenge done! +%d coins", pr_task_coins());
-        earn(200, pr_task_coins());
+        TELL("Challenge done! %s", pr_give(pr_task_pay(i), 0));
+        if (geti("done", 0) + geti("done", 1) + geti("done", 2) < 3) continue;
+        add("sweeps", 1);
+        TELL("All three challenges done! %s", pr_give(more(W_SWEEP, "tasks"), 0));
     }
 }
 static void task(const char *id, int v) { move_task(id, v, 1); }
@@ -357,10 +397,9 @@ void pr_kill(const KillInfo *k)
     best("best_combo", combo);
     task_best("combo", combo);
 
-    int xp = k->crawler ? 12 : k->abnormal ? 15 : 10;
-    task("xp", xp);
-    // Coins: 10 for a titan, 12 for a crawler, 15 for an abnormal; 5 more for a hard cut, and 1 more for each kill in a row, up to 10.
-    earn(xp, xp + (k->force >= 600 && k->force < 50000 ? HARD_COINS : 0) + imin(combo - 1, COMBO_COINS));
+    int much = (k->crawler ? W_CRAWLER : k->abnormal ? W_ABNORMAL : W_TITAN) + (k->force >= 600 && k->force < 50000 ? W_HARD : 0) + imin(combo - 1, W_ROW), got[2];
+    task("xp", much);
+    earn(much, 0, &got[0], &got[1]);
 
     if (k->hooked) add("hooked", 1);
     if (k->dry) add("dry", 1);
@@ -379,9 +418,9 @@ void pr_kill(const KillInfo *k)
     best("best_day", pr_get("day_kills"));
 
     if (random_below(100) < 5 * live("lucky")) {
-        pay(LUCKY_COINS);
+        pay(W_LUCKY);
         add("lucky", 1);
-        TELL("Lucky! +%d coins", LUCKY_COINS);
+        TELL("Lucky! +%d coins", W_LUCKY);
     }
     pets_cheer();
     if (pr_perk("rush")) rush_ends = now + 8;
@@ -394,9 +433,9 @@ float pr_run(void) { return 1 + .04f * pr_perk("run") + (now_s() < rush_ends ? .
 
 void pr_most_hits(const char *stat, int hits) { if (hits > pr_get(stat)) { set(stat, hits); check_awards(1); } }
 
-void pr_buy_weapon(const char *key, const char *what, const char *how)
+void pr_buy_weapon(const char *key, const char *what, const char *how, int cost)
 {
-    if (pr_get(key) || !pr_spend(WEAPON_COST)) return;
+    if (pr_get(key) || !pr_spend(cost)) return;
     set(key, 1);
     note("%s yours! %s", what, how);
     check_awards(1);
@@ -406,8 +445,7 @@ void pr_boss(void)
 {
     add("bosses", 1);
     task("boss", 1);
-    earn(150 + 30 * live("bounty"), BOSS_COINS + BOSS_COINS / 5 * live("bounty"));
-    check_awards(1);
+    TELL("The boss is dead! %s", pr_give(more(W_GAMEBOSS, "bounty"), 0));
 }
 
 void pr_check(void) { check_awards(1); }
@@ -424,21 +462,28 @@ void pr_won_boss(const char *stat, const char *name)
     add(stat, 1);
     add("all_bosses", 1);
     if (hard) { snprintf(key, sizeof key, "hard_%s", stat); add(key, 1); }
-    int coins = pr_get("coins"), xp = pr_get("xp");
-    earn(hard ? 7000 : 3000, hard ? WIN_BOSS_COINS * 5 / 2 : WIN_BOSS_COINS);
+    int i = 0;
+    while (i < BOSSES - 1 && strcmp(boss_stats[i], stat)) i++;
+    int much = worth_tens(worth_boss(i) * (hard ? 2 : 1) * records_share());
     if (am_host) bosses_won();
-    tell(hard ? "%s beaten on hard! +%s coins, +%s XP" : "%s beaten! +%s coins, +%s XP", name, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
-    check_awards(1);
+    tell(hard ? "%s beaten on hard! %s" : "%s beaten! %s", name, pr_give(more(much, "bounty"), 0));
 }
 
-/// A room of the dungeon is cleared and I was in it.
-/// Coins for a room of the dungeon: 80 for the first, 20 more for each next one, up to 460. Three times that with a mini boss.
-int pr_room_coins(int room) { return 60 + 20 * (room > 20 ? 20 : room < 1 ? 1 : room); }
+/// The time was over and this boss got away with so much of his health. Up to half of the reward for what you did to him.
+void pr_lost_boss(int boss, float left)
+{
+    left = left < 0 ? 0 : left > 1 ? 1 : left;
+    int much = worth_tens(worth_boss(boss) * (bosses_hard() ? 2 : 1) * records_share() * .5f * (1 - left));
+    if (much >= 20) tell("You took %d%% of his health. %s", 100 - (int)ceilf(left * 100), pr_give(more(much, "bounty"), 0));
+}
 
 void pr_gift(int coins) { add("coins", coins); best("best_coins", pr_get("coins")); check_awards(1); }
 
-/// Coins from a treasure chest.
-void pr_found(int coins) { earn(0, coins); check_awards(1); }
+/// Coins alone: a treasure chest.
+void pr_found(int coins) { int got[2]; earn(0, coins, &got[0], &got[1]); check_awards(1); }
+
+/// With the skill that makes rooms pay 15% more coins.
+static const char *room_pay(int much, int hard) { much = worth_for(much, hard); return pr_give(much, skill(S_COINS) >= 2 ? much * 15 / 100 : 0); }
 
 /// A wave of zombies, or of the castle, is over and I was in it.
 void pr_wave(int mode, int wave, int boss, int hard, int won)
@@ -446,44 +491,45 @@ void pr_wave(int mode, int wave, int boss, int hard, int won)
     static double next;
     if (now_s() < next || wave < 1) return;
     next = now_s() + 6;
-    int coins = pr_get("coins"), xp = pr_get("xp"), pay = 40 + 20 * (wave > 15 ? 15 : wave);
     add("waves", 1);
     best(mode == 1 ? "zombie_best" : "castle_best", wave);
     if (won) add("castles", 1);
     if (boss) add("minibosses", 1);
-    earn(rooms_coins(pay * (boss ? 3 : 1), hard), rooms_coins((pay * (boss ? 3 : 1) + (won ? 3000 : 0)) * (skill(S_COINS) >= 2 ? 115 : 100) / 100, hard));
-    tell("Wave %d done! +%s coins, +%s XP", wave, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
-    check_awards(1);
+    tell("Wave %d done! %s", wave, room_pay(worth_wave(wave) * (boss ? 2 : 1) + (won ? W_CASTLE : 0), hard));
 }
 
+/// A room of the dungeon is cleared and I was in it.
 void pr_dungeon(int room, int boss, int hard)
 {
     static double next;
     if (now_s() < next || room < 1) return;
     next = now_s() + 8;
-    int k = boss ? 3 : 1, coins = pr_get("coins"), xp = pr_get("xp");
     add("dungeon_rooms", 1);
     static const char *const records[3] = { "dg_best_easy", "dg_best_normal", "dg_best_nightmare" };
     best("dungeon_best", room);
     if (room > pr_get(records[hard])) best(records[hard], room);
     if (room >= LAST_ROOM) add("dragons", 1);
     if (boss) add("minibosses", 1);
-    earn(rooms_coins((60 + 20 * (room > 20 ? 20 : room)) * k, hard), rooms_coins((pr_room_coins(room) * k + (room >= LAST_ROOM ? 5000 : 0)) * (skill(S_COINS) >= 2 ? 115 : 100) / 100, hard));
-    tell("Room %d cleared! +%s coins, +%s XP", room, num(pr_get("coins") - coins), num(pr_get("xp") - xp));
-    check_awards(1);
+    tell("Room %d cleared! %s", room, room_pay(worth_room(room) * (boss ? 2 : 1) + (room >= LAST_ROOM ? W_DRAGON : 0), hard));
 }
 
-void pr_won_game(void)
+static double next_win;
+/// I, or my team, won a game that took this long. paid: its end has paid me already for playing.
+void pr_won_game(float seconds, int paid)
 {
-    static double next;
-    if (now_s() < next) return;
-    next = now_s() + 60;
-    add("wins", 1);
-    int coins = pr_get("coins"), xp = pr_get("xp");
-    earn(300, WIN_GAME_COINS);
-    tell("Your team won! +%s coins, +%s XP", num(pr_get("coins") - coins), num(pr_get("xp") - xp));
-    check_awards(1);
+    int again = now_s() < next_win;                          // quick games over and over: only the first in a minute counts as a win
+    if (!again) { next_win = now_s() + 60; add("wins", 1); }
+    int much = worth_game(seconds, !again) - (paid ? worth_game(seconds, 0) : 0);
+    if (much > 0) tell("You won! %s", pr_give(much, 0)); else tell("You won!");
 }
+void pr_raced(float seconds, int first)
+{
+    first = first && now_s() >= next_win;
+    if (first) next_win = now_s() + 60;
+    int much = worth_game(seconds, first);
+    if (much > 0) tell("%s", pr_give(much, 0));
+}
+void pr_played_game(float seconds) { int much = worth_game(seconds, 0); if (much > 0) tell("Well played! %s", pr_give(much, 0)); }
 
 int pr_option(const char *k, int normal) { int v = pr_get(k); return v ? v : normal; }
 
@@ -528,7 +574,7 @@ const char *pr_change(const char *what, int amount, const char *text)
         check_awards(1);
         snprintf(s, sizeof s, "level is now %d", pr_level());
     } else if (!strcmp(what, "stats")) {
-        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_", "skill_", "prestige", "q_", "clan_", "gift_", "rush_best" };
+        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_", "skill_", "prestige", "q_", "clan_", "gift_", "rush_best", "eco", "was_" };
         backup("progress-before-change.txt");
         for (int i = 0; i < SLOTS; i++) {
             int kept = 0;
@@ -545,20 +591,21 @@ const char *pr_change(const char *what, int amount, const char *text)
         const Award *a = 0;
         for (int i = 0; i < award_count; i++) if (!strcmp(awards[i].id, text)) a = &awards[i];
         if (!a) return "that award does not exist";
-        if (*what == 't') take_award(a); else { set2("off_", a->id, 0); set2("got_", a->id, 1); reward(a); }
+        if (*what == 't') take_award(a); else { set2("off_", a->id, 0); set2("got_", a->id, 1); reward(a, 0); }
         snprintf(s, sizeof s, "award %s: %s", *what == 't' ? "removed" : "given", a->name);
     } else if (!strcmp(what, "allawards")) {
         for (int i = 0; i < award_count; i++) if (!pr_award_got(&awards[i])) { set2("off_", awards[i].id, 0); set2("got_", awards[i].id, 1); set2("paid_", awards[i].id, 1); }
         return "all awards given, without their coins";
     } else if (!strcmp(what, "perks") || !strcmp(what, "allperks")) {
         if (*what == 'p') backup("progress-before-change.txt");
-        for (int i = 0; i < PERKS; i++) set2("perk_", perks[i].id, *what == 'p' ? 0 : MAXPERK);
+        for (int i = 0; i < PERKS; i++) { set2("perk_", perks[i].id, *what == 'p' ? 0 : MAXPERK); set2("was_", perks[i].id, *what == 'p' ? 0 : MAXPERK); }      // a present: it gives back little
         return *what == 'p' ? "all perks removed" : "every perk is at its top level";
     } else if (!strcmp(what, "perk")) {
         int p = 0;
         while (p < PERKS && strcmp(perks[p].id, text)) p++;
         if (p == PERKS) return "that perk does not exist on Quest";
         set2("perk_", text, imin(MAXPERK, imax(0, amount)));
+        set2("was_", text, imin(MAXPERK, imax(0, amount)));
         snprintf(s, sizeof s, "%s is now level %d", perks[p].name, pr_owned(p));
     } else if (!strcmp(what, "boomerang") || !strcmp(what, "spear")) {
         set2("own_", what, amount > 0);
@@ -588,7 +635,8 @@ void pr_buy(int p)
 {
     int have = pr_owned(p);
     if (have >= MAXPERK) { note("%s is already at its top level", perks[p].name); return; }
-    if (!pr_spend(pr_cost(have + 1))) return;
+    if (pr_needs(p)) { note("You need level %d for that. You are level %d", pr_needs(p), pr_level()); return; }
+    if (!pr_spend(worth_perk(have + 1))) return;
     set2("perk_", perks[p].id, have + 1);
     if (p < FIGHT && pr_fight_levels() == 1 && pr_fight_on()) note("%s", PERK_WARNING);
     else note("%s is now level %d of %d", perks[p].name, have + 1, MAXPERK);
@@ -597,13 +645,14 @@ void pr_buy(int p)
 
 void pr_remove_perks(void)
 {
-    int back = 0;
+    int all = 0;
     for (int i = 0; i < PERKS; i++) {
-        for (int l = pr_owned(i); l > 0; l--) back += pr_cost(l);
+        for (int l = pr_owned(i); l > 0; l--) all += back(i, l);
         if (pr_owned(i)) set2("perk_", perks[i].id, 0);
+        if (get2("was_", perks[i].id)) set2("was_", perks[i].id, 0);
     }
-    if (back) refund(back);
-    if (back) note("All perks removed. %s coins back", num(back)); else note("You have no perks");
+    if (all) refund(all);
+    if (all) note("All perks removed. %s coins back", num(all)); else note("You have no perks");
 }
 
 // ---- the save ----
@@ -648,6 +697,7 @@ void pr_reset(void)
     if (quiet) set("off_messages", 1);
     set("xp", 0);
     set("earned", 0);
+    set("eco", 2);
     pr_save(1);
     note("Everything is reset. You start at level 1");
 }
@@ -683,8 +733,12 @@ void pr_load(const char *folder)
     }
     if (!has("earned")) {                                    // a save from the first versions
         int all = pr_get("coins");
-        for (int i = 0; i < PERKS; i++) for (int l = pr_owned(i); l > 0; l--) all += pr_cost(l);
+        for (int i = 0; i < PERKS; i++) for (int l = pr_owned(i); l > 0; l--) all += 100 * l;
         set("earned", all);
+    }
+    if (!has("eco")) {                                       // from before 1.90.0, when perks cost less: those levels give back what they cost then
+        for (int i = 0; i < PERKS; i++) if (pr_owned(i)) set2("was_", perks[i].id, pr_owned(i));
+        set("eco", 2);
     }
     if (pr_get("best_force") > TOPFORCE) set("best_force", TOPFORCE);
     check_awards(0);
