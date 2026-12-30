@@ -1,8 +1,8 @@
-# DoggoLeveling for Quest (standalone) 1.80.0 - test version
+# DoggoLeveling for Quest (standalone) 1.81.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
-- Shop: boomerang, thunder spears, 14 custom blades, 26 custom capes, 25 pets, 109 handles and grips
+- Shop: boomerang, thunder spears, 24 custom blades, 26 custom capes and 11 cloak shapes for them, 25 pets, 109 handles and grips
 - Eleven bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
   the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai
 - Quests, a skill tree, prestige, hats, trails, kill effects, titles, clans and giving coins
@@ -23,7 +23,14 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.80.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.81.0, test version)
+
+## New in 1.81.0
+
+- **Cloak shapes.** Eleven to buy: long, short, half, two tails, a royal robe with fur, the Count with a high collar, a knight with shoulder plates, a traveller with a hood, a torn one, a warlord with spikes, and wings. 400 to 3,000 coins. **First pick a shape, then a design:** every design fits on every shape, also the game's own capes. Shop, Cloak shapes.
+- **Ten new blades,** each with its own shape: bone, emerald, damascus steel, neon, pixel, branch, reaper, chainsaw, feather and bamboo. 500 to 3,000 coins.
+- **The Play page is new.** All games on one page with their own start button, by kind, and what is on right now at the top.
+- **The Bosses page is new.** Every boss with its own button, in groups: titans, giants, beasts, and those that live on one map. Under it how to beat it and your record. The options have a page of their own.
 
 ## New in 1.80.0
 

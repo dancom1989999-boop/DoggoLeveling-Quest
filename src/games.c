@@ -49,7 +49,7 @@ const char *const game_texts[GAMES] = {
     "In the sports hall, two teams. Run into the ball or hit it with your hands.",
     "In the sports hall, two teams. Hit the ball over the net with your hands. 11 points win.",
     "In the sports hall. One after the other, five rounds with two balls each.",
-    "Everyone on the same course. The first at the end wins. You can also run them alone:\nopen the parkour in the menu."
+    "Everyone on the same course. The first at the end wins. You can also run them alone:\nmenu, Play, Places."
 };
 
 static void *m_make, *m_rpc, *m_id, *m_find, *m_go, *k_obj, *m_destroy, *f_reset, *m_reset, *m_parent, *t_view;
@@ -292,7 +292,7 @@ static void hear_on(void)                                    // everyone else: a
     int g = named(on_name);
     if (g < 0 || !(sided(g) || arena_game(g))) return;
     sides_now(&t);
-    if (side_of(&t, my_actor) < 0) tell("%s is on. To join it: menu, Games, Join a game", on_name);
+    if (side_of(&t, my_actor) < 0) tell("%s is on. To join it: menu, Play, Join a game", on_name);
 }
 static void answer(int to, const char *text) { if (to == my_actor) { if (menu_open()) note("%s", text); else tell("%s", text); } else net_msg(1, to, "joined", "s", text); }
 

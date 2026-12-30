@@ -90,6 +90,45 @@ def candy():
         for i in range(1,n-1): s.tri(*((q[0],q[i],q[i+1]) if not rev else (q[0],q[i+1],q[i])))
     return s
 D['candy']=mesh(candy())
+# ---- ten more (1.81) ----
+E_=lambda t,a: 1-sm(a,1,t)
+MID=(TOP+BOT)/2
+# bone: a backbone with ribs
+def bon(t): q=abs(math.sin((t-.1)*math.pi*11)) if t>.1 else .5; e=E_(t,.90); w=(.20+.17*q**2)*e+.02; return (MID+w,MID-w,(.05+.05*q)*e+.006,.3,.3)
+blade('bone',lin(100),bon,*[lambda s,i=i:(s.shard(P(.146+i*.091,TOP-.05),(0,.75,-1),.70-.03*i,.075,5,.2,.6),s.shard(P(.146+i*.091,BOT+.05),(0,-.75,-1),.62-.03*i,.07,5,.2,.6)) for i in range(8)])
+# emerald: a row of cut stones
+def eme(t): n=6; q=saw((t-.09)/.91,n) if t>.09 else .5; w=(.13+.30*min(1,min(q,1-q)*3.2)) if t>.09 else .39; e=E_(t,.93); return (MID+w*e+.004,MID-w*e-.004,(.03+.10*min(1,min(q,1-q)*3.2))*e+.004,.35,.35)
+blade('emerald',sorted({0,.04,.07,*[.09+.91*(i+k)/6 for i in range(6) for k in(0,.03,.31,.5,.69,.97)],1}),eme)
+# steel: a broad knife with a clipped point and teeth on its back
+def ste(t): q=saw((t-.18)/.42,9) if .18<t<.60 else 0; e=E_(t,.80); return (TOP+.05-.13*q*(1 if .18<t<.6 else 0)-.62*sm(.74,.98,t)**.8,BOT-.12*math.sin(min(1,t)*math.pi*.85)+.06*sm(.92,1,t),.036*e+.004,.22,.5)
+blade('steel',sorted({0,.05,.1,.17,*[.18+.42*(i+k)/9 for i in range(9) for k in(0,.92)],.61,*lin(22,.64,1)}),ste)
+# neon: two bars of light with rungs between them
+def neon():
+    s=S()
+    for y0,w in((TOP-.05,.075),(BOT+.05,.075)): s.strip(lin(26),lambda t,y0=y0:(lambda k:(k+w,k-w,.045*(1-sm(.96,1,t))+.004,.3,.3))(y0+(MID-y0)*sm(.90,1,t)*.86))
+    s.strip([0,.03,.075,.08],lambda t:(TOP-.02,BOT+.02,.03,.3,.3))
+    for i in range(7): t=.17+i*.105; s.shard(P(t,BOT+.12),(0,1,-.25 if i%2 else .25),.60,.05,4,.05,.8)
+    return s
+D['neon']=mesh(neon())
+# pixel: steps, like an old game
+Px=[(.09,0,0),(.17,.2,.2),(.21,.2,.0),(.33,.0,.0),(.45,.1,.0),(.57,.0,.1),(.69,.1,.1),(.77,.0,.0),(.84,-.1,.0),(.90,-.2,-.1),(.95,-.3,-.2),(1.01,-.34,-.3)]
+def pix(t): a=next(q for q in Px if t<=q[0]+1e-6); return (TOP+a[1],BOT-a[2],.07,.04,.04)
+blade('pixel',sorted({0,.03,*[q[0] for q in Px[:-1]],*[q[0]+.001 for q in Px[:-1]],1}),pix)
+# branch: crooked wood with thorns and leaves
+def bra(t): c=.10*math.sin(t*9)+.05*math.sin(t*23); w=.27*(1-.55*t)+.03*math.sin(t*31); e=E_(t,.95); return (MID+c*sm(.1,.2,t)+w*e+.01,MID+c*sm(.1,.2,t)-w*e-.01,(.10*(1-.5*t))*e+.006,.3,.3)
+blade('branch',lin(60),bra,*[lambda s,t=t,d=d,l=l:s.shard(P(t,MID+.10*math.sin(t*9)+d*.18),(0,d,-.9),l,.15,4,.12,.12) for t,d,l in((.2,1,.7),(.31,-1,.6),(.42,1,.65),(.53,-1,.7),(.64,1,.55),(.75,-1,.5),(.86,1,.45))])
+# reaper: a long hook at the end
+def rea(t): e=E_(t,.86); c=-.95*sm(.62,1,t)**2; return (TOP+.03+c*.80-.30*(1-e),BOT+c-.10*math.sin(t*math.pi)+.64*(1-e),.034*e+.003,.25,.5)
+blade('reaper',lin(64),rea,*[lambda s,t=t:s.shard(P(t,TOP-.02),(0,1,.5),.42,.10,4,.3,.35) for t in(.18,.30,.42,.54)])
+# chainsaw: a bar with teeth all around
+def cha(t): e=E_(t,.93); return (TOP-.10-.22*(1-e**.5),BOT+.10+.22*(1-e**.5),.06,.12,.12)
+blade('chainsaw',lin(26),cha,*[lambda s,i=i:(s.shard(P(.13+i*.053,TOP-.12),(0,1,-.55),.30,.12,4,.25,.55),s.shard(P(.15+i*.053,BOT+.12),(0,-1,.55),.30,.12,4,.25,.55)) for i in range(16)],lambda s:s.shard(P(.975,MID),(0,0,-1),.30,.14,4,.3,.5))
+# feather: a quill with its vanes cut
+def fea(t): q=saw((t-.14)/.80,8) if .14<t<.94 else .5; w=.36*math.sin(min(1,max(0,(t-.08)/.92))**.7*math.pi)**.7 if t>.09 else .1; return (MID+w*(1-.28*q*(t>.14))+.03,MID-w*(1-.28*saw(q+.4,1)*(t>.14))-.03,.030,.46,.46)
+blade('feather',sorted({*lin(9,0,.14),*[.14+.80*(i+k)/8 for i in range(8) for k in(0,.3,.58,.62,.96)],.95,.97,1}),fea)
+# bamboo: joints and small leaves
+def bam(t): q=saw((t-.08)/.92,6) if t>.08 else .5; k=max(0,1-min(q,1-q)*22); w=.25+.07*k; e=E_(t,.985); return (MID+w*e+.01,MID-w*e-.01-.25*0,(.15+.03*k)*e+.006,.28,.28)
+blade('bamboo',sorted({0,.04,.07,*[.08+.92*(i+k)/6 for i in range(6) for k in(0,.02,.045,.5,.955,.98)],.985,1}),bam,*[lambda s,t=t,d=d:(s.shard(P(t,MID+d*.2),(0,d,-.8),.75,.11,4,.05,.12),s.shard(P(t,MID+d*.2),(0,d,-.25),.55,.10,4,.05,.12)) for t,d in((.235,1),(.39,-1),(.69,1))])
 def outward(v):                                            # each closed piece the right way round, seen from outside (the game is left-handed)
     key=lambda p:tuple(np.round(p,5)); par={}
     def f(a):
@@ -131,7 +170,7 @@ def finish(v):
         if k not in U: U[k]=len(V); V.append(p); W.append(q)
         idx.append(U[k])
     return np.array(V),np.array(W),np.array(idx)
-IDS=['ice','fire','lava','thunder','toxic','shadow','galaxy','gold','crystal','blood','ocean','light','rainbow','candy']
+IDS=['ice','fire','lava','thunder','toxic','shadow','galaxy','gold','crystal','blood','ocean','light','rainbow','candy','bone','emerald','steel','neon','pixel','branch','reaper','chainsaw','feather','bamboo']
 if __name__=='__main__':
     F={}
     with open(sys.argv[1],'wb') as o:

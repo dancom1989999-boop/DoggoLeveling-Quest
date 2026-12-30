@@ -603,6 +603,7 @@ void go_show(void *go, int on) { unsigned char b = on != 0; void *a[] = { &b }; 
 void tr_local(void *tr, V3 at) { void *a[] = { &at }; if (il2_alive(tr)) il2_call(m_lpos, tr, a); }
 /// Below another one, without moving.
 void tr_under(void *tr, void *parent) { unsigned char yes = 1; void *a[] = { parent, &yes }; if (il2_alive(tr) && il2_alive(parent)) il2_call(m_parent, tr, a); }
+void tr_into(void *tr, void *parent) { unsigned char no = 0; void *a[] = { parent, &no }; if (il2_alive(tr) && il2_alive(parent)) il2_call(m_parent, tr, a); }
 void tr_turn(void *tr, Q4 q) { void *a[] = { &q }; if (il2_alive(tr)) il2_call(m_lrot, tr, a); }
 V3 tr_point(void *tr, V3 p) { void *a[] = { &p }, *r = il2_alive(tr) ? il2_call(m_point, tr, a) : 0; return r ? UNBOX(r, V3) : p; }
 

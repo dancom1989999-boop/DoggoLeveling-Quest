@@ -1,4 +1,5 @@
 #include "wear.h"
+#include "cloak.h"
 #include "game.h"
 #include "models.h"
 #include "players.h"
@@ -22,7 +23,8 @@ static uint32_t made[sizeof wears / sizeof *wears];
 static struct { uint32_t rend, old, filter, shape; int look; } on[200];     // what I changed, and how it looked before
 static struct { uint32_t cloak; int look; } hidden[24];
 static double next;
-static uint32_t shapes[14][4];                               // blades.bin
+#define SHAPED 24                                            // how many blades have a shape of their own: blades.bin, in the order of the shop
+static uint32_t shapes[SHAPED][4];
 static void *t_filter, *m_comp, *m_fget, *m_fset, *m_box;
 #ifndef SRC
 #define SRC "."
@@ -31,6 +33,7 @@ __asm__(".section .rodata\n.balign 4\n.global blades_bin\n.hidden blades_bin\nbl
 
 void wear_init(void)
 {
+    cloak_init();
     void *cos = il2_class("", "Cosmetics"), *net = il2_class("", "NetworkCosmetics"), *own = il2_class("", "Blades"), *rend = il2_class("UnityEngine", "Renderer"), *go = il2_class("UnityEngine", "GameObject");
     static const char *const spare[] = { "bladeL1", "bladeL2", "bladeL3", "bladeL4", "bladeR1", "bladeR2", "bladeR3", "bladeR4" };
     k_mat = il2_class("UnityEngine", "Material");
@@ -67,6 +70,7 @@ int wear_shown(int i) { return wears[i].price > 0 || wear_have(i); }            
 const char *wear_reward(const char *key) { for (int i = 0; i < wear_count; i++) if (!wears[i].price && !strcmp(wear_key(i), key)) return wears[i].name; return 0; }
 int wear_worn(int i) { return worn(wears[i].cape) == i; }
 
+void wear_soon(void) { next = 0; }
 void wear_use(int i)
 {
     next = 0;
@@ -140,17 +144,17 @@ static void shape_back(int k)
 static void shape(int k, void *rend, int look)
 {
     static const float ends[4][2] = { { -7.85f, 5.084f }, { -7.85f, 4.367f }, { .354f, 4.367f }, { -7.85f, 1.159f } };
-    if (look >= 14 || wears[look].cape || !m_comp || !m_fget || !m_fset || !m_box) return;
+    if (look < 0 || wears[look].cape || number(look) > SHAPED || !m_comp || !m_fget || !m_fset || !m_box) return;
     void *a[] = { t_filter }, *f = il2_call(m_comp, rend, a), *now = il2_alive(f) ? il2_call(m_fget, f, 0) : 0;
     if (!il2_alive(now)) return;
     int mine = 0, kind = -1;
-    for (int i = 0; i < 14 && !mine; i++) for (int j = 0; j < 4; j++) if (shapes[i][j] && il2_held(shapes[i][j]) == now) mine = 1;
+    for (int i = 0; i < SHAPED && !mine; i++) for (int j = 0; j < 4; j++) if (shapes[i][j] && il2_held(shapes[i][j]) == now) mine = 1;
     if (!mine) { il2_drop(on[k].filter); il2_drop(on[k].shape); on[k].filter = il2_hold(f); on[k].shape = il2_hold(now); }      // the game's own; also when it just put another one there
     void *own = il2_held(on[k].shape), *b = il2_alive(own) ? il2_call(m_box, own, 0) : 0;
     if (!b) return;
     struct { V3 mid, half; } q = UNBOX(b, __typeof__(q));
     for (int i = 0; i < 4; i++) if (fabsf(q.mid.z - q.half.z - ends[i][0]) < .05f && fabsf(q.mid.z + q.half.z - ends[i][1]) < .05f) kind = i;
-    void *want = kind < 0 ? own : shape_of(look, kind), *s[] = { want };
+    void *want = kind < 0 ? own : shape_of(number(look) - 1, kind), *s[] = { want };
     if (want && want != now) il2_call(m_fset, f, s);
 }
 
@@ -217,6 +221,7 @@ void wear_tick(void)
     if (now_s() < next) return;
     next = now_s() + 1;
     for (int i = 0; i < 200; i++) if (on[i].rend && !il2_alive(il2_held(on[i].rend))) { il2_drop(on[i].rend); il2_drop(on[i].old); il2_drop(on[i].filter); il2_drop(on[i].shape); memset(&on[i], 0, sizeof on[i]); }
+    cloak_tick();
     int b = worn(0), c = worn(1);
     void *rig = cosmetics(), *mats = il2_ref(rig, f_mats);
     if (mats) {
@@ -228,6 +233,7 @@ void wear_tick(void)
     if (!in_room) return;
     publish_int("dgBlade", b >= 0 ? number(b) : 0);
     publish_int("dgCape", c >= 0 ? number(c) : 0);
+    publish_int("dgCloak", cloak_worn());
     void *a[] = { t_net }, *arr = t_net ? il2_call(m_find, 0, a) : 0;
     for (int i = 0; i < il2_count(arr); i++) {
         void *nc = il2_items(arr)[i], *view = il2_alive(nc) ? il2_call(m_view, nc, 0) : 0, *who = il2_alive(view) ? il2_call(m_owner, view, 0) : 0;
@@ -238,5 +244,6 @@ void wear_tick(void)
         blade(il2_ref(nc, f_nleft), tb, m);
         blade(il2_ref(nc, f_nright), tb, m);
         cape(nc, tc);
+        cloak_dress(il2_ref(nc, f_cloak), il2_ref(nc, f_cmesh), people[k].mine ? cloak_worn() : people[k].cloak);
     }
 }

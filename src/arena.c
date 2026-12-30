@@ -111,7 +111,7 @@ void arena_open(int k)
         if (inside()) p = place; else p = vup(me, 150);
         if (in_room) room_put("dgGym", net_v3(p), "dgArena", il2_str(names[k])); else { off_place = p; off_kind = k; }
         red = blue = 0;
-        static const char *const say_it[A_KINDS] = { "", "The gym is open! Menu: Maps", "The paintball map is open! Menu: Maps", "The flag arena is open! Menu: Maps", "The colosseum is open! Menu: Maps", "The paintball fort is open! Menu: Maps", "The dungeon is open! Menu: Dungeon and monsters", "The graveyard is open! Menu: Dungeon and monsters", "The castle is open! Menu: Dungeon and monsters", "The sports hall is open! Menu: Sports", "The parkour is open! Menu: Maps", "The lobby is open! Menu: Maps", "The prop hunt village is open! Menu: Maps" };
+        static const char *const say_it[A_KINDS] = { "", "The gym is open! Menu: Play", "The paintball map is open! Menu: Play", "The flag arena is open! Menu: Play", "The colosseum is open! Menu: Play", "The paintball fort is open! Menu: Play", "The dungeon is open! Menu: Play", "The graveyard is open! Menu: Play", "The castle is open! Menu: Play", "The sports hall is open! Menu: Play", "The parkour is open! Menu: Play", "The lobby is open! Menu: Play", "The prop hunt village is open! Menu: Play" };
         if (in_room) { tell("%s", say_it[k]); net_say(say_it[k]); }
     }
     go_by = now_s() + 8;                                     // as soon as it is built

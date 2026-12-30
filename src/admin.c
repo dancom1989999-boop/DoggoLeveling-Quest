@@ -8,6 +8,7 @@
 #include "skins.h"
 #include "vec.h"
 #include "wear.h"
+#include "cloak.h"
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
@@ -30,6 +31,7 @@ int item_give(const char *text, int yes, int kind)
     for (int i = 0; i < PETS; i++) { snprintf(k, sizeof k, "own_pet_%s", models[i].id); ITEM(k, "Pets") }
     for (int i = 0; i < skin_count; i++) { snprintf(k, sizeof k, "own_%s", skins[i].id); ITEM(k, skins[i].grip ? "Grips" : "Handles") }
     for (int i = 0; i < wear_count; i++) ITEM(wear_key(i), wears[i].cape ? "Capes" : "Blades")
+    for (int i = 0; i < cloak_count; i++) ITEM(cloak_key(i), "Cloak shapes")
     return n;
 }
 

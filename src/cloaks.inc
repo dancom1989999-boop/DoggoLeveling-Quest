@@ -1,0 +1,12 @@
+// Made by tools/cloaks.py
+    { "long", "Long cloak", 800, "Down to your boots." },
+    { "short", "Short cape", 400, "Ends over your belt. Light and quick." },
+    { "half", "Half cape", 800, "Over one shoulder only, longer on the other side." },
+    { "tails", "Two tails", 900, "Split at the back, with two long points." },
+    { "royal", "Royal robe", 2500, "Long and wide, with a thick collar of fur." },
+    { "vampire", "Count", 1800, "A high collar, and a hem like the wings of a bat." },
+    { "knight", "Knight", 2000, "Steel plates on both shoulders." },
+    { "hood", "Traveller", 1200, "With a wide hood that lies on your back." },
+    { "torn", "Torn cloak", 700, "It has seen a lot of titans." },
+    { "wings", "Wings", 3000, "Two wings of feathers over a short cape." },
+    { "spikes", "Warlord", 1500, "Spikes all around your neck, and a long ragged hem." },

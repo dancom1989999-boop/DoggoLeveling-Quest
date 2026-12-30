@@ -26,7 +26,8 @@ void  texture_slant(void *texture, int n);
 void  material_queue(void *material, int when);
 void  material_picture_only(void *material, void *texture);
 void  material_map(void *material, const char *name, void *texture);         // "_BumpMap", "_EmissionMap"; no picture is allowed too
-void  tr_under(void *tr, void *parent);
+void  tr_under(void *tr, void *parent);                      // stays where it is in the world
+void  tr_into(void *tr, void *parent);                       // keeps its numbers: they now count from the parent
 void  material_picture(void *material, void *texture, void *glow, float repeat);
 V3    pivot_of(int model, char group);
 /// A new object with this look. parent 0 = in the world.

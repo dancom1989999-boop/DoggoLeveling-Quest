@@ -5,6 +5,7 @@ extern const Wear wears[];
 extern const int wear_count;
 void wear_init(void);
 void wear_tick(void);
+void wear_soon(void);                                        // looks at everyone again at once
 int  wear_have(int i);
 int  wear_worn(int i);
 void wear_use(int i);                                        // buys it, puts it on, or takes it off
