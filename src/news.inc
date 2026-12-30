@@ -1,0 +1,190 @@
+// The window about a new version. Part of menu.c. It opens by itself as soon as there is one, when you stand still and no fight is on: what is new, what you can
+// take, what happens then. While it is loaded it shows how far it is, and at the end that the game must be started again. The same as News.cs of the PC mod.
+
+#define NW 1260.f
+static Board news;
+static int news_at, news_n, news_seen_ready, news_back;       // news_back: a fight or another level took it away, so it comes again
+static float news_scale = 1, news_high;
+static double news_draw, news_calm;
+static struct { float x, y, w, h; void (*press)(void); int part; } news_hot[6];
+enum { N_NONE, N_ASK, N_LOAD, N_READY, N_TROUBLE };
+static int news_kind(void) { return update_asks() ? N_ASK : update_percent(0) >= 0 || update_percent(1) >= 0 ? N_LOAD : *update_trouble() ? N_TROUBLE : update_is_ready(0) || update_is_ready(1) ? N_READY : N_NONE; }
+
+static void news_away(void)
+{
+    if (news_on) pointer_away();
+    news_on = 0;
+    board_gone(&news);
+}
+static void news_done(void) { update_seen(); news_away(); }
+static void news_later(void) { update_not_now(); news_away(); }
+static void news_take(void) { update_get(); news_draw = 0; }
+static void news_button(float x, float y, float w, float h, const char *text, int pic, int strong, void (*press)(void))
+{
+    int i = news_n, lit = news_at == i;
+    if (i >= 6) return;
+    news_hot[i].x = x; news_hot[i].y = y; news_hot[i].w = w; news_hot[i].h = h; news_hot[i].press = press; news_hot[i].part = -1;
+    news_n++;
+    board_box(x, y, w, h, 16, lit ? SHEET : strong ? 0x4C8F3BFF : 0x2F463BFF);
+    float n = board_wide(text, 40, F_BOLD) + 54, at = x + (w - n) / 2;
+    board_pic(pic, at, y + h / 2 - 19, 38, 38, lit ? INK : strong ? 0xFFFFFFFF : BRASS);
+    board_text(at + 54, y + h / 2 + 14, 40, F_BOLD, lit ? INK : 0xFFFFFFFF, text);
+}
+/// One step of what happens next: its number, and what it is.
+static float news_step(float x, float y, float w, int n, const char *text)
+{
+    char s[4];
+    snprintf(s, sizeof s, "%d", n);
+    board_box(x, y, 42, 42, 21, 0x3A5549FF);
+    board_mid(x + 21, y + 31, 28, F_BOLD, PAPER, s);
+    float h = board_words(x + 60, y + 2, w - 60, 29, 38, F_TEXT, PAPER, text, 1);
+    return y + fmaxf(h + 10, 52);
+}
+
+static void news_draw_all(void)
+{
+    static const char *const part_[2] = { "DoggoLeveling", "Doggo Maps" };
+    char s[200];
+    int kind = news_kind(), both = update_offered(0) && update_offered(1);
+    for (int pass = 0; pass < 2; pass++) {                   // first how high it is, then for real
+        float x = 56, w = NW - 112, y = 46, h = news_high;
+        news_n = 0;
+        board_start();
+        if (pass) {
+            board_shade(20, 30, NW - 40, h - 40, 120, 0x00000090);
+            board_box(0, 0, NW, h, 34, 0x8A6532FF);
+            board_box(6, 6, NW - 12, h - 12, 29, CLOTH);
+            board_box(6, 6, NW - 12, 132, 29, DEEP);
+            board_box(6, 80, NW - 12, 58, 0, DEEP);
+        }
+        board_pic(kind == N_READY ? P_I_CHECK : kind == N_TROUBLE ? P_I_WARN : P_I_GET, x, y, 58, 58, kind == N_READY ? GREEN_ : kind == N_TROUBLE ? RED_ : BRASS);
+        board_text(x + 80, y + 48, 64, F_HEAD, PAPER, kind == N_READY ? update_is_ready(0) ? "The new version is here" : "The new maps are here" : kind == N_LOAD ? "It is on its way" : kind == N_TROUBLE ? "It could not be loaded" : update_offered(0) ? "A new version is out" : maps_in() ? "New maps are out" : "The better maps are ready for you");
+        y = 172;
+        if (kind == N_ASK) {
+            if (update_offered(0)) {
+                float e = board_text(x, y + 34, 34, F_TEXT, QUIET, "You have " MOD_VERSION) + 20;
+                board_pic(P_I_ARROW, e, y + 10, 30, 30, BRASS);
+                snprintf(s, sizeof s, "you get %s", update_new(0));
+                board_text(e + 50, y + 34, 34, F_BOLD, GREEN_, s);
+                y += 66;
+            }
+            const char *n = update_news();
+            if (*n) {
+                board_text(x, y + 36, 46, F_HEAD, PAPER, "What is new");
+                y += 54;
+                for (int i = 0; i < 6 && *n && *n != '\n'; i++) {     // plain text only
+                    char line[180] = "- ";
+                    int k = 2;
+                    for (; *n && *n != '\n'; n++) if (k < (int)sizeof line - 1 && *n != '<' && *n != '>') line[k++] = *n;
+                    line[k] = 0;
+                    if (*n) n++;
+                    y += board_words(x, y, w, 30, 39, F_TEXT, PAPER, line, 1) + 6;
+                }
+                y += 10;
+            }
+            if (both || (update_offered(1) && !maps_in())) {
+                board_text(x, y + 36, 46, F_HEAD, PAPER, "What you want");
+                y += 54;
+                for (int i = 0; i < 2; i++) {
+                    if (!update_offered(i)) continue;
+                    int k = news_n, lit = news_at == k;
+                    news_hot[k].x = x; news_hot[k].y = y; news_hot[k].w = w; news_hot[k].h = 84; news_hot[k].press = 0; news_hot[k].part = i;
+                    news_n++;
+                    board_box(x, y, w, 84, 14, lit ? SHEET : CARD);
+                    board_pic(i ? P_I_MAPS : P_I_PAW, x + 22, y + 22, 40, 40, lit ? INK : BRASS);
+                    snprintf(s, sizeof s, "%s %s", part_[i], update_new(i));
+                    float e = board_text(x + 84, y + 54, 35, F_TEXT, lit ? INK : PAPER, s);
+                    snprintf(s, sizeof s, i && !maps_in() ? "%d MB, five better maps" : "%d MB", update_mb(i));
+                    board_text(e + 22, y + 53, 28, F_TEXT, lit ? INK2 : QUIET, s);
+                    toggle(x + w - 22, y + 42, update_ticked(i), lit);
+                    y += 94;
+                }
+                y += 10;
+            }
+            board_text(x, y + 36, 46, F_HEAD, PAPER, "What happens then");
+            y += 58;
+            int mb = (update_offered(0) && update_ticked(0) ? update_mb(0) : 0) + (update_offered(1) && update_ticked(1) ? update_mb(1) : 0);
+            snprintf(s, sizeof s, "It loads %d MB while you go on playing.", mb);
+            y = news_step(x, y, w, 1, s);
+            y = news_step(x, y, w, 2, "A window like this one tells you when it is ready.");
+            int at_once = !update_offered(0) && !maps_in();  // only the maps, for the first time: they start by themselves
+            y = news_step(x, y, w, 3, at_once ? "The maps start by themselves. You switch them on in the menu, under Maps." : "Close the game and start it again: that is all. Your level, coins and settings stay.");
+            y += 16;
+            news_button(x, y, w * .58f, 100, "Update now", P_I_GET, 1, news_take);
+            news_button(x + w * .58f + 16, y, w * .42f - 16, 100, "Not now", P_I_CLOSE, 0, news_later);
+            y += 116;
+            board_text(x, y + 26, 26, F_TEXT, QUIET, "Not now: it asks again the next time you start the game. You find it in Settings, Updates.");
+            y += 50;
+        } else if (kind == N_LOAD) {
+            for (int i = 0; i < 2; i++) {
+                int p = update_percent(i), done = update_is_ready(i);
+                if (p < 0 && !done && !(i && update_ticked(1))) continue;
+                board_text(x, y + 36, 36, F_TEXT, PAPER, part_[i]);
+                if (done) snprintf(s, sizeof s, "ready"); else if (p < 0) snprintf(s, sizeof s, "comes after it"); else snprintf(s, sizeof s, "%d%%", p);
+                board_right(x + w, y + 36, 36, F_BOLD, done ? GREEN_ : BRASS, s);
+                bar(x, y + 56, w, 20, done ? 1 : p / 100.f, CARD, done ? GREEN_ : BRASS);
+                y += 104;
+            }
+            y += board_words(x, y, w, 30, 39, F_TEXT, QUIET, "You can close this window and go on playing. It opens again when everything is ready. If you leave the game before that, it goes on where it stopped.", 1) + 26;
+            news_button(x, y, w, 96, "Go on playing", P_I_CHECK, 1, news_away);
+            y += 116;
+        } else {
+            char why[420];
+            snprintf(why, sizeof why, "%s\n\nLook if your internet works. It tries again by itself in a quarter of an hour, and goes on where it stopped.", update_trouble());
+            y += board_words(x, y, w, 34, 44, F_TEXT, PAPER, kind == N_TROUBLE ? why : update_is_ready(0) ? "Close the game and start it again, and you have it. Until then everything goes on as it was." : update_came() ? "You can use them right now: switch them on in the menu, under Maps." : "The new maps are there the next time you start the game.", 1) + 26;
+            news_button(x, y, w, 96, "All right", P_I_CHECK, 1, news_done);
+            y += 116;
+        }
+        news_high = y + 6;
+    }
+    board_show(&news, "DoggoLeveling_News", NW, news_high, 510, 0);
+}
+
+/// asked: from the menu. Otherwise it opens by itself.
+static void news_open(int asked)
+{
+    if (!news_kind() || !eyes()) return;
+    if (open) close_menu();
+    if (asked) update_window();
+    news_at = -1;
+    news_draw_all();
+    if (!place_board(&news, AWAY, .02f, &news_scale)) { board_gone(&news); return; }
+    news_on = 1;
+    news_back = 0;
+    news_draw = 0;
+    sfx_me("beep", .3f);
+}
+
+static void news_tick(double now, int tap)
+{
+    static int was_ready;
+    int busy = dead_or_grabbed() || games_on() || frost_here() || ape_here() || bosses_rushing() || race_on() || game_menu();
+    int kind = news_kind(), done = kind == N_READY || kind == N_TROUBLE;
+    if (!done) was_ready = news_seen_ready = 0;
+    if (!update_asks()) news_back = 0;
+    int wants = update_waits() || news_back ? 1 : done && !was_ready && !news_seen_ready ? 2 : 0;
+    if (news_on) {
+        if (!board_there(&news) || busy || open || !news_kind()) { news_back = update_asks() && !open; news_away(); return; }      // another level, or a fight
+        float x, y;
+        int click, at = -1;
+        if (aim(&news, news_scale, &x, &y, &click)) {
+            for (int i = 0; i < news_n; i++) if (inside_(x, y, news_hot[i].x, news_hot[i].y, news_hot[i].w, news_hot[i].h)) at = i;
+            if (at != news_at) { news_at = at; news_draw = 0; }
+            if (click && at >= 0) {
+                sfx_me("beep", .3f);
+                if (news_hot[at].press) news_hot[at].press(); else update_flip(news_hot[at].part);
+                news_draw = 0;
+                if (!news_on) return;
+            }
+        }
+        if (tap && done) { news_done(); return; }
+        if (now >= news_draw) { news_draw_all(); news_draw = now + .5; }
+        return;
+    }
+    if (!wants || open || busy || !game_player()) { news_calm = 0; return; }
+    walker();                                                // so that game_menu() knows about the menu of the game
+    if (!news_calm || !on_ground()) news_calm = now;         // not while you fly
+    if (now - news_calm < 2) return;
+    if (wants == 1) update_window(); else was_ready = news_seen_ready = 1;
+    news_open(0);
+}

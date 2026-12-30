@@ -158,6 +158,8 @@ void race_start(int everyone)
     tell(everyone ? "Race in 10 seconds! Go near the green checkpoint" : "Go near the green checkpoint");
 }
 void race_leave(void) { if (racing) { racing = 0; draw(); } }
+/// The host of the server has left: a race for everyone is over too.
+void race_host_left(void) { if (racing && !alone) { race_leave(); tell("The host has left. The race is over"); } }
 void race_end_all(void) { if (!race_can_end()) return; net_msg(1, 0, "racestop", "i", id); race_leave(); note("Race ended for everyone"); }
 
 static const char *place(int n)

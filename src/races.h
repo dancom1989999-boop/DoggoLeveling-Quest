@@ -11,6 +11,7 @@ void race_show(void);                                        // my checkpoints, 
 void race_start(int everyone);
 void race_leave(void);
 void race_end_all(void);
+void race_host_left(void);
 int  race_on(void);
 int  race_shown(void);
 int  race_can_end(void);

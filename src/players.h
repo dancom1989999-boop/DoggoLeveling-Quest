@@ -18,6 +18,7 @@ void publish_bool(const char *key, int v);
 void *room_prop(const char *key);
 void room_put(const char *key, void *value, const char *key2, void *value2);
 int  room_people(void);
+void room_clean(void);                                       // the open place and the running game are over
 void text_plain(void *str, char *out, int size);              // a text from another player, without anything the menu would read as an order
 void room_text(const char *key, char *out, int size);
 int  room_flag(const char *key);

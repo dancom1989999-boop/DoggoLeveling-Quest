@@ -6,6 +6,8 @@
 #include "weapons.h"
 #include "fair.h"
 #include "flares.h"
+#include "frost.h"
+#include "races.h"
 #include "game.h"
 #include "help.h"
 #include "menu.h"
@@ -808,20 +810,47 @@ static int leader(void)
     return t[0] == t[1] ? -1 : t[0] > t[1] ? 0 : 1;
 }
 
-/// The host has left in the middle of a game and I am the host now: nobody leads it any more, so it is over for everyone.
+// When the host leaves, everything he had going is over and closed, and the next one starts with a fresh map.
+
+/// I am the host now. What the others see ends with these words of mine.
 static void take_over(void)
 {
     if (running >= 0) return;
-    dodge_end(); paint_end(); ctf_end(); dungeon_left(); sport_end(); royale_end();
+    int boss = frost_here() || bosses_rushing(), place = arena_kind() != 0;
     void *f = room_prop("dgxFight"), *k = room_prop("dgKills"), *l = room_prop("dgLava");
-    if ((il2_is(f, "Int32") && UNBOX(f, int32_t) > 0) || (il2_is(k, "Int32") && UNBOX(k, int32_t) > 0) || (il2_is(l, "Int32") && UNBOX(l, int32_t) > 0)) { publish(); all("The host has left. The game is over"); }
+    int game = room_flag("dgGame") > 0 || (il2_is(f, "Int32") && UNBOX(f, int32_t) > 0) || (il2_is(k, "Int32") && UNBOX(k, int32_t) > 0) || (il2_is(l, "Int32") && UNBOX(l, int32_t) > 0);
+    dodge_end(); paint_end(); ctf_end(); dungeon_left(); sport_end(); royale_end();
+    if (game) publish();
+    frost_dismiss();
+    if (place) arena_close();
+    if (boss || game || place) all("The host has left. What was going on is over, and the map is fresh for the new host");
+}
+/// Somebody without the mod is the host now, so nobody can end it with a word. The first of us takes the place down, and everyone's own game ends the rest by itself.
+static void nobody_leads(void)
+{
+    for (int i = 0; i < people_n; i++) if (people[i].has_mod && people[i].actor < my_actor) return;
+    room_clean();
+}
+
+/// Every half second: is it still the same host?
+static void host_look(void)
+{
+    static int host;
+    static char room[60];
+    int now = 0, i;
+    char name[60] = "";
+    if (in_room) text_plain(room_name(), name, sizeof name);
+    for (i = 0; i < people_n && in_room; i++) if (people[i].master) { now = people[i].actor; break; }
+    int left = host && now && now != host && !strcmp(name, room);
+    if (now || !in_room) { host = now; snprintf(room, sizeof room, "%s", name); }
+    if (!left) return;
+    race_host_left();
+    if (am_host) take_over(); else if (!people[i].has_mod) nobody_leads();
 }
 
 static void slow(void)
 {
-    static int guest;                                        // I was in this server, and somebody else was the host
-    if (am_host && guest) take_over();
-    guest = in_room && !am_host;
+    host_look();
     if (in_room) publish_int("dgTeam", pick);
     if (am_host) tell_on(); else if (in_room) hear_on(); else on_name[0] = on_sides[0] = 0;
     size_tick();

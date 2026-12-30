@@ -42,6 +42,8 @@ static void *k_web, *m_get, *m_send, *m_done, *m_bad, *m_bad2, *m_hand, *m_data,
 int  update_on(void) { return pr_get("off_update") != 1; }
 static struct { int on, tick; char ver[16]; unsigned size; } offer[2];      // what is new: the mod, the maps
 static int asks, shown_it, go_;                              // the window waits for an answer; it has opened by itself; the answer was yes
+static char trouble[200];                                     // why the last one could not be loaded, for the window
+static int came;                                              // the maps were fetched for the first time and are used already
 static char refused[40];                                     // Not now: these two are not asked for again before the next start
 static void again(void) { if (state == OVER) { state = WAITING; from = now_s(); } }
 void update_switch(void) { pr_put("off_update", update_on()); if (update_on()) again(); }
@@ -71,7 +73,8 @@ void update_flip(int i)
 }
 /// The lines about what is new, or "".
 const char *update_news(void) { const char *n = asks ? strstr(list, "\nnews\n") : 0; return n ? n + 6 : ""; }
-/// The menu may open the page now: 1, once for each thing that is new.
+/// The window about it may open now: 1, once for each thing that is new.
+int  update_waits(void) { return asks && !shown_it; }
 int  update_window(void) { if (!asks || shown_it) return 0; shown_it = 1; return 1; }
 void update_not_now(void)
 {
@@ -88,7 +91,14 @@ void update_get(void)
     if (offer[1].on) pr_put("off_maps", !offer[1].tick);     // without the maps: then it does not ask for them alone again
     asks = 0;
     go_ = 1;
+    *trouble = 0;
 }
+
+const char *update_trouble(void) { return trouble; }
+int  update_came(void) { return came; }
+void update_seen(void) { *trouble = 0; came = 0; }
+int update_percent(int i) { return job == i && (state == LOADING || state == WRITING || state == CHECKING) && size ? (int)((uint64_t)have * 100 / size) : -1; }
+int update_is_ready(int i) { return *ready[i] != 0; }
 
 int update_newer(const char *a, const char *b)
 {
@@ -234,12 +244,13 @@ static int next_piece(void)
 }
 static int yes(void *m) { void *r = il2_held(request), *b = r && m ? il2_call(m, r, 0) : 0; return b && UNBOX(b, unsigned char); }
 static void *answer(void) { void *r = il2_held(request), *h = r ? il2_call(m_hand, r, 0) : 0; return h ? il2_call(m_data, h, 0) : 0; }
-static void end(const char *why) { void *r = il2_held(request); if (r && m_free) il2_call(m_free, r, 0); il2_drop(request); request = 0; if (why) snprintf(status, sizeof status, "%s", why); }
+static void end(const char *why) { void *r = il2_held(request); if (r && m_free) il2_call(m_free, r, 0); il2_drop(request); request = 0; if (why) { snprintf(status, sizeof status, "%s", why); if (*status >= 'a' && *status <= 'z') *status -= 32; } }
 
 static int look(int which);
 static int offers(void);
 static void over(const char *why)                            // this part is done, for now: in a while it looks again
 {
+    if (why && state != ASKING) snprintf(trouble, sizeof trouble, "%s %s: %s.", job ? "Doggo Maps" : "DoggoLeveling", ver, why);
     end(why);
     say("update: %s", job ? update_maps_status() : update_status());
     if (!job && offer[1].tick && look(1)) return;            // now the maps
@@ -261,7 +272,7 @@ static int look(int which)
     snprintf(status, sizeof status, "%s %s is being loaded..", which ? "Doggo Maps" : "Version", ver);
     say("update: %s %s, %u of %u bytes are here already", which ? "Doggo Maps" : "the mod", ver, have, size);
     if (have == size) { beside(check_it); state = CHECKING; return 1; }
-    if (next_piece()) { state = LOADING; from = now_s(); } else over("It could not be loaded");
+    if (next_piece()) { state = LOADING; from = now_s(); } else { state = LOADING; over("it could not be loaded"); }
     return 1;
 }
 
@@ -293,21 +304,21 @@ void update_tick(void)
         if (!written) return;
         il2_drop(bytes); bytes = 0;
         end(0);
-        if (written < 0) { over("It could not be written on the headset"); return; }
+        if (written < 0) { over("it could not be written on the headset"); return; }
         have += count_;
         snprintf(status, sizeof status, "%s %s is being loaded.. %d%%", job ? "Doggo Maps" : "Version", ver, (int)((uint64_t)have * 100 / size));
-        if (have < size) { if (next_piece()) { state = LOADING; from = now_s(); } else over("It could not be loaded"); return; }
+        if (have < size) { if (next_piece()) { state = LOADING; from = now_s(); } else over("it could not be loaded"); return; }
         beside(check_it);
         state = CHECKING;
         return;
     }
     if (state == CHECKING) {
         if (!written) return;
-        if (written < 0) { over("It did not arrive as it should. It tries again"); return; }
+        if (written < 0) { over("it did not arrive as it should"); return; }
         snprintf(done_, sizeof done_, "%s", ver);
         snprintf(status, sizeof status, "%s %s is ready. Start the game again", job ? "Doggo Maps" : "Version", ver);
         if (!job) note("DoggoLeveling %s is ready. You get it the next time you start the game", ver);
-        else if (!maps_in() && !*ready[0] && maps_open()) { *status = 0; note("Doggo Maps is ready"); }      // the first time: they are there at once
+        else if (!maps_in() && !*ready[0] && maps_open()) { *status = 0; came = 1; note("Doggo Maps is ready"); }      // the first time: they are there at once
         over(0);
         return;
     }
@@ -329,7 +340,7 @@ void update_tick(void)
     if (bad || n <= 0 || (unsigned)n != count_) {            // this piece once more, a few times
         end(0);
         if (++tries < 6 && next_piece()) { from = now_s(); return; }
-        over("It could not be loaded. It goes on later");
+        over("GitHub does not answer");
         return;
     }
     bytes = il2_hold(d);

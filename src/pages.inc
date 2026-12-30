@@ -1,0 +1,701 @@
+// The pages of the menu. Part of menu.c. Each one says what is on it, in order; where it goes and how it looks is up to menu.c.
+
+static const uint32_t kind_tints[5] = { GREEN_, RED_, BLUE_, ORANGE, PURPLE };      // together, against each other, shooting, sports, titans
+enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT, G_DUNGEON, G_HILL, G_POTATO, G_RACE, G_LAVA, G_ZOMBIES, G_CASTLE, G_ROYALE, G_GUNS, G_PROPS, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK };
+static const short game_pics[GAMES] = { P_I_SHIELD, P_I_CROWD, P_I_SIZES, P_I_WATCH, P_I_RUN, P_I_HIDE, P_I_FLAG, P_I_BLADE, P_I_PEOPLE, P_I_BALL, P_I_SPLAT, P_I_DUNGEON, P_I_CROWN, P_I_BOMB, P_I_SKULL2, P_I_VOLCANO, P_I_GHOST, P_I_CASTLE, P_I_CHUTE, P_I_GUN, P_I_BOX, P_I_FOOTBALL, P_I_VOLLEY, P_I_BOWLING, P_I_STAIRS };
+static const unsigned char game_kinds[GAMES] = { 4, 4, 4, 4, 1, 1, 2, 1, 1, 3, 2, 0, 1, 1, 1, 1, 0, 0, 1, 2, 2, 3, 3, 3, 3 };
+
+static int boss_pick;
+static const char *const boss_texts[BOSSES];
+static int quick_game(void) { int g = pr_get("set_lastgame"); return g < 0 || g >= GAMES ? 0 : g; }
+static int quick_boss(void) { int b = pr_get("set_lastboss"); return b < 0 || b >= BOSSES ? 0 : b; }
+static void quick_next(void) { pr_put("set_lastgame", (quick_game() + 1) % GAMES); }
+static void quick_start(void) { games_start(quick_game()); }
+static void quick_next_boss(void) { boss_pick = (quick_boss() + 1) % BOSSES; pr_put("set_lastboss", boss_pick); }
+static void quick_call(void) { boss_pick = quick_boss(); frost_summon(boss_pick); }
+static void stop_game(void) { games_stop("Game stopped"); }
+static void go_boss(void) { if (inside()) arena_leave(); frost_go(); }
+static const char *nice(const char *s) { static char t[4][80]; static int k; k = (k + 1) & 3; snprintf(t[k], 80, "%s", s); if (t[k][0] == 'O' && t[k][1] == 'N') t[k][1] = 'n'; else if (*t[k] >= 'a' && *t[k] <= 'z') *t[k] -= 32; return t[k]; }      // On, not ON
+static int i_decide(void) { return !in_room || am_host; }
+
+static const char *game_where(int g)
+{
+    return g == G_DUNGEON ? "in the dungeon" : g == G_ZOMBIES ? "on the graveyard" : g == G_CASTLE ? "in the castle" : g == G_HILL ? "in the colosseum" : g == G_FLAGS ? "in the flag arena" : g == G_PAINT ? pr_get("set_paint_fort") ? "in the paintball fort" : "on the paintball field"
+        : g == G_GUNS ? "on the paintball field" : g == G_PROPS ? "in the village" : g == G_BALL ? "in the gym" : g >= G_FOOTBALL && g <= G_BOWLING ? "in the sports hall" : g == G_PARK ? "on the parkour" : "on the normal map";
+}
+static int game_alone(int g) { return g <= G_RUSH || g == G_DUNGEON || g == G_ZOMBIES || g == G_CASTLE || (g >= G_FOOTBALL && g <= G_PARK); }
+static void game_tip(int g)
+{
+    tip("%s\n\n<color=" BLUE ">%s, %s.</color>\n\n%s", game_texts[g], game_alone(g) ? "Alone or with others" : "2 players or more", game_where(g),
+        g <= G_RUSH ? "Works for everyone in the server, also without the mod." : "Everyone who plays needs DoggoLeveling.");
+}
+static const char *boss_time(int i) { return records_line(i); }
+
+/// What is going on right now, and the way in and out: on every page of the games.
+static void now_there(void)
+{
+    if (games_on() || games_any()) { words("<color=" GREEN "><b>On now</b></color>  %s", games_on() ? games_status() : games_teams_text()); if (i_decide()) { thing_to(stop_game, "Stop the game"); face(P_I_STOP); tint_(RED_); does("Press to stop it for everyone"); } }
+    if (inside()) { thing_to(arena_leave, "Go back to the map"); face(P_I_LEAVE); does("Press to go back"); }
+    else if (arena_kind()) { thing_to(arena_enter, "Go to the place that is open"); face(P_I_ENTER); does("Press to go there"); }
+}
+static void boss_there(void)
+{
+    if (!frost_here() && !ape_here() && !bosses_rushing()) return;
+    words("<color=" GREEN "><b>Here now</b></color>  %s", frost_status());
+    tiles(2, 74);
+    thing_to(go_boss, "Take me to it"); face(P_I_HERE); does("Press to go there");
+    if (i_decide()) { thing_to(frost_dismiss, "Send it away"); face(P_I_STOP); tint_(RED_); does("Press to end the fight"); }
+    tiles(1, 0);
+}
+
+// ---- Home ----
+
+static void home_page(void)
+{
+    if (admin_asking() || admin_active()) {
+        words("<color=" GOLD ">%s %s</color>", admin_name(), admin_asking() ? "asks to be your admin. They could change your coins, level, stats and awards until one of you leaves." : admin_owner() ? "made this mod and is here as admin. You see everything they change." : "is your admin and can change your levels.");
+        tiles(2, 74);
+        if (admin_asking()) { thing_to(admin_allow, "Yes, allow it"); face(P_I_CHECK); thing_to(admin_deny, "No"); face(P_I_CLOSE); } else if (!admin_owner()) { thing_to(admin_stop, "Stop that"); face(P_I_STOP); }
+        tiles(1, 0);
+    }
+    now_there();
+    boss_there();
+    if (!i_decide()) { thing_n(to_page, JOIN, "My team, and where to go"); face(P_I_PEOPLE); tip("The host of this server starts the games and calls the bosses. Here you pick your team, and go to where something is on."); does("Press to open the page"); }
+    else if (!games_on() && !frost_here() && !ape_here()) {
+        int g = quick_game(), b = quick_boss();
+        head("Start something");
+        tiles(2, 214);
+        thing_to(quick_start, "%s", game_names[g]); face(game_pics[g]); tint_(kind_tints[game_kinds[g]]); value("start this game"); game_tip(g); does("Press to start it");
+        thing_to(quick_call, "%s", boss_name(b)); face(P_BOSS_FROST + b); value("call this boss"); tip("%s", boss_texts[b]); does("Press to call it");
+        tiles(2, 74);
+        thing_to(quick_next, "Another game"); face(P_I_AGAIN); does("Press for the next one"); 
+        thing_to(quick_next_boss, "Another boss"); face(P_I_AGAIN); does("Press for the next one");
+        tiles(1, 0);
+    }
+    char left[24], text[100];
+    pr_time_left(left, sizeof left);
+    head("Challenges of today");
+    for (int i = 0; i < 3; i++) {
+        int have, goal, done;
+        pr_task(i, text, sizeof text, &have, &goal, &done);
+        fact(text, done ? "done" : "%s of %s", num(have), num(goal));
+        part(goal > 0 ? done ? 1 : have / (float)goal : 0);
+    }
+    thing_to(pr_refresh, "Three new ones now"); face(P_I_AGAIN); price(pr_refresh_cost());
+    tip("Each challenge gives 200 XP and %d coins. New ones come by themselves in %s.", pr_task_coins(), left); does("Press to swap them");
+    head("Titans");
+    int may = i_decide();
+    thing_to(titans_next_come, "New titans come"); face(P_I_BOSS); turned(titans_come());
+    tip("Off: the game makes no new titans. Those that are there stay until they are killed.\n\n%s", may ? "It counts in the servers you host, and when you play alone." : "The host decides about it here.");
+    thing_to(titans_next_mad, "Super abnormals among them"); face(P_I_FACE); turned(titans_mad());
+    tip("Titans that act weird: they dance, crawl backwards and run at you in circles.\n\nOff: no new titan is one of them.%s", may ? "" : "\n\nThe host decides about it here.");
+    about(P_I_ME, "You", "%s", "");
+}
+/// The right side of Home: you.
+static float home_side(float x, float y, float w)
+{
+    char s[80];
+    static const struct { const char *name, *key; } what[] = { { "Titans killed", "kills" }, { "Bosses beaten", "all_bosses" }, { "Most kills in one life", "best_life" }, { "Best force", "best_force" } };
+    if (prestige()) { snprintf(s, sizeof s, "Prestige %d", prestige()); board_pic(P_I_STAR, x, y + 2, 26, 26, PURPLE); board_text(x + 38, y + 26, 30, F_BOLD, PURPLE, s); y += 46; }
+    if (*clan_tag()) { snprintf(s, sizeof s, "Clan [%s]", clan_tag()); board_text(x, y + 26, 30, F_BOLD, BLUE_, s); y += 46; }
+    for (unsigned i = 0; i < sizeof what / sizeof *what; i++) { board_text(x, y + 28, 29, F_TEXT, QUIET, what[i].name); board_right(x + w, y + 28, 30, F_BOLD, PAPER, num(pr_get(what[i].key))); y += 44; }
+    board_text(x, y + 28, 29, F_TEXT, QUIET, "Awards");
+    snprintf(s, sizeof s, "%d of %d", pr_awards_got(), award_count);
+    board_right(x + w, y + 28, 30, F_BOLD, PAPER, s);
+    return y + 66;
+}
+
+// ---- Play ----
+
+static void game_go(int g) { pr_put("set_lastgame", g); games_start(g); }
+static void play_page(void)
+{
+    static const unsigned char order[GAMES] = { G_DUNGEON, G_ZOMBIES, G_CASTLE, G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_ROYALE, G_FIGHT, G_TEAMS, G_HILL, G_POTATO, G_RACE, G_LAVA, G_PAINT, G_GUNS, G_PROPS, G_FLAGS, G_BALL, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK };
+    now_there();
+    if (!games_on() && (!in_room || !am_host)) words("%s", !in_room ? "Games are played in a server. Host one first, it can be a private one." : "Only the host can start a game.");
+    tiles(5, 184);
+    for (int i = 0; i < GAMES; i++) { int g = order[i]; thing_n(game_go, g, "%s", game_names[g]); face(game_pics[g]); tint_(kind_tints[game_kinds[g]]); game_tip(g); does("Press to start it"); }
+    about(P_I_PLAY, "Games", "Point at a game to see what it is, and pull the trigger to start it for everyone in your server.\n\n- <color=" GREEN ">Together</color>\n- <color=" RED ">Against each other</color>\n- <color=" BLUE ">Shooting</color>\n- <color=#F0A650>Sports</color>\n- <color=#C39BEE>Titans</color>");
+}
+
+static void join_side(int s) { games_choose(s); }
+static void open_place(int k) { arena_open(k); }
+static const struct { int kind; const char *name; short pic; const char *text; } places_[] = {
+    { A_GYM, "Gym", P_I_BALL, "Basketball. Hold a grip button near a ball to take it, let go to throw it." },
+    { A_PAINT, "Paintball field", P_I_SPLAT, "Right trigger shoots, right grip reloads. A hit knocks the other player out for 3 seconds." },
+    { A_FORT, "Paintball fort", P_I_SHIELD, "A second paintball map, with walls and towers." },
+    { A_VILLAGE, "Prop hunt village", P_I_VILLAGE, "Houses, a barn, a tower and a maze, to walk around in." },
+    { A_FLAGS, "Flag arena", P_I_FLAG, "Where capture the flag is played." },
+    { A_COLOS, "Colosseum", P_I_ARENA, "A round arena with a hill in the middle, for blade fights." },
+    { A_PARKOUR, "Parkour", P_I_STAIRS, "Three courses to run alone. The parkour race uses them too." },
+    { A_LOBBY, "Lobby", P_I_TARGET, "A shooting range, and your trophies on the wall." } };
+#define PLACES ((int)(sizeof places_ / sizeof *places_))
+static void place_tiles(void)
+{
+    tiles(4, 150);
+    for (int i = 0; i < PLACES; i++) {
+        int here = arena_kind() == places_[i].kind;
+        if (here) thing_to(inside() ? arena_leave : arena_enter, "%s", places_[i].name); else thing_n(open_place, places_[i].kind, "%s", places_[i].name);
+        face(places_[i].pic);
+        if (here) { state(S_ON); value(inside() ? "you are in it" : "open"); }
+        tip("%s%s", places_[i].text, here ? "" : "\n\nIt floats high above the map. In a server the host opens it.");
+        does(here ? inside() ? "Press to go back to the map" : "Press to go in" : "Press to open it");
+    }
+    tiles(1, 0);
+}
+static void join_page(void)
+{
+    static const char *const name[3] = { "Any team", "Red", "Blue" };
+    static const uint32_t c[3] = { QUIET, 0xF0695EFF, 0x6BA8FFFF };
+    now_there();
+    if (i_decide() || !games_any()) words("%s", games_teams_text());
+    head("My team");
+    tiles(3, 74);
+    for (int i = 0; i < 3; i++) { thing_n(join_side, i - 1, "%s", name[i]); tint_(c[i]); if (games_pick() == i - 1) { state(S_ON); value(" "); } tip("Now, and in every new game with teams. You are brought to your side. A team that has more players already is full."); does("Press to join"); }
+    tiles(1, 0);
+    head("Places");
+    if (frost_here()) { thing_to(go_boss, "Go to the boss"); face(P_I_HERE); does("Press to go there"); }
+    if (in_room && !am_host) words("The host opens the places and starts the games.");
+    else { if (arena_kind() && in_room) { thing_to(arena_bring, "Bring everyone in"); face(P_I_BRING); does("Press to bring them"); } place_tiles(); }
+    about(P_I_PEOPLE, "Join a game", "Pick your team here, and go to where the game is.%s", am_host || !in_room ? "" : "\n\nThe host of this server starts the games.");
+}
+static void arena_page(void)
+{
+    words("%s", arena_status());
+    if (arena_kind()) {
+        tiles(inside() || !in_room ? 2 : 3, 74);
+        thing_to(inside() ? arena_leave : arena_enter, inside() ? "Back to the map" : "Go in"); face(inside() ? P_I_LEAVE : P_I_ENTER);
+        if (in_room) { thing_to(arena_bring, "Bring all in"); face(P_I_BRING); }
+        thing_to(arena_close, "Close it"); face(P_I_CLOSE); tint_(RED_);
+        tiles(1, 0);
+    }
+    place_tiles();
+    char s[400];
+    snprintf(s, sizeof s, "They float high above the map, and everyone with the mod can go in. The sports hall, the graveyard and the castle open with their games.\n\nYour best on the shooting range: %d.%s%s", range_best(), arena_paints() ? "\n\n" : "", arena_paints() ? paint_best() : "");
+    about(P_I_ARENA, "Places", "%s", s);
+}
+
+static void next_minutes(void) { int m = pr_option("set_minutes", 5); pr_put("set_minutes", m >= 20 ? 3 : m >= 10 ? m + 5 : m >= 5 ? 10 : 5); }
+static void flag_guns(void) { pr_put("set_flag_guns", !pr_get("set_flag_guns")); }
+static void paint_map(void) { pr_put("set_paint_fort", !pr_get("set_paint_fort")); }
+static void plain_guns(void) { pr_put("set_plain_guns", !pr_get("set_plain_guns")); }
+static void next_hill(void) { int v = pr_option("set_hill_points", 40); pr_put("set_hill_points", v >= 120 ? 20 : v + 20); }
+static void next_kills(void) { int v = pr_option("set_kill_goal", 10); pr_put("set_kill_goal", v >= 50 ? 5 : v >= 20 ? v + 10 : v + 5); }
+static void next_course(void) { pr_put("set_park", (pr_option("set_park", 0) + 1) % 4); }
+static void game_set_page(void)
+{
+    static const char *const courses[4] = { "Another one each time", "Easy", "Medium", "Hard" };
+    head("All games");
+    thing_to(next_minutes, "Length of a game"); face(P_I_CLOCK); value("%d minutes", pr_option("set_minutes", 5)); does("Press for the next choice");
+    head("Against each other");
+    thing_to(next_hill, "King of the hill: points to win"); face(P_I_CROWN); value("%d", pr_option("set_hill_points", 40)); does("Press for the next choice");
+    thing_to(next_kills, "Kill race: kills to win"); face(P_I_SKULL2); value("%d", pr_option("set_kill_goal", 10)); does("Press for the next choice");
+    head("Shooting");
+    thing_to(paint_map, "Paintball map"); face(P_I_SPLAT); value(pr_get("set_paint_fort") ? "The fort" : "The field"); does("Press for the other one");
+    thing_to(plain_guns, "Everyone uses the Marker"); face(P_I_GUN); turned(pr_get("set_plain_guns")); tip("On: nobody uses the paint guns from the shop, so everyone has the same.");
+    thing_to(flag_guns, "Paint guns in capture the flag"); face(P_I_FLAG); turned(pr_get("set_flag_guns")); tip("On: you can knock the others out with paint, not only by touching them.");
+    head("Sports");
+    thing_to(next_course, "Parkour race: which course"); face(P_I_STAIRS); value("%s", courses[pr_option("set_park", 0) & 3]); tip("Your times: %s", park_text()); does("Press for the next choice");
+    about(P_I_SETTINGS, "Rules", "For the games you host.\n\nPaint guns: the right trigger shoots, the right grip reloads. Pick or buy yours in the shop.");
+}
+
+static void start_dungeon(void) { games_start(G_DUNGEON); }
+static void dungeon_page(void)
+{
+    static const char *const hard[3] = { "Easy", "Normal", "Nightmare" }, *const record[3] = { "dg_best_easy", "dg_best_normal", "dg_best_nightmare" };
+    int next = pr_option("set_dg_hard", 2) - 1;
+    words("%s", dungeon_status());
+    now_there();
+    if (!dungeon_on()) { thing_to(start_dungeon, "Start the dungeon"); face(P_I_DUNGEON); loud(); does("Press to start it"); }
+    thing_to(dungeon_next_hard, "Difficulty"); face(P_I_SKULL2); value("%s", hard[next < 0 || next > 2 ? 1 : next]); does("Press for the next choice");
+    thing_to(arms_next_class, "My class"); face(P_I_ID); value("%s", class_names[arms_class()]); tip("%s", class_texts[arms_class()]); does("Press for the next one");
+    head("Your best");
+    for (int i = 0; i < 3; i++) fact(hard[i], "room %d", pr_get(record[i]));
+    fact("Zombies", "wave %d", pr_get("zombie_best"));
+    fact("Protect the castle", "wave %d", pr_get("castle_best"));
+    about(P_CHEST, "Dungeon", "30 rooms, with a dragon at the end. Every third room has a boss, and then the merchant comes.\n\n- Touch a chest to open it: everyone finds their own things\n- Watch out for spikes, swinging axes, cracked floors and pools\n- <b>Left trigger</b>: potion, bomb or knife. Hold the <b>left grip</b> to take it, let go to throw\n- Hold a potion to your mouth to drink it");
+}
+
+static void race_alone(void) { race_start(0); }
+static void race_all(void) { race_start(1); }
+static void race_page(void)
+{
+    words("%s", race_status());
+    if (race_on()) { thing_to(race_leave, "Leave the race"); face(P_I_LEAVE); }
+    if (race_can_end()) { thing_to(race_end_all, "End the race for everyone"); face(P_I_STOP); tint_(RED_); }
+    tiles(2, 74);
+    thing_to(race_alone, "Race alone"); face(P_I_RUN); loud(); does("Press to start");
+    thing_to(race_all, "Race with everyone"); face(P_I_FINISH); loud(); does("Press to start");
+    tiles(1, 0);
+    head("Your course on this map");
+    fact("Checkpoints", "%s", race_course());
+    tiles(2, 74);
+    thing_to(race_add, "Add one where I stand"); face(P_I_PLUS); does("Press to add it");
+    thing_to(race_remove, "Remove the last one"); face(P_I_MINUS); does("Press to remove it");
+    thing_to(race_rings, "Rings in the air"); face(P_I_RING); tip("A new course for your hooks, made for you: rings between the trees and houses."); does("Press to make one");
+    thing_to(race_show, race_shown() ? "Hide my checkpoints" : "Show my checkpoints"); face(race_shown() ? P_I_HIDE : P_I_EYE);
+    tiles(1, 0);
+    thing_to(race_delete, "Delete the course"); face(P_I_TRASH); tint_(RED_); again("Press again to delete it");
+    about(P_I_FINISH, "Races", "Make a course of checkpoints, and race it alone or with everyone who has DoggoLeveling. They see each other's checkpoints and times.\n\nGreen is the next one.");
+}
+
+// ---- Bosses ----
+
+static const char *const boss_texts[BOSSES] = {
+    "Break its 7 ice plates, then cut the glowing core in its nape.",
+    "One of the game's own titans, 60 metres tall, with a forest on its back.\n\nCut the 4 knots of roots on its elbows and knees, then its nape. Let go of it when the sap lights up!",
+    "He slams the ground and nine jungle trees shoot up. He swings through them and throws bananas.\n\nCut the 4 golden rings on his wrists and ankles, then the red jewel in his crown. Be in the air when he lands or beats his chest.",
+    "A giant bird. It dives, shoots feathers, calls lightning and blows you away.\n\nCut both wings, its tail and its crest, then the storm stone on its back.",
+    "It swims under the ground: watch the dust. It bursts out under you and makes sinkholes.\n\nCut its 4 glowing rings when it is out, then the purple stone on its tail.",
+    "A giant spider. Her webs make you slow, then she jumps on you.\n\nCut her 4 legs with the red bands, then the red mark on her back.",
+    "Your blades do nothing to it. It spits barrels of powder with a burning fuse: hit a barrel, and it flies back into its mouth. The harder you hit, the more it hurts.\n\nBe quick, or the barrel blows up where it lies.",
+    "It burns, so nothing can cut it. Stand behind one of the pillars of ice: it dives at you, crashes into the ice and its fire goes out.\n\nThen cut the stone on its back while it lies on the ground.",
+    "A memory game: its five runes light up one after the other. When it goes down on its knees, cut them in the same order.\n\nThree times: first 3 runes, then 4, then 5. A wrong one and it starts over.",
+    "A duel: blades go through him. Stay close when he lifts his sword, and swing hard when it says NOW! Then you can cut him.\n\nLater there are four of him: only the real one has a shadow. Cut that one.",
+    "<color=" BLUE ">Only in Shiganshina.</color> It tears the back wall in two and waits outside: first cut the glowing napes of its titans. Then it comes in.\n\nONE hook into a slab on it, the OTHER into a tower of rubble, and hold on: the slab tears off. Cut the wound under it before it is covered again.",
+    "<color=" BLUE ">Only in the Better Titan Forest.</color> He sleeps in the giant house. Press Take me to it.\n\n- Axe: cut the glowing notch in both his boots, then BOTH hooks into him and pull him over\n- Chainsaw: cut open his three red cans of fuel, then hit the saw: sparks set him on fire\n- If he gets up again: pull the trees with a glowing ring down on him, with both hooks",
+    "<color=" BLUE ">Only on Training, in Foxwood Camp.</color> She gives a speech, points at one of you, and all her soldiers come. One cut or one bullet each: your flare gun is a pistol now.\n\nThen she fights herself: jump away from her lunge, or shoot the three buckles off her coat. Hit her while she staggers.",
+    "The real one of the game. Or shoot a <color=#C08A55>brown flare</color> (B changes the colour): he comes 3 seconds later, and a green flare sends him away.\n\nA cut of 1,000 takes off an arm or a leg. When his health is gone he calls four titans: kill them, then beat him once more. What you cut off grows back. With both legs off he is down: only his nape counts, and first you must cut off the hand he holds over it.\n\n<color=#8C94A6>Model, animations and voice by the makers of Attack on Quest, used with their permission.</color>",
+    "A boxer, 22 metres tall. Or shoot a <color=#FFC83C>golden flare</color> (B changes the colour): he comes 3 seconds later, and a green one sends him away.\n\n<b>First</b> every cut takes his balance, his legs most of all. When he falls only his nape counts. <b>Then he burns:</b> his great blows and your cuts make him too hot. He breaks down, and only his glowing back counts.\n\n<color=#8C94A6>Model, animations and sounds by the makers of Attack on Quest, used with their permission.</color>" };
+static void boss_call(int b) { boss_pick = b; pr_put("set_lastboss", b); frost_summon(b); }
+static int boss_hard_n(int i) { char k[24]; snprintf(k, sizeof k, "hard_%s", boss_stats[i]); return pr_get(k); }
+static void boss_order(int o) { if (o < 100) ape_order(o); else eren_order(o - 100); }
+static void boss_page(void)
+{
+    static const struct { int order; const char *text; } ape[] = { { APE_COME, "Come to me" }, { APE_SLAM, "Slam the ground" }, { APE_SWEEP, "Swing your arms" }, { APE_GRAB, "Snatch upwards" }, { APE_THROW, "Throw something" } },
+        eren[] = { { 100 + EREN_COME, "Come to me" }, { 100 + EREN_HOOK, "Punch" }, { 100 + EREN_COMBO, "Jab, cross and hook" }, { 100 + EREN_CHARGE, "Shoulder charge" }, { 100 + EREN_HAMMER, "Both fists down" }, { 100 + EREN_KICK, "Spinning kick" }, { 100 + EREN_JUMP, "Flying kick" }, { 100 + EREN_STOMP, "Stomp" } };
+    int here = frost_here() || ape_here() || bosses_rushing();
+    boss_there();
+    if (ape_here()) { head("Tell him"); tiles(3, 74); for (int i = 0; i < 5; i++) thing_n(boss_order, ape[i].order, "%s", ape[i].text); tiles(1, 0); }
+    if (eren_here()) { head("Tell him"); tiles(3, 74); for (int i = 0; i < 8; i++) thing_n(boss_order, eren[i].order, "%s", eren[i].text); tiles(1, 0); }
+    if (!here && (!in_room || !am_host)) words("%s", !in_room ? "Bosses come in a server. Host one first, it can be a private one." : "Only the host can call a boss.");
+    tiles(5, 226);
+    for (int i = 0; i < BOSSES; i++) {
+        int n = pr_get(boss_stats[i]), h = boss_hard_n(i);
+        thing_n(boss_call, i, "%s", boss_name(i));
+        face(P_BOSS_FROST + i);
+        if (n) value(h ? "<color=#C39BEE>beaten on hard</color>" : "<color=" GOLD ">beaten %d x</color>", n); else value("not beaten yet");
+        tip("%s\n\n%s%s%sReward for everyone with the mod: %s. You have 5 minutes, and each death costs %s.", boss_texts[i], n && *boss_time(i) ? "<color=" GOLD ">Your best: " : "", n ? boss_time(i) : "", n && *boss_time(i) ? "</color>\n\n" : "", bosses_hard() ? "5,000 coins, 7,000 XP and a purple trophy" : "2,000 coins and 3,000 XP", i == B_APE ? "1 minute" : "30 seconds");
+        does("Press to call it");
+    }
+    tiles(1, 0);
+    thing_to(bosses_next_hard, "Hard version"); face(P_I_FIRE); turned(bosses_hard()); tip("Twice the health, and faster. For it you get 5,000 coins, 7,000 XP and a purple trophy.");
+    about(P_I_BOSS, "Bosses", "Point at one to see how to beat it, and pull the trigger to call it.\n\nThey come on a normal map. Three of them live on one map only.");
+}
+
+static void boss_two(void) { if (boss_pick < 2) note("Pick another one: the second is the Frost Titan"); else bosses_pair(boss_pick); }
+static void boss_third(void) { pr_put("set_jack3", (pr_get("set_jack3") + 1) % 3); }
+static void timer_colour(void) { records_next_colour(0); }
+static void kills_colour(void) { records_next_colour(1); }
+static void place_here(void) { frost_set_place(1); }
+static void place_back(void) { frost_set_place(0); }
+static void boss_more_page(void)
+{
+    static const char *const third[] = { "By chance, 1 of 5", "Always", "Never" };
+    int best = pr_get("rush_best"), v = pr_get("set_jack3");
+    head("More than one");
+    thing_to(boss_two, "The Frost Titan and one more"); face(P_I_PEOPLE); tip("Two at once: the Frost Titan, and the one you called last (%s). Both have a bit less health, and you get the reward for both.", boss_name(boss_pick)); does("Press to call them");
+    if (!bosses_rushing()) thing_to(bosses_rush, "Boss rush"); else thing_to(frost_dismiss, "Stop the boss rush");
+    face(P_I_WATCH);
+    if (best) value("best %d:%02d", best / 60, best % 60);
+    tip("Nine bosses against the clock."); does(bosses_rushing() ? "Press to stop it" : "Press to start it");
+    head("Where they come");
+    tiles(2, 74);
+    thing_to(place_here, "Here, where I stand"); face(P_I_HERE);
+    thing_to(place_back, "The game's own place"); face(P_I_AGAIN);
+    tiles(1, 0);
+    thing_to(frost_go, "Take me there"); face(P_I_ENTER); tip("%s", frost_where()); does("Press to go there");
+    head("The lumberjack");
+    thing_to(boss_third, "His third phase"); face(P_I_TREE); value("%s", third[v < 0 || v > 2 ? 0 : v]); tip("In it he gets up once more with both weapons, and you must pull trees down on him."); does("Press for the next choice");
+    head("The clock on your handle");
+    tiles(2, 74);
+    thing_to(timer_colour, "Timer"); face(P_I_CLOCK); value("<color=%s>%s</color>", records_colour_code(0), records_colour(0)); does("Press for the next colour");
+    thing_to(kills_colour, "Kills"); face(P_I_SKULL2); value("<color=%s>%s</color>", records_colour_code(1), records_colour(1)); does("Press for the next colour");
+    tiles(1, 0);
+    about(P_I_SETTINGS, "Options", "How and where the bosses come, and the colours of the clock on your handle.");
+}
+static void trophy_page(void)
+{
+    tiles(5, 226);
+    for (int i = 0; i < BOSSES; i++) {
+        int n = pr_get(boss_stats[i]), h = boss_hard_n(i);
+        thing_to(0, "%s", boss_name(i));
+        last()->still = 1;
+        face(P_BOSS_FROST + i);
+        if (!n) value("not yet"); else value(h ? "<color=#C39BEE>%d x, %d hard</color>" : "<color=" GOLD ">%d x</color>", n, h);
+        tip(n ? "Beaten %d times, %d of them on hard.\n\n<color=" GOLD ">Best times</color>\n\n%s" : "Not beaten yet.", n, h, *boss_time(i) ? boss_time(i) : "none yet");
+    }
+    about(P_TROPHY, "Trophies", "Your best time for each boss.\n\nA gold star: without dying. Purple: on hard.\n\nThere is no time in the boss rush, with two at once, or if you came later.");
+}
+static void looks_page(void)
+{
+    int mine = i_decide();
+    thing_to(looks_switch_all, "For everyone in my server"); face(P_I_PEOPLE); turned(looks_all()); tip("Everyone with the mod sees them.%s", mine ? "" : "\n\nThe host decides about this one.");
+    thing_to(looks_switch_mine, "Only for me"); face(P_I_EYE); turned(looks_mine()); tip("Only you see them, on every server.");
+    words("%s", looks_status());
+    about(P_BOSS_BEAST, "Better bosses", "The bosses of the game with rounder and richer bodies and new pictures. The Warhammer Titan has a new hammer, spear, sword and whip.\n\nOnly how they look changes: they are just as strong and as fast.\n\n<color=#8C94A6>Made from the models of Attack on Quest, with the permission of its makers.</color>");
+}
+
+// ---- Maps ----
+
+static void birds_switch(void) { pr_put("off_birds", pr_get("off_birds") != 1); }
+static void hoppers_switch(void) { pr_put("off_hoppers", pr_get("off_hoppers") != 1); }
+static void level_page(void)
+{
+    static const struct { int page; const char *name; short pic; const char *text; } m[] = {
+        { FOREST, "Titan Forest", P_MAP_FOREST, "The forest goes on far behind its old edge: villages, mills, towers, ruins and one giant house." },
+        { TRAINING, "Training: Foxwood Camp", P_MAP_CAMP, "A camp in the woods around the field: barracks, stables, a smithy, and frames to swing through." },
+        { UTGARD, "Utgard", P_MAP_UTGARD, "The old keep with new stone, or Greywatch: a much bigger fortress in its place." },
+        { TOWN, "Shiganshina", P_MAP_TOWN, "New houses, gates, churches, towers and bridges. Or the old map of AoQ 0.3." },
+        { CAVERN, "Crystal Caverns", P_MAP_CAVE, "236 new crystals, and dark rock with fine blue veins." } };
+    if (!maps_in()) words("Doggo Maps is not here yet. You can get it in Settings, Updates.");
+    tiles(2, 250);
+    for (int i = 0; i < 5; i++) {
+        const char *s = i == 0 ? forest_here() == 2 ? "on" : forest_here() == 1 ? "better look" : forest_wanted() ? "on, go to that map" : "off" : i == 1 ? camp_status() : i == 2 ? utgard_wanted() ? utgard_status() : utgard_looks() ? "better look" : "off" : i == 3 ? town_map_wanted() ? town_map_status() : town_looks() ? "better look" : "off" : cave_status();
+        thing_n(to_page, m[i].page, "%s", m[i].name); face(m[i].pic); value("%s", nice(s)); tip("%s", m[i].text); does("Press to open its page");
+    }
+    tiles(1, 0);
+    about(P_I_MAPS, "Maps", "Maps of the game, made better.\n\nOnly the host of a server can switch a whole map, and everyone with the mod sees it. The better look you can always use for yourself.");
+}
+static void nature(void)
+{
+    tiles(2, 74);
+    thing_to(birds_switch, "Birds"); face(P_I_BIRD); turned(pr_get("off_birds") != 1);
+    thing_to(hoppers_switch, "Grasshoppers"); face(P_I_BUG); turned(pr_get("off_hoppers") != 1);
+    tiles(1, 0);
+}
+static const char *who_decides(int mine) { return mine ? "You decide here. In a server everyone with the mod sees what you switch on." : "Only the host of this server can switch it."; }
+#define ONLY_LOOK "Changes just how things look, and only you see it. It works on every server, also when the host does not have the mod."
+static void forest_page(void)
+{
+    int mine = forest_mine();
+    thing_to(forest_switch, "Better Titan Forest"); face(P_I_TREE); turned(forest_here() == 2 || forest_wanted()); sub("%s", nice(forest_status())); tip("%s", who_decides(mine));
+    thing_to(forest_next_look, "Only the better look, for me"); face(P_I_EYE); turned(forest_looks()); if (forest_looks()) sub("%s", forest_here() == 2 ? "Not needed now: the whole map is on" : forest_here() ? "You see it now" : "On that map"); tip("The trees, the leaves and the floor.\n\n" ONLY_LOOK);
+    thing_to(forest_next_limit, "Titans at once"); face(P_I_BOSS); if (mine) value("%d", forest_limit()); else value("the host decides"); tip("If it gets slow, choose fewer of them. Titans walk around in all of the forest."); does("Press for the next choice");
+    thing_to(sky_next, "Day and night"); face(P_I_NIGHT); value("%s", nice(sky_status())); tip("A day takes 14 minutes. At night there are lamps and fireflies."); does("Press for the next choice");
+    nature();
+    about(P_MAP_FOREST, "Titan Forest", "The forest goes on far behind its old edge: villages, mills, towers, ruins, one giant house, refill stations, birds, crickets, and nights with lamps and fireflies.\n\n%s", who_decides(mine));
+}
+static void training_page(void)
+{
+    int mine = forest_mine();
+    thing_to(camp_switch, "Foxwood Camp"); face(P_I_CAMP); value("%s", nice(camp_status())); tip("It comes in two sizes. If the whole one gets slow, take the small one.\n\n%s", who_decides(mine)); does("Press for the next choice");
+    thing_to(camp_next_look, "Only the better look, for me"); face(P_I_EYE); value("%s", nice(camp_look_status())); tip("The trees and the meadow.\n\n" ONLY_LOOK); does("Press for the next choice");
+    thing_to(sky_next, "Day and night"); face(P_I_NIGHT); value("%s", nice(sky_status())); tip("At night the lamps of the camp are lit, under stars and a moon."); does("Press for the next choice");
+    nature();
+    about(P_MAP_CAMP, "Foxwood Camp", "A camp in the woods around the field: barracks, a mess hall, stables, a smithy, frames to swing through and a course of beams, walls and nets.\n\n%s", who_decides(mine));
+}
+static void town_page(void)
+{
+    int mine = forest_mine();
+    thing_to(town_map_switch, "The new Shiganshina"); face(P_I_TOWN); value("%s", nice(town_map_status())); tip("Tall gates with a crowned sun, the headquarters with its clock tower, six churches, watch towers, stone bridges, boats, 14 houses to walk into, stalls, carts, lamps and trees.\n\nWhile the Wall Ripper is here it sinks into the ground.\n\n%s", who_decides(mine)); does("Press for the next choice");
+    thing_to(town_old_switch, "The old Shiganshina"); face(P_MAP_OLDTOWN); value("%s", nice(town_old_status())); tip("The map as it was in AoQ 0.3: 190 houses, the castle, the river and a wall of 135 m.\n\nWhen a Quest is the host, titans there still walk the ways of today's streets, so some go through houses."); does("Press for the next choice");
+    thing_to(town_titans_switch, "Only old titans"); face(P_I_BOSS); value("%s", nice(town_titans_status())); tip("On the old map: only the titans that game had."); does("Press for the next choice");
+    thing_to(town_next_look, "Only the new look, for me"); face(P_I_EYE); value("%s", nice(town_status())); tip("Beams, windows, doors, tiles and stone for all 1,277 houses, the wall, the gates and the bridges, and new streets. Every shape stays the game's own.\n\n" ONLY_LOOK); does("Press for the next choice");
+    about(P_MAP_TOWN, "Shiganshina", "%s", who_decides(mine));
+}
+static void cavern_page(void)
+{
+    thing_to(cave_next_look, "The new crystals"); face(P_I_GEM); value("%s", nice(cave_status())); does("Press for the next choice");
+    about(P_MAP_CAVE, "Crystal Caverns", "236 crystals with smaller ones growing around them, and dark rock with fine blue veins.\n\nYou hook and hit the same pillars as always. The small crystals are only there to look at.\n\nOnly for you, on every server.");
+}
+static void utgard_page(void)
+{
+    int mine = forest_mine();
+    thing_to(utgard_switch, "The map"); face(P_I_CASTLE); value("%s", nice(utgard_status())); tip("- The old keep: the castle you know, with new stone, furniture and a wild moor around it\n- Greywatch: a much bigger fortress in its place, with walls, halls and towers to swing through\n\nWhen the map changes under your feet, you are brought to the top of the tower.\n\n%s", who_decides(mine)); does("Press for the next choice");
+    thing_to(utgard_next_look, "Only the better look, for me"); face(P_I_EYE); value("%s", nice(utgard_look_status())); tip("The stone and the ground.\n\n" ONLY_LOOK); does("Press for the next choice");
+    thing_to(sky_next, "Day and night"); face(P_I_NIGHT); value("%s", nice(sky_status())); does("Press for the next choice");
+    nature();
+    about(P_MAP_UTGARD, "Utgard", "The old keep with a wild moor around it, or Greywatch, a fortress to swing through.\n\n%s", who_decides(mine));
+}
+
+// ---- Shop ----
+
+static void lock_word(void) { if (mods_locked()) words("<color=" RED "><b>Locked.</b> %s.</color>", mods_lock_text()); }
+static void buy_weapon(int i)
+{
+    if (pr_get(i ? "own_spear" : "own_boomerang") == 1) note("You own it already");
+    else if (i) pr_buy_weapon("own_spear", "The thunder spears are", "Fire them with the buttons shown here");
+    else pr_buy_weapon("own_boomerang", "The boomerang is", "Throw it with the buttons shown here");
+}
+static void weapon_next(int k) { weapon_next_button(k / 2, k % 2); }
+static void shop(void)
+{
+    static const struct { const char *key, *name, *text; short pic; } w[2] = {
+        { "own_boomerang", "Boomerang", "Flies out, cuts napes on the way and comes back to your hand.", P_I_BOOMERANG },
+        { "own_spear", "Thunder spears", "Explode when they hit a titan and kill every titan close by. They also hurt the Armoured and the Warhammer Titan.", P_I_ROCKET } };
+    lock_word();
+    for (int i = 0; i < 2; i++) {
+        int have = pr_get(w[i].key) == 1;
+        head("%s", w[i].name);
+        thing_n(buy_weapon, i, have ? "You have it" : "Buy it"); face(w[i].pic); called("%s", w[i].name); if (have) state(S_MINE); else price(WEAPON_COST);
+        tip("%s\n\n<color=#F0A650>Kills with it don't count for the leaderboard.</color>", w[i].text); if (have) does("It is yours. Fire it with the buttons below");
+        tiles(2, 74);
+        thing_n(weapon_next, i * 2, "Press"); face(P_I_HAND); value("%s", weapon_button(i, 0)); tip("The button that fires it."); does("Press for the next button");
+        thing_n(weapon_next, i * 2 + 1, "Hold"); face(P_I_FIST); value("%s", weapon_button(i, 1)); tip("The button you hold meanwhile, so that it never goes off by accident."); does("Press for the next button");
+        tiles(1, 0);
+    }
+    if (!fair_ready()) words("<color=" RED ">They are off: %s</color>", fair_why());
+    about(P_I_ROCKET, "Weapons", "For the fight against titans. Buy them once, and they are yours for good.\n\n<color=#F0A650>Kills with these don't count for the leaderboard.</color>");
+}
+
+static const short perk_pics[PERKS] = { P_I_RUN, P_I_JUMP, P_I_BOLT, P_I_HOOK, P_I_RULER, P_I_WIND, P_I_GAS, P_I_HEART, P_I_BLADE, P_I_SPARK, P_I_HAND, P_I_ARROW, P_I_SWAP, P_I_GRAD, P_I_SACK, P_I_CLOVER, P_I_BOSS, P_I_TASKS, P_I_TAGS, P_I_WATCH };
+static void perk_page(int from, int to)
+{
+    lock_word();
+    for (int i = from; i < to; i++) {
+        int have = pr_owned(i);
+        thing_n(pr_buy, i, "%s", perks[i].name); face(perk_pics[i]); sub("%s", perks[i].text);
+        part(have / (float)MAXPERK);
+        if (have >= MAXPERK) { state(S_MINE); value("all of it"); } else price(pr_cost(have + 1));
+        tip("%s.\n\nYou have level %d of %d.", perks[i].text, have, MAXPERK);
+        does(have >= MAXPERK ? "You have all of it" : have ? "Press for level %d" : "Press to buy it", have + 1);
+    }
+    thing_to(pr_remove_perks, "Give all perks back"); face(P_I_AGAIN); tint_(RED_); tip("You get all their coins back."); again("Press again to give them back");
+    about(from ? P_I_SACK : P_I_FIST, from ? "Reward perks" : "Fight perks", from ? "More coins and XP. They don't change anything for the leaderboard." : "They make you faster and stronger.\n\n<color=#F0A650>While these are on, your kills don't count for the leaderboard.</color> You can switch them off in Settings.");
+}
+static void fight_page(void) { perk_page(0, FIGHT); }
+static void reward_page(void) { perk_page(FIGHT, PERKS); }
+
+static void pet_page(void)
+{
+    tiles(2, 74);
+    thing_to(pet_next_angle, "Place"); face(P_I_HERE); value("%s", pet_side(pet_angle())); does("Press for the next place");
+    thing_to(pet_next_size, "Size"); face(P_I_SIZES); value("%d%%", pet_percent()); does("Press for the next size");
+    tiles(5, 190);
+    for (int i = 0; i < PETS; i++) {
+        const Model *m = &models[i];
+        thing_n(pet_use, i, "%s", m->name); face(board_named("pet_", m->id));
+        if (pet_worn() == i) { state(S_ON); value("with you"); does("Press to send it home"); } else if (pet_have(i)) { state(S_MINE); does("Press to call it"); } else if (m->need) { state(S_NOT); value("%d awards", m->need); does("You get it for %d awards", m->need); } else price(m->price);
+    }
+    about(pet_worn() >= 0 ? board_named("pet_", models[pet_worn()].id) : P_I_PAW, "Pets", "They follow you, and everyone with this mod sees your pet where you see it.\n\nThey only look nice: they don't fight.");
+}
+static void skin_page(int grips)
+{
+    tiles(5, 160);
+    for (int i = 0; i < skin_count; i++) {
+        if (skins[i].grip != grips) continue;
+        int p = board_named("skin_", skins[i].id);
+        thing_n(skin_use, i, "%s", skins[i].name);
+        if (p >= 0) face(p); else if (skins[i].colour) tint_((uint32_t)skins[i].colour << 8 | 255);
+        if (skin_worn(i)) state(S_ON); else if (skin_have(i)) state(S_MINE); else price(250);
+    }
+    about(P_I_GRIP, grips ? "Grips" : "Handles", grips ? "For the grip of your blades. Handles with a name on them cover the grip too." : "For the handles of your blades, 250 coins each. The last one that you chose is on them.");
+}
+static void handle_page(void) { skin_page(0); }
+static void grip_page(void) { skin_page(1); }
+
+static const char *design_worn(void) { for (int i = 0; i < wear_count; i++) if (wears[i].cape && wear_worn(i)) return wears[i].name; return "the game's own"; }
+static void cloak_page(void)
+{
+    thing_n(to_page, CAPES, "Pick a design for it"); face(P_I_PALETTE); value("%s", design_worn()); does("Press for the designs");
+    tiles(4, 190);
+    thing_n(cloak_use, -1, "The game's own"); face(P_I_CAPE); if (cloak_worn()) state(S_MINE); else state(S_ON); does("Press to wear it");
+    for (int i = 0; i < cloak_count; i++) {
+        thing_n(cloak_use, i, "%s", cloaks[i].name); face(board_named("cloak_", cloaks[i].id)); tip("%s", cloaks[i].text);
+        if (cloak_worn() == i + 1) state(S_ON); else if (cloak_have(i)) state(S_MINE); else price(cloaks[i].price);
+    }
+    about(P_I_CAPE, "Cloak shapes", "First pick a shape, then a design. Every design fits on every shape.\n\nIt is on your back: others with this mod see it, you don't.");
+}
+static void wear_page(int capes)
+{
+    int on = -1;
+    tiles(5, 176);
+    for (int i = 0; i < wear_count; i++) {
+        if (wears[i].cape != capes || !wear_shown(i)) continue;
+        int p = board_named(capes ? "cape_" : "blade_", wears[i].id);
+        thing_n(wear_use, i, "%s", wears[i].name); face(p);
+        if (wear_worn(i)) { state(S_ON); on = p; } else if (wear_have(i)) state(S_MINE); else price(wears[i].price);
+    }
+    about(on >= 0 ? on : capes ? P_I_PALETTE : P_I_BLADE, capes ? "Cloak designs" : "Blades", capes ? "They go on every cloak shape. Players with this mod see each other's.\n\nSome can't be bought: they are a reward from the maker of the mod." : "For your blades, and the spare ones at your hips. Players with this mod see them.");
+}
+static void blade_page(void) { wear_page(0); }
+static void cape_page(void) { wear_page(1); }
+
+static void style_use(int k) { look_use(k / 100, k % 100); }
+static void style_page(void)
+{
+    static const char *const kinds[LOOKS] = { "Hats", "Trails", "Kill effects", "Titles" };
+    static const short pics_[LOOKS] = { P_I_HAT, P_I_WIND, P_I_SPARK, P_I_MEDAL };
+    static const char *const texts[LOOKS] = { "Others see it on your head.", "It follows you while you fly.", "It bursts out of a titan that you kill.", "It stands above your name." };
+    for (int k = 0; k < LOOKS; k++) {
+        head("%s", kinds[k]);
+        tiles(k == L_TITLE ? 2 : 5, k == L_TITLE ? 74 : 160);
+        for (int i = 1; i < look_n[k]; i++) {
+            const Look *l = &looks[k][i];
+            int p = k == L_HAT ? board_named("hat_", l->id) : -1;
+            thing_n(style_use, k * 100 + i, "%s", l->name); face(p >= 0 ? p : pics_[k]); tip("%s", texts[k]);
+            if (look_worn(k) == i) state(S_ON); else if (look_have(k, i)) state(S_MINE); else if (l->stat) { state(S_NOT); value("%s of %s", num(pr_get(l->stat)), num(l->goal)); part(l->goal ? pr_get(l->stat) / (float)l->goal : 0); does("You earn it"); } else price(l->price);
+        }
+        tiles(1, 0);
+    }
+    about(P_HAT_CROWN, "Style", "Hats, trails, kill effects and titles. Players with DoggoLeveling see them.\n\nTitles cost nothing: you earn them.");
+}
+
+static void gun_page(void)
+{
+    static const short p[PAINT_GUNS] = { P_GUN_MARKER, P_GUN_PISTOL, P_GUN_SHOTGUN, P_GUN_RIFLE, P_GUN_SNIPER };
+    tiles(3, 220);
+    for (int i = 0; i < PAINT_GUNS; i++) {
+        thing_n(paint_gun_use, i, "%s", paint_guns[i].name); face(p[i]); tip("%s", paint_guns[i].about);
+        if (pr_get("paint_gun") == i && paint_gun_owned(i)) { state(S_ON); value("in your hand"); does("You use this one"); } else if (paint_gun_owned(i)) state(S_MINE); else price(paint_guns[i].price);
+    }
+    tiles(1, 0);
+    about(P_GUN_MARKER, "Paint guns", "Your gun on the paintball maps. Others see which one you hold.\n\nThe right trigger shoots, the right grip reloads. The host of a game can decide that everyone uses the Marker.");
+}
+static void gear_up(void) { arms_buy_up(arms_mine()); }
+static void gear_page(void)
+{
+    static const short p[ARMS] = { P_I_BLADE, P_ARM_SWORD, P_ARM_HAMMER, P_ARM_BOW, P_ARM_FIRE, P_ARM_ICE, P_ARM_STORM, P_ARM_HEAL }, q[ITEMS] = { P_ITEM_POTION, P_ITEM_BOMB, P_ITEM_KNIFE };
+    int m = arms_mine();
+    head("Weapons");
+    tiles(4, 196);
+    for (int i = 0; i < ARMS; i++) { thing_n(arms_use, i, "%s", arms[i].name); face(p[i]); tip("%s", arms[i].about); if (m == i) { state(S_ON); value("in your hand"); does("You fight with it"); } else if (arms_owned(i)) state(S_MINE); else price(arms[i].price); }
+    tiles(1, 0);
+    thing_to(gear_up, "%s", arms_ups[m].name); face(P_I_HAMMER); sub("The upgrade for the %s", m ? arms[m].name : "blades"); tip("%s\n\nTake another weapon to see its upgrade.", arms_ups[m].about); if (arms_up(m)) state(S_MINE); else price(arms_ups[m].price); if (arms_up(m)) does("You have it");
+    head("To protect you");
+    tiles(2, 98);
+    thing_to(arms_use_shield, "Shield"); face(P_ARM_SHIELD); tip("On your left arm, with the sword, the hammer or a staff. Hold it towards a hit to block it."); if (arms_shield() == 2) { state(S_ON); value("on your arm"); } else if (arms_shield()) state(S_MINE); else price(SHIELD_PRICE);
+    thing_to(arms_buy_armour, "Armour %d of 3", arms_armour()); face(P_I_SHIELD); tip("1 more health in the dungeon for each. You start with 3."); if (arms_armour() < 3) price(arms_armour_price()); else { state(S_MINE); value("all of it"); does("You have all of it"); }
+    head("To use up");
+    tiles(3, 176);
+    for (int i = 0; i < ITEMS; i++) { thing_n(arms_buy_item, i, "%s: %d of %d", items[i].name, arms_items(i), items[i].most); face(q[i]); tip("%s\n\nYou get %d for this price.", items[i].about, items[i].n); price(items[i].price); }
+    tiles(1, 0);
+    about(P_ARM_SWORD, "Dungeon gear", "What you fight with in the dungeon. The boomerang and the thunder spears work there too.");
+}
+
+// ---- Me ----
+
+static void skill_up(int t) { skill_buy(t); }
+static void quest_page(void)
+{
+    static const short p[TREES] = { P_I_FIST, P_I_HEART, P_I_SACK };
+    char s[120];
+    head("Quests of today");
+    for (int i = 0; i < QUESTS; i++) {
+        int have, goal, done;
+        quest_text(i, s, sizeof s, &have, &goal, &done);
+        if (i == 3) head("Quest of this week");
+        fact(s, done ? "done" : "%d of %d,  %s coins", have, goal, num(quest_coins(i)));
+        part(goal > 0 ? have / (float)goal : 0);
+    }
+    head("Skills");
+    for (int t = 0; t < TREES; t++) {
+        int n = skill(t);
+        thing_n(skill_up, t, "%s", tree_names[t]); face(p[t]); part(n / (float)NODES); sub("%s", node_texts[t][n < NODES ? n : NODES - 1]);
+        if (n < NODES) value("%d point%s", n + 1, n ? "s" : ""); else { state(S_MINE); value("all of it"); }
+        tip("Step %d of %d. The next one: %s.\n\nYou have <color=" GOLD ">%d points</color> to spend: one for every 2 levels, and 25 for each prestige.", n, NODES, node_texts[t][n < NODES ? n : NODES - 1], skill_points() < 0 ? 0 : skill_points()); does(n < NODES ? "Press to learn it" : "You have all of it");
+    }
+    thing_to(skill_reset, "Take all skill points back"); face(P_I_AGAIN); again("Press again to take them back");
+    head("Prestige");
+    thing_to(prestige_up, "Start again at level 1"); face(P_I_STAR); tint_(PURPLE); value("%d of %d stars", prestige(), PRESTIGE_MOST);
+    tip("From level %d on: your level starts at 1 again, and you get 10%% more coins and XP for ever, 10,000 coins, 25 skill points and a star that others see. You keep everything else.", PRESTIGE_LEVEL);
+    if (pr_level() >= PRESTIGE_LEVEL) again("Press again to go back to level 1"); else does("You need level %d", PRESTIGE_LEVEL);
+    about(P_I_TASKS, "Quests and skills", "Quests give coins. New ones come every day, and one every week.\n\nSkills help you in the dungeon. You have <color=" GOLD ">%d points</color> to spend.", skill_points() < 0 ? 0 : skill_points());
+}
+
+static void award_page(void)
+{
+    static const short p[10] = { P_I_BOSS, P_I_BUG, P_I_CROWN, P_I_AIM, P_I_PEOPLE, P_I_STAR, P_I_TASKS, P_I_SACK, P_I_PALETTE, P_I_CALENDAR };
+    int group = -1;
+    for (int i = 0; i < award_count; i++) {
+        const Award *a = &awards[i];
+        if (a->group != group) { tiles(1, 0); group = a->group; head("%s", groups[group]); tiles(2, 98); }
+        int got = pr_award_got(a), v = pr_award_value(a), g = pr_award_goal(a);
+        thing_to(0, "%s", a->name); face(p[group % 10]); sub("%s", a->how); last()->still = 1;
+        if (got) { state(S_ON); value(" "); } else value("+%s", num(a->coins));
+        if (!got && g > 1) part(v / (float)g);
+        if (got) tip("%s.\n\n<color=" GREEN ">Done.</color> It gave you %s coins.", a->how, num(a->coins)); else tip("%s.\n\nYou are at %s of %s. It gives %s coins.", a->how, num(v < g ? v : g), num(g), num(a->coins));
+    }
+    tiles(1, 0);
+    about(P_TROPHY, "Awards", "You have <color=" GOLD ">%d of %d</color>.\n\nThey give coins, and some pets come only with them.", pr_awards_got(), award_count);
+}
+static void stat_page(void)
+{
+    static const struct { const char *name, *key; } s[] = {
+        { "Titans killed", "kills" }, { "Normal titans", "normals" }, { "Abnormals", "abnormals" }, { "Crawlers", "crawlers" }, { "Bosses", "bosses" }, { "Solo kills", "solo" }, { "Multiplayer kills", "online" }, { "Best force", "best_force" },
+        { "Most kills in one life", "best_life" }, { "Best combo", "best_combo" }, { "Most kills in 2 minutes", "best_rush" }, { "Most kills in one day", "best_day" }, { "Challenges done", "challenges" }, { "Coins earned", "earned" }, { "Coins spent", "spent" } };
+    for (unsigned i = 0; i < sizeof s / sizeof *s; i++) fact(s[i].name, "%s", num(pr_get(s[i].key)));
+    about(P_CHEST, "Where coins come from", "- A titan %d, a crawler 12, an abnormal 15\n- A hard cut %d more, and 1 more for each kill in a row, up to %d\n- A boss: %s for every player in the server\n- The dungeon: %d to %d a room for everyone in it, three times that with a mini boss\n- Winning a game %d, a new level %d, awards 100 to 5,000",
+        KILL_COINS, HARD_COINS, COMBO_COINS, num(WIN_BOSS_COINS), pr_room_coins(1), pr_room_coins(20), WIN_GAME_COINS, LEVEL_COINS);
+}
+
+static int gift_pick, gift_size;
+static const int gift_sizes[4] = { 100, 500, 1000, 5000 };
+static int friends(int *out) { int n = 0; for (int i = 0; i < people_n; i++) if (!people[i].mine) out[n++] = people[i].actor; return n; }
+static void gift_next(void) { gift_pick++; }
+static void gift_more(void) { gift_size = (gift_size + 1) % 4; }
+static void gift_give(void) { int who[24], n = friends(who); if (!n) note("Nobody is here"); else gift(who[gift_pick % n], gift_sizes[gift_size]); }
+static void friend_page(void)
+{
+    static const char *const key[4] = { "clan_l0", "clan_l1", "clan_l2", "clan_l3" };
+    int who[24], n = friends(who), in, sum = clan_kills(&in);
+    head("My clan");
+    tiles(4, 96);
+    for (int i = 0; i < 4; i++) { int c = pr_get(key[i]); thing_n(clan_letter, i, "%c", c >= 1 && c <= 26 ? 'A' + c - 1 : '-'); last()->kind = K_KEY; called("Letter %d", i + 1); tip("Choose 2 to 4 letters. Everyone with the same letters is in one clan."); does("Press for the next letter"); }
+    tiles(1, 0);
+    if (*clan_tag()) {
+        fact("Titans killed together this week", "%s", num(sum)); part(sum / (float)clan_goals[2]);
+        for (int i = 0; i < 3; i++) { char s[40]; snprintf(s, sizeof s, "%s titans", num(clan_goals[i])); fact(s, clan_got(i) ? "<color=" GREEN ">%s coins</color>" : "%s coins", num(clan_coins[i])); }
+        thing_to(clan_leave, "Leave the clan"); face(P_I_LEAVE); tint_(RED_); again("Press again to leave it");
+    }
+    head("Give coins");
+    tiles(2, 74);
+    thing_to(gift_next, "To"); face(P_I_ME); value("%s", n ? person_name(who[gift_pick % n]) : "nobody is here"); does("Press for the next player");
+    thing_to(gift_more, "How much"); face(P_COIN); value("%s", num(gift_sizes[gift_size])); does("Press for more");
+    tiles(1, 0);
+    thing_to(gift_give, "Give them"); face(P_I_GIFT); loud(); if (n) again("Press again to give them");
+    about(P_I_PEOPLE, "Clan and gifts", "%s%s", *clan_tag() ? in == 1 ? "You are the only one of your clan so far.\n\n" : "You hear how much the others did when you are in the same server.\n\n" : "", "Choose 2 to 4 letters. Everyone with the same letters is one clan, and what you kill in a week counts together.");
+}
+
+// ---- Settings ----
+
+static void messages_switch(void) { pr_set_messages(!pr_messages()); }
+static void fight_switch(void) { if (!fair_ready()) note("Not possible: %s", fair_why()); else pr_set_fight(!pr_fight_wanted()); }
+static void quality_next(void) { quality_set((quality() + 1) % QUALITIES); }
+static void settings(void)
+{
+    head("While you play");
+    thing_to(messages_switch, "Messages"); face(P_I_BELL); turned(pr_messages()); tip("The cards in front of you: levels, awards, bosses, who joins.");
+    thing_to(fight_switch, "Use my fight perks"); face(P_I_FIST); turned(pr_fight_wanted());
+    if (!fair_ready()) sub("Not possible: %s", fair_why()); else if (pr_fight_wanted() && mods_locked()) sub("On, but locked now");
+    tip("Off: you play as if you had none, and your kills count for the leaderboard.");
+    thing_to(quality_next, "Graphics"); face(P_I_SCREEN); value("%s", quality_names[quality()]); tip("%s", quality_texts[quality()]); does("Press for the next choice");
+    head("The buttons of your weapons");
+    static const char *const what[] = { "Boomerang", "Hold", "Spears", "Hold" };
+    static const short p[] = { P_I_BOOMERANG, P_I_FIST, P_I_ROCKET, P_I_FIST };
+    tiles(2, 74);
+    for (int i = 0; i < 4; i++) { thing_n(weapon_next, i, "%s", what[i]); face(p[i]); value("%s", weapon_button(i / 2, i % 2)); does("Press for the next button"); }
+    tiles(1, 0);
+    head("The mod");
+    thing_n(to_page, UPDATES, "Updates and Doggo Maps"); face(P_I_GET); value("%s", update_asks() ? "<color=" GREEN ">something new</color>" : MOD_VERSION); does("Press to open the page");
+    thing_to(update_switch, "Look for new versions by itself"); face(P_I_AGAIN); turned(update_on()); tip("It looks when you start the game and every quarter of an hour. Nothing is loaded before you say yes.");
+    thing_to(pr_reset, "Reset everything"); face(P_I_TRASH); tint_(RED_); again("Press again to lose everything"); tip("Your level, coins, awards and everything you bought. It can't be undone.");
+    about(P_I_SETTINGS, "Settings", "Leaderboard: %s\n\nYour save is in DCIM/AoQMods/DoggoLeveling. The PC mod uses the same.\n\n<color=#8C94A6>DoggoLeveling " MOD_VERSION ". Letters: Fira Sans and Grenze. Icons: Font Awesome.</color>", fair_ready() ? fair_status() : "your kills count");
+}
+
+static void flip_part(int i) { update_flip(i); }
+static void get_it(void) { update_get(); if (!update_asks()) note("It is loaded in the background. You can go on playing"); }
+static void show_news(void) { news_open(1); }
+static void updates_page(void)
+{
+    static const char *const name[2] = { "DoggoLeveling", "Doggo Maps" };
+    head("What you have");
+    fact(name[0], "%s", update_status());
+    if (update_percent(0) >= 0) part(update_percent(0) / 100.f);
+    fact(name[1], "%s", update_maps_status());
+    if (update_percent(1) >= 0) part(update_percent(1) / 100.f);
+    if (update_asks()) {
+        head("Something new is out");
+        for (int i = 0; i < 2; i++) if (update_offered(i)) { thing_n(flip_part, i, "%s %s", name[i], update_new(i)); face(i ? P_I_MAPS : P_I_PAW); turned(update_ticked(i)); sub("%d MB", update_mb(i)); does("Press to take or leave it"); }
+        thing_to(get_it, "Update now"); face(P_I_GET); loud(); does("Press to load what is on");
+        thing_to(show_news, "What is new"); face(P_I_BOOK); does("Press to read it");
+        thing_to(update_not_now, "Not now"); face(P_I_CLOSE);
+    } else { thing_to(update_look, "Look for something new"); face(P_I_AGAIN); does("Press to look now"); }
+    about(P_I_GET, "Updates", "The mod looks by itself, and a window opens when something new is out. It is loaded while you play, and you get it the next time you start the game.\n\nDoggo Maps are the better Titan Forest, Foxwood Camp, Utgard, Greywatch, the new and the old Shiganshina and Crystal Caverns. The rest of the mod works without them.");
+}
+
+static void chat_page(void);
+static void quick_page(void);
+static void (*const pages[PAGES])(void) = { home_page, play_page, join_page, game_set_page, dungeon_page, arena_page, race_page, boss_page, boss_more_page, trophy_page, looks_page, level_page, forest_page, training_page, utgard_page, town_page, cavern_page, shop, fight_page, reward_page,
+    pet_page, blade_page, cloak_page, cape_page, handle_page, grip_page, style_page, gun_page, gear_page, quest_page, award_page, stat_page, friend_page, settings, updates_page, chat_page, quick_page };

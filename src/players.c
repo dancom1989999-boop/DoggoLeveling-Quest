@@ -281,6 +281,17 @@ void room_put(const char *key, void *value, const char *key2, void *value2)
     il2_call(m_roomset, r, c);
 }
 
+/// The open place and the running game, when the new host has no DoggoLeveling and can't end them. Everyone may change what the room remembers.
+void room_clean(void)
+{
+    static const char *const key[] = { "dgGym", "dgArena", "dgGame", "dgNow", "dgSides", "dgxFight", "dgKills", "dgLava" };
+    void *r = in_room ? il2_call(m_room, 0, 0) : 0, *h = r ? il2_new(k_hash) : 0, *c[] = { h, 0, 0 };
+    if (!h) return;
+    il2_call(m_hash, h, 0);
+    for (int i = 0; i < 8; i++) { void *a[] = { il2_str(key[i]), 0 }; il2_call(m_put, h, a); }
+    il2_call(m_roomset, r, c);
+}
+
 /// Their handles are on their avatar. The blade points along -z.
 int person_head(int i, V3 *at, Q4 *turn)
 {

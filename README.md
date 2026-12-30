@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.88.0 - test version
+# DoggoLeveling for Quest (standalone) 1.89.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 202 awards for your titan kills
@@ -18,15 +18,26 @@ For Attack on Quest 0.5.0 on the headset itself:
 - A lobby with a shooting range and your trophies
 - Sounds
 
-It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with 1.67 can play together
-if they are in the same room.
+It has the same number as the PC mod with the same games, because players check each other's version. Quest and PC players with the same number
+can play together if they are in the same room.
 
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.88.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.89.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.89.0
+* **The menu is new.** A solid board with pictures instead of loose lines you could see through. The groups are on the left, their pages at the top, and on the right it says what the thing you point at is, what it costs and what a press does. What is yours, what is on, and how many coins you still need: you see it at once.
+  * Bosses, pets, blades, cloaks, handles, hats and guns have a picture of the real thing.
+  * With a wall close in front of you the board comes nearer. When the menu of the game opens, this one closes.
+  * The messages while you play, the chat and its keys look the same way now.
+* **PC players can use this menu too,** see the PC version.
+* **When the host leaves, everything he had going ends** for everyone: bosses, games, races, the places that are open, and the titans that came with them. The next host starts with a fresh map. The better maps that are switched on stay, or the ground would change under your feet.
+* **A new window for updates.** It opens by itself when a new version is out, now also while you are in a server, but never in a fight or a game. It says what is new, how much is loaded and what happens then. While it is loaded you see how far it is, and it tells you when it is ready, or what went wrong.
+* **A press in the menu shoots nothing any more.** With the flare gun in your hand every press on a button also shot a flare.
+* **Players who are not the host** see on the first page what is on, which team they are in and where to go.
 
 ## New in 1.88.0
 * **Flares are the same for everyone.** The others saw your flare fly up to 7 metres beside where it really was, and brown and golden flares were white for whoever came in later. Now everybody sees the same path and the same colour. For the best result everyone needs 1.88.0.
@@ -763,13 +774,14 @@ Once you have used any of them, kill streaks and clear times are not sent anymor
 4. Start the game.
 
 ## Use
-- press **both sticks** in: open or close the menu
-- **point** at the menu with a hand and pull its **trigger**: press what the beam is on
+- press **both sticks** in: open or close the menu. Holding **X** does the same
+- **point** at something with a hand: it lights up, and the right side says what it is. Pull the **trigger** of that hand to press it
+- The groups are on the left: Home, Play, Bosses, Maps, Shop, Me, Settings and Chat. The pages of a group are at the top
+- **Left stick**: move from one thing to the next, and left and right turn the pages. You stand still while the menu is open. **Right stick**: scroll
+- Tap **X**: press what you are on. **Y**: to the groups on the left, and back
+- What can't be undone asks a second time
 - Or in the loader's own menu: *Mods*, *Configure Mods*, *DoggoLeveling*, switch on **OpenMenu**. There you can also choose another button for the menu,
   and how loud the sounds are
-- **Left stick**: left and right for the pages, up and down for the lines. You stand still while the menu is open
-- The pages are in six groups: Home, Games, Bosses, Shop, Me and Settings. Go **up to the top line** and left and right jump a whole group
-- Tap **X**: choose. In Pets, Blades, Capes, Handles and Grips it buys it, uses it, or takes it off
 - Boomerang: hold **left stick click** and press **Y**. Thunder spears: hold **left stick click** and press **X**. You can change both in Settings
 
 - Gym: hold a **grip** button near a ball, let go to throw it. Paintball: **right trigger** shoots, **right grip** reloads
@@ -793,4 +805,5 @@ The files in `tools` make the models, handle patterns and awards from the PC mod
 ## Credits
 `inlineHook`, `relocate` and `modapi.h` come from AoQ-Modloader by TreyoDev, a fork of beatsaber-hook by jakibaki.
 The hook code is Android-Inline-Hook by ele7enxxh.
-The Beast Titan and the Attack Titan (models, textures, animations, sounds) are by the makers of Attack on Quest and are used with their permission. The better bosses are made from the game's own models and textures, also with their permission.
+Menu icons: Font Awesome Free (fontawesome.com), CC BY 4.0, recoloured. Letters: Fira Sans and Grenze, SIL Open Font License 1.1.
+The Beast Titan and the Attack Titan (models, textures, animations, sounds) are by the makers of Attack on Quest and are used with their permission. The better bosses are made from the game's own models and textures, also with their permission. The pictures of the game's own handles in the menu are theirs too.

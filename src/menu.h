@@ -3,7 +3,7 @@
 void menu_init(void);
 void menu_tick(void);
 int  menu_open(void);
-int  menu_points(void);                                      // the hand points at the board: the trigger is for the menu
+int  menu_pulled(void);                                      // the trigger was pulled for the board, and not let go since: nothing else may shoot
 void notice_tick(void);                                      // the messages while you play, and the chat (notice.inc)
 void notice_add(const char *s);
 int  notice_wanted(const char *s);                           // not one of the small ones, which most people do not need

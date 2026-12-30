@@ -110,10 +110,8 @@ static void (*old_cables)(void *, void *);
 static void on_cables(void *self, void *m)
 {
     static void *known;
-    static int normal, range, held;
-    int pull = game_button(0x2000) || game_button(0x200000);
-    if (!pull) held = 0;
-    if (held || (pull && menu_points() && !il2_sbool(s_lhook) && !il2_sbool(s_rhook))) { held = 1; return; }      // that pull was for the menu: no hook flies until it is let go
+    static int normal, range;
+    if (menu_pulled()) return;                   // that pull was for the menu: no hook flies until it is let go
     int far = pr_perk("range"), reel = pr_perk("reel");
     if (f_range) {
         if (known != self) { known = self; normal = range = il2_int(self, f_range); }
@@ -150,8 +148,14 @@ static int (*old_ldash)(void *, void *), (*old_rdash)(void *, void *);
 static int on_ldash(void *self, void *m) { dashing++; int r = old_ldash(self, m); dashing--; return r; }
 static int on_rdash(void *self, void *m) { dashing++; int r = old_rdash(self, m); dashing--; return r; }
 
+static void (*old_gun)(void *, void *), (*old_gun1)(void *, void *);
+static void on_gun(void *self, void *m) { if (!menu_pulled()) old_gun(self, m); }      // the flare gun, in a server and alone: the same
+static void on_gun1(void *self, void *m) { if (!menu_pulled()) old_gun1(self, m); }
+
 int help_start(void)
 {
+    hook(il2_class("", "NetworkFlareGun"), "Update", 0, on_gun, &old_gun);
+    hook(il2_class("", "FireFlare"), "Update", 0, on_gun1, &old_gun1);
     int n = hook(k_pc, "UpdateMovement", 0, on_move, &old_move);
     n += hook(k_hooks, "Update", 0, on_cables, &old_cables);
     n += hook(k_ldash, "MoveNext", 0, on_ldash, &old_ldash);
