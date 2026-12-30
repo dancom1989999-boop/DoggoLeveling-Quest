@@ -130,6 +130,23 @@ void *texture_small(const unsigned char *data, int bytes, int w, int h, int form
     return t;
 }
 
+/// The same with only so many smaller copies as are there: levels = 1 is the full size alone.
+void *texture_levels(const unsigned char *data, int bytes, int w, int h, int format, int levels)
+{
+    static void *make;
+    if (!make) make = il2_method(k_tex, ".ctor", 6, "Int32,Int32,TextureFormat,Int32,Boolean,IntPtr");
+    void *t = models_ok && make ? il2_new(k_tex) : 0, *none = 0;
+    unsigned char no = 0, yes = 1;
+    void *a[] = { &w, &h, &format, &levels, &no, &none }, *b[] = { &data, &bytes }, *c[] = { &no, &yes };
+    if (!t) return 0;
+    il2_call(make, t, a);
+    if (!il2_alive(t)) return 0;
+    il2_call(m_raw, t, b);
+    if (m_apply2) il2_call(m_apply2, t, c); else il2_call(m_apply, t, 0);
+    keep(t);
+    return t;
+}
+
 void *picture(int id)
 {
     if (id < 0 || id >= PICTURES) return 0;

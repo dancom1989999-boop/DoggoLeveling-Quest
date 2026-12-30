@@ -9,3 +9,4 @@ void quality_set(int level);
 void quality_level(void);                                    // a new level: the game's own graphics once more
 int  quality_much(int n);                                    // so many pieces instead of n
 int  quality_bits(void);                                     // so many pieces of dust at once
+void  quality_sharp(int on);                                // while the menu is open

@@ -1,11 +1,11 @@
-# DoggoLeveling for Quest (standalone) 1.90.0 - test version
+# DoggoLeveling for Quest (standalone) 1.91.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
-- Levels, XP, coins, 20 perks, challenges and 218 awards for your titan kills
+- Levels, XP, coins, 20 perks, challenges and 222 awards for your titan kills
 - Shop: boomerang, thunder spears, 24 custom blades, 26 custom capes and 11 cloak shapes for them, 25 pets, 109 handles and grips
-- Fifteen bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
+- Seventeen bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
   the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem, the Ghost Samurai, the Wall Ripper, the Giant Lumberjack, Captain Rusk,
-  the Beast Titan and the Attack Titan
+  the Beast Titan, the Attack Titan, the Jaw Titan and the Colossal Titan
 - Quests, a skill tree, prestige, hats, trails, kill effects, titles, clans and giving coins
 - A dungeon, alone or together: a new room each round, goblins, skeletons, slimes and mages, and a boss every third room
 - Weapons and spells for the dungeon: long sword, war hammer, bow, fire, ice, storm and healing staff, shield and armour
@@ -24,9 +24,38 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.90.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.91.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.91.0
+**A new boss, the Jaw Titan, and he is two titans.** On the page *Bosses* the host chooses who comes: **Porco** or **Falco**. Each has his own body, his own moves and his own fight.
+* **Call him** with a **blue flare**, or from the menu. A green flare sends him away. Only the host's flares do this.
+* **Porco** is small and very fast. He runs on all fours, hangs on to trees, houses and walls, and jumps down on you, with claws and teeth. **His mask is too hard to cut.** Hit him hard while he hangs or flies and he falls, or wear down his arms and legs on the ground. Then his nape is free for a few seconds.
+* **Falco** flies. He circles, dives with his talons, blows you away with his wings, and after a few dives he has to rest on the ground. **Cut his wings** and he crashes, and then his nape is free.
+* Both get furious at half their health. Two new awards.
+
+**Another new boss, the Colossal Titan: 60 metres tall.** Call him with a **pink flare**, or on the page *Bosses*.
+* **Hook on to him, climb up his back and cut his nape.** Or cut his ankles until he falls on his knees: then it is less than half as high.
+* **Hot steam** burns everyone off him. He can't move while he steams, and every time he gets weaker.
+* He sweeps low over the ground, kicks through houses, wipes you off his neck, and throws burning rubble at those who are far away.
+* **When he starts to glow, get 45 metres away: he explodes.** He also comes with an explosion.
+* You have seven minutes. Two new awards.
+
+**The Attack Titan's fight is new, in three parts.**
+* **First** he only falls when you have cut his legs a few times.
+* **Then he hardens his legs and his nape** with crystal. A cut of 1,100 or more cracks it. Three of those on one leg break its crystal, then slash that leg quickly before it closes again. Do the same with the other leg and he falls. One cut of 1,100 on his nape breaks the last crystal.
+* **And then he goes berserk.**
+* You have seven minutes for him.
+
+* **Tick which flares you want.** In the settings each of our flares (brown, golden, blue, pink) has a box. The ones you untick are left out when you press **B**.
+* **The Quest menu is much sharper.** The letters are no longer blurred, the board is a bit closer, and the picture in the headset has more dots while the menu is open. That last part has a switch in the settings.
+* **Floor is lava:** nobody is safe in an arena any more.
+* **Everyone in the fight needs 1.91 or newer** for these three.
+
+**Credit:** the bodies of both Jaw Titans are made from "AoT 4 - Porco Galliard Jaw Titan" and "aot 4 - falco jaw titan fv 3d model" by **HiGuys920** on Sketchfab, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: new skeletons, mouths, wings, pictures and moves, and fewer triangles. [Porco](https://sketchfab.com/3d-models/aot-4-porco-galliard-jaw-titan-3d-model-38ba8a362dfb44c4bf402adee9188bcd), [Falco](https://sketchfab.com/3d-models/aot-4-falco-jaw-titan-fv-3d-model-09cc1dd0467344f9acc9a9d6b51f652e)
+
+The Colossal Titan is made from "Colossal Titan" by **Falah3D** on Sketchfab ([here](https://sketchfab.com/3d-models/colossal-titan-a4e73ec043e646dc9138f8346165987a)), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: new mesh, skeleton, pictures and moves.
 
 ## New in 1.90.0
 **Coins, XP, levels, prices and rewards are redone, so that they fit each other.** The same on PC and Quest.

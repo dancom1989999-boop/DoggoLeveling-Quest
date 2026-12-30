@@ -61,7 +61,8 @@ static int running = -1, waiting = -1, wave, left_, size_, it, seekers[24], seek
 static Teams team;
 static int arena_game(int g), paints(int g), sports(int g);
 static void publish(void);
-static int alive[24], alive_n, kill_goal, lava, lava_was, lava_out;
+static int alive[24], alive_n, kill_goal, lava, lava_was, lava_out, lava_left;
+static double lava_from;
 static double fuse, grounded;
 static double next_slow, next, wave_ends, next_spawn, ends, seek_at, safe_until, wait_ends, next_round;
 static uint32_t mine[60], bosses[4];
@@ -953,7 +954,7 @@ static void fight_tick(void)
         void *kills = room_prop("dgKills"), *hot = room_prop("dgLava");
         kill_goal = il2_is(kills, "Int32") ? UNBOX(kills, int32_t) : 0;
         lava = il2_is(hot, "Int32") && UNBOX(hot, int32_t) == 1;
-        if (lava && !lava_was) { lava_out = 0; grounded = 0; }
+        if (lava && !lava_was) { lava_out = lava_left = 0; grounded = lava_from = 0; }
         lava_was = lava;
         if (fight_max > 100) fight_max = 100;
         int n = 0;
@@ -1094,7 +1095,12 @@ void games_tick(float dt)
     if (now_s() > next_slow) { next_slow = now_s() + .5; slow(); }
     if (in_room) fight_tick(); else { hp = 0; lava = kill_goal = 0; }
     if (fights(running) && am_host && !dungeon_tick_host(dt)) games_stop(running == G_DUNGEON ? "The dungeon is over" : "The game is over");
-    if (lava && !lava_out && !inside()) {                    // the floor is lava: a moment on the ground and I am out
+    if (lava && !lava_out && inside()) {                     // the lava can't reach him in there: out on the map with him, and once a few seconds to get up
+        arena_leave();
+        if (!lava_left) { lava_left = 1; lava_from = now_s() + 8; }
+        tell("The lava is on the map. Get in the air!");
+    } else if (lava && !lava_out && now_s() < lava_from) grounded = 0;
+    else if (lava && !lava_out) {                    // the floor is lava: a moment on the ground and I am out
         int down = dead_or_grabbed();
         if (down || on_ground()) {
             if (!grounded) grounded = now_s();

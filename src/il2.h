@@ -11,6 +11,7 @@ void *il2_method(void *klass, const char *name, int args, const char *first);   
 /// The game leaves out what it does not use itself, and that differs from version to version. The engine still has it: then it is asked directly.
 /// kind: IC_SETBOOL, IC_GETV3 or IC_SETV3. What comes back is used like any other method.
 enum { IC_SETBOOL, IC_GETV3, IC_SETV3, IC_FILL, IC_GETO, IC_SETO };           // IC_GETO and IC_SETO: an object of the game. IC_FILL: int f(array), and the number comes back
+void *il2_engine(const char *name);
 void *il2_method_or(void *klass, const char *name, int args, const char *engine, int kind);
 void *il2_field(void *klass, const char *name);
 void *il2_call(void *method, void *self, void **args);        // 0 on a game error too

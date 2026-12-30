@@ -256,7 +256,9 @@ static const char *const boss_texts[BOSSES] = {
     "<color=" BLUE ">Only in the Better Titan Forest.</color> He sleeps in the giant house. Press Take me to it.\n\n- Axe: cut the glowing notch in both his boots, then BOTH hooks into him and pull him over\n- Chainsaw: cut open his three red cans of fuel, then hit the saw: sparks set him on fire\n- If he gets up again: pull the trees with a glowing ring down on him, with both hooks",
     "<color=" BLUE ">Only on Training, in Foxwood Camp.</color> She gives a speech, points at one of you, and all her soldiers come. One cut or one bullet each: your flare gun is a pistol now.\n\nThen she fights herself: jump away from her lunge, or shoot the three buckles off her coat. Hit her while she staggers.",
     "The real one of the game. Or shoot a <color=#C08A55>brown flare</color> (B changes the colour): he comes 3 seconds later, and a green flare sends him away.\n\nA cut of 1,000 takes off an arm or a leg. When his health is gone he calls four titans: kill them, then beat him once more. What you cut off grows back. With both legs off he is down: only his nape counts, and first you must cut off the hand he holds over it.\n\n<color=#8C94A6>Model, animations and voice by the makers of Attack on Quest, used with their permission.</color>",
-    "A boxer, 22 metres tall. Or shoot a <color=#FFC83C>golden flare</color> (B changes the colour): he comes 3 seconds later, and a green one sends him away.\n\n<b>First</b> every cut takes his balance, his legs most of all. When he falls only his nape counts. <b>Then he burns:</b> his great blows and your cuts make him too hot. He breaks down, and only his glowing back counts.\n\n<color=#8C94A6>Model, animations and sounds by the makers of Attack on Quest, used with their permission.</color>" };
+    "A boxer, 22 metres tall. Or shoot a <color=#FFC83C>golden flare</color> (B changes the colour): he comes 3 seconds later, and a green one sends him away.\n\n<b>1.</b> Cut his legs until he falls. <b>2. Crystal:</b> 3 hits of 1,100 or more open a leg, then cut it 5 to 10 times, quickly. Then the other leg, and 1,100 damage on his nape. <b>3. Berserk:</b> when he is too hot, cut his glowing back.\n\n<color=#8C94A6>Model, animations and sounds by the makers of Attack on Quest, used with their permission.</color>",
+    "Two titans, and the host chooses who comes: the button above. Or shoot a <color=#3C96FF>blue flare</color>.\n\n<b>Porco</b> climbs, leaps and bites. His mask is too hard. Cut him while he hangs or flies, and he falls.\n<b>Falco</b> flies and dives. Cut his wings, and he crashes.\n\nThen only the nape counts.\n\n<color=#8C94A6>Models by HiGuys920, CC BY 4.0, changed.</color>",
+    "60 metres tall. Call him here, or with a <color=#FF5CA8>pink flare</color>.\n\nHook on to him and cut his nape. Or cut his ankles: then he falls on his knees.\n\n<b>Steam:</b> get off him, or you burn. Every time he gets weaker.\n\n<b>He glows:</b> get 45 metres away, he explodes.\n\n<color=#8C94A6>Model by Falah3D, CC BY 4.0, changed.</color>" };
 static void boss_call(int b) { boss_pick = b; pr_put("set_lastboss", b); frost_summon(b); }
 static const char *boss_pays(int i) { static char t[60]; snprintf(t, sizeof t, "%s coins and XP%s", num(worth_boss(i) * (bosses_hard() ? 2 : 1)), bosses_hard() ? ", and a purple trophy" : ""); return t; }
 static int boss_hard_n(int i) { char k[24]; snprintf(k, sizeof k, "hard_%s", boss_stats[i]); return pr_get(k); }
@@ -270,13 +272,14 @@ static void boss_page(void)
     if (ape_here()) { head("Tell him"); tiles(3, 74); for (int i = 0; i < 5; i++) thing_n(boss_order, ape[i].order, "%s", ape[i].text); tiles(1, 0); }
     if (eren_here()) { head("Tell him"); tiles(3, 74); for (int i = 0; i < 8; i++) thing_n(boss_order, eren[i].order, "%s", eren[i].text); tiles(1, 0); }
     if (!here && (!in_room || !am_host)) words("%s", !in_room ? "Bosses come in a server. Host one first, it can be a private one." : "Only the host can call a boss.");
+    thing_to(jaw_next, "Jaw Titan: who comes"); value("%s", jaw_who()); tip("Porco runs, climbs and leaps. Falco flies and dives.\n\nThe one you choose comes when you call the Jaw Titan or shoot a blue flare."); does("Press to change");
     tiles(5, 226);
     for (int i = 0; i < BOSSES; i++) {
         int n = pr_get(boss_stats[i]), h = boss_hard_n(i);
         thing_n(boss_call, i, "%s", boss_name(i));
         face(P_BOSS_FROST + i);
         if (n) value(h ? "<color=#C39BEE>beaten on hard</color>" : "<color=" GOLD ">beaten %d x</color>", n); else value("not beaten yet");
-        tip("%s\n\n%s%s%sReward for everyone with the mod: %s. You have 5 minutes, and each death costs %s.", boss_texts[i], n && *boss_time(i) ? "<color=" GOLD ">Your best: " : "", n ? boss_time(i) : "", n && *boss_time(i) ? "</color>\n\n" : "", boss_pays(i), i == B_APE ? "1 minute" : "30 seconds");
+        tip("%s\n\n%s%s%sReward for everyone with the mod: %s. You have %d minutes, and each death costs %s.", boss_texts[i], n && *boss_time(i) ? "<color=" GOLD ">Your best: " : "", n ? boss_time(i) : "", n && *boss_time(i) ? "</color>\n\n" : "", boss_pays(i), i == B_EREN || i == B_COLOSSAL ? 7 : 5, i == B_APE ? "1 minute" : "30 seconds");
         does("Press to call it");
     }
     tiles(1, 0);
@@ -657,6 +660,7 @@ static void friend_page(void)
 static void messages_switch(void) { pr_set_messages(!pr_messages()); }
 static void fight_switch(void) { if (!fair_ready()) note("Not possible: %s", fair_why()); else pr_set_fight(!pr_fight_wanted()); }
 static void quality_next(void) { quality_set((quality() + 1) % QUALITIES); }
+static void sharp_switch(void) { pr_put("set_softmenu", !pr_get("set_softmenu")); quality_sharp(!pr_get("set_softmenu")); }
 static void settings(void)
 {
     head("While you play");
@@ -665,6 +669,12 @@ static void settings(void)
     if (!fair_ready()) sub("Not possible: %s", fair_why()); else if (pr_fight_wanted() && mods_locked()) sub("On, but locked now");
     tip("Off: you play as if you had none, and your kills count for the leaderboard.");
     thing_to(quality_next, "Graphics"); face(P_I_SCREEN); value("%s", quality_names[quality()]); tip("%s", quality_texts[quality()]); does("Press for the next choice");
+    thing_to(sharp_switch, "Sharper while the menu is open"); face(P_I_EYE); turned(!pr_get("set_softmenu")); tip("The picture in the headset has a quarter more dots while you read. Off: if the menu makes the game slow, or it flickers when it opens.");
+    head("Flares in your flare gun");
+    static const char *const flares_[] = { "Brown flare", "Golden flare", "Blue flare", "Pink flare" };
+    tiles(2, 74);
+    for (int i = 0; i < 4; i++) { thing_n(flare_flip, i, "%s", flares_[i]); face(P_I_FIRE); turned(flare_ticked(i)); tip("Calls the %s.\n\nOff: B leaves it out when you go through the colours of your flare gun.", flare_calls(i)); }
+    tiles(1, 0);
     head("The buttons of your weapons");
     static const char *const what[] = { "Boomerang", "Hold", "Spears", "Hold" };
     static const short p[] = { P_I_BOOMERANG, P_I_FIST, P_I_ROCKET, P_I_FIST };

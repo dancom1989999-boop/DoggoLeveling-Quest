@@ -19,7 +19,7 @@
 #include <stdio.h>
 #include <string.h>
 
-const char *const boss_stats[] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape", "eren" };
+const char *const boss_stats[] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape", "eren", "jaw", "colossal" };
 static int now_ = -1, deaths, told = -1, counts, late, whole = 1;
 static float share_ = 1;
 static double lost_at = -100;
@@ -120,9 +120,10 @@ static void lose(const char *who)
     tell_time();
     tell("%s died: %s less", who, cost(now_) == 60 ? "1 minute" : "30 seconds");
 }
-void records_heard_time(int boss, int left) { if (host() || left < 0 || left > BOSS_TIME * 100 || boss != now_) return; end_ = now_s() + left / 100.; }
+static int limit_of(int boss) { return boss == 14 || boss == 16 ? 420 : BOSS_TIME; }       // three parts, and 60 metres to climb
+void records_heard_time(int boss, int left) { if (host() || left < 0 || left > limit_of(boss) * 100 || boss != now_) return; end_ = now_s() + left / 100.; }
 void records_heard_death(const char *who) { if (host() && now_ >= 0) lose(who); }
-static const char *one(int boss) { return boss == B_EREN ? "The Attack Titan" : boss == B_APE ? "The Beast Titan" : boss == B_RUSK ? "Captain Rusk" : "The boss"; }
+static const char *one(int boss) { return boss == 16 ? "The Colossal Titan" : boss == 15 ? "The Jaw Titan" : boss == B_EREN ? "The Attack Titan" : boss == B_APE ? "The Beast Titan" : boss == B_RUSK ? "Captain Rusk" : "The boss"; }
 /// He got away: something for what was done to him, once.
 static void away(void) { if (now_s() - lost_at < 30) return; lost_at = now_s(); pr_lost_boss(now_, boss_left); }
 void records_heard_over(int boss) { if (host() || boss < 0 || boss >= BOSSES) return; tell("The time is over. %s is escaping!", one(boss)); if (boss == now_) away(); }
@@ -167,7 +168,7 @@ void records_tick(void)
     if (here != now_) {
         now_ = here;
         if (here >= 0) {
-            from = now_s(); deaths = 0; end_ = from + BOSS_TIME;
+            from = now_s(); deaths = 0; end_ = from + limit_of(now_);
             late = !host() && now_s() - came_in < 8;         // it was there before me
             counts = !late && (host() ? frost_whole() : told == 1);
             whole = host() ? frost_whole() : told != 0;

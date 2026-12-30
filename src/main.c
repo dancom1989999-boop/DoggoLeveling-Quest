@@ -24,6 +24,8 @@
 #include "ape.h"
 #include "maps.h"
 #include "eren.h"
+#include "jaw.h"
+#include "colossal.h"
 #include "rebels.h"
 #include "net.h"
 #include "pets.h"
@@ -404,6 +406,8 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     flares_init();
     ape_init();
     eren_init();
+    jaw_init();
+    colossal_init();
     looks_init();
     female_init();
     ways_init();

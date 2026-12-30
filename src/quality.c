@@ -12,6 +12,8 @@
 #include "progress.h"
 #include "ape.h"
 #include "eren.h"
+#include "jaw.h"
+#include "colossal.h"
 #include "looks.h"
 #include "rebels.h"
 #include "vec.h"
@@ -54,9 +56,31 @@ void quality_level(void)
     if (q == Q_GOOD) kept = 0;
 }
 
+/// While the menu is open the picture in the headset has more dots, and is as sharp at the edge as in the middle. on: 0 = as it was.
+void quality_sharp(int on)
+{
+    static float (*get)(void);
+    static void (*set)(float);
+    static int asked, is, was_edge, was_gpu;
+    static float was;
+    if (!asked) { asked = 1; get = (float (*)(void))il2_engine("UnityEngine.XR.XRSettings::get_eyeTextureResolutionScale"); set = (void (*)(float))il2_engine("UnityEngine.XR.XRSettings::set_eyeTextureResolutionScale"); }
+    if (on == is || (on && (pr_get("set_softmenu") || quality() < 2))) return;
+    is = on;
+    if (on) {
+        was_edge = get_i(m_edge, 0); was_gpu = get_i(m_gpu, 2); was = get && set ? get() : 0;
+        set_i(m_edge, 0); set_i(m_gpu, 4);
+        if (was > .3f && was < 1.5f) set(was * 1.25f);
+        say("the menu: the picture has %.2f of its size, %.2f before", get ? get() : 0, was);
+    } else {
+        set_i(m_edge, was_edge); set_i(m_gpu, was_gpu);
+        if (was > .3f && was < 1.5f) set(was);
+    }
+}
+
 void quality_set(int q)
 {
     if (q < 0 || q >= QUALITIES || q == quality()) return;
+    quality_sharp(0);
     pr_put("set_quality", q + 1);
     models_again();                                          // first the shapes, then everything that is made of them
     beasts_again();
@@ -66,6 +90,8 @@ void quality_set(int q)
     looks_again();
     ape_again();
     eren_again();
+    jaw_again();
+    colossal_again();
     pets_again();
     arena_again();
     forest_again();

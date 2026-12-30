@@ -52,7 +52,7 @@ for n,s in OWN.items(): items['i_'+n]=white(icon(s))
 c=np.zeros((60,60,4),np.uint8); d=[(disc(60,1),(196,140,40)),(np.pad(disc(50,1),5),(240,190,84)),(np.pad(disc(42,1),9),(222,168,62))]; q=np.zeros((60,60,3)); al=np.zeros((60,60))
 for m,col in d: q=q*(1-m[...,None])+np.array(col)*m[...,None]; al=np.maximum(al,m)
 m=np.asarray(icon(open(os.path.join(SRC,'svg','paw.svg')).read(),30,1)).astype(float)/255; m=np.pad(m,15); q=q*(1-m[...,None])+np.array((120,78,16))*m[...,None]; items['coin']=np.dstack([q,al*255]).astype(np.uint8)
-BOSS='frost mountain monkey roc wyrm spider kraken dragon golem samurai ripper jack rusk beast attack'.split()
+BOSS='frost mountain monkey roc wyrm spider kraken dragon golem samurai ripper jack rusk beast attack jaw colossal'.split()
 B=os.path.join(HERE,'board'); 
 def pic(n,f,w,h): items[n]=bleed(pre(Image.open(f),w,h))
 for n in BOSS: pic('boss_'+n,B+'/%s.png'%n,208,208)
@@ -100,15 +100,17 @@ for (fname,em,asc,desc,G),K in zip(glyphs,kern):
     head+=K.tobytes()+b'\0'*3                             # 95 x 95, up to a multiple of 4
 for n in pics: head+=n.encode()[:23].ljust(24,b'\0')+struct.pack('<4H',*at[n])
 im=Image.fromarray(atlas,'RGBA'); im.save('/tmp/board.png'); b=io.BytesIO(); im.save(b,'PNG',optimize=True); open(PC+'/board.bin','wb').write(head+struct.pack('<2i',0,len(b.getvalue()))+b.getvalue())
-# the headset: ASTC 4x4 with all the smaller copies, the first line at the bottom
+# the headset: ASTC 4x4, the first line at the bottom. Only the full size and half of it: the graphics chip likes to take a copy that is too small, and then the letters are blurred.
+LEVELS=2
+def crisp(z): g=nd.gaussian_filter(z,(.8,.8,0)); return np.clip(z+.7*(z-g),0,255)
 import astc_encoder.pil_codec as _
 from astc_encoder import ASTCConfig,ASTCContext,ASTCImage,ASTCProfile,ASTCSwizzle,ASTCType
 def astc(a):
     h,w=a.shape[:2]; c=ASTCContext(ASTCConfig(ASTCProfile.LDR,4,4,quality=60)); return c.compress(ASTCImage(ASTCType.U8,w,h,1,a.tobytes()),ASTCSwizzle.from_str('RGBA'))
 q=atlas[::-1].astype(np.float32); data=b''; n=0
 while True:
-    data+=astc(np.clip(q+.5,0,255).astype(np.uint8)); n+=1
-    if q.shape[0]==1: break
+    e=q if n==0 else np.dstack([q[...,:3],crisp(q[...,3:])]); data+=astc(np.clip(e+.5,0,255).astype(np.uint8)); n+=1
+    if n==LEVELS: break
     w=q[...,3:]/255; pm=q[...,:3]*w; box=lambda z:(z[0::2,0::2]+z[1::2,0::2]+z[0::2,1::2]+z[1::2,1::2])/4; A_=box(w); C_=box(pm); plain=box(q[...,:3]); q=np.dstack([np.where(A_>1e-4,C_/np.maximum(A_,1e-6),plain),A_*255])
 open(QUEST+'/board.bin','wb').write(head+struct.pack('<2i',n,len(data))+data)
 open(QUEST+'/board_pics.h','w').write('// Made by tools/boardart.py\nenum { '+', '.join('P_'+p.upper() for p in pics)+', BOARD_PICS };\n'+''.join('#define P_%s_FIRST P_%s\n#define P_%s_LAST P_%s\n'%(k.upper(),[p for p in pics if p.startswith(k+'_')][0].upper(),k.upper(),[p for p in pics if p.startswith(k+'_')][-1].upper()) for k in ('i','boss','blade','map','skin','cape','pet','cloak','hat','gun','arm')))

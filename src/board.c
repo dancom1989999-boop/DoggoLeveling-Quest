@@ -55,7 +55,7 @@ static void *paint(int over)
     if (!read_) return 0;
     if (!il2_alive(t)) {
         il2_drop(h_picture);
-        t = texture_small(data, bytes, (int)wide, (int)high, 48);      // ASTC 4x4
+        t = texture_levels(data, bytes, (int)wide, (int)high, 48, sizes);      // ASTC 4x4
         h_picture = t ? il2_hold(t) : 0;
         if (!t) return 0;
         texture_slant(t, 4);

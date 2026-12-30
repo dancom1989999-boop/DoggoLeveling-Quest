@@ -4,6 +4,9 @@
 #include "board.h"
 #include "ape.h"
 #include "eren.h"
+#include "jaw.h"
+#include "colossal.h"
+#include "flares.h"
 #include "maps.h"
 #include "menu.h"
 #include "admin.h"
@@ -88,7 +91,7 @@
 #define RW 578.f
 #define FULLW (RX + RW - LX)
 #define LOW (HIGH - FOOT - 14)
-#define AWAY 1.7f
+#define AWAY 1.5f
 
 // The pages, in groups. Left and right walk through all of them.
 enum { HOME, PLAY, JOIN, GAME_SET, DUNGEON, ARENAS, RACES, BOSS, BOSS_MORE, TROPHIES, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CLOAKS, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
@@ -195,6 +198,7 @@ static void close_menu(void)
     board_gone(&board);
     board_gone(&cursor);
     hold_still(0);
+    quality_sharp(0);
     open = 0;
     pr_save(1);
 }
@@ -267,6 +271,7 @@ static void open_menu(void)
     next_draw = 0;
     if (!place_board(&board, AWAY, .05f, &scale_)) { say("the menu could not be drawn"); close_menu(); return; }
     hold_still(1);
+    quality_sharp(1);
     static int times;
     if (!times++) say("the menu is open");
 }
