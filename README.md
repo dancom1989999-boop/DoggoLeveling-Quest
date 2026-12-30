@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.84.0 - test version
+# DoggoLeveling for Quest (standalone) 1.84.1 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 202 awards for your titan kills
@@ -24,9 +24,14 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.84.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.84.1, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.84.1
+
+- **PC: Doggo Maps can be fetched now.** In 1.84.0 the maps were loaded, but then the mod said "the mod is not in it", because it looked for the wrong file in the download. Get 1.84.1, start the game again, and say yes to Doggo Maps.
+- Quest: the same as 1.84.0, only the number is new, so that PC and Quest players still match.
 
 ## New in 1.84.0
 
