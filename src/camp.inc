@@ -365,6 +365,7 @@ static void camp_see(Ent *e, int i, V3 me)
 static void camp_stream(V3 me)
 {
     double began = now_s();
+    if (!camp_all) shapes_ahead(camp, camp_n, me);
     for (int steps = 0; !camp_all;) {                        // the whole camp as soon as it stands, the nearest first
         Ent *best = 0;
         float near = 1e9f;

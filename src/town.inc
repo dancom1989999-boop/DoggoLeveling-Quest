@@ -47,20 +47,27 @@ static const char *look_status(int on, const char *map) { return !on ? "Off" : t
 const char *town_status(void) { return look_status(town_looks(), "Shiganshina"); }
 const char *cave_status(void) { return look_status(cave_looks(), "CrystalCaves"); }
 
-static void *town_pic(const char *name)
+static const unsigned char *town_where_pic(const char *name, int32_t *h)
 {
     const unsigned char *p = towntex_bin;
-    int32_t many, h[5];
+    int32_t many;
     memcpy(&many, p, 4);
     p += 4;
     for (; many > 0; many--) {
         memcpy(h, p + 12, 20);
-        if (!strncmp((const char *)p, name, 12)) break;
+        if (!strncmp((const char *)p, name, 12)) return p + 32;
         p += 32 + (h[4] + 3) / 4 * 4;
     }
-    unsigned char *d = many > 0 && town_tn < TOWN_MINE ? malloc(h[3]) : 0;
+    return 0;
+}
+static void town_ahead(const char *name) { int32_t h[5]; const unsigned char *p = town_where_pic(name, h); if (p) ahead_ask(p, h[4], h[3]); }
+static void *town_pic(const char *name)
+{
+    int32_t h[5];
+    const unsigned char *p = town_where_pic(name, h);
+    unsigned char *d = p && town_tn < TOWN_MINE ? unpacked(p, h[4], h[3]) : 0;
     void *t = 0;
-    if (d && unpack(p + 32, h[4], d, h[3])) {
+    if (d) {
         int w = h[0], bytes = h[3];
         for (int k = coarse(); k > 0; k--) { bytes -= w * w / 2; w /= 2; }
         t = texture_small(d + h[3] - bytes, bytes, w, w, h[2]);
@@ -355,8 +362,7 @@ static int cavern(void)
         if (m_town_scale) il2_call(m_town_scale, mat, a);
         int32_t raw;
         memcpy(&raw, crystals_pak, 4);
-        cave_raw = malloc(raw);
-        if (!cave_raw || !unpack(crystals_pak + 4, 1 << 24, cave_raw, raw)) { free(cave_raw); cave_raw = 0; return 1; }
+        if (!(cave_raw = unpacked(crystals_pak + 4, 1 << 24, raw))) return 1;
         return 0;
     }
     if (cave_raw && cave_piece(cave_pieces++)) return 0;

@@ -272,7 +272,10 @@ static void *piece_go(void *mesh, void *like_go, V3 at)
 void *rip_solid(void *mesh, V3 at)
 {
     init();
-    void *n[] = { il2_str("Walls") }, *like = m_go_find ? il2_call(m_go_find, 0, n) : 0, *a[] = { like };
+    static uint32_t walls;                                   // looking for it goes through the whole map, so only once
+    void *like = il2_held(walls);
+    if (!il2_alive(like)) { void *n[] = { il2_str("Walls") }; il2_drop(walls); like = m_go_find ? il2_call(m_go_find, 0, n) : 0; walls = like ? il2_hold(like) : 0; }
+    void *a[] = { like };
     void *go = m_clone && il2_alive(mesh) && il2_alive(like) ? il2_call(m_clone, 0, a) : 0;
     if (!il2_alive(go)) return 0;
     void *c = comp(go, t_meshcol), *m[] = { mesh };

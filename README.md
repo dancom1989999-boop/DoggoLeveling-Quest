@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.81.0 - test version
+# DoggoLeveling for Quest (standalone) 1.82.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,15 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.81.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.82.0, test version)
+
+## New in 1.82.0
+
+- **The new Shiganshina is much lighter, most of all on Quest.** It was so big that it could crash the headset. Every building now has lighter versions for when you are further away: up close all of it is there as before, from far away only what you can see from there. On Quest there is usually less than a third of it to draw, and it needs far less memory.
+- **Loading ahead.** Another core gets the pictures and shapes of the maps ready before they are needed: already in the menu for the maps you have switched on, then while you play, and the bosses' too. So there are fewer moments where the game stops. On PC the pictures are kept ready on the disk after the first time (BepInEx, folder cache).
+- **Every cloak design fits every cloak shape.** Each design is painted again for the shape you wear, so the emblem is never stretched, squashed or cut off. The game's own capes stay as they are.
+- **Updates.** The mod sees a new version at once (GitHub showed an old list for up to five minutes), it looks again every 15 minutes while you play, and the log says what it found. On Quest it now loads in small pieces: before, it needed the whole file in the memory twice while you played. It goes on where it stopped when you leave the game.
+- **Fixed: PC and Quest together.** Kills in the mod's games do not count for the leaderboard: that was so on PC only. Now it is on Quest too, and a Quest host tells it to PC players.
 
 ## New in 1.81.0
 

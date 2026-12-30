@@ -10,6 +10,7 @@
 // If something here can't do its work, the weapons and the fighting perks stay off. Each of them asks for itself: take this out, switch
 // it off or change its answers, and they stop. It also watches the game's own total: if that goes up when it must not, somebody got past
 // it, and then they stay off until the game is started again (watch).
+#include "games.h"
 #include "fair.h"
 #include "hooks.h"
 #include "il2.h"
@@ -97,6 +98,7 @@ void fair_tick(void)
     static double since;
     static int told;
     watch();
+    if (games_unfair()) mark("a game is on", 5);
     if (!perks_on()) return;
     mark("perks were on", 30);
     if (!since) since = now_s();

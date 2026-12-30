@@ -90,7 +90,36 @@ def solid(e):
         if k not in K: K[k]=len(O); O.append((*p,*q,*w))
         I.append(K[k])
     O=np.array(O); return O[:,:3],O[:,3:6],O[:,6:],np.array(I)
+# ---- the picture on the back. The back is a piece of its own in the picture, with the emblem on it. For every shape: where each of its corners would lie on a flat emblem that is as big as fits, not
+# pulled or squeezed. fit() then paints a design again for that shape: the game does the same (Cloaks.cs, cloak.c).
+par=list(range(len(V)))
+def top_(i):
+    while par[i]!=i: i=par[i]
+    return i
+for a_ in T: par[top_(a_[0])]=top_(a_[1]); par[top_(a_[1])]=top_(a_[2])
+BK=np.array([i for i in range(len(V)) if U[[j for j in range(len(V)) if top_(j)==top_(i)],1].min()<.5]); BT=np.array([[int(np.where(BK==c)[0][0]) for c in t_] for t_ in T if t_[0] in BK]); MID=np.array([.499,.492]); BIG=.265      # where the middle of the emblem is, and how far it reaches
+A_=np.c_[V[BK],np.ones(len(BK))]; KX=np.linalg.lstsq(A_[:,[0,3]],U[BK,0],rcond=None)[0]; KY=np.linalg.lstsq(A_[:,1:],U[BK,1],rcond=None)[0]
+def flat(p,much=1.):                                       # some emblems are wider than high, up to .36: so it looks for the place of an oval
+    from scipy.spatial import cKDTree
+    q=np.c_[p[BK][:,0]*KX[0],p[BK]@np.r_[0,KY[:2]]]; q[:,0]*=BIG/.36; E={}
+    for t_ in BT:
+        for i,j in((0,1),(1,2),(2,0)): k=tuple(sorted((t_[i],t_[j]))); E[k]=E.get(k,0)+1
+    e=np.array([q[list(k)] for k,n in E.items() if n==1]); g=np.stack(np.meshgrid(np.linspace(q[:,0].min(),q[:,0].max(),90),np.linspace(q[:,1].min(),q[:,1].max(),90)),-1).reshape(-1,2)
+    d=e[:,1]-e[:,0]; w=np.clip(((g[:,None]-e[:,0])*d).sum(2)/(d*d).sum(1),0,1); D=np.linalg.norm(g[:,None]-e[:,0]-w[...,None]*d,axis=2).min(1); ins=np.zeros(len(g),int)
+    for (ax,ay),(bx,by) in e: ins+=((ay>g[:,1])!=(by>g[:,1]))&(g[:,0]<(bx-ax)*(g[:,1]-ay)/(by-ay+1e-12)+ax)
+    own=[MID-U[BK[t_[2]]] for t_ in BT]; ho=[np.linalg.solve(np.c_[U[BK[t_[0]]]-U[BK[t_[2]]],U[BK[t_[1]]]-U[BK[t_[2]]]],o_) for t_,o_ in zip(BT,own)]; b_=max(range(len(BT)),key=lambda n:min(*ho[n],1-ho[n].sum())); like=ho[b_][0]*q[BT[b_][0]]+ho[b_][1]*q[BT[b_][1]]+(1-ho[b_].sum())*q[BT[b_][2]]
+    D=np.where(ins%2==1,D,-1); k=(np.minimum(D,BIG*1.2)-.45*np.linalg.norm(g-like,axis=1)).argmax(); c=g[k]; R=D[k]      # where the middle of the emblem is on the game's own shape, or close to it if there is more room
+    R=min(R*much,BIG*1.35); return (q-c)/[BIG/.36,1]/max(R/BIG,.2),R                         # the emblem as big as the back is, also bigger than on the game's own
+def fit(im,q,W=512):
+    im=np.asarray(im,float); S_=im.shape[0]; o=np.asarray(__import__('PIL.Image').Image.fromarray(im.astype(np.uint8)).resize((W,W)),float).copy()
+    for t_ in BT:
+        P=np.c_[U[BK[t_],0]*W,(1-U[BK[t_],1])*W]; lo=np.floor(P.min(0)).astype(int)-2; hi=np.ceil(P.max(0)).astype(int)+3; gy,gx=np.mgrid[max(lo[1],0):min(hi[1],W),max(lo[0],0):min(hi[0],W)]; (ax,ay),(bx,by),(cx,cy)=P; D=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy)
+        x_=gx+.5; y_=gy+.5; w0=((by-cy)*(x_-cx)+(cx-bx)*(y_-cy))/D; w1=((cy-ay)*(x_-cx)+(ax-cx)*(y_-cy))/D; w2=1-w0-w1; m=(w0>-.02)&(w1>-.02)&(w2>-.02); f_=np.stack([w0[m],w1[m],w2[m]],1)@q[t_]
+        r_=np.hypot(f_[:,0]/.36,f_[:,1]/BIG); w=1-sm(1.,2.,r_); u0=x_[m]/W; v0=1-y_[m]/W; u=u0+(np.clip(MID[0]+f_[:,0],.01,.99)-u0)*w; v=v0+(np.clip(MID[1]+f_[:,1],.02,.77)-v0)*w      # the emblem in the middle, and at the edges the cloth as it always was
+        o[gy[m],gx[m]]=im[np.clip(((1-v)*S_).astype(int),0,S_-1),np.clip((u*S_).astype(int),0,S_-1)]
+    return o
 if __name__=='__main__':
+    print(len(BK),'corners and',len(BT),'triangles on the back, how well it lies flat:',abs(A_[:,[0,3]]@KX-U[BK,0]).max().round(3),abs(A_[:,1:]@KY-U[BK,1]).max().round(3)); FL=[]
     R=[]
     i16=lambda a,k:np.round(np.clip(a/k,-1,1)*32767).astype('<i2').tobytes(); i8=lambda a:np.round(a*127).astype('i1').tobytes(); u16=lambda a:np.round(np.clip(a,0,1)*65535).astype('<u2').tobytes()
     assert len({(tuple(np.round(p,5)),i) for i,p in enumerate(V)})==171; weld=np.unique(np.round(V,5),axis=0,return_inverse=True)[1].reshape(-1)
@@ -99,13 +128,17 @@ if __name__=='__main__':
         for i,nm,c,tx,p,e in S:
             for w in range(weld.max()+1): q=p[weld==w]; assert abs(q-q[0]).max()<1e-9      # corners that were one stay one, or the cloth would come apart
             assert len({tuple(q) for q in np.round(p/1.25*32767).astype(int).tolist()})==weld.max()+1,nm      # and no two others end up in one place: the cloth counts them
+            q_,R_=flat(p,.72 if i=='wings' else 1.); FL.append(q_); print('  the emblem is',round(R_/.265,2),'as big')
             n=normals(p,T,-1); E=solid(e) if e else (np.zeros((0,3)),np.zeros((0,3)),np.zeros((0,2)),np.zeros(0,int)); assert abs(p).max()<1.2
             o.write(i16(p,1.25)+i8(n)+struct.pack('<ii',len(E[0]),len(E[3]))+i16(E[0],1.25)+i8(E[1])+u16(E[2])+E[3].astype('<u2').tobytes()); R.append((p,n,E)); print(i,nm,c,'lowest',p[:,1].min().round(2),'extra',len(E[0]),len(E[3])//3)
+        o.write(struct.pack('<ii',len(BK),BT.size)+BK.astype('<u2').tobytes()+BT.astype('<u2').tobytes())
+        for q_ in FL: o.write(q_.astype('<f4').tobytes())
     open(sys.argv[2].rsplit('.',1)[0]+'.inc','w').write('// Made by tools/cloaks.py\n'+''.join('    { "%s", "%s", %d, "%s" },\n'%s_[:4] for s_ in S))
     open(sys.argv[2].rsplit('.',1)[0]+'.txt','w').write('# The shapes of the cloaks, made by tools/cloaks.py: id|name|coins|what it is. Only add at the end.\n'+''.join('%s|%s|%d|%s\n'%s_[:4] for s_ in S))
     if len(sys.argv)>4:
+        if len(sys.argv)>5: globals()['FORCE']=sys.argv[5]
         from PIL import Image,ImageDraw
-        W=330; pic=['royal','thunder','shadow','abb','royal','rose','gold','forest','lava','angel','skull']; im=Image.new('RGB',(W*8,W*((len(S)+3)//4)))
+        W=330; pic=[globals()['FORCE']]*len(S) if 'FORCE' in globals() else ['royal','thunder','shadow','abb','royal','rose','gold','forest','lava','angel','skull']; im=Image.new('RGB',(W*8,W*((len(S)+3)//4)))
         def ren(M,tex,az):
             c,s=np.cos(az),np.sin(az); Ro=np.array([[c,0,s],[0,1,0],[-s,0,c]]); a=np.ones((W,W,3))*.35; zb=np.full((W,W),1e9); H=tex.shape[0]
             for p,n,u,t in M:
@@ -119,6 +152,6 @@ if __name__=='__main__':
                     a[yy,xx]=tex[np.clip(((1-uu[:,1])*H).astype(int),0,H-1),np.clip((uu[:,0]*H).astype(int),0,H-1)]*(.45+.55*np.abs(nn[:,2]*.8+nn[:,1]*.45))[:,None]
             return Image.fromarray(np.uint8(np.clip(a,0,1)*255))
         for k,(s_,r_) in enumerate(zip(S,R)):
-            tex=np.asarray(Image.open(sys.argv[3]+'/c_'+pic[k]+'.jpg').convert('RGB'))/255.; M=[(r_[0],r_[1],U,T)]+([r_[2]] if len(r_[2][0]) else [])
+            tex=fit(Image.open(sys.argv[3]+'/c_'+pic[k]+'.jpg').convert('RGB'),FL[k])/255.; M=[(r_[0],r_[1],U,T)]+([r_[2]] if len(r_[2][0]) else [])
             im.paste(ren(M,tex,0),((k%4)*2*W,k//4*W)); im.paste(ren(M,tex,2.5),((k%4)*2*W+W,k//4*W)); ImageDraw.Draw(im).text(((k%4)*2*W+6,k//4*W+5),s_[1],fill='white')
         im.save(sys.argv[4])

@@ -1,3 +1,4 @@
+#include "ahead.h"
 #include "sfx.h"
 #include "config.h"
 #include "game.h"
@@ -9,8 +10,8 @@
 #define RATE 22050
 #define VOICES 22
 #define SOUNDS 128
-__asm__(".section .rodata\n.global sounds_pak\n.hidden sounds_pak\nsounds_pak:\n.incbin \"" SRC "/sounds.pak\"\n.previous\n");
-extern const unsigned char sounds_pak[];
+__asm__(".section .rodata\n.global sounds_pak\n.hidden sounds_pak\nsounds_pak:\n.incbin \"" SRC "/sounds.pak\"\n.global sounds_pak_end\n.hidden sounds_pak_end\nsounds_pak_end:\n.previous\n");
+extern const unsigned char sounds_pak[], sounds_pak_end[];
 
 static struct { const char *name; const unsigned char *raw; int n; uint32_t clip; } sounds[SOUNDS];
 static struct { uint32_t go, source; double since; int sound; } voices[VOICES];
@@ -19,6 +20,7 @@ static void *k_single, *t_source, *m_create, *m_data, *m_play, *m_stop, *m_playi
 
 void sfx_init(void)
 {
+    ahead_file(sounds_pak, sounds_pak_end - sounds_pak);
     void *clip = il2_class("UnityEngine", "AudioClip"), *src = il2_class("UnityEngine", "AudioSource");
     k_single = il2_class("System", "Single");
     t_source = il2_held(il2_hold(il2_type(src)));

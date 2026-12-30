@@ -100,6 +100,36 @@ static void *look_of(int i, void *from)
     return m;
 }
 
+// a design painted for a shape of the cloak: made when somebody wears it, and gone a minute after nobody does
+static struct { int look, shape; uint32_t mat, tex; double used; } fits[16];
+static int fit_shape;
+static float *fit_by(int w, int h) { return cloak_fit(fit_shape, w, h); }
+static void fit_drop(int k) { void *m = il2_held(fits[k].mat), *t = il2_held(fits[k].tex); if (il2_alive(m)) game_destroy(m); if (il2_alive(t)) game_destroy(t); il2_drop(fits[k].mat); il2_drop(fits[k].tex); memset(&fits[k], 0, sizeof fits[k]); }
+static void *fitted(int look, int shape)
+{
+    int k = -1;
+    static double last;
+    for (int i = 0; i < 16; i++) {
+        if (fits[i].mat && fits[i].look == look && fits[i].shape == shape) { void *m = il2_held(fits[i].mat); if (il2_alive(m)) { fits[i].used = now_s(); return m; } fit_drop(i); }
+        if (fits[i].mat && now_s() - fits[i].used > 60) fit_drop(i);
+        if (!fits[i].mat) k = i;
+    }
+    if (k < 0) {                                             // full: what was not worn for the longest time goes
+        int old = 0;
+        for (int i = 1; i < 16; i++) if (fits[i].used < fits[old].used) old = i;
+        if (now_s() - fits[old].used > 2.5) { fit_drop(old); k = old; }
+    }
+    void *like = il2_held(made[look]);
+    if (k < 0 || !il2_alive(like) || now_s() - last < .5) return 0;        // one at a time: until then it wears the usual one
+    last = now_s();
+    fit_shape = shape;
+    void *tex = glow_picture_by(wears[look].pic, wears[look].glow, wears[look].from, fit_by), *m = tex ? material_like(like) : 0;
+    if (!m) return 0;
+    material_picture(m, tex, 0, 1);
+    fits[k].look = look; fits[k].shape = shape; fits[k].mat = il2_hold(m); fits[k].tex = il2_hold(tex); fits[k].used = now_s();
+    return m;
+}
+
 static int is_mine(void *mat) { for (int i = 0; i < wear_count; i++) if (made[i] && il2_held(made[i]) == mat) return 1; return 0; }
 
 // ---- the shapes of the blades. Only what you see: the game works out every hit with its own boxes ----
@@ -244,6 +274,8 @@ void wear_tick(void)
         blade(il2_ref(nc, f_nleft), tb, m);
         blade(il2_ref(nc, f_nright), tb, m);
         cape(nc, tc);
-        cloak_dress(il2_ref(nc, f_cloak), il2_ref(nc, f_cmesh), people[k].mine ? cloak_worn() : people[k].cloak);
+        int shape_ = people[k].mine ? cloak_worn() : people[k].cloak;
+        if (shape_ < 0 || shape_ > cloak_count) shape_ = 0;
+        cloak_dress(il2_ref(nc, f_cloak), il2_ref(nc, f_cmesh), shape_, shape_ && tc >= 0 ? fitted(tc, shape_ - 1) : 0);
     }
 }

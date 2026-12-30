@@ -106,6 +106,14 @@ static int ut_light(const Shape *s, const V3 *v, const V3 *n, float *rgb)
     free(raw);
     return 1;
 }
+static void ut_ahead(int i)
+{
+    const unsigned char *p = utgardtex_bin;
+    int32_t h[5];
+    memcpy(h, p, 20);
+    for (int k = 0; k < i; k++) { p += 20 + (h[4] + 3) / 4 * 4; memcpy(h, p, 20); }
+    ahead_ask(p + 20, h[4], h[3]);
+}
 /// One picture. They are only in memory while you are on this map.
 static int ut_picture(int i)
 {
@@ -115,9 +123,9 @@ static int ut_picture(int i)
     memcpy(h, p, 20);
     for (int k = 0; k < i; k++) { p += 20 + (h[4] + 3) / 4 * 4; memcpy(h, p, 20); }
     int w = h[0], bytes = h[3];
-    unsigned char *d = malloc(h[3]);
+    unsigned char *d = unpacked(p + 20, h[4], h[3]);
     void *t = 0;
-    if (d && unpack(p + 20, h[4], d, h[3])) {
+    if (d) {
         for (int k = coarse(); k > 0; k--) { bytes -= h[2] == 47 ? w * w : w * w / 2; w /= 2; }
         t = texture_small(d + h[3] - bytes, bytes, w, w, h[2]);
     }
@@ -459,6 +467,7 @@ static void ut_make_some(V3 me)
     int steps = 0;
     int old = utgard_up == 2 && !ut_hidden;                  // the game's castle still stands: first of all the floor at the start
     V3 from = old ? ut_start : me;
+    shapes_ahead(ut_l->list, ut_l->n, from);
     do {
         Ent *best = 0;
         float near = 1e9f, y;

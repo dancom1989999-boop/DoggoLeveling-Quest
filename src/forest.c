@@ -1,3 +1,4 @@
+#include "ahead.h"
 #include "forest.h"
 #include "air.h"
 #include "beasts.h"
@@ -122,6 +123,7 @@ static int unpack(const unsigned char *in, int size, unsigned char *out, int roo
     } while (!last);
     return o == room;
 }
+#include "ahead.inc"
 
 static void read_file(void)
 {
@@ -297,10 +299,17 @@ unsigned char *forest_picture(int i, int *w, int *format, int *bytes)
     const unsigned char *p = foresttex_bin;
     int32_t h[5];
     for (memcpy(h, p, 20); i--; memcpy(h, p, 20)) p += 20 + (h[4] + 3) / 4 * 4;
-    unsigned char *d = malloc(h[3]);
-    if (d && !unpack(p + 20, h[4], d, h[3])) { free(d); d = 0; }
+    unsigned char *d = unpacked(p + 20, h[4], h[3]);
     *w = h[0]; *format = h[2]; *bytes = h[3];
     return d;
+}
+static void forest_picture_ahead(int i)
+{
+    const unsigned char *p = foresttex_bin;
+    int32_t h[5];
+    if (i > 3) i++;
+    for (memcpy(h, p, 20); i--; memcpy(h, p, 20)) p += 20 + (h[4] + 3) / 4 * 4;
+    ahead_ask(p + 20, h[4], h[3]);
 }
 /// The lowest levels: a quarter and half as fine.
 static int coarse(void) { return quality() == 0 ? 2 : quality() == 1; }
@@ -813,9 +822,32 @@ static void clear(int same_level)
 static int shape_open(Shape *s)
 {
     if (s->open || il2_alive(il2_held(s->mesh))) return 0;
-    s->open = malloc(s->raw);
-    if (s->open && !unpack(s->data, s->packed, s->open, s->raw)) { free(s->open); s->open = 0; }
+    s->open = unpacked(s->data, s->packed, s->raw);
     return s->open != 0;
+}
+/// The shapes that come next: the closest ones that are missing.
+static void shapes_ahead(const Ent *list, int n, V3 me)
+{
+    static double next;
+    float near[10];
+    int best[10], k = 0;
+    if (now_s() < next) return;
+    next = now_s() + .1;
+    for (int i = 0; i < n; i++) {
+        const Ent *e = &list[i];
+        if (e->state || (e->kind != E_HOUSE && e->kind != E_REFILL)) continue;
+        int what = e->kind == E_REFILL ? refill_shape : e->what, at;
+        const Shape *s = &shape[what];
+        float d = flat(me, e->at.x, e->at.z);
+        if (!s->data || s->open || (k == 10 && d >= near[9]) || il2_alive(il2_held(s->mesh))) continue;
+        for (at = 0; at < k && best[at] != what; at++) ;
+        if (at < k) { if (d >= near[at]) continue; }         // the same shape, but this one is closer
+        else if (k < 10) at = k++;
+        else at = 9;
+        for (; at > 0 && near[at - 1] > d; at--) { near[at] = near[at - 1]; best[at] = best[at - 1]; }
+        near[at] = d; best[at] = what;
+    }
+    for (int i = 0; i < k; i++) ahead_ask(shape[best[i]].data, shape[best[i]].packed, shape[best[i]].raw);
 }
 static int camp_light(const Shape *s, const V3 *v, const V3 *n, float *rgb), ut_light(const Shape *s, const V3 *v, const V3 *n, float *rgb);
 /// How bright each corner is. For the forest tools/forest.py put it into the normals, from .04 to .92. The camp has its own file.
@@ -1060,6 +1092,7 @@ static float cell_far(const Cell *c, V3 me) { float x = fabsf(me.x - (c->x + .5f
 static void stream_build(V3 me)
 {
     double began = now_s();
+    shapes_ahead(ents, ent_n, me);
     int steps = 0;
     do {
         Ent *best = 0;
@@ -1419,9 +1452,48 @@ static void lead_titans(void)
 #include "town.inc"
 #include "townmap.inc"
 
+/// Which pictures the map needs that you are on. In the menu: those of the maps that you have switched on.
+static void maps_ahead(void)
+{
+    static char at[60];
+    static double next;
+    static int was = -1;
+    if (now_s() < next) return;
+    next = now_s() + .5;
+    ahead_runs();
+    const char *map = map_name();
+    int shig = strstr(map, "Shiganshina") != 0, cave = strstr(map, "CrystalCaves") != 0, camp_ = camp_map(), ut = utgard_map(), wood = forest_map(), none = !(shig || cave || camp_ || ut || wood);
+    int want = tm_wants() | town_looks() << 2 | (forest_wanted() || forest_looks()) << 3 | (camp_wanted() || camp_looks()) << 4 | utgard_wanted() << 5 | utgard_looks() << 7 | cave_looks() << 8;
+    if (!strcmp(at, map) && want == was) return;
+    snprintf(at, sizeof at, "%s", map);
+    was = want;
+    ahead_tag++;
+    if (shig || none) {
+        if (tm_wants() == 2) { town_ahead("old_sheet"); town_ahead("old_grass"); town_ahead("old_dirt"); }
+        else if (town_looks() || tm_wants() == 1) {
+            if (tm_wants() == 1) town_ahead("town_sheet");
+            for (int i = 0; i < TOWN_SWAPS; i++) for (int k = 0; k < town_swaps[i].kinds; k++) { char s[16]; snprintf(s, sizeof s, "%s%d", town_swaps[i].pic, k); town_ahead(s); }
+            for (int i = 0; i < TOWN_GROUND; i++) town_ahead(town_ground[i].pic);
+            town_ahead("wall");
+        }
+    }
+    if ((wood || none) && (forest_wanted() || forest_looks())) for (int i = 0; i < OWN; i++) forest_picture_ahead(i);
+    if ((camp_ || none) && (camp_wanted() || camp_looks())) { static const int p[] = { 0, 1, 5, 2, 4 }; for (int i = 0; i < 5; i++) forest_picture_ahead(p[i]); }
+    if ((ut || none) && (utgard_wanted() || utgard_looks())) { forest_picture_ahead(0); forest_picture_ahead(1); forest_picture_ahead(4); for (int i = 0; i < UT_PICTURES; i++) ut_ahead(i); }
+    if ((cave || none) && cave_looks()) {
+        for (int i = 0; i < CAVE_SWAPS; i++) town_ahead(cave_swaps[i].pic);
+        town_ahead("cave_crystal"); town_ahead("cave_glow");
+        int32_t raw;
+        memcpy(&raw, crystals_pak, 4);
+        if (cave) ahead_ask(crystals_pak + 4, 1 << 24, raw);
+    }
+    ahead_sweep();
+}
+
 void forest_tick(float dt)
 {
     if (!started) { if (!game_player()) return; init(); }
+    maps_ahead();
     camp_tick();
     utgard_tick();
     town_map_tick();

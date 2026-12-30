@@ -4,6 +4,7 @@
 // He fights the way he does there. The same numbers and messages as BeastTitan.cs of the PC mod: change them only in both.
 // The host moves him and counts. Every player's own game says whether he got that player, and what that player's blades hit.
 // He has the same materials, moves, lightning, blood, dust and sounds as the original. A build without the functions for skin on bones gets it laid over them here.
+#include "ahead.h"
 #include "ape.h"
 #include "arena.h"
 #include "beasts.h"
@@ -27,7 +28,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.balign 4\n.previous\n"); extern const unsigned char name[]
+#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.global " #name "_end\n.hidden " #name "_end\n" #name "_end:\n.balign 4\n.previous\n"); extern const unsigned char name[], name##_end[]
 DATA(ape_pak, "ape.pak");
 DATA(apetex_bin, "apetex.bin");
 
@@ -1229,6 +1230,8 @@ static void paint_smoke(void *o)
 void ape_init(void)
 {
     void *k = il2_class("", "NetworkFlareGun"), *go = k_go = il2_class("UnityEngine", "GameObject");
+    ahead_file(ape_pak, ape_pak_end - ape_pak);
+    ahead_file(apetex_bin, apetex_bin_end - apetex_bin);
     ok = unpack();
     if (!ok) say("the Beast Titan's pack is broken");
     t_gun = k ? il2_held(il2_hold(il2_type(k))) : 0;

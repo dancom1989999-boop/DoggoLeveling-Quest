@@ -277,6 +277,8 @@ static void tell_on(void)                                    // the host, twice 
     if (running >= 0) for (int i = 0; i < team.n && n < 380; i++) n += snprintf(sides + n, sizeof sides - n, "%d:%d,", team.actor[i], team.side[i]);
     room_text("dgNow", was, sizeof was);
     room_text("dgSides", old, sizeof old);
+    void *told = room_prop("dgGame");
+    if ((il2_is(told, "Boolean") && UNBOX(told, unsigned char)) != (running >= 0)) room_put("dgGame", net_bool(running >= 0), 0, 0);
     if (strcmp(was, now) || strcmp(old, sides)) room_put("dgNow", il2_str(now), "dgSides", il2_str(sides));
 }
 static void hear_on(void)                                    // everyone else: a game is on, and I am not in it
@@ -348,6 +350,8 @@ static void sides_for(const int *l, int n, int *side)
 // ---- start and stop ----
 
 int games_any(void) { return running >= 0 || (in_room && !am_host && on_name[0] && strcmp(on_name, "Random event")); }
+/// Kills in a game do not count for the leaderboard, on every device. The host tells it to the others (dgGame), also to those with the PC version.
+int games_unfair(void) { return running >= 0 || (in_room && !am_host && on_name[0]); }
 int games_on(void) { return running >= 0 || waiting >= 0; }
 static int fights(int g) { return g == G_DUNGEON || g == G_ZOMBIES || g == G_CASTLE; }          // dungeon.c runs it
 static int paints(int g) { return g == G_PAINT || g == G_GUNS || g == G_PROPS; }

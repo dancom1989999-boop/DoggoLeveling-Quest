@@ -2,6 +2,7 @@
 // Only how they look: bones, moves, hits and speed stay the game's own. The host switches it for everyone with the mod, and you can switch it on for yourself.
 // Made from the models of Attack on Quest, with the permission of its makers. The same as BossLooks.cs of the PC mod; the bodies here are lighter for the headset.
 #include "looks.h"
+#include "ahead.h"
 #include "air.h"
 #include "ape.h"
 #include "beasts.h"
@@ -20,7 +21,7 @@
 #ifndef SRC
 #define SRC "src"
 #endif
-#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.balign 4\n.previous\n"); extern const unsigned char name[]
+#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.global " #name "_end\n.hidden " #name "_end\n" #name "_end:\n.balign 4\n.previous\n"); extern const unsigned char name[], name##_end[]
 DATA(boss_pak, "boss.pak");
 DATA(bosstex_bin, "bosstex.bin");
 
@@ -75,6 +76,8 @@ void looks_init(void)
     t_filter = mf ? il2_held(il2_hold(il2_type(mf))) : 0; t_render = mr ? il2_held(il2_hold(il2_type(mr))) : 0; t_war = war ? il2_held(il2_hold(il2_type(war))) : 0; f_spikes = il2_field(war, "_damageSpikes");
     m_all = il2_method(ob, "FindObjectsOfType", 1, "Type");
     t_smr = smr ? il2_held(il2_hold(il2_type(smr))) : 0;
+    ahead_file(boss_pak, boss_pak_end - boss_pak);
+    ahead_file(bosstex_bin, bosstex_bin_end - bosstex_bin);
     ready = unpack() && k_mesh && k_v3 && k_v2 && k_v4 && k_bw && k_m4 && k_int && k_mat && m_new && m_sv && m_sn && m_su && m_stg && m_sbw && m_sbp && m_sub && m_tri && m_shape && m_count && m_name && m_get && m_set && m_bones && m_gmats && m_smats && m_all && t_smr;
     if (!ready) say("better bosses: something is missing in this version of the game, they stay as they are");
 }

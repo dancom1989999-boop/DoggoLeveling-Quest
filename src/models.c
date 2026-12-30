@@ -702,7 +702,9 @@ void *material_of(const uint32_t *colours, int n, int pic)
 int models_ready(void) { return models_ok && plain() != 0; }
 
 /// A picture that glows where it is bright: its transparency says how much.
-void *glow_picture(int id, float glow, float from)
+void *glow_picture(int id, float glow, float from) { return glow_picture_by(id, glow, from, 0); }
+/// by: for every dot of it, w x h of them, from where in the picture its colour comes (u, v), u < 0: from its own place. 0 = as it is.
+void *glow_picture_by(int id, float glow, float from, float *(*by)(int w, int h))
 {
     const unsigned char *p = pictures_bin;
     int head[3];
@@ -716,6 +718,21 @@ void *glow_picture(int id, float glow, float from)
         a[k] = (unsigned char)(255 * glow * clamp01((bright - from) / fmaxf(.05f, 1 - from)));
     }
     for (int i = 0; i < n; i++) { int k = p[12 + 768 + i]; memcpy(px + i * 4, p + 12 + k * 3, 3); px[i * 4 + 3] = a[k]; }
+    float *to = by ? by(head[0], head[1]) : 0;
+    for (int i = 0; to && i < n; i++) {
+        if (to[i * 2] < 0) continue;
+        float x = fmaxf(0, fminf(to[i * 2] * head[0] - .5f, head[0] - 1.001f)), y = fmaxf(0, fminf(to[i * 2 + 1] * head[1] - .5f, head[1] - 1.001f));
+        int ix = (int)x, iy = (int)y;
+        const unsigned char *q = p + 12 + 768 + iy * head[0] + ix;
+        float fx = x - ix, fy = y - iy, w[4] = { (1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy };
+        int k[4] = { q[0], q[1], q[head[0]], q[head[0] + 1] };
+        for (int c = 0; c < 4; c++) {
+            float s = .5f;
+            for (int j = 0; j < 4; j++) s += w[j] * (c < 3 ? p[12 + k[j] * 3 + c] : a[k[j]]);
+            px[i * 4 + c] = (unsigned char)s;
+        }
+    }
+    free(to);
     void *t = texture_raw(px, head[0], head[1], 1);
     free(px);
     return t;

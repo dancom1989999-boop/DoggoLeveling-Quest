@@ -5,11 +5,12 @@
 // houses stand in their places again, so he has all of them. Part of forest.c, after town.inc. The same as TownMap.cs of the PC version.
 DATA(townmap_pak, "townmap.pak");
 DATA(oldmap_pak, "old_map.pak");                          // the Shiganshina of the old game (0.3)
-typedef struct { float mid[3], fine; int32_t vn, sn; } TmForm;
-typedef struct { float at[3], far; int32_t flags, first, n; } TmPiece;
+// Every building is there up to three times (tools/lodpack.py): the simplest one always, a better one over it when you come closer, and all of it from close by. The one under it is not drawn meanwhile.
+typedef struct { float mid[3], fine; int32_t vn, tn, sn; } TmForm;                  // corners, numbers of the triangles, corners of what you stand on
+typedef struct { float at[3], far; int32_t under, first, n; } TmPiece;               // under: the simpler one of the same thing, from 1 on; 0 = none
 typedef struct { int32_t form; float at[3], turn, size; } TmPut;
-#define TM_PIECES 460
-#define TM_FORMS 140
+#define TM_PIECES 1100
+#define TM_FORMS 220
 #define TM_OLD 60
 #define TM_FILLS 40
 static unsigned char *tm_raw;                                // the file, unpacked: how many of each, the houses that go, the forms, the pieces, what stands in each, then the corners
@@ -22,16 +23,17 @@ static int tm_at[TM_FORMS];                                  // where the corner
 static float tm_size[TM_FORMS], tm_wide[TM_PIECES];
 static struct { uint32_t go, mesh, solid, solid_mesh; } tm_p[TM_PIECES];
 static struct { uint32_t rend, col; } tm_old[TM_OLD];
+static unsigned char tm_over[TM_PIECES];                     // a better one is there: this one is not drawn
+static float tm_low;
 static uint32_t tm_mat, tm_tex;
 static int tm_lit, tm_olds, tm_up, tm_hid, tm_says = -1, tm_bad;
 static const float *tm_fill_at;                               // where gas and blades are: x, y, z, turn
 static int tm_fill_n;
 static uint32_t tm_fill[TM_FILLS], tm_fill_old;             // ours, and the game's own, which would stand in the walls of our churches
 static const unsigned char *tm_tail;                          // only the old map: where you arrive, where titans begin, what they go round, the earth of the streets
-static float tm_low;
 static double tm_next, tm_time, tm_began;
 // Beside the game, on another core: first the file is unpacked, then the numbers of the pieces that are wanted are worked out. The game itself only hands them to the graphics chip.
-typedef struct { int piece, state, n, sn; V3 *v, *nn, *s; float *uv, *c; int *t; } TmJob;      // state: 0 free, 1 wanted, 2 ready
+typedef struct { int piece, state, n, tn, sn; V3 *v, *nn, *s; float *uv, *c; int *t; } TmJob;      // state: 0 free, 1 wanted, 2 ready
 #define TM_JOBS 6
 static TmJob tm_job[TM_JOBS];
 static int tm_which;                                         // the file that is unpacked: 1 the new map, 2 the old one
@@ -91,7 +93,7 @@ static int tm_read(void)
         tm_at[f] = at;
         for (int i = 0; i < o->vn; i++) { float x = tm_num(d + at, o->vn, 5, 0, i), y = tm_num(d + at, o->vn, 5, 1, i), z = tm_num(d + at, o->vn, 5, 2, i); most = fmaxf(most, x * x + y * y + z * z); }
         tm_size[f] = sqrtf(most) / o->fine;
-        at += o->vn * 11 + o->sn * 6;
+        at += o->vn * 11 + o->tn * 2 + o->sn * 6;
     }
     if (at + 4 <= raw) { int32_t n; memcpy(&n, d + at, 4); free((void *)tm_fill_at); tm_fill_n = 0; tm_fill_at = malloc(n * 16 + 16); if (tm_fill_at) { memcpy((void *)tm_fill_at, d + at + 4, n * 16); tm_fill_n = n < TM_FILLS ? n : TM_FILLS; } at += 4 + n * 16; }
     tm_tail = at + 24 <= raw ? d + at : 0;
@@ -105,24 +107,33 @@ static int tm_read(void)
 }
 
 static void tm_free(TmJob *j) { free(j->v); free(j->nn); free(j->s); free(j->uv); free(j->c); free(j->t); memset(j, 0, sizeof *j); }
-static void tm_drop(int i) { gone(&tm_p[i].go); gone(&tm_p[i].mesh); gone(&tm_p[i].solid); gone(&tm_p[i].solid_mesh); }
+static int tm_seen(int i) { return tm_low < 130 && !tm_over[i]; }
+static void tm_under(int i, int over)                        // the simpler one of this thing goes, or comes back
+{
+    int u = tm_n[2] > i && tm_piece ? tm_piece[i].under - 1 : -1;
+    if (u < 0) return;
+    tm_over[u] = (unsigned char)over;
+    void *o = il2_held(tm_p[u].go);
+    if (il2_alive(o)) go_show(o, tm_seen(u));
+}
+static void tm_drop(int i) { if (tm_p[i].go) tm_under(i, 0); gone(&tm_p[i].go); gone(&tm_p[i].mesh); gone(&tm_p[i].solid); gone(&tm_p[i].solid_mesh); }
 static void tm_make(TmJob *j)
 {
     const TmPiece *q = &tm_piece[j->piece];
-    int n = 0, sn = 0, a = 0, b = 0;
-    for (int k = q->first; k < q->first + q->n; k++) { n += tm_form[tm_put[k].form].vn; sn += tm_form[tm_put[k].form].sn; }
+    int n = 0, tn = 0, sn = 0, a = 0, b = 0, e_ = 0;
+    for (int k = q->first; k < q->first + q->n; k++) { n += tm_form[tm_put[k].form].vn; tn += tm_form[tm_put[k].form].tn; sn += tm_form[tm_put[k].form].sn; }
     int most = n > sn ? n : sn;
-    j->n = n; j->sn = sn;
+    j->n = n; j->tn = tn; j->sn = sn;
     V3 *v = j->v = malloc(n * sizeof *v), *nn = j->nn = malloc(most * sizeof *nn), *s = j->s = malloc((sn + 1) * sizeof *s);
     float *uv = j->uv = calloc(most, 2 * sizeof *uv), *lit = j->c = malloc(n * 3 * sizeof *lit);
-    int *t = j->t = malloc(most * sizeof *t);
+    int *t = j->t = malloc((tn > sn ? tn : sn) * sizeof *t);
     if (!v || !nn || !s || !uv || !t || !lit) { j->n = 0; return; }
-    for (int i = 0; i < most; i++) t[i] = i;
     for (int k = q->first; k < q->first + q->n; k++) {
         const TmPut *u = &tm_put[k];
         const TmForm *f = &tm_form[u->form];
         const unsigned char *d = tm_raw + tm_at[u->form];
         float c = cosf(u->turn) * u->size, e = sinf(u->turn) * u->size;
+        int before = a;
         for (int part = 0; part < 2; part++) {
             int many = part ? f->sn : f->vn, rows = part ? 3 : 5;
             for (int i = 0; i < many; i++) {
@@ -134,10 +145,18 @@ static void tm_make(TmJob *j)
                 v[a] = w; uv[a * 2] = tm_num(d, many, rows, 3, i) / 32767; uv[a * 2 + 1] = tm_num(d, many, rows, 4, i) / 32767;
                 a++;
             }
-            d += many * (part ? 6 : 11);
+            if (part) break;
+            d += many * 11;
+            for (int i = 0, newest = 0; i < f->tn; i++) {    // how far behind the newest corner
+                int id = newest - (d[i] | d[f->tn + i] << 8);
+                if (id < 0) id = 0;
+                if (id == newest) newest++;
+                t[e_++] = before + id;
+            }
+            d += f->tn * 2;
         }
     }
-    for (int i = 0; i + 2 < n; i += 3) { V3 f = vcross(vsub(v[i + 1], v[i]), vsub(v[i + 2], v[i])); nn[i] = nn[i + 1] = nn[i + 2] = vlen(f) > 1e-9f ? vunit(f) : (V3){ 0, 1, 0 }; }
+    for (int i = 0; i + 2 < tn; i += 3) { V3 f = vcross(vsub(v[t[i + 1]], v[t[i]]), vsub(v[t[i + 2]], v[t[i]])); nn[t[i]] = nn[t[i + 1]] = nn[t[i + 2]] = vlen(f) > 1e-9f ? vunit(f) : (V3){ 0, 1, 0 }; }      // only corners of the same flat side are shared
 }
 static void *tm_worker(void *none)
 {
@@ -186,12 +205,12 @@ static void tm_build(TmJob *j)                               // the numbers beco
     if (n < 3) return;
     const TmPiece *q = &tm_piece[g];
     V3 at = { q->at[0], q->at[1] - tm_low, q->at[2] };
-    void *m = mesh_raw(j->v, j->nn, j->uv, n, j->t, n);
-    if (m) { tm_p[g].mesh = il2_hold(m); if (tm_lit) corner_light(m, j->c, n); }
+    void *m = mesh_raw(j->v, j->nn, j->uv, n, j->t, j->tn);
+    if (m) { tm_p[g].mesh = il2_hold(m); if (tm_lit) corner_light(m, j->c, n); only_once(m); }      // the graphics chip has it now: not a second time in the memory
     void *o = m ? thing("DoggoLeveling_Town", 0, at, m, il2_held(tm_mat)) : 0;
-    if (o) tm_p[g].go = il2_hold(o);
+    if (o) { tm_p[g].go = il2_hold(o); tm_under(g, 1); go_show(o, tm_seen(g)); }
     if (!o || sn < 3) return;
-    for (int i = 0; i < sn; i++) j->nn[i] = (V3){ 0, 1, 0 };
+    for (int i = 0; i < sn; i++) { j->nn[i] = (V3){ 0, 1, 0 }; j->t[i] = i; }
     void *sm = mesh_raw(j->s, j->nn, j->uv, sn, j->t, sn), *so = sm ? rip_solid(sm, at) : 0;
     if (sm) tm_p[g].solid_mesh = il2_hold(sm);
     if (so) tm_p[g].solid = il2_hold(so);
@@ -386,7 +405,8 @@ static void tm_find(void)
 
 static void tm_down(void)
 {
-    for (int i = 0; i < TM_PIECES; i++) tm_drop(i);
+    for (int i = TM_PIECES - 1; i >= 0; i--) tm_drop(i);
+    memset(tm_over, 0, sizeof tm_over);
     if (tm_hid) tm_hide(0);
     for (int i = 0; i < TM_FILLS; i++) gone(&tm_fill[i]);
     il2_drop(tm_fill_old); tm_fill_old = 0;
@@ -402,7 +422,7 @@ static void tm_place(int i)
 {
     V3 p = { tm_piece[i].at[0], tm_piece[i].at[1] - tm_low, tm_piece[i].at[2] };
     void *a = il2_held(tm_p[i].go), *b = il2_held(tm_p[i].solid);
-    if (il2_alive(a)) { game_place(go_transform(a), p, qturn(0, 0, 0)); go_show(a, tm_low < 130); }
+    if (il2_alive(a)) { game_place(go_transform(a), p, qturn(0, 0, 0)); go_show(a, tm_seen(i)); }
     if (il2_alive(b)) { game_place(go_transform(b), p, qturn(0, 0, 0)); go_show(b, tm_low < 130); }
 }
 
@@ -472,7 +492,9 @@ static void town_map_tick(void)
         int best = -1;
         for (int k = 0; k < tm_n[2]; k++) {
             float far = tm_piece[k].far > 800 ? tm_piece[k].far : tm_piece[k].far * full, d = fmaxf(0, hypotf(tm_piece[k].at[0] - me.x, tm_piece[k].at[2] - me.z) - tm_wide[k]);
-            if (tm_p[k].go) { if (d > far + 40) tm_drop(k); continue; }
+            int u = tm_piece[k].under - 1;
+            if (tm_p[k].go) { if (d > far + (u >= 0 ? 7 : 40) || (u >= 0 && !tm_p[u].go)) tm_drop(k); continue; }
+            if (u >= 0 && !tm_p[u].go) continue;             // first the simple one, then the better one over it
             if (d < far && d < least && !tm_wanted(k)) { least = d; best = k; }
         }
         if (best < 0) { if (!busy) { tm_next = now + .3; tm_began = now - 15; } break; }

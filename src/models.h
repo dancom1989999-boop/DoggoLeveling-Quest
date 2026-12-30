@@ -52,5 +52,6 @@ void *mesh_done(void);
 void *material_of(const uint32_t *colours, int n, int picture);
 int   models_ready(void);
 void *glow_picture(int id, float glow, float from);
+void *glow_picture_by(int id, float glow, float from, float *(*by)(int w, int h));      // painted again: see models.c
 /// The floor below this point that is closest to this height.
 int   ground(V3 from, float down, float near, float *y);

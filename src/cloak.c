@@ -5,6 +5,7 @@
 #include "sfx.h"
 #include "vec.h"
 #include "wear.h"
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +18,7 @@ const Cloak cloaks[] = {
 const int cloak_count = sizeof cloaks / sizeof *cloaks;
 static uint32_t cloth_[sizeof cloaks / sizeof *cloaks], extra_[sizeof cloaks / sizeof *cloaks];
 static struct { uint32_t rend, copy, seen[2]; int now; } on[24];
-static void *t_smr, *t_mr, *m_comp, *m_clone, *m_mesh, *m_on, *m_is, *m_active, *m_mats, *m_set, *m_parent, *m_layer, *m_set_layer;
+static void *k_mat, *t_smr, *t_mr, *m_comp, *m_clone, *m_mesh, *m_on, *m_is, *m_active, *m_mats, *m_set, *m_parent, *m_layer, *m_set_layer;
 #ifndef SRC
 #define SRC "."
 #endif
@@ -26,6 +27,7 @@ __asm__(".section .rodata\n.balign 4\n.global cloaks_bin\n.hidden cloaks_bin\ncl
 void cloak_init(void)
 {
     void *smr = il2_class("UnityEngine", "SkinnedMeshRenderer"), *re = il2_class("UnityEngine", "Renderer"), *go = il2_class("UnityEngine", "GameObject"), *tr = il2_class("UnityEngine", "Transform");
+    k_mat = il2_class("UnityEngine", "Material");
     t_smr = il2_held(il2_hold(il2_type(smr)));
     t_mr = il2_held(il2_hold(il2_type(il2_class("UnityEngine", "MeshRenderer"))));
     m_comp = il2_method(go, "GetComponent", 1, "Type");
@@ -112,6 +114,47 @@ static void *shape(int which, int extra)
     return m;
 }
 
+/// So that an emblem is never pulled, squeezed or cut off: the same as fit() in tools/cloaks.py. The back is a piece of its own with the emblem on it, and for each shape
+/// cloaks.bin says where the corners of the back lie on a flat emblem that is as big as there is room for.
+float *cloak_fit(int which, int w, int h)
+{
+    int head[3], e[2], back[2];
+    memcpy(head, cloaks_bin, 12);
+    const unsigned char *uv = cloaks_bin + 12, *p = uv + head[1] * 4 + head[2] * 2;
+    for (int i = 0; i < head[0]; i++) { memcpy(e, p + head[1] * 9, 8); p += head[1] * 9 + 8 + e[0] * 13 + e[1] * 2; }
+    memcpy(back, p, 8);
+    p += 8;
+    const unsigned char *corner = p, *tri = p + back[0] * 2, *flat_ = tri + back[1] * 2 + which * back[0] * 8;
+    float *o = malloc(w * h * 2 * sizeof(float));
+    if (!o) return 0;
+    for (int i = 0; i < w * h; i++) o[i * 2] = -1;
+    for (int t = 0; t + 2 < back[1]; t += 3) {
+        float x[3], y[3], f[3][2];
+        for (int k = 0; k < 3; k++) {
+            uint16_t c, v, q[2];
+            memcpy(&c, tri + (t + k) * 2, 2);
+            memcpy(&v, corner + c * 2, 2);
+            memcpy(q, uv + v * 4, 4);
+            x[k] = q[0] / 65535.f * w; y[k] = q[1] / 65535.f * h;
+            memcpy(f[k], flat_ + c * 8, 8);
+        }
+        float d = (y[1] - y[2]) * (x[0] - x[2]) + (x[2] - x[1]) * (y[0] - y[2]);
+        if (fabsf(d) < 1e-6f) continue;
+        int x0 = (int)fmaxf(0, fminf(x[0], fminf(x[1], x[2])) - 2), x1 = (int)fminf(w - 1, fmaxf(x[0], fmaxf(x[1], x[2])) + 2), y0 = (int)fmaxf(0, fminf(y[0], fminf(y[1], y[2])) - 2), y1 = (int)fminf(h - 1, fmaxf(y[0], fmaxf(y[1], y[2])) + 2);
+        for (int j = y0; j <= y1; j++) for (int i = x0; i <= x1; i++) {
+            float X = i + .5f, Y = j + .5f, a = ((y[1] - y[2]) * (X - x[2]) + (x[2] - x[1]) * (Y - y[2])) / d, b = ((y[2] - y[0]) * (X - x[2]) + (x[0] - x[2]) * (Y - y[2])) / d, c = 1 - a - b;
+            if (a < -.02f || b < -.02f || c < -.02f) continue;
+            float fx = f[0][0] * a + f[1][0] * b + f[2][0] * c, fy = f[0][1] * a + f[1][1] * b + f[2][1] * c, r = sqrtf(fx * fx / (.36f * .36f) + fy * fy / (.265f * .265f));
+            if (r >= 2) continue;
+            float s = fmaxf(0, fminf(1, r - 1)), k = 1 - s * s * (3 - 2 * s), u = X / w, v = Y / h;
+            u += (fmaxf(.01f, fminf(.99f, .499f + fx)) - u) * k;      // the emblem in the middle, and at the edges the cloth as it always was
+            v += (fmaxf(.02f, fminf(.77f, .492f + fy)) - v) * k;
+            o[(j * w + i) * 2] = u; o[(j * w + i) * 2 + 1] = v;
+        }
+    }
+    return o;
+}
+
 static int is_on(void *rend) { void *b = il2_alive(rend) && m_is ? il2_call(m_is, rend, 0) : 0; return b && UNBOX(b, unsigned char); }
 static void put_on(void *rend, int yes) { unsigned char b = yes != 0; void *a[] = { &b }; if (il2_alive(rend) && m_on) il2_call(m_on, rend, a); }
 static int there(void *go) { void *b = il2_alive(go) ? il2_call(m_active, go, 0) : 0; return b && UNBOX(b, unsigned char); }
@@ -154,7 +197,7 @@ static void make(int k, void *cloak, void *rend, int which)
     go_show(copy, was);
 }
 
-void cloak_dress(void *cloak, void *rend, int which)
+void cloak_dress(void *cloak, void *rend, int which, void *paint)
 {
     int k = -1, free_ = -1;
     if (!il2_alive(cloak) || !il2_alive(rend)) return;
@@ -177,6 +220,7 @@ void cloak_dress(void *cloak, void *rend, int which)
     // Who hides a player hides everything on them, also the copy. Only the game's own cloak may never come back next to it.
     if (is_on(rend)) { put_on(rend, 0); for (int i = 0; i < 2; i++) put_on(il2_held(on[k].seen[i]), 1); }
     void *copy = il2_held(on[k].copy), *mats = il2_call(m_mats, rend, 0);
+    if (il2_alive(paint) && k_mat && (mats = il2_array(k_mat, 1))) il2_items(mats)[0] = paint;
     if (there(copy) != there(cloak)) go_show(copy, there(cloak));
     for (int i = 0; i < 2 && il2_count(mats); i++) {
         void *s = il2_held(on[k].seen[i]), *own = il2_alive(s) ? il2_call(m_mats, s, 0) : 0, *a[] = { mats };
