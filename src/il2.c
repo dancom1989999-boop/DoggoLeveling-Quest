@@ -38,7 +38,7 @@ static void *(*p_nested)(void *, void **);
 static const char *(*p_cname)(void *);
 static void *(*p_icall)(const char *);
 static void *(*p_owner)(void *);
-static unsigned char (*p_instance)(void *), (*p_value)(void *);
+static unsigned char (*p_instance)(void *), (*p_value)(void *), (*p_generic)(void *);
 static unsigned char (*p_fits)(void *, void *);
 static void *(*p_of_type)(void *);
 
@@ -50,7 +50,7 @@ int il2_init(void)
     int ok = 1;
 #define NEED(v, n) do { *(void **)&v = dlsym(lib, "il2cpp_" n); if (!v) { say("missing: il2cpp_" n); ok = 0; } } while (0)
     *(void **)&p_owner = dlsym(lib, "il2cpp_method_get_class"); *(void **)&p_fits = dlsym(lib, "il2cpp_class_is_assignable_from"); *(void **)&p_value = dlsym(lib, "il2cpp_class_is_valuetype");
-    *(void **)&p_instance = dlsym(lib, "il2cpp_method_is_instance"); *(void **)&p_of_type = dlsym(lib, "il2cpp_class_from_type");
+    *(void **)&p_instance = dlsym(lib, "il2cpp_method_is_instance"); *(void **)&p_generic = dlsym(lib, "il2cpp_method_is_generic"); *(void **)&p_of_type = dlsym(lib, "il2cpp_class_from_type");
     NEED(p_domain, "domain_get");
     NEED(p_asms, "domain_get_assemblies");
     NEED(p_image, "assembly_get_image");
@@ -112,7 +112,7 @@ static void *look_up(void *klass, const char *name, int args, const char *first)
     for (void *k = klass; k; k = p_parent(k)) {
         void *it = 0, *m;
         while ((m = p_methods(k, &it))) {
-            if (strcmp(p_mname(m), name) || (int)p_margs(m) != args) continue;
+            if (strcmp(p_mname(m), name) || (int)p_margs(m) != args || (p_generic && p_generic(m))) continue;      // a generic one can't be called
             int same = 1;
             const char *want = first;
             for (int i = 0; same && want && i < args; i++) {

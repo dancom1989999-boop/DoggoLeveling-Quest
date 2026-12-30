@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.86.0 - test version
+# DoggoLeveling for Quest (standalone) 1.87.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 202 awards for your titan kills
@@ -24,9 +24,13 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.86.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.87.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.87.0
+* **Quest players could never send anything to the others. Fixed.** The game threw away every message this mod sent from a Quest: a boss a Quest player called was seen by nobody else, and hits, boomerangs, spears, pets and flares of Quest players did not reach anybody. **Everyone on Quest needs 1.87.0 for this.**
+* **Quest: the Beast Titan has his sounds, lightning, blood and dust again.** They could not be loaded.
 
 ## New in 1.86.0
 * **The Attack Titan is a new boss, in two parts.** Stronger body, new skin, and new moves: jab, cross and hook, haymaker, uppercut, shoulder charge, both fists into the ground, kicks, and steps back and to the side when you cut him.

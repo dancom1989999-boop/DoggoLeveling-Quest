@@ -615,7 +615,7 @@ static void borrow(void)
 {
     if (borrowed || !m_load) return;
     borrowed = 1;
-    void *a[] = { il2_str("WarhammerMulti") }, *w = il2_call(m_load, 0, a), *b[] = { il2_str("NetworkArmouredTitanBig") }, *g = il2_call(m_load, 0, b);
+    void *t_thing = il2_type(il2_class("UnityEngine", "GameObject")), *a[] = { il2_str("WarhammerMulti"), t_thing }, *w = il2_call(m_load, 0, a), *b[] = { il2_str("NetworkArmouredTitanBig"), t_thing }, *g = il2_call(m_load, 0, b);
     static const char *const from[] = { "Lightning", "LightningBolt", "StrikeBlood", 0, "Controller/Armature/mixamorig:Hips/mixamorig:LeftUpLeg/mixamorig:LeftLeg/mixamorig:LeftFoot/Collider_LeftFoot" };
     for (int i = 0; i < EFFECTS; i++) { void *o = i == E_DUST ? child_of(g, "DustParticleLarge") : child_of(w, from[i]); if (il2_alive(o)) effects[i] = il2_hold(o); }
     unsigned char yes = 1;
@@ -1547,7 +1547,8 @@ void ape_init(void)
     if (!f_colours || !f_colour || !f_can) t_gun = 0;
     if (ok) skin_init();
     void *ob = il2_class("UnityEngine", "Object"), *part = il2_class("UnityEngine", "ParticleSystem"), *src = il2_class("UnityEngine", "AudioSource"), *war = il2_class("Prefabs.WarhammerTitan.Scripts", "WarhammerController"), *st = il2_class("Prefabs.WarhammerTitan.Scripts", "Footstep"), *bo = il2_class("DigitalRuby.LightningBolt", "LightningBoltScript"), *box = il2_class("UnityEngine", "CapsuleCollider"), *res = il2_class("UnityEngine", "Resources"), *trf = il2_class("UnityEngine", "Transform"), *co = il2_class("UnityEngine", "Component");
-    m_load = il2_method(res, "Load", 1, "String"); m_trfind = il2_method(trf, "Find", 1, 0); m_goof = il2_method(co, "get_gameObject", 0, 0); m_clone = il2_method(ob, "Instantiate", 1, "Object"); m_die = il2_method(ob, "Destroy", 2, "Object");
+    m_load = il2_method(res, "Load", 2, "String");               // the one with only a name is a generic one there: it can not be called
+     m_trfind = il2_method(trf, "Find", 1, 0); m_goof = il2_method(co, "get_gameObject", 0, 0); m_clone = il2_method(ob, "Instantiate", 1, "Object"); m_die = il2_method(ob, "Destroy", 2, "Object");
     m_comp = il2_method(go, "GetComponent", 1, "Type"); m_comp_in = il2_method(go, "GetComponentInChildren", 2, "Type"); m_pplay = il2_method(part, "Play", 1, "Boolean"); m_splay = il2_method(src, "Play", 0, 0);
     m_shot = il2_method(src, "PlayOneShot", 2, 0); m_space = il2_method(src, "set_spatialBlend", 1, 0); m_near = il2_method(src, "set_minDistance", 1, 0); m_far = il2_method(src, "set_maxDistance", 1, 0);
     void *re = il2_class("UnityEngine", "Renderer");

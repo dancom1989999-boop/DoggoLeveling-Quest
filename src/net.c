@@ -53,6 +53,13 @@ void *net_ints(const int *v, int n) { void *a = il2_array(k_int, n); if (a) memc
 
 void *net_floats(const float *v, int n) { void *a = il2_array(k_float, n); if (a) memcpy(il2_items(a), v, n * sizeof(float)); return a; }
 
+// The engine hands a method's byte over with its sign, so our 164 arrived as -92. The game's check (less than 200) then
+// threw away everything that this mod ever sent from a Quest. So on the way in, the number is made a byte again.
+typedef struct { uint32_t a, b; } SendHow;
+static unsigned char (*old_raise)(uint32_t, void *, void *, SendHow, void *);
+static unsigned char on_raise(uint32_t code, void *what, void *opts, SendHow how, void *m) { return old_raise(code & 255, what, opts, how, m); }
+static int sends;
+
 static void raise_event(unsigned char code, void **what, int n, int sure, int to)
 {
     static int awake;
@@ -71,7 +78,10 @@ static void raise_event(unsigned char code, void **what, int n, int sure, int to
     uint64_t how[4] = { 0 };
     il2_sget(sure ? f_reliable : f_fast, how);
     void *a[] = { &code, arr, opts, how };
-    il2_call(m_raise, 0, a);
+    void *went = il2_call(m_raise, 0, a);
+    static int told[2];
+    int ok = went && UNBOX(went, unsigned char);
+    if (!told[ok]++) say(ok ? "sending to the others works" : "a message to the others was not sent (code %d, hooked %d)", code, sends);
 }
 
 /// Between players with DoggoLeveling. sure 0: sent often, so one that gets lost doesn't matter. to 0: everyone else.
@@ -179,4 +189,8 @@ static void on_event(void *self, void *ev, void *m)
     else if (il2_text_is(d[0], "spearhit") && n > 2 && il2_is(d[2], "Single")) { if (net_allowed(from, NET_BLAST, .5)) spear_seen_hit(from, at, UNBOX(d[2], float)); }
 }
 
-int net_start(void) { return f_code && m_sender && m_data ? hook(k_client, "OnEvent", 1, on_event, &old_event) : 0; }
+int net_start(void)
+{
+    sends = hook(il2_class("Photon.Pun", "PhotonNetwork"), "RaiseEvent", 4, on_raise, &old_raise);
+    return sends + (f_code && m_sender && m_data ? hook(k_client, "OnEvent", 1, on_event, &old_event) : 0);
+}
