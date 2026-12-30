@@ -1,6 +1,7 @@
 #include "players.h"
 #include "game.h"
 #include "models.h"
+#include "net.h"
 #include "progress.h"
 #include "vec.h"
 #include <stdio.h>
@@ -103,7 +104,7 @@ static void look(void)
         q->mine = q->actor == my_actor;
         q->master = yes(il2_call(m_ismaster, p, 0));
         void *props = il2_call(m_props, p, 0), *v;
-        q->has_mod = q->mine || prop(props, "dgLeveling") != 0;
+        q->has_mod = q->mine || net_spoke(q->actor) || prop(props, "dgLeveling") != 0;
         q->pick = il2_is(v = prop(props, "dgTeam"), "Int32") && UNBOX(v, int32_t) >= 0 && UNBOX(v, int32_t) < 2 ? UNBOX(v, int32_t) : -1;
         text_of(prop(props, "dgPet"), q->pet, sizeof q->pet);
         q->pet_at = il2_is(v = prop(props, "dgPetAt"), "Int32") ? (int)clampf((float)UNBOX(v, int32_t), 0, 359) : 30;
@@ -167,6 +168,7 @@ static void lock_look(void)
 
 void players_tick(void)
 {
+    net_hi();
     if (now_s() > next) { next = now_s() + .5; look(); lock_look(); if (in_room) { publish_text("dgOn", "Quest"); publish_text("dgLeveling", MOD_VERSION); publish_bool("dgxPlay", 1); } }
     for (int i = 0; i < people_n; i++) {
         Person *p = &people[i];

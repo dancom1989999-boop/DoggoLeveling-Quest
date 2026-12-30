@@ -120,8 +120,12 @@ void records_heard_time(int boss, int left) { if (host() || left < 0 || left > B
 void records_heard_death(const char *who) { if (host() && now_ >= 0) lose(who); }
 static const char *one(int boss) { return boss == B_EREN ? "The Attack Titan" : boss == B_APE ? "The Beast Titan" : boss == B_RUSK ? "Captain Rusk" : "The boss"; }
 void records_heard_over(int boss) { if (!host() && boss >= 0 && boss < BOSSES) tell("The time is over. %s is escaping!", one(boss)); }
+static double by_boss = -100;
+/// The boss himself is about to kill me. Only such a death costs time: not titans, falls or anything else.
+void records_by_boss(void) { by_boss = now_s(); }
 void records_died(void)
 {
+    if (now_s() - by_boss > 3) return;
     if (now_ < 0 || now_s() - last_death < 4 || now_s() - came_in < 5) return;      // the game reports one death twice at times
     last_death = now_s();
     deaths++;

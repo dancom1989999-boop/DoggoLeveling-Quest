@@ -2,6 +2,7 @@
 // Everyone with DoggoLeveling sees it, and every player's own game says whether that player was hit.
 // Each has four weak spots that have to be cut first, and then one more that ends the fight.
 #include "beasts.h"
+#include "records.h"
 #include "air.h"
 #include "forest.h"
 #include "ruins.h"
@@ -188,6 +189,7 @@ static void hurt_me(int fx, V3 from)
     if (now_s() < safe_until || !on || !il2_alive(scene)) return;
     safe_until = now_s() + 8;
     tell("%s", K->got);
+    records_by_boss();
     il2_call(m_reset, scene, 0);
 }
 

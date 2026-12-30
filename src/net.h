@@ -18,6 +18,8 @@ void *net_ints(const int *v, int n);
 void  net_send(void **what, int n, int sure, int to);
 void *net_floats(const float *v, int n);
 /// The same in one go. what = its name; format: i int, f number, v V3, b yes or no, s text, 0 nothing, I and F: a list, then how many
+int  net_spoke(int actor);                                  // he has sent us something, so he has the mod
+void net_hi(void);
 void  net_msg(int sure, int to, const char *what, const char *format, ...);
 void  net_say(const char *s);
 void  net_show(void *text);                                  // a line of text that came in

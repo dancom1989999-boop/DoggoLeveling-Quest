@@ -3,7 +3,7 @@
 #pragma once
 #include "il2.h"
 #define B_APE 13                                             // his place in the list of bosses
-enum { APE_COME = -1, APE_SLAM = 7, APE_GRAB = 8, APE_THROW = 9 };
+enum { APE_COME = -1, APE_SLAM = 7, APE_GRAB = 8, APE_THROW = 9, APE_SWEEP = 17 };
 void  ape_init(void);
 void  ape_tick(float dt);
 void  ape_again(void);                                       // other graphics: he is built again

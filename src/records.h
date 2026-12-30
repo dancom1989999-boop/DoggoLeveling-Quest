@@ -3,6 +3,7 @@
 void records_tick(void);
 void records_won(const char *stat);
 void records_died(void);
+void records_by_boss(void);
 void records_spoil(void);                                    // the host took health from it
 void records_heard(int yes);                                 // from the host: does this one count
 #define BOSS_TIME 300

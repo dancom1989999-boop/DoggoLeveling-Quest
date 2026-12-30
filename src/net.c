@@ -134,6 +134,20 @@ static void say_text(void *str)
 
 void net_show(void *text) { say_text(text); }
 
+// Whoever talks to us in our own words has the mod, also when his version did not get here.
+static int spoke[32], spoke_n;
+int net_spoke(int actor) { for (int i = 0; i < 32; i++) if (spoke[i] == actor && actor) return 1; return 0; }
+static void hears(int actor) { if (!net_spoke(actor)) spoke[spoke_n++ % 32] = actor; }
+void net_hi(void)
+{
+    static double next;
+    if (!in_room) { memset(spoke, 0, sizeof spoke); next = 0; return; }
+    for (int i = 0; i < 32; i++) if (spoke[i] && person_of(spoke[i]) < 0) spoke[i] = 0;      // he has left
+    if (now_s() < next) return;
+    next = now_s() + 6;
+    net_msg(1, 0, "hi", "s", MOD_VERSION);
+}
+
 static void (*old_event)(void *, void *, void *);
 static void on_event(void *self, void *ev, void *m)
 {
@@ -146,9 +160,11 @@ static void on_event(void *self, void *ev, void *m)
     if (!data || !from || !il2_is(data, "Object[]")) return;
     int n = il2_count(data);
     void **d = il2_items(data);
+    if (code == EVENT && n > 0) hears(from);
 #define IS_V3(i) (n > (i) && il2_is(d[i], "Vector3"))
     if (code == EVENT && IS_V3(0) && IS_V3(1)) { if (net_allowed(from, NET_THROW, 1)) boom_seen(from, UNBOX(d[0], V3), UNBOX(d[1], V3), n > 2 && il2_is(d[2], "Single") ? UNBOX(d[2], float) : 45); return; }
     if (n < 1 || !il2_is(d[0], "String")) return;
+    if (il2_text_is(d[0], "hi")) return;
     int k = person_of(from), host = k >= 0 && people[k].master;
     if (code == 163) {                                       // Doggo Extras: only the host's text
         if (host && n > 1 && il2_text_is(d[0], "say") && il2_is(d[1], "String") && net_allowed(from, NET_SAY, .3)) say_text(d[1]);

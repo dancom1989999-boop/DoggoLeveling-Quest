@@ -510,6 +510,7 @@ void hurt_me(void)
     if (now_s() < safe_until || !frost_here() || !il2_alive(scene) || il2_sbool(s_killed) || il2_sbool(s_grabbed)) return;
     safe_until = now_s() + 8;
     tell("%s", got_by ? got_by : S->got);
+    records_by_boss();
     il2_call(m_reset, scene, 0);
 }
 

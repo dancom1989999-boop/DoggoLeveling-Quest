@@ -1,13 +1,15 @@
-1.84.1
+1.85.0
 libdoggoleveling.so
-2306f281779496378c4183a92f78296b7c0ed924433f71d1b8ee3bed1b9c5493
-47525672
+0fe7891cca41f2417aefa5268f08589dcba8ae2453110a5bd901f71b4bd6610e
+48201032
 maps
 1.84.0
 doggomaps.pak
 940fa6b207fd29c6c6b265cb02a4f586f23196201faa26043bcdbcbcbdec3d5b
 52193140
 news
-PC: Doggo Maps could not be unpacked after loading. That is fixed
-Then the window asks for the maps once more: say yes again
-Quest: the same version number, nothing else is new
+The Beast Titan has all new attacks: a two-fist slam, claw sweeps, a snatch upwards, rock throws and rubble he crushes in his fist
+His arms and legs grow back, slowly, and he throws the ones you cut off
+Bosses: only when the boss himself kills somebody, time is lost
+Fixed: hits of other players on the Beast Titan did not always count
+Quest: his rock can be seen now
