@@ -155,5 +155,8 @@ im=Image.open(REW+'/tm.png').convert('RGB').crop((470,262,1970,1212)); W_=860; i
 c=cloth('0B0A0A','141111','D9A83A'); C['tm']=np.where(soft[...,None]>.01,np.clip(c*(1-np.clip(a.max(2)*3,0,1))[...,None]+np.clip(a*1.35,0,1),0,1),c)
 im=np.asarray(Image.open(REW+'/scout.png').convert('RGB')).astype(int); m=(im[...,0]<140)&(im[...,1]>150)&(im[...,2]<150); L_,k_=label(m); z=np.bincount(L_.ravel()); m=np.isin(L_,[i for i in range(1,k_+1) if z[i]>60]); yy,xx=np.nonzero(m); m=m[yy.min():yy.max()+1,xx.min():xx.max()+1]; W_=740; h=int(W_*m.shape[0]/m.shape[1]); m=np.asarray(Image.fromarray(np.uint8(m*255)).resize((W_*2,h*2),Image.BICUBIC).filter(ImageFilter.GaussianBlur(5)).point(lambda q:max(0,min(255,(q-128)*5+128))).resize((W_,h),Image.LANCZOS))/255.; a=np.zeros((M,M)); a[CY-h//2:CY-h//2+h,CX-W_//2:CX-W_//2+W_]=m
 c=cloth('FFFFFF','E9EEE9','00E02A'); C['scout']=lay(c,a*near,'00F028')
+# ABB: gold letters and a blue rose
+im=Image.open(REW+'/abb.png').convert('RGB'); q=np.asarray(im).max(2)>40; yy,xx=np.nonzero(q); im=im.crop((xx.min()-6,yy.min()-6,xx.max()+7,yy.max()+7)); W_=800; h=int(W_*im.height/im.width); im=im.resize((W_,h),Image.LANCZOS); a=np.zeros((M,M,3)); y0=CY-h//2; x0=CX-W_//2; a[y0:y0+h,x0:x0+W_]=np.asarray(im)/255.
+c=cloth('08080C','0C1130','D9A83A'); w=np.clip((a.max(2)-.04)*7,0,1)*soft**.5; C['abb']=c*(1-w[...,None])+np.clip(a*1.15,0,1)*w[...,None]
 for k_,a in C.items(): Image.fromarray(np.uint8(np.clip(a,0,1)*255)).save(f'{OUT}/c_{k_}.jpg',quality=86,optimize=True)
 print({k_:round(float(a[panel].mean()),2) for k_,a in C.items()})

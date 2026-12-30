@@ -52,6 +52,7 @@
 #define HEAD .25f                         // the strip at the top: coins, level and the groups
 #define FOOT .09f                        // the strip at the bottom: what the buttons do
 #define PANELS 5
+#define MARKS 2                          // two that move: behind the line you are on, and behind the page in the list
 #define TABS (GROUPS + 3)                // what the pointer can press besides the lines: the groups, Close, and up and down in long lists
 #define CLOSE GROUPS
 #define UP_ (GROUPS + 1)
@@ -69,17 +70,21 @@ enum { HOME, JOIN, PLAYER_GAMES, PAINT_GAMES, SPORTS, DUNGEON, TITAN_GAMES, AREN
 static const char *const titles[PAGES] = { "Home", "Join a game", "Player games", "Paintball and flags", "Sports", "Dungeon and monsters", "Titan games", "Maps", "Races", "Bosses", "Better bosses", "Better levels", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Capes", "Handles", "Grips", "Style", "Paint guns", "Dungeon shop", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings", "Chat", "Quick messages" };
 #define GROUPS 8
-static const char *const group_names[GROUPS] = { "Home", "Games", "Bosses", "Better levels", "Shop", "Me", "Settings", "Chat" };
+static const char *const group_names[GROUPS] = { "Home", "Play", "Bosses", "Maps", "Shop", "Me", "Settings", "Chat" };
 static const int first_of[GROUPS + 1] = { HOME, JOIN, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, CHAT, PAGES };
 static int group_of(int p) { int g = 0; while (g < GROUPS - 1 && p >= first_of[g + 1]) g++; return g; }
+static int last_in[GROUPS], last_row[PAGES];                 // the page you had open in each group, and the line you were on: going back is one press
+/// To another group: the page you had there. To the group you are in: its first page.
+static int group_page(int g, int now) { int p = last_in[g]; return g == group_of(now) || p < first_of[g] || p >= first_of[g + 1] ? first_of[g] : p; }
+void menu_forget(void) { memset(last_in, 0, sizeof last_in); memset(last_row, 0, sizeof last_row); }
 static int on_bar;                                           // the cursor is on the line with the groups
 
 static void *k_go, *m_go, *m_add, *t_tmp, *m_tr_go, *m_tr, *m_parent, *m_set_parent, *m_pos, *m_set_pos, *m_forward, *m_set_rot;
 static void *m_set_lpos, *m_set_scale, *m_cam, *m_text, *m_size, *m_align, *m_wrap, *m_colour, *m_rect, *m_bounds, *m_order, *m_destroy;
 static void *m_get_rot, *m_info, *m_value, *f_count, *f_lines, *f_top, *f_bottom;
 static void *t_pc, *f_linear, *m_find, *f_eye, *t_cam;
-static uint32_t h_board, h_text, h_head, h_side, h_foot, h_back[PANELS + TABS], h_tab[TABS], h_pc, h_beam, h_dot;
-static int open, page, row, ready, back_done[PANELS + TABS], was_linear, sure, mark_open;
+static uint32_t h_board, h_text, h_head, h_side, h_foot, h_back[PANELS + TABS + MARKS], h_tab[TABS], h_pc, h_beam, h_dot;
+static int open, page, row, ready, back_done[PANELS + TABS + MARKS], was_linear, sure, mark_open;
 static double held_since[4], next_draw, note_until;
 static char note_text[160], shown[4000], shown_head[900], shown_side[900], shown_foot[400], shown_tab[TABS][40];
 static int tab_look[TABS], over_tab, pointing;                // how each button looks now, the one the pointer is on, and if it is on the board at all
@@ -203,7 +208,7 @@ static void close_menu(void)
     void *board = il2_held(h_board), *a[] = { board };
     if (il2_alive(board)) il2_call(m_destroy, 0, a);
     il2_drop(h_board); il2_drop(h_text); il2_drop(h_head); il2_drop(h_side); il2_drop(h_foot);
-    for (int i = 0; i < PANELS + TABS; i++) { il2_drop(h_back[i]); h_back[i] = 0; }
+    for (int i = 0; i < PANELS + TABS + MARKS; i++) { il2_drop(h_back[i]); h_back[i] = 0; }
     for (int i = 0; i < TABS; i++) { il2_drop(h_tab[i]); h_tab[i] = 0; }
     pointer_away();
     h_board = h_text = h_head = h_side = h_foot = 0;
@@ -226,7 +231,7 @@ static void *eyes(void)
 
 /// The board and its strips: where the middle is, how wide and high, how far behind the text, and the colour.
 static const struct { float x, y, w, h, z, colour[4]; } panels[PANELS] = {
-    { 0, 0, WIDE, HIGH, .034f, { .05f, .07f, .11f, .94f } },                                                       // the board
+    { 0, 0, WIDE, HIGH, .034f, { .035f, .05f, .085f, .96f } },                                                       // the board
     { 0, HIGH / 2 - HEAD / 2, WIDE, HEAD, .03f, { .09f, .13f, .21f, .97f } },                                      // the strip at the top
     { -WIDE / 2 + SIDE / 2, (FOOT - HEAD) / 2, SIDE, HIGH - HEAD - FOOT, .03f, { .07f, .10f, .16f, .97f } },      // the list of pages
     { 0, HIGH / 2 - HEAD, WIDE, .008f, .026f, { 1, .78f, .24f, 1 } },                                              // a gold line under the top strip
@@ -281,9 +286,9 @@ static void open_menu(void)
     }
 
     // The dark board, its strips and the buttons are each one very wide "|", because the game's own text always shows right in both eyes.
-    for (int i = 0; i < PANELS + TABS; i++) {
+    for (int i = 0; i < PANELS + TABS + MARKS; i++) {
         static const float none[4] = { 0, 0, 0, 0 };
-        void *back = new_text("Back", tr, 1, 1, 1, 0, 0, i < PANELS ? panels[i].z : .022f);
+        void *back = new_text("Back", tr, 1, 1, 1, 0, 0, i < PANELS ? panels[i].z : i < PANELS + TABS ? .022f : .026f);
         if (!back) continue;
         int behind = i == 0 ? -3 : i < PANELS ? -2 : -1;
         void *b1[] = { il2_str("|") }, *b2[] = { (void *)(i < PANELS ? panels[i].colour : none) }, *b3[] = { &behind };
@@ -305,17 +310,20 @@ static void open_menu(void)
     if (!times++) say("the menu is open");
 }
 
+static V3 mark_mid[MARKS], mark_half[MARKS];
+static float mark_y[MARKS], mark_h[MARKS], mark_a[MARKS];
 /// Once the game has made each "|": stretch it to the size of its strip.
 static void size_back(void)
 {
     if (!m_bounds || !m_set_scale) return;
-    for (int i = 0; i < PANELS + TABS; i++) {
+    for (int i = 0; i < PANELS + TABS + MARKS; i++) {
         void *back = il2_held(h_back[i]);
         if (back_done[i] || !il2_alive(back)) continue;
         void *b = il2_call(m_bounds, back, 0);
         if (!b) continue;
         struct { V3 mid, half; } q = UNBOX(b, __typeof__(q));
         if (!(q.half.x > .0001f && q.half.y > .0001f && q.half.x < 10 && q.half.y < 10)) continue;
+        if (i >= PANELS + TABS) { mark_mid[i - PANELS - TABS] = q.mid; mark_half[i - PANELS - TABS] = q.half; back_done[i] = 1; continue; }
         float x, y, w, h, z;
         if (i < PANELS) { x = panels[i].x; y = panels[i].y; w = panels[i].w; h = panels[i].h; z = panels[i].z; } else { tab_place(i - PANELS, &x, &y, &w, &h); z = .022f; }
         V3 scale = { w / 2 / q.half.x, h / 2 / q.half.y, 1 }, at = { x - q.mid.x * scale.x, y - q.mid.y * scale.y, z };
@@ -360,7 +368,7 @@ static int choice(void)
 {
     if (rows < ROWS) { row_line[rows] = lines_out; row_from[rows] = len; }
     int me = rows++ == row && !on_bar;
-    if (me) { put("<mark=#6BC5FF2E><color=" BLUE "><b>> </b></color>"); mark_open = 1; }
+    if (me) { put("<color=" BLUE "><b>> </b></color>"); }
     else put("<color=#00000000>> </color>");
     return me;
 }
@@ -375,6 +383,7 @@ static void action(void (*what)(void), const char *text)
 }
 
 static void setting(void (*what)(void), const char *name, const char *value);
+static void quick_rows(void);
 static void home(void)
 {
     if (admin_asking() || admin_active()) {
@@ -386,6 +395,7 @@ static void home(void)
     put("<size=140%%><b>Level %d</b></size>  <color=" GREY ">%s</color>\n", l, pr_title());
     bar((xp - from) / (float)(to - from), BLUE);
     put("  %s / %s XP\n\n", num(xp - from), num(to - from));
+    quick_rows();
     int say_ = !in_room || am_host;                          // the titans of this server, or of my own game
     put("<b>Titans</b>  <size=80%%><color=" GREY ">%s</color></size>\n", say_ ? "in the servers you host, and when you play alone" : "the host decides here");
     setting(titans_next_come, "Titans come", titans_come() ? "<color=" GREEN ">On</color>" : "<color=#FF7A6B>Off</color>");
@@ -399,18 +409,12 @@ static void home(void)
     for (int i = 0; i < 3; i++) {
         int have, goal, done;
         pr_task(i, text, sizeof text, &have, &goal, &done);
-        put("%s\n", text);
-        bar(have / (float)goal, done ? GREEN : GOLD);
-        if (done) put("  <color=" GREEN ">Done</color>\n"); else put("  %s / %s\n", num(have), num(goal));
+        if (done) put("<color=" GREEN ">Done</color>  %s\n", text); else put("<color=" GOLD ">%s / %s</color>  %s\n", num(have), num(goal), text);
     }
     put("\n");
     char s[70];
     snprintf(s, sizeof s, "New challenges now  <color=" GOLD ">%d coins</color>", pr_refresh_cost());
     action(pr_refresh, s);
-    put("\n<size=80%%><color=" GREY "><b>Coins:</b> a titan %d, crawler 12, abnormal 15, +%d for a hard cut, +1 for each kill in a row (up to %d).\n"
-        "A boss: %s for every player in the server. Dungeon: %d to %d a room for everyone in it, three times that\nwith a mini boss. "
-        "Winning a game %d, a new level %d, awards 100 to 5,000.</color></size>\n",
-        KILL_COINS, HARD_COINS, COMBO_COINS, num(WIN_BOSS_COINS), pr_room_coins(1), pr_room_coins(20), WIN_GAME_COINS, LEVEL_COINS);
 }
 
 static void lock_word(void) { if (mods_locked()) put("<color=#FF7A6B>LOCKED. %s.</color>\n\n", mods_lock_text()); }
@@ -548,7 +552,7 @@ static const char *const boss_texts[BOSSES] = {
     "The real one of the game, in every version. On a normal map. Or shoot a <color=#C08A55>brown flare</color> (B changes the colour): he comes\n3 seconds later, and a green flare sends him away. A cut of 1,000 takes off an arm or a leg. When his health is gone\nhe calls four titans: kill them, then beat him once more. Close: he slams. Far away: he throws rocks.\n<color=#8C94A6>Model, textures, animations and voice by the makers of Attack on Quest, used with their permission.</color>" };
 static int boss_pick;
 static void boss_next(void) { boss_pick = (boss_pick + 1) % BOSSES; if (boss_pick == 0) sure = 0; }
-static void boss_call(void) { frost_summon(boss_pick); }
+static void boss_call(void) { pr_put("set_lastboss", boss_pick); frost_summon(boss_pick); }
 static void boss_two(void) { if (boss_pick < 2) note("Pick another one: the second is the Frost Titan"); else bosses_pair(boss_pick); }
 static void boss_third(void) { pr_put("set_jack3", (pr_get("set_jack3") + 1) % 3); }
 static void ape_come(void) { ape_order(APE_COME); }
@@ -612,9 +616,27 @@ static void next_hill(void) { int v = pr_option("set_hill_points", 40); pr_put("
 static void next_kills(void) { int v = pr_option("set_kill_goal", 10); pr_put("set_kill_goal", v >= 50 ? 5 : v >= 20 ? v + 10 : v + 5); }
 enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT, G_DUNGEON, G_HILL, G_POTATO, G_RACE, G_LAVA, G_ZOMBIES, G_CASTLE, G_ROYALE, G_GUNS, G_PROPS, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK };
 static int game_at[90];                                      // which game the line starts, -1 = none
-static void start_row(void) { if (row < 90 && game_at[row] >= 0) games_start(game_at[row]); }
+static void start_row(void) { if (row < 90 && game_at[row] >= 0) { pr_put("set_lastgame", game_at[row]); games_start(game_at[row]); } }
 static void game_row(int g) { action(start_row, game_names[g]); if (rows <= 90) game_at[rows - 1] = g; }
 static void next_course(void) { pr_put("set_park", (pr_option("set_park", 0) + 1) % 4); }
+/// Home: a game and a boss without looking for their pages. It remembers the last ones.
+static int quick_game(void) { int g = pr_get("set_lastgame"); return g < 0 || g >= GAMES ? 0 : g; }
+static int quick_boss(void) { int b = pr_get("set_lastboss"); return b < 0 || b >= BOSSES ? 0 : b; }
+static void quick_next(void) { pr_put("set_lastgame", (quick_game() + 1) % GAMES); }
+static void quick_start(void) { games_start(quick_game()); }
+static void quick_next_boss(void) { boss_pick = (quick_boss() + 1) % BOSSES; pr_put("set_lastboss", boss_pick); }
+static void quick_call(void) { boss_pick = quick_boss(); frost_summon(boss_pick); }
+static void quick_rows(void)
+{
+    put("<b>Quick start</b>\n");
+    if (games_on()) { put("<size=85%%><color=" GREY ">%s</color></size>\n", games_status()); action(stop_game, "<color=#FF7A6B>Stop the game</color>"); }
+    else { setting(quick_next, "Game", game_names[quick_game()]); action(quick_start, "    Start this game"); }
+    if (inside()) action(arena_leave, "Go back to the map"); else if (arena_kind()) action(arena_enter, "Go to the place that is open");
+    if (frost_here() || ape_here()) { action(frost_go, "Go to the boss"); action(frost_dismiss, "<color=#FF7A6B>Send the boss away</color>"); }
+    else { setting(quick_next_boss, "Boss", boss_name(quick_boss())); action(quick_call, "    Summon this boss"); }
+    put("\n");
+}
+
 /// The top of every page with games: what runs, and the way in and out.
 static void play_top(void)
 {
@@ -625,7 +647,8 @@ static void play_top(void)
 }
 /// Under the games: what the one you are on is.
 static void play_text(void) { if (!on_bar && row < rows && row < 90 && game_at[row] >= 0) put("\n<size=85%%><color=" GREY ">%s</color></size>\n", game_texts[game_at[row]]); }
-static void setting(void (*what)(void), const char *name, const char *value) { char s[220]; snprintf(s, sizeof s, "%s<pos=55%%><color=" GOLD ">%s</color>", name, value); action(what, s); }
+static void setting(void (*what)(void), const char *name, const char *value)
+{ char s[220]; snprintf(s, sizeof s, "%s<pos=55%%><color=" GOLD ">%s</color>", name, value); action(what, s); }
 static const char *number(int n) { static char s[4][16]; static int k; k = (k + 1) & 3; snprintf(s[k], sizeof s[k], "%d", n); return s[k]; }
 
 static void player_page(void)
@@ -917,6 +940,10 @@ static void stat_page(void)
         { "Most kills in one day", "best_day" }, { "Challenges done", "challenges" }, { "Coins earned", "earned" }, { "Coins spent", "spent" }
     };
     for (unsigned i = 0; i < sizeof s / sizeof *s; i++) put("%s<pos=55%%><b>%s</b>\n", s[i].name, num(pr_get(s[i].key)));
+    put("\n<size=80%%><color=" GREY "><b>Coins:</b> a titan %d, crawler 12, abnormal 15, +%d for a hard cut, +1 for each kill in a row (up to %d).\n"
+        "A boss: %s for every player in the server. Dungeon: %d to %d a room for everyone in it, three times that\nwith a mini boss. "
+        "Winning a game %d, a new level %d, awards 100 to 5,000.</color></size>\n",
+        KILL_COINS, HARD_COINS, COMBO_COINS, num(WIN_BOSS_COINS), pr_room_coins(1), pr_room_coins(20), WIN_GAME_COINS, LEVEL_COINS);
 }
 
 static void quest_page(void)
@@ -1066,7 +1093,7 @@ static void draw(void)
     // the list on the left: the pages of this group
     n = snprintf(t, sizeof t, "<size=80%%><color=" GREY ">%s</color></size>\n", group_names[g]);
     for (int p = first_of[g]; p < first_of[g + 1] && n < (int)sizeof t - 120; p++)
-        n += snprintf(t + n, sizeof t - n, p == page ? "<mark=#FFC83D2A><b><color=" GOLD ">%s</color></b></mark>\n" : "<color=#C4CCD8>%s</color>\n", titles[p]);
+        n += snprintf(t + n, sizeof t - n, p == page ? "<b><color=" GOLD ">%s</color></b>\n" : "<color=#C4CCD8>%s</color>\n", titles[p]);
     if (first_of[g + 1] - first_of[g] > 1) snprintf(t + n, sizeof t - n, "\n<size=75%%><color=#5A6472>stick left, right:\nthe next page</color></size>");
     if (strcmp(shown_side, t)) side_lines.n = side_lines.age = 0;
     show_text(h_side, shown_side, sizeof shown_side, t);
@@ -1172,9 +1199,9 @@ static void choose(void)
 static int pushed(int i, int b, double now)
 {
     if (!button(b)) { held_since[i] = 0; return 0; }
-    if (held_since[i] == 0) { held_since[i] = now + .45; return 1; }
+    if (held_since[i] == 0) { held_since[i] = now + .35; return 1; }
     if (now < held_since[i]) return 0;
-    held_since[i] = now + .15;
+    held_since[i] = now + .09;
     return 1;
 }
 
@@ -1267,7 +1294,7 @@ static void pointer(void)
         sure = 0;
         next_draw = 0;
         if (over_tab == CLOSE) { close_menu(); return; }
-        if (over_tab < GROUPS) { page = first_of[over_tab]; row = 0; on_bar = 0; return; }
+        if (over_tab < GROUPS) { page = group_page(over_tab, page); row = last_row[page]; on_bar = 0; return; }
         list_first += over_tab == UP_ ? -(SHOW - 2) : SHOW - 2;
         if (list_first > list_n - SHOW) list_first = list_n - SHOW;
         if (list_first < 0) list_first = 0;
@@ -1276,8 +1303,6 @@ static void pointer(void)
     }
     float mid = (FOOT - HEAD) / 2, tall = HIGH - HEAD - FOOT - .06f;
     static int late;                                         // a pull that came before the new page was measured: it counts a moment later
-    if (text_lines.age++ == 3 || (!text_lines.n && text_lines.age > 3)) read_lines(h_text, mid, tall, &text_lines);
-    if (side_lines.age++ > 2 && !side_lines.n) read_lines(h_side, mid, tall, &side_lines);
     if (click && !text_lines.n) late = 12;
     if (late && --late && text_lines.n && !click) { click = moved = 1; late = 0; }
     if (!moved || y > HIGH / 2 - HEAD || y < -HIGH / 2 + FOOT) return;
@@ -1293,6 +1318,34 @@ static void pointer(void)
     if (page == CHAT && on >= 1 && key_at_(-1) != key_under(x)) { key_at_(key_under(x)); next_draw = 0; }
     if (on != row || on_bar) { row = on; on_bar = 0; sure = 0; next_draw = 0; }
     if (click) { sfx_me("beep", .2f); choose(); next_draw = 0; }
+}
+
+/// The two bars glide to where they belong. The game says where each line is a moment after the text has changed.
+static void marks(double now)
+{
+    static double was;
+    float dt = (float)(now - was), k = dt > .2f ? 1 : 1 - expf(-dt * 22);
+    was = now;
+    int g = group_of(page), side = page - first_of[g] + 1;
+    for (int i = 0; i < MARKS; i++) {
+        const Lines *l = i ? &side_lines : &text_lines;
+        int a = i ? side : row < ROWS && row < rows ? row_line[row] : -1, b = i ? side : a >= 0 ? row_end[row] : -1, there = !(i == 0 && on_bar) && a >= 0 && b >= a && b < l->n;
+        void *back = il2_held(h_back[PANELS + TABS + i]), *tr = il2_alive(back) && back_done[PANELS + TABS + i] ? il2_call(m_tr, back, 0) : 0;
+        if (!tr) continue;
+        if (there) {
+            float y = (l->top[a] + l->low[b]) / 2, h = (l->top[a] - l->low[b]) / 2 + .006f, s = mark_a[i] < .1f ? 1 : k;      // it was not there: right away
+            mark_y[i] += (y - mark_y[i]) * s; mark_h[i] += (h - mark_h[i]) * s;
+        }
+        float want = there ? 1 : l->n ? 0 : mark_a[i];       // not measured yet: it stays where it is
+        mark_a[i] += (want - mark_a[i]) * k;
+        float x = i ? -WIDE / 2 + SIDE / 2 : SIDE / 2, w = i ? SIDE / 2 - .02f : (WIDE - SIDE) / 2 - .025f;
+        V3 size = { w / mark_half[i].x, fmaxf(mark_h[i], .001f) / mark_half[i].y, 1 }, at = { x - mark_mid[i].x * size.x, mark_y[i] - mark_mid[i].y * size.y, .024f };
+        float c[2][4] = { { .13f, .33f, .52f, .85f * mark_a[i] }, { .42f, .32f, .09f, .8f * mark_a[i] } };
+        void *a1[] = { &size }, *a2[] = { &at }, *a3[] = { c[i] };
+        il2_call(m_set_scale, tr, a1);
+        il2_call(m_set_lpos, tr, a2);
+        il2_call(m_colour, back, a3);
+    }
 }
 
 void menu_tick(void)
@@ -1326,18 +1379,24 @@ void menu_tick(void)
     if (go || step || top) { sure = 0; next_draw = 0; sfx_me("pop", .12f); }
     if (top) on_bar = !on_bar;                               // Y: to the top row and back
     else if (on_bar) {                                       // on the top row: a whole group at a time
-        if (go) page = first_of[(group_of(page) + go + GROUPS) % GROUPS];
+        if (go) page = group_page((group_of(page) + go + GROUPS) % GROUPS, page);
         else if (step) { on_bar = 0; if (step < 0 && rows > 0) row = rows - 1; }
     }
     else if (go && key_row()) key_at_((key_at_(-1) + go + 10) % 10);      // on the keys: the next letter
     else if (go) page = (page + go + PAGES) % PAGES;
     else if (step) { if (row + step < 0) on_bar = 1; else if (row + step >= rows) row = 0; else row += step; }      // up from the first line: the top row. Down from the last: the first
-    if (page != before) row = 0;
+    if (page != before) row = last_row[page];
+    float mid_ = (FOOT - HEAD) / 2, tall_ = HIGH - HEAD - FOOT - .06f;
+    if (text_lines.age++ == 3 || (!text_lines.n && text_lines.age > 3)) read_lines(h_text, mid_, tall_, &text_lines);
+    if (side_lines.age++ > 2 && !side_lines.n) read_lines(h_side, mid_, tall_, &side_lines);
     pointer();
     if (!open) return;
     if (tap && !on_bar) sfx_me("beep", .2f);
     if (tap) { choose(); next_draw = 0; }
+    last_in[group_of(page)] = page;
+    if (page != CHAT) last_row[page] = row;
     size_back();
+    marks(now);
     if (now < next_draw) return;
     draw();
     next_draw = now + .5;

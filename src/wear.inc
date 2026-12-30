@@ -41,3 +41,4 @@
     { 1, "heart", "Heart cape", 500, 0xB84069, 0.2f, 0.45f, T_C_HEART },
     { 1, "camo", "Camouflage cape", 500, 0x596239, 0.08f, 0.45f, T_C_CAMO },
     { 1, "night", "Mountain night cape", 1000, 0x303A64, 0.35f, 0.45f, T_C_NIGHT },
+    { 1, "abb", "ABB cape", 0, 0xD9A83A, 0.3f, 0.45f, T_C_ABB },

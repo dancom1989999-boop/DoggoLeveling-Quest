@@ -8,3 +8,4 @@ void notice_tick(void);                                      // the messages whi
 void notice_add(const char *s);
 int  notice_wanted(const char *s);                           // not one of the small ones, which most people do not need
 void chat_heard(int from, void *text);
+void menu_forget(void);                                      // every group opens at its first page again

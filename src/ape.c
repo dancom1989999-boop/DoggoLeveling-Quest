@@ -388,7 +388,7 @@ static void damage(int limb, float amount)
 // ---- messages ----
 
 static void throws(V3 a, V3 w);
-static double look_until;
+static void expect(int actor);
 int ape_message(int from, int host, void **d, int n)
 {
 #define IS(i, t) (n > (i) && il2_is(d[i], t))
@@ -415,7 +415,7 @@ int ape_message(int from, int host, void **d, int n)
     } else if (op == OP_GONE) { if (host && !am_host && phase) escapes(); }
     else if (op == OP_THROW) { if (host && !am_host && phase && IS(2, "Vector3") && IS(3, "Vector3") && vfine(UNBOX(d[2], V3)) && vfine(UNBOX(d[3], V3))) throws(UNBOX(d[2], V3), UNBOX(d[3], V3)); }
     else if (op == OP_VOICE) { if (IS(2, "Int32") && phase) { int v = UNBOX(d[2], int32_t); if (v >= 0 && v < 8 && (v > 3 || host)) speaks(v); } }
-    else if (op == OP_FLARE) look_until = t + 2;
+    else if (op == OP_FLARE) expect(from);
     return 1;
 }
 
@@ -1122,7 +1122,7 @@ int ape_aim(V3 from, V3 dir, float far, V3 *out)
 
 #define GREEN 1
 #define BROWN 5
-static void *t_gun, *k_go, *f_colours, *f_colour, *f_can, *f_ring, *m_objects, *m_view, *m_mine, *m_findgo;
+static void *t_gun, *k_go, *f_colours, *f_colour, *f_can, *f_ring, *m_objects, *m_view, *m_mine;
 static uint32_t gun;
 static double next_gun, comes_at;
 static int could, colour_was;
@@ -1155,7 +1155,7 @@ static void flares(void)
     if (could && !can && !rebels_here()) {
         if (colour == BROWN) {
             net_msg(1, 0, "ape", "ii", OP_FLARE, 1);
-            look_until = t + 2;
+            expect(my_actor);
             if (!am_host) tell("Only the host's brown flare calls the Beast Titan");
             else if (!frost_here()) comes_at = t + 3;
             else if (!ape_here()) tell("There is a boss here already");
@@ -1165,16 +1165,47 @@ static void flares(void)
     if (comes_at && t > comes_at) { comes_at = 0; if (am_host && !frost_here()) frost_summon(B_APE); }
 }
 /// The flare keeps the game's own smoke, only brown, like the brown flare of single player in 0.5.0h. Its shader takes no colour, so the soft puff itself is brown.
+// Brown flares, also mine: each one is a white flare that has just come, or comes in a moment. It is the newest white one of whoever fired it.
+static struct { int actor; double until; } awaited[16];
+static int awaited_n;
+static void *t_view, *m_owner, *m_vid, *m_getname, *m_trof;
+static void expect(int actor) { if (awaited_n < 16) { awaited[awaited_n].actor = actor; awaited[awaited_n++].until = now_s() + 3; } }
+/// The smoke of that player's newest flare that is still white, or 0.
+static void *white_of(int actor, void *views)
+{
+    int top = -1;
+    void *best = 0;
+    for (int i = 0; i < il2_count(views); i++) {
+        void *v = il2_items(views)[i], *who = il2_alive(v) ? il2_call(m_owner, v, 0) : 0;
+        if (!who || UNBOX(who, int32_t) != actor) continue;
+        char name[40];
+        text_plain(il2_call(m_getname, v, 0), name, sizeof name);
+        if (strncmp(name, "WhiteFlare", 10)) continue;
+        void *id = il2_call(m_vid, v, 0), *a[] = { il2_str("GreenFlareParticles") }, *tr = il2_call(m_trof, v, 0), *kid = il2_alive(tr) ? il2_call(m_trfind, tr, a) : 0;
+        if (id && UNBOX(id, int32_t) > top && il2_alive(kid)) { top = UNBOX(id, int32_t); best = kid; }
+    }
+    return best ? il2_call(m_goof, best, 0) : 0;
+}
+static void paint_smoke(void *o);
 static void smoke(void)
 {
     static double next_look;
-    static uint32_t brown;
     double t = now_s();
-    if (t > look_until || t < next_look || !m_findgo || !m_name || !t_renderer || !m_getmat || !m_setmat) return;
-    next_look = t + .05;
-    void *a[] = { il2_str("WhiteFlare-Network(Clone)/GreenFlareParticles") }, *o = il2_call(m_findgo, 0, a), *b[] = { t_renderer };
-    if (!il2_alive(o)) return;
-    look_until = 0;
+    if (!awaited_n || t < next_look || !t_view || !m_owner || !m_vid || !m_getname || !m_trof || !m_trfind || !m_goof || !m_name || !t_renderer || !m_getmat || !m_setmat) return;
+    next_look = t + .1;
+    void *a[] = { t_view }, *all = il2_call(m_objects, 0, a);
+    uint32_t keep = all ? il2_hold(all) : 0;
+    for (int i = awaited_n - 1; i >= 0; i--) {
+        void *o = all ? white_of(awaited[i].actor, il2_held(keep)) : 0;
+        if (il2_alive(o)) paint_smoke(o);
+        if (o || t > awaited[i].until) { memmove(awaited + i, awaited + i + 1, sizeof *awaited * (awaited_n - i - 1)); awaited_n--; }
+    }
+    il2_drop(keep);
+}
+static void paint_smoke(void *o)
+{
+    static uint32_t brown;
+    void *b[] = { t_renderer };
     void *r = il2_call(m_comp, o, b), *was = il2_alive(r) ? il2_call(m_getmat, r, 0) : 0, *m = il2_held(brown);
     if (!il2_alive(m)) {
         unsigned char *px = malloc(64 * 64 * 4 * 2), *p = px;
@@ -1205,7 +1236,11 @@ void ape_init(void)
     m_objects = il2_method(il2_class("UnityEngine", "Object"), "FindObjectsOfType", 1, "Type");
     m_view = il2_method(il2_class("Photon.Pun", "MonoBehaviourPun"), "get_photonView", 0, 0);
     m_mine = il2_method(il2_class("Photon.Pun", "PhotonView"), "get_IsMine", 0, 0);
-    m_findgo = il2_method(go, "Find", 1, "String");
+    void *pv = il2_class("Photon.Pun", "PhotonView");
+    t_view = pv ? il2_held(il2_hold(il2_type(pv))) : 0;
+    m_owner = il2_method(pv, "get_OwnerActorNr", 0, 0); m_vid = il2_method(pv, "get_ViewID", 0, 0);
+    m_trof = il2_method(il2_class("UnityEngine", "Component"), "get_transform", 0, 0);
+    m_getname = il2_method(il2_class("UnityEngine", "Object"), "get_name", 0, 0);
     if (!f_colours || !f_colour || !f_can) t_gun = 0;
     if (ok) skin_init();
     void *ob = il2_class("UnityEngine", "Object"), *part = il2_class("UnityEngine", "ParticleSystem"), *src = il2_class("UnityEngine", "AudioSource"), *war = il2_class("Prefabs.WarhammerTitan.Scripts", "WarhammerController"), *st = il2_class("Prefabs.WarhammerTitan.Scripts", "Footstep"), *bo = il2_class("DigitalRuby.LightningBolt", "LightningBoltScript"), *box = il2_class("UnityEngine", "CapsuleCollider"), *res = il2_class("UnityEngine", "Resources"), *trf = il2_class("UnityEngine", "Transform"), *co = il2_class("UnityEngine", "Component");

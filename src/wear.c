@@ -5,7 +5,10 @@
 #include "progress.h"
 #include "sfx.h"
 #include "vec.h"
+#include <math.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 const Wear wears[] = {
@@ -16,15 +19,26 @@ const int wear_count = sizeof wears / sizeof *wears;
 static void *k_mat, *t_mesh, *t_net, *t_own, *m_all, *m_get, *m_set, *m_find, *m_view, *m_owner, *m_active;
 static void *f_left, *f_right, *f_mats, *f_nleft, *f_nright, *f_nmats, *f_cloak, *f_cmesh, *f_cloaks, *f_spare[8];
 static uint32_t made[sizeof wears / sizeof *wears];
-static struct { uint32_t rend, old; int look; } on[200];     // what I changed, and how it looked before
+static struct { uint32_t rend, old, filter, shape; int look; } on[200];     // what I changed, and how it looked before
 static struct { uint32_t cloak; int look; } hidden[24];
 static double next;
+static uint32_t shapes[14][4];                               // blades.bin
+static void *t_filter, *m_comp, *m_fget, *m_fset, *m_box;
+#ifndef SRC
+#define SRC "."
+#endif
+__asm__(".section .rodata\n.balign 4\n.global blades_bin\n.hidden blades_bin\nblades_bin:\n.incbin \"" SRC "/blades.bin\"\n.balign 4\n.previous\n"); extern const unsigned char blades_bin[];
 
 void wear_init(void)
 {
     void *cos = il2_class("", "Cosmetics"), *net = il2_class("", "NetworkCosmetics"), *own = il2_class("", "Blades"), *rend = il2_class("UnityEngine", "Renderer"), *go = il2_class("UnityEngine", "GameObject");
     static const char *const spare[] = { "bladeL1", "bladeL2", "bladeL3", "bladeL4", "bladeR1", "bladeR2", "bladeR3", "bladeR4" };
     k_mat = il2_class("UnityEngine", "Material");
+    void *mf = il2_class("UnityEngine", "MeshFilter");
+    t_filter = il2_held(il2_hold(il2_type(mf)));
+    m_comp = il2_method(il2_class("UnityEngine", "Component"), "GetComponent", 1, "Type");
+    m_fget = il2_method(mf, "get_sharedMesh", 0, 0); m_fset = il2_method(mf, "set_sharedMesh", 1, 0);
+    m_box = il2_method(il2_class("UnityEngine", "Mesh"), "get_bounds", 0, 0);
     t_mesh = il2_held(il2_hold(il2_type(il2_class("UnityEngine", "MeshRenderer"))));
     t_net = il2_held(il2_hold(il2_type(net)));
     t_own = il2_held(il2_hold(il2_type(own)));
@@ -84,6 +98,62 @@ static void *look_of(int i, void *from)
 
 static int is_mine(void *mat) { for (int i = 0; i < wear_count; i++) if (made[i] && il2_held(made[i]) == mat) return 1; return 0; }
 
+// ---- the shapes of the blades. Only what you see: the game works out every hit with its own boxes ----
+
+static void *shape_of(int blade_, int kind)
+{
+    void *m = il2_held(shapes[blade_][kind]);
+    if (il2_alive(m)) return m;
+    il2_drop(shapes[blade_][kind]);
+    shapes[blade_][kind] = 0;
+    const unsigned char *p = blades_bin + 4;
+    int h[2];
+    for (int i = 0;; i++) { memcpy(h, p, 8); p += 8; if (i == blade_ * 4 + kind) break; p += h[0] * 9 + h[1] * 2; }
+    V3 *v = malloc(h[0] * sizeof(V3) * 2), *n = v + h[0];
+    float *uv = malloc(h[0] * 8);
+    int *t = malloc(h[1] * sizeof(int));
+    if (v && uv && t) {
+        const unsigned char *no = p + h[0] * 6, *tr = no + h[0] * 3;
+        for (int i = 0; i < h[0]; i++) {
+            int16_t a[3];
+            memcpy(a, p + i * 6, 6);
+            v[i] = (V3){ a[0] * (10 / 32767.f), a[1] * (10 / 32767.f), a[2] * (10 / 32767.f) };
+            n[i] = (V3){ (signed char)no[i * 3] / 127.f, (signed char)no[i * 3 + 1] / 127.f, (signed char)no[i * 3 + 2] / 127.f };
+            uv[i * 2] = v[i].y / 12.934f * 4 + .5f;
+            uv[i * 2 + 1] = (5.084f - v[i].z) / 12.934f * 2;      // the picture holds the pattern twice, up and down again
+        }
+        for (int i = 0; i < h[1]; i++) { uint16_t q; memcpy(&q, tr + i * 2, 2); t[i] = q; }
+        m = mesh_raw(v, n, uv, h[0], t, h[1]);
+    } else m = 0;
+    free(v); free(uv); free(t);
+    shapes[blade_][kind] = m ? il2_hold(m) : 0;
+    return m;
+}
+static void shape_back(int k)
+{
+    void *f = il2_held(on[k].filter), *old = il2_held(on[k].shape), *a[] = { old };
+    if (il2_alive(f) && il2_alive(old)) il2_call(m_fset, f, a);
+    il2_drop(on[k].filter); il2_drop(on[k].shape);
+    on[k].filter = on[k].shape = 0;
+}
+/// The game's blade is there whole, without its root, as a stub, and as the end that broke off: which one it is, its size says.
+static void shape(int k, void *rend, int look)
+{
+    static const float ends[4][2] = { { -7.85f, 5.084f }, { -7.85f, 4.367f }, { .354f, 4.367f }, { -7.85f, 1.159f } };
+    if (look >= 14 || wears[look].cape || !m_comp || !m_fget || !m_fset || !m_box) return;
+    void *a[] = { t_filter }, *f = il2_call(m_comp, rend, a), *now = il2_alive(f) ? il2_call(m_fget, f, 0) : 0;
+    if (!il2_alive(now)) return;
+    int mine = 0, kind = -1;
+    for (int i = 0; i < 14 && !mine; i++) for (int j = 0; j < 4; j++) if (shapes[i][j] && il2_held(shapes[i][j]) == now) mine = 1;
+    if (!mine) { il2_drop(on[k].filter); il2_drop(on[k].shape); on[k].filter = il2_hold(f); on[k].shape = il2_hold(now); }      // the game's own; also when it just put another one there
+    void *own = il2_held(on[k].shape), *b = il2_alive(own) ? il2_call(m_box, own, 0) : 0;
+    if (!b) return;
+    struct { V3 mid, half; } q = UNBOX(b, __typeof__(q));
+    for (int i = 0; i < 4; i++) if (fabsf(q.mid.z - q.half.z - ends[i][0]) < .05f && fabsf(q.mid.z + q.half.z - ends[i][1]) < .05f) kind = i;
+    void *want = kind < 0 ? own : shape_of(look, kind), *s[] = { want };
+    if (want && want != now) il2_call(m_fset, f, s);
+}
+
 /// look -1: as it was.
 static void dress(void *rend, int look, void *from)
 {
@@ -94,12 +164,14 @@ static void dress(void *rend, int look, void *from)
         if (k < 0) return;
         void *old = il2_held(on[k].old), *a[] = { old };
         if (old) il2_call(m_set, rend, a);
+        shape_back(k);
         il2_drop(on[k].rend); il2_drop(on[k].old);
         on[k].rend = on[k].old = 0;
         return;
     }
     void *mat = look_of(look, from), *now = mat ? il2_call(m_get, rend, 0) : 0;
     int n = il2_count(now);
+    if (k >= 0 && mat) shape(k, rend, look);
     if (!n || il2_items(now)[0] == mat || (k < 0 && free_ < 0)) return;
     if (k < 0) { k = free_; on[k].rend = il2_hold(rend); on[k].old = 0; }
     if (!is_mine(il2_items(now)[0])) { il2_drop(on[k].old); on[k].old = il2_hold(now); }       // also when they just picked another one of the game's
@@ -108,6 +180,7 @@ static void dress(void *rend, int look, void *from)
     if (!fresh) return;
     for (int i = 0; i < n; i++) il2_items(fresh)[i] = mat;
     il2_call(m_set, rend, a);
+    shape(k, rend, look);
 }
 
 static void blade(void *go, int look, void *mats)
@@ -143,7 +216,7 @@ void wear_tick(void)
 {
     if (now_s() < next) return;
     next = now_s() + 1;
-    for (int i = 0; i < 200; i++) if (on[i].rend && !il2_alive(il2_held(on[i].rend))) { il2_drop(on[i].rend); il2_drop(on[i].old); on[i].rend = on[i].old = 0; }
+    for (int i = 0; i < 200; i++) if (on[i].rend && !il2_alive(il2_held(on[i].rend))) { il2_drop(on[i].rend); il2_drop(on[i].old); il2_drop(on[i].filter); il2_drop(on[i].shape); memset(&on[i], 0, sizeof on[i]); }
     int b = worn(0), c = worn(1);
     void *rig = cosmetics(), *mats = il2_ref(rig, f_mats);
     if (mats) {

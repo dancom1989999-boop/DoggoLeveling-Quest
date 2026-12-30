@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.79.0 - test version
+# DoggoLeveling for Quest (standalone) 1.80.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
@@ -23,7 +23,16 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.79.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.80.0, test version)
+
+## New in 1.80.0
+
+- **Every blade in the shop has its own 3D shape.** Ice with shards, a flame blade, broken lava rock, a lightning bolt, a dripping cleaver, a bat wing, a crescent with stars, a royal sword, crystals, a sabre with teeth, breaking waves, a sword with wings, a katana and a candy cane. They break like the game's own, the spare ones at your hips have them too, and other players with this mod see them. They are exactly as long as your normal blades and cut the same. Blades you already bought get their shape for free.
+- **A new menu, with fewer steps.** Home has a quick start: pick a game or a boss and start it right there. It remembers your last one.
+  - **PC:** eight tabs (Home, Play, Bosses, Maps, Shop, Me, Chat, Settings), and everything else is one step below. The shop has a page for each kind of thing.
+  - **Quest:** each group opens at the page where you left it, the stick moves faster, and a bar glides to the line you are on.
+- **Fixed: brown flares of other players.** Everyone with the mod now sees every brown flare in brown. Before, often only the host's was, and the others looked white.
+- **A third reward cape: ABB,** gold letters with a blue rose. Only the maker of the mod can give it.
 
 ## New in 1.79.0
 
