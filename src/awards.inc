@@ -53,6 +53,8 @@
     { "rk5", 2, 5, 1500, V_STAT, "rusk", "Not A Crumb Left", "Beat Captain Rusk 5 times" },
     { "ap1", 2, 1, 500, V_STAT, "ape", "What Would You Like To Drink?", "Beat the Beast Titan" },
     { "ap5", 2, 5, 1500, V_STAT, "ape", "Pitcher's Mound", "Beat the Beast Titan 5 times" },
+    { "er1", 2, 1, 500, V_STAT, "eren", "Keep Moving Forward", "Beat the Attack Titan" },
+    { "er5", 2, 5, 1500, V_STAT, "eren", "Down For The Count", "Beat the Attack Titan 5 times" },
     { "f600", 3, 600, 100, V_STAT, "best_force", "Clean Cut", "A kill with 600 force" },
     { "f800", 3, 800, 200, V_STAT, "best_force", "Deep Cut", "A kill with 800 force" },
     { "hard", 3, 1000, 400, V_STAT, "best_force", "Heavy Hand", "A kill with 1,000 force" },

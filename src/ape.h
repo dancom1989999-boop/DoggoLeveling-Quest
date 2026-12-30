@@ -18,3 +18,11 @@ void  ape_thrown(V3 p, float reach, int amount);
 int   ape_aim(V3 from, V3 dir, float far, V3 *out);
 int   ape_touches(V3 p);
 int   ape_message(int from, int host, void **d, int n);
+// the game's own lightning, blood, dust and sounds, also for the Attack Titan
+enum { E_LIGHTNING, E_BOLT, E_BLOOD, E_DUST, E_FOOT, EFFECTS };
+enum { S_THUNDER, S_BOLTS, S_FALL, S_DEAD, S_STEP, CLIPS };
+void  ape_borrow(void);
+void *ape_effect(int which, V3 at, float size, float seconds);
+void *ape_clip(int which);
+void  ape_thunder(V3 p);
+void  ape_blood(V3 p, int n);

@@ -11,6 +11,7 @@
 #include "pets.h"
 #include "progress.h"
 #include "ape.h"
+#include "eren.h"
 #include "looks.h"
 #include "rebels.h"
 #include "vec.h"
@@ -64,6 +65,7 @@ void quality_set(int q)
     rebels_again();
     looks_again();
     ape_again();
+    eren_again();
     pets_again();
     arena_again();
     forest_again();

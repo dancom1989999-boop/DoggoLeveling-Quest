@@ -3,6 +3,7 @@
 // go on as always. The host can switch them off, all of them or only the mad ones. And one of twenty is a Super Abnormal: an abnormal that has gone mad (how it moves: crazy.c).
 // The same as Titans.cs of the PC mod.
 #include "ape.h"
+#include "eren.h"
 #include "titans.h"
 #include "crazy.h"
 #include "frost.h"
@@ -173,7 +174,7 @@ int titans_wall(V3 from, V3 to)
         void *a[] = { &from, &way, hit, &left, &layers, &no_triggers };
         if (!yes(il2_call(m_ray, 0, a))) return 0;
         V3 p = { hit[0], hit[1], hit[2] }, head;
-        int no = hit[4] > .55f || ape_touches(p);
+        int no = hit[4] > .55f || ape_touches(p) || eren_touches(p);
         for (int k = 0; k < MANY && !no; k++) no = all[k].o && all[k].tall > 0 && to_line(p, all[k].feet, vup(all[k].nape, .15f * all[k].tall)) < .22f * all[k].tall;
         for (int k = 0; k < people_n && !no; k++) if ((no = people[k].seen && (head = people[k].head, 1))) no = hypotf(head.x - p.x, head.z - p.z) < 1.2f && fabsf(head.y - 1 - p.y) < 2;
         if (!no) return 1;

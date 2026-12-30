@@ -10,6 +10,7 @@
 #include "beasts.h"
 #include "looks.h"
 #include "config.h"
+#include "eren.h"
 #include "forest.h"
 #include "frost.h"
 #include "game.h"
@@ -389,7 +390,7 @@ static void damage(int limb, float amount)
 // ---- messages ----
 
 static void throws(V3 a, V3 w);
-static void expect(int actor);
+static void expect(int actor, int gold);
 int ape_message(int from, int host, void **d, int n)
 {
 #define IS(i, t) (n > (i) && il2_is(d[i], t))
@@ -416,7 +417,7 @@ int ape_message(int from, int host, void **d, int n)
     } else if (op == OP_GONE) { if (host && !am_host && phase) escapes(); }
     else if (op == OP_THROW) { if (host && !am_host && phase && IS(2, "Vector3") && IS(3, "Vector3") && vfine(UNBOX(d[2], V3)) && vfine(UNBOX(d[3], V3))) throws(UNBOX(d[2], V3), UNBOX(d[3], V3)); }
     else if (op == OP_VOICE) { if (IS(2, "Int32") && phase) { int v = UNBOX(d[2], int32_t); if (v >= 0 && v < 8 && (v > 3 || host)) speaks(v); } }
-    else if (op == OP_FLARE) expect(from);
+    else if (op == OP_FLARE) expect(from, IS(2, "Int32") && UNBOX(d[2], int32_t) == 2);
     return 1;
 }
 
@@ -488,8 +489,6 @@ static void *picture_of(int i, int flat_)
 
 // ---- the game's own lightning, blood, dust and sounds: the Beast Titan has the same ones as the Warhammer Titan, and that one is in every version ----
 
-enum { E_LIGHTNING, E_BOLT, E_BLOOD, E_DUST, E_FOOT, EFFECTS };
-enum { S_THUNDER, S_BOLTS, S_FALL, S_DEAD, S_STEP, CLIPS };
 static uint32_t effects[EFFECTS], clips[CLIPS];
 static void *m_load, *m_trfind, *m_goof, *m_clone, *m_die, *m_comp, *m_comp_in, *m_pplay, *m_splay, *m_shot, *m_space, *m_near, *m_far, *t_part, *t_source, *t_warhammer, *t_step, *t_bolt, *f_clip[5], *f_bolt[4], *t_box;
 static int borrowed;
@@ -566,6 +565,11 @@ static void thunder(V3 p)
     V3 top = vup(p, 100);
     il2_set(s, f_bolt[0], 0); il2_set(s, f_bolt[1], 0); il2_set(s, f_bolt[2], &top); il2_set(s, f_bolt[3], &p);
 }
+void ape_borrow(void) { borrow(); }
+void *ape_effect(int which, V3 at, float size, float seconds) { return effect(which, at, size, seconds); }
+void *ape_clip(int which) { return il2_held(clips[which]); }
+void ape_thunder(V3 p) { thunder(p); }
+void ape_blood(V3 p, int n) { blood(p, n); }
 static void big_dust(V3 p) { p.y = shown.y; if (!effect(E_DUST, p, 1.5f, 12)) dust(p, 12, 14); }
 
 static void sample(int m, float time, Q4 *to, V3 *hip)
@@ -1117,15 +1121,18 @@ int ape_aim(V3 from, V3 dir, float far, V3 *out)
     return found;
 }
 
-// ---- the brown flare ----
+// ---- the brown and the golden flare ----
 // The game's gun has five colours in a server: red, green, black, purple, white. Brown is the sixth, for him, like the game's own brown flare of single player in 0.5.0h.
-// For players without the mod it is a white one: that is what the game knows.
+// Gold is the seventh, for the Attack Titan. For players without the mod both are white ones: that is what the game knows.
 
 #define GREEN 1
+#define WHITE 4
 #define BROWN 5
+#define GOLD_ 6
 static void *t_gun, *k_go, *f_colours, *f_colour, *f_can, *f_ring, *m_objects, *m_view, *m_mine;
 static uint32_t gun;
 static double next_gun, comes_at;
+static int comes;
 static int could, colour_was;
 static void *t_renderer, *m_getmat, *m_setmat, *m_name;
 
@@ -1147,30 +1154,31 @@ static void flares(void)
         gun = il2_hold(g);
     }
     void *all = il2_ref(g, f_colours);
-    if (all && il2_count(all) == BROWN) {
-        void *more = il2_array(k_go, BROWN + 1);
-        if (more) { for (int i = 0; i <= BROWN; i++) il2_items(more)[i] = il2_items(all)[i < BROWN ? i : BROWN - 1]; il2_set(g, f_colours, more); }
+    if (all && il2_count(all) > WHITE && il2_count(all) <= GOLD_) {
+        void *more = il2_array(k_go, GOLD_ + 1);
+        if (more) { for (int i = 0; i <= GOLD_; i++) il2_items(more)[i] = il2_items(all)[i < WHITE ? i : WHITE]; il2_set(g, f_colours, more); }
     }
     int colour = il2_int(g, f_colour), can = il2_bool(g, f_can);
-    if (colour != colour_was) { colour_was = colour; if (colour == BROWN) { material_tint(f_ring ? il2_ref(g, f_ring) : 0, .36f, .19f, .07f, 1); tell("Brown flare: the Beast Titan"); } }
+    if (colour != colour_was) { colour_was = colour; if (colour == BROWN) { material_tint(f_ring ? il2_ref(g, f_ring) : 0, .36f, .19f, .07f, 1); tell("Brown flare: the Beast Titan"); } else if (colour == GOLD_) { material_tint(f_ring ? il2_ref(g, f_ring) : 0, 1, .72f, .08f, 1); tell("Golden flare: the Attack Titan"); } }
     if (could && !can && !rebels_here()) {
-        if (colour == BROWN) {
-            net_msg(1, 0, "ape", "ii", OP_FLARE, 1);
-            expect(my_actor);
-            if (!am_host) tell("Only the host's brown flare calls the Beast Titan");
-            else if (!frost_here()) comes_at = t + 3;
-            else if (!ape_here()) tell("There is a boss here already");
-        } else if (colour == GREEN && am_host && ape_here()) frost_dismiss();
+        if (colour == BROWN || colour == GOLD_) {
+            int gold = colour == GOLD_;
+            net_msg(1, 0, "ape", "ii", OP_FLARE, gold ? 2 : 1);
+            expect(my_actor, gold);
+            if (!am_host) tell(gold ? "Only the host's golden flare calls the Attack Titan" : "Only the host's brown flare calls the Beast Titan");
+            else if (!frost_here()) { comes_at = t + 3; comes = gold ? B_EREN : B_APE; }
+            else if (!(gold ? eren_here() : ape_here())) tell("There is a boss here already");
+        } else if (colour == GREEN && am_host && (ape_here() || eren_here())) frost_dismiss();
     }
     could = can;
-    if (comes_at && t > comes_at) { comes_at = 0; if (am_host && !frost_here()) frost_summon(B_APE); }
+    if (comes_at && t > comes_at) { comes_at = 0; if (am_host && !frost_here()) frost_summon(comes); }
 }
 /// The flare keeps the game's own smoke, only brown, like the brown flare of single player in 0.5.0h. Its shader takes no colour, so the soft puff itself is brown.
 // Brown flares, also mine: each one is a white flare that has just come, or comes in a moment. It is the newest white one of whoever fired it.
-static struct { int actor; double until; } awaited[16];
+static struct { int actor, gold; double until; } awaited[16];
 static int awaited_n;
 static void *t_view, *m_owner, *m_vid, *m_getname, *m_trof;
-static void expect(int actor) { if (awaited_n < 16) { awaited[awaited_n].actor = actor; awaited[awaited_n++].until = now_s() + 3; } }
+static void expect(int actor, int gold) { if (awaited_n < 16) { awaited[awaited_n].actor = actor; awaited[awaited_n].gold = gold; awaited[awaited_n++].until = now_s() + 3; } }
 /// The smoke of that player's newest flare that is still white, or 0.
 static void *white_of(int actor, void *views)
 {
@@ -1187,7 +1195,7 @@ static void *white_of(int actor, void *views)
     }
     return best ? il2_call(m_goof, best, 0) : 0;
 }
-static void paint_smoke(void *o);
+static void paint_smoke(void *o, int gold);
 static void smoke(void)
 {
     static double next_look;
@@ -1198,29 +1206,30 @@ static void smoke(void)
     uint32_t keep = all ? il2_hold(all) : 0;
     for (int i = awaited_n - 1; i >= 0; i--) {
         void *o = all ? white_of(awaited[i].actor, il2_held(keep)) : 0;
-        if (il2_alive(o)) paint_smoke(o);
+        if (il2_alive(o)) paint_smoke(o, awaited[i].gold);
         if (o || t > awaited[i].until) { memmove(awaited + i, awaited + i + 1, sizeof *awaited * (awaited_n - i - 1)); awaited_n--; }
     }
     il2_drop(keep);
 }
-static void paint_smoke(void *o)
+static void paint_smoke(void *o, int gold)
 {
-    static uint32_t brown;
+    static uint32_t browns[2];
+    uint32_t *brown = &browns[gold];
     void *b[] = { t_renderer };
-    void *r = il2_call(m_comp, o, b), *was = il2_alive(r) ? il2_call(m_getmat, r, 0) : 0, *m = il2_held(brown);
+    void *r = il2_call(m_comp, o, b), *was = il2_alive(r) ? il2_call(m_getmat, r, 0) : 0, *m = il2_held(*brown);
     if (!il2_alive(m)) {
         unsigned char *px = malloc(64 * 64 * 4 * 2), *p = px;
         for (int n = 64; n; n /= 2) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++, p += 4) {
             float d = hypotf(x + .5f - n * .5f, y + .5f - n * .5f) / (n * .5f), k = d < .97f ? (1 - d / .97f) * (1 - d / .97f) : 0;
             if (n == 1) k = .13f;
-            p[0] = 127 * k; p[1] = 64 * k; p[2] = 0; p[3] = 255 * k;
+            p[0] = (gold ? 255 : 127) * k; p[1] = (gold ? 178 : 64) * k; p[2] = (gold ? 16 : 0) * k; p[3] = 255 * k;
         }
         void *pic = texture_small(px, (int)(p - px), 64, 64, 4);
         free(px);
         if (!pic || !il2_alive(was) || !(m = material_like(was))) return;
         material_picture_only(m, pic);
-        il2_drop(brown);
-        brown = il2_hold(m);
+        il2_drop(*brown);
+        *brown = il2_hold(m);
     }
     void *c[] = { m }, *d[] = { il2_str("BrownFlareParticles") };
     if (il2_alive(r)) il2_call(m_setmat, r, c);

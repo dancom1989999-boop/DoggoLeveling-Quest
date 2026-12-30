@@ -1,10 +1,11 @@
-# DoggoLeveling for Quest (standalone) 1.82.1 - test version
+# DoggoLeveling for Quest (standalone) 1.83.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
-- Levels, XP, coins, 20 perks, challenges and 200 awards for your titan kills
+- Levels, XP, coins, 20 perks, challenges and 202 awards for your titan kills
 - Shop: boomerang, thunder spears, 24 custom blades, 26 custom capes and 11 cloak shapes for them, 25 pets, 109 handles and grips
-- Eleven bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
-  the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem and the Ghost Samurai
+- Fifteen bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
+  the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem, the Ghost Samurai, the Wall Ripper, the Giant Lumberjack, Captain Rusk,
+  the Beast Titan and the Attack Titan
 - Quests, a skill tree, prestige, hats, trails, kill effects, titles, clans and giving coins
 - A dungeon, alone or together: a new room each round, goblins, skeletons, slimes and mages, and a boss every third room
 - Weapons and spells for the dungeon: long sword, war hammer, bow, fire, ice, storm and healing staff, shield and armour
@@ -23,7 +24,19 @@ if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.82.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.83.0, test version)
+
+## New in 1.83.0
+
+- **A new boss: the Attack Titan.** The model comes from the menu of Attack on Quest 0.3.1, 22 metres tall, and he moves with the real animations the game's own titans had in that version. PC and Quest players see the same fight.
+  - **Call him** with a **golden flare**: take out the flare gun, press **B** until its ring is gold, and shoot. He comes 3 seconds later. A **green flare** sends him away. Only the host's flares do this. Or use the menu: *Bosses*.
+  - **He is a boxer.** Left hook, heel kick, spinning kick, stomp, a sweep over the ground and a flying kick from 20 to 35 metres away. When you are far away he runs.
+  - **Cut one leg** until he goes down (one cut of 1,000, or a few weaker ones). Then **cut his nape: it counts three times**, and twice while he stands. No limit on how much damage you can do.
+  - At half of his health he gets **angry**: faster, and less rest. Nearly beaten he holds a hand over his nape, so go for his legs again.
+  - 12,000 health, more for every other player with this mod. The same reward, trophy and best times as the other bosses, and two new awards.
+- Everybody in the fight needs 1.83.0 or newer. For players with an older version the golden smoke is brown or white, and they can't see him.
+
+**Credit:** the Attack Titan's model, textures, animations and sounds are from Attack on Quest and are used with the permission of its makers. They are not mine, and they are not a release of the game.
 
 ## New in 1.82.1
 
@@ -735,4 +748,4 @@ The files in `tools` make the models, handle patterns and awards from the PC mod
 ## Credits
 `inlineHook`, `relocate` and `modapi.h` come from AoQ-Modloader by TreyoDev, a fork of beatsaber-hook by jakibaki.
 The hook code is Android-Inline-Hook by ele7enxxh.
-The Beast Titan (model, textures, animations, voice) is by the makers of Attack on Quest and is used with their permission. The better bosses are made from the game's own models and textures, also with their permission.
+The Beast Titan and the Attack Titan (models, textures, animations, sounds) are by the makers of Attack on Quest and are used with their permission. The better bosses are made from the game's own models and textures, also with their permission.

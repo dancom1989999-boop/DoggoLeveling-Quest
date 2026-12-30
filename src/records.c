@@ -5,6 +5,7 @@
 #include "records.h"
 #include "beasts.h"
 #include "ape.h"
+#include "eren.h"
 #include "rebels.h"
 #include "frost.h"
 #include "game.h"
@@ -18,7 +19,7 @@
 #include <stdio.h>
 #include <string.h>
 
-const char *const boss_stats[] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape" };
+const char *const boss_stats[] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape", "eren" };
 static int now_ = -1, deaths, told = -1, counts, late;
 static double from, came_in, end_, next_tell, last_death, frozen_until;
 static float frozen;
@@ -117,7 +118,7 @@ static void lose(const char *who)
 }
 void records_heard_time(int boss, int left) { if (host() || left < 0 || left > BOSS_TIME * 100 || boss != now_) return; end_ = now_s() + left / 100.; }
 void records_heard_death(const char *who) { if (host() && now_ >= 0) lose(who); }
-static const char *one(int boss) { return boss == B_APE ? "The Beast Titan" : boss == B_RUSK ? "Captain Rusk" : "The boss"; }
+static const char *one(int boss) { return boss == B_EREN ? "The Attack Titan" : boss == B_APE ? "The Beast Titan" : boss == B_RUSK ? "Captain Rusk" : "The boss"; }
 void records_heard_over(int boss) { if (!host() && boss >= 0 && boss < BOSSES) tell("The time is over. %s is escaping!", one(boss)); }
 void records_died(void)
 {
