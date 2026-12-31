@@ -28,5 +28,7 @@ void mods_say_locked(void);                                  // I pressed the bu
 int  my_head(V3 *at, float *yaw);
 int  my_eyes(V3 *at, Q4 *turn);                               // the same, with how my head is turned and tilted
 int  person_hand(int i, int right, V3 *at, Q4 *turn);
+void *person_holds(int i, int right);                        // the transform that moves with it
 int  person_head(int i, V3 *at, Q4 *turn);                   // another player's head as the game shows it: where it is and how it is turned         // another player's hand, by their blade
 void *room_name(void);                                       // the server's name, a String
+int room_max(void);                                          // for how many players the server is made, 0 = it does not say

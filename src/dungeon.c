@@ -17,6 +17,7 @@
 #include "rooms.h"
 #include "sfx.h"
 #include "vec.h"
+#include "waves.h"
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
@@ -130,12 +131,11 @@ static Mon *spawn(int type, float x, float z)
     for (int i = 0; i < MON; i++) {
         Mon *m = &mon[i];
         if (m->id) continue;
-        float tier = is_boss(type) ? (1 + .6f * (crowd - 1)) * (1 + .08f * (room - 3)) : 1 + (type == ZOMBIE ? .12f : .08f) * (room - 1);
         static const float more[3] = { .7f, 1, 1.6f };
         memset(m, 0, sizeof *m);
         m->id = next_id++;
         m->type = type;
-        m->max = m->hp = (int)(health_of[type] * fminf(tier, is_boss(type) ? 8 : 2.6f) * more[hard]);
+        m->max = m->hp = (int)(rintf(health_of[type] * wave_health(mode(), room, crowd, is_boss(type)) * more[hard]));
         m->x = x; m->z = z; m->yaw = 180;
         m->next = now_s() + 1.5 + rnd(0, .6f);
         return m;
@@ -150,14 +150,12 @@ static void start_room(int n)
     memset(mon, 0, sizeof mon);
     int boss = is_boss_room(n), m_ = mode();
     if (!m_) { room_put("dgRoom", net_int(room), 0, 0); if (inside()) arena_send_to(arena_spot(0, my_actor % 10)); }       // a new room: back to the door
-    to_spawn = boss ? 1 + crowd + n / 6 : 4 + n + 2 * (crowd - 1);
-    if (m_ == 1) to_spawn = 5 + 2 * n + 3 * (crowd - 1);
-    if (m_ == 2) to_spawn = 5 + 2 * n + 2 * (crowd - 1);
-    if (to_spawn > (m_ ? 40 : 22)) to_spawn = m_ ? 40 : 22;
+    to_spawn = wave_count(m_, n, crowd, boss);
+    const char *news = wave_news(m_, n);
     next_spawn = now_s() + 4;
     if (boss) spawn(boss_of(n), m_ == 1 ? 21 : 0, m_ == 1 ? -13 : 14);
     char s[120];
-    if (m_) snprintf(s, sizeof s, boss ? "Wave %d, and the %s comes too!" : "Wave %d!", n, name_of[boss ? boss_of(n) : 0]);
+    if (m_) snprintf(s, sizeof s, boss ? "Wave %d, and the %s comes too!" : *news ? "Wave %d: %s!" : "Wave %d!", n, boss ? name_of[boss_of(n)] : news);
     else if (boss) snprintf(s, sizeof s, "Room %d: the %s is waiting for you!", n, name_of[boss_of(n)]); else if (n % 5 == 1 && n > 1) snprintf(s, sizeof s, "Room %d. Welcome to %s!", n, rooms_name(n)); else snprintf(s, sizeof s, "Room %d. They are coming!", n);
     frost_announce(s);
     send(1);
@@ -325,18 +323,16 @@ int dungeon_tick_host(float dt)
         m->dot = now + .5;
         damage(m->id, (now < m->burn ? 45 : 0) + (now < m->poison ? 30 : 0), QUIETLY);
     }
-    int most = (how ? 6 : 4) + crowd;
-    if (is_boss_room(room)) most = (how ? 5 : 3) + crowd;
-    if (how == 1) most += room / 3;
-    if (most > (how ? 13 : 10)) most = how ? 13 : 10;
+    int most = wave_at_once(how, room, crowd, is_boss_room(room));
     if (to_spawn > 0 && now > next_spawn && alive < most) {
         const float *g = gates[rand() % 5];
         if (how == 1) do g = graves[rand() % 6]; while (g[2] > 0 && !(arena_room() & (1 << ((int)g[2] - 1))) && arena_room() < 4);        // only where someone can get to them
         if (how == 1 && g[2] > 0 && !(arena_room() & 3)) g = graves[rand() % 2];
-        float r = rnd(0, 1);
-        next_spawn = now + 1.1;
+        static const int kinds[5] = { GOBLIN, SKELETON, SLIME, MAGE, ZOMBIE };
+        int kind = kinds[wave_kind(how, room, rnd(0, 1))];
+        next_spawn = now + wave_gap(how, room);
         to_spawn--;
-        if (how == 1) spawn(ZOMBIE, g[0] + rnd(-.8f, .8f), g[1] + rnd(-.8f, .8f)); else spawn(room >= 4 && r < .14f ? MAGE : room >= 2 && r < .34f ? SLIME : room >= 2 && r < .6f ? SKELETON : GOBLIN, g[0] + rnd(-1, 1), g[1] + rnd(-.5f, .5f));
+        if (how == 1) spawn(kind, g[0] + rnd(-.8f, .8f), g[1] + rnd(-.8f, .8f)); else spawn(kind, g[0] + rnd(-1, 1), g[1] + rnd(-.5f, .5f));
     }
     if (!to_spawn && !alive) {
         int boss = is_boss_room(room);
@@ -358,7 +354,8 @@ int dungeon_tick_host(float dt)
         return 1;
     }
     const float *obs;
-    int on_ = arena_obstacles(&obs), may = busy < 1 + crowd;       // not all of them at the same time
+    int on_ = arena_obstacles(&obs), may = busy < wave_together(how, room, crowd);       // not all of them at the same time
+    float rest = wave_rest(how, room), quick = wave_quick(how, room);
     for (int i = 0; i < MON; i++) {
         Mon *m = &mon[i];
         if (!m->id) continue;
@@ -384,7 +381,7 @@ int dungeon_tick_host(float dt)
         else if (gem && !m->state) {
             m->yaw = yaw_of((V3){ wx, 0, wz });
             speed = d < 2.5f + wide_of[m->type] ? 0 : is_boss(m->type) ? 2.4f : m->type == ZOMBIE ? 2 : 3;
-            if (!speed && now > m->next) { m->next = now + 3.8; m->state = 1; m->until = now + 1; attack(m, 14, me, (V3){ 0, 0, -11 }); hearts -= is_boss(m->type) ? 3 : 1; send(1); }
+            if (!speed && now > m->next) { m->next = now + 3.8; m->state = 1; m->until = now + 1; attack(m, 14, me, (V3){ 0, 0, -11 }); hearts -= wave_gem_loss(room, is_boss(m->type)); send(1); }
         }
         else if (m->state == 2) { wx = m->gx; wz = m->gz; speed = m->run; }
         else if (m->state == 1) speed = 0;
@@ -393,21 +390,21 @@ int dungeon_tick_host(float dt)
             int ready = now > m->next;
             switch (m->type) {
             case ZOMBIE:                                     // slow at first. Later ones run
-                speed = d < 1.4f ? 0 : fminf(1.5f + .13f * room + (m->id % 5 == 0 ? 1.6f : 0) + (m->id % 3) * .25f, 5);
-                if (d < 1.8f && ready && may) { m->next = now + 1.8; m->state = 1; m->until = now + .9; attack(m, 0, me, (V3){ m->x + wx, 0, m->z + wz }); may = 0; }
+                speed = d < 1.4f ? 0 : wave_zombie_speed(room, m->id);
+                if (d < 1.8f && ready && may) { m->next = now + .9 + .9 * rest; m->state = 1; m->until = now + .9; attack(m, 0, me, (V3){ m->x + wx, 0, m->z + wz }); may = 0; }
                 break;
             case GOBLIN:
                 speed = d < 1.5f ? 0 : fminf(4.4f + .1f * room, 6.2f);
-                if (d < 1.9f && ready && may) { m->next = now + 1.9; m->state = 1; m->until = now + .9; attack(m, 0, me, (V3){ m->x + wx, 0, m->z + wz }); may = 0; }
+                if (d < 1.9f && ready && may) { m->next = now + .9 + rest; m->state = 1; m->until = now + .9; attack(m, 0, me, (V3){ m->x + wx, 0, m->z + wz }); may = 0; }
                 else if (d < 3 && !may) speed = 0;
                 break;
             case SKELETON:
                 speed = d > 13 ? 3 : d < 6 ? -2.5f : 0;
-                if (ready && d < 20 && now > next_shot_at) { next_shot_at = now + .7; m->next = now + 3.2 + rnd(0, 1); m->state = 1; m->until = now + .6; attack(m, 1, vup(me, 1.5f), face); }
+                if (ready && d < 20 && now > next_shot_at) { next_shot_at = now + .7 * rest; m->next = now + .6 + (2.6 + rnd(0, 1)) * rest; m->state = 1; m->until = now + .6; attack(m, 1, vup(me, 1.5f), face); }
                 break;
             case SLIME: case SLIMELET:                       // it hops, and jumps at you
                 speed = m->type == SLIME ? 2.6f : 3.6f;
-                if (d < 6 && ready && may) { m->next = now + 3; m->state = 2; m->until = now + .75; m->gx = wx; m->gz = wz; m->run = fminf(d, 5) / .75f; attack(m, 6, me, (V3){ m->x + wx * fminf(d, 5), 0, m->z + wz * fminf(d, 5) }); may = 0; }
+                if (d < 6 && ready && may) { m->next = now + .8 + 2.2 * rest; m->state = 2; m->until = now + .75; m->gx = wx; m->gz = wz; m->run = fminf(d, 5) / .75f; attack(m, 6, me, (V3){ m->x + wx * fminf(d, 5), 0, m->z + wz * fminf(d, 5) }); may = 0; }
                 break;
             case MAGE:
                 speed = d > 15 ? 2.4f : d < 8 ? -2.2f : 0;
@@ -417,7 +414,7 @@ int dungeon_tick_host(float dt)
                     V3 to = { clampf(at[t].x + sinf(a) * 12, -21, 21), 0, clampf(at[t].z + cosf(a) * 12, -21, 21) };
                     attack(m, 9, me, to);
                     m->x = to.x; m->z = to.z;
-                } else if (ready && d < 22 && now > next_shot_at) { next_shot_at = now + .7; m->next = now + 4 + rnd(0, 1); m->state = 1; m->until = now + 1; attack(m, 7, me, you); }
+                } else if (ready && d < 22 && now > next_shot_at) { next_shot_at = now + .7 * rest; m->next = now + 1 + (3 + rnd(0, 1)) * rest; m->state = 1; m->until = now + 1; attack(m, 7, me, you); }
                 break;
             case CHIEF:
                 speed = 3.4f;
@@ -447,6 +444,7 @@ int dungeon_tick_host(float dt)
                 { float far = fminf(d, 12); m->next = now + 3.4; m->state = 2; m->run = far / 1.1f; m->until = now + 1.1; m->gx = wx; m->gz = wz; attack(m, 8, me, (V3){ m->x + wx * far, 0, m->z + wz * far }); }
             }
         }
+        if (m->type != ZOMBIE && m->type != GOBLIN && m->state != 2) speed *= quick;
         speed *= hard == 0 ? .88f : hard == 2 ? 1.12f : 1;
         if (now < m->slow) speed *= .5f;
         float old_x = m->x, old_z = m->z;
@@ -482,6 +480,7 @@ void dungeon_hit_me(int hurt, V3 from)
     double now = now_s();
     if (now < my_safe || !dungeon_fight() || seen_phase) return;
     if (arms_block(from)) { my_safe = now + .5; return; }
+    hurt += wave_hurts(mode(), seen_room, seen_hard);
     int most;
     dungeon_health(&most);
     my_health -= hurt;

@@ -19,6 +19,7 @@
 #include "extra.h"
 #include "fair.h"
 #include "frost.h"
+#include "solo.h"
 #include "kit.h"
 #include "game.h"
 #include "games.h"

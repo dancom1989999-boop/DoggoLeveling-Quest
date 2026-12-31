@@ -5,8 +5,8 @@
 void  frost_init(void);
 void  frost_tick(float dt);
 void  frost_summon(int which);                               // host only
-int   bosses_hard(void);                                     // they are the hard versions now
-void  bosses_next_hard(void);
+int   hard_of(int which);                                    // this one is the hard version here
+void  hard_set(int which, int on);
 void  bosses_pair(int which);                                // this one and the Frost Titan at once
 void  bosses_rush(void);                                     // all of them, one after the other, with a clock
 void  bosses_won(void);
@@ -33,7 +33,8 @@ void  frost_thrown(V3 p, float reach, int amount);           // my boomerang or 
 int   frost_message(int from, int host, void **d, int n);    // 1 if it was one of its messages
 // for mountain.c
 void  frost_as_mountain(void);                               // from now on what flies around is earth, stone and roots
-float frost_crowd(void);
+float frost_crowd(int which);
+int   frost_slots(void);                                     // for so many players this server is made
 void  frost_announce(const char *s);
 void  frost_puff(V3 p, float size, float time);
 void  frost_fog(V3 p, V3 way, float time, float size);

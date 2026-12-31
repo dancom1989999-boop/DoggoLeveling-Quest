@@ -118,6 +118,7 @@ for a in Wl: P.append((('B_' if a[0]=='blade' else 'C_')+a[1].upper(),glowpic(WE
 R_=[x for x in P if x[0] in('C_TM','C_SCOUT')]; P=[x for x in P if x not in R_]
 P+=[('PHILHANDLE',pic(I(ART+'/philosopher_handle.jpg'),512,512)),('PHILGRIP',pic(I(ART+'/philosopher_grip.jpg'),512,512))]      # new ones at the end
 P+=R_
+P+=[('MILLIONHANDLE',pic(I(ART+'/million_handle.jpg'),512,512)),('MILLIONGRIP',pic(I(ART+'/million_grip.jpg'),512,512))]
 open(OUT+'/wear.inc','w').write('// Made by tools/assets.py from wear.txt\n'+''.join('    { %d, "%s", "%s", %s, 0x%s, %sf, %sf, T_%s },\n'%(a[0]=='cape',a[1],a[2],a[3],a[4],float(a[5]),float(a[6]),('B_' if a[0]=='blade' else 'C_')+a[1].upper()) for a in Wl))
 with open(OUT+'/pictures.bin','wb') as o:
     for _,b in P: o.write(b)

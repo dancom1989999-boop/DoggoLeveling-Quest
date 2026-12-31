@@ -40,12 +40,14 @@ enum { OP_STATE, OP_HIT, OP_GONE, OP_VOICE, OP_ROCKS, OP_RAIN };
 enum { HIPS, HEAD, LARM, RARM, LFORE, RFORE, LHAND, RHAND, LUPLEG, RUPLEG, LLEG, RLEG, LFOOT, RFOOT, CHEST, NECK };
 enum { V_ROAR, V_HURT, V_KILL, V_GROWL, VOICES };
 enum { WALKS = 1, TURNS = 2 };
-#define HEALTH 52000
+#define HEALTH 20000                                         // his nape on hard, for every place in the server
+#define HELD 7.f                                             // so much longer he stays on his knees: 15 seconds between the fall and getting up
 #define STANDING .4f                                         // his nape while he stands
 #define NAPE_WIDE 5.2f
 #define CRUSH 16.5f                                             // so close to where his hand or his foot comes down
 #define PACE .93f                                            // his walk against how it was made
-#define WORN 10000                                            // his ankles
+#define WORN 5000                                            // his ankles on hard: alone,
+#define WORN_MORE 2500                                       // and for every place more. The normal one has half of both
 #define SAFE 12
 #define FORGETS 520
 #define BLAST_AT 5.f
@@ -150,13 +152,20 @@ static float drawn_big;
 
 int colossal_here(void) { return phase > OFF && phase < ENDED; }
 V3  colossal_at(void) { return shown; }
+// the hard one: everything about his explosions is bigger
+static int hard_(void) { return hard_of(16); }
+static float whole_(void) { return HEALTH * frost_slots() * (hard_() ? 1 : .5f); }
+static float ankles(void) { return (WORN + WORN_MORE * (frost_slots() - 1)) * (hard_() ? 1 : .5f); }
+static float knocks(void) { return hard_() ? 1.6f : 1; }     // how much further they throw you
+static float pick(float hard, float normal) { return hard_() ? hard : normal; }
+static float clock_of(int m, float t) { return m != DOWN || t < 6 ? t : t > 6 + HELD ? t - HELD : 6 - .3f * (1 - cosf((t - 6) * 6.2832f / 3.5f)); }      // he kneels there and breathes
 static int down(void) { return act == DOWN; }
 static int mad(void) { return part01 < .6f; }
 static float act_time(void) { return (float)(now_s() - act_at); }
 /// Hot steam comes out of him: nobody can stay on him.
 static int steams(void) { float t = act_time(); return (act == STEAMIN && t > .9f) || act == STEAM || (act == STEAMOUT && t < .5f) || (act == BLAST && t > BLAST_AT) || (act == FINAL && t > .9f); }
 static int nape_open(void) { return phase == BATTLE && !steams() && act != BLAST && act != FINAL; }
-static float quick(void) { return (bosses_hard() ? 1.2f : 1) * (mad() ? 1.22f : 1.06f); }
+static float quick(void) { return (mad() ? 1.22f : 1.06f); }
 static V3 ahead(float y) { return (V3){ sinf(y * PI / 180), 0, cosf(y * PI / 180) }; }
 static float flat(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static float towards(float a, float b, float step) { float d = angle_to(a, b); return a + clampf(d, -step, step); }
@@ -228,7 +237,7 @@ void colossal_summon(V3 where)
     home = pos = shown = where;
     yaw = syaw = boss_facing();
     ways_who = 6; ways_clear();
-    most_ = health = HEALTH * frost_crowd();
+    most_ = health = whole_();
     part01 = 1; worn = since_steam = climbs = 0; target = -1; last_hurt = -100; next_way = safe_from = next_throw = next_gust = next_close = 0; thin = blasts = 0; angry_until = 0; last_act = -1;
     next_attack = now_s() + 5.5; next_steam = now_s() + 14;
     next(COMING);
@@ -268,7 +277,7 @@ static V3 gone(int m, float time)
 static void carry(float dt)
 {
     float b = act_time();
-    V3 d = vsub(gone(act, b), gone(act, fmaxf(0, b - dt)));
+    V3 d = vsub(gone(act, clock_of(act, b)), gone(act, clock_of(act, fmaxf(0, b - dt))));
     if (vlen(d) > 1e-4f) pos = ways_step(pos, vadd(pos, qrot(qturn(0, yaw, 0), d)));
 }
 static float wait_(float a, float b) { return rnd(a, b) / quick(); }
@@ -276,7 +285,7 @@ static void find(double t)
 {
     if (t < next_target) return;
     next_target = t + .5;
-    float whole = HEALTH * frost_crowd(), near = 1e9f;
+    float whole = whole_(), near = 1e9f;
     if (health > 0 && fabsf(whole - most_) > 1) { health = fmaxf(1, health * whole / most_); most_ = whole; soon = 1; }
     int on = 0;
     target = -1;
@@ -316,8 +325,8 @@ static void hunts(double t, float dt)
         goes(roam, flat(roam, pos), 9, dt);
         return;
     }
-    if (t > next_steam && (climbs > 2 || since_steam > .05f || (far < 50 && t > next_close))) { since_steam = climbs = 0; thin++; next_close = t + 26; doit(STEAMIN); announce("Steam! Get off him!"); return; }
-    if (t > next_gust && climbs > 1.2f && !rolls(3)) { climbs = 0; next_gust = t + wait_(7, 11); doit(GUST); return; }
+    if (t > next_steam && (climbs > 2 || since_steam > .05f || (far < 50 && t > next_close))) { since_steam = climbs = 0; thin++; next_close = t + pick(26, 50); doit(STEAMIN); announce("Steam! Get off him!"); return; }
+    if (t > next_gust && climbs > 1.2f && !rolls(3)) { climbs = 0; next_gust = t + wait_(7, 11) * pick(1, 2.2f); doit(GUST); return; }
     if (t > next_attack) {
         int front = fabsf(to) < 40;
         cans = 0;
@@ -346,14 +355,14 @@ static void lead(float dt)
     double t = now_s();
     ways_who = 6; pos = kit_apart(3, pos, dt);
     if (!leads) { leads = 1; health = part01 * most_; home = pos; next_attack = t + 3; next_steam = t + 12; safe_from = 0; climbs = 0; ways_who = 6; ways_clear(); }
-    if (act >= 0 && t - act_at > (act == STEAM ? STEAM_FOR : lasts[act])) {
+    if (act >= 0 && t - act_at > (act == STEAM ? STEAM_FOR : act == DOWN ? lasts[DOWN] + HELD : lasts[act])) {
         int done = act;
         act = -1; soon = 1;
         if (done == DOWN) { safe_from = t + SAFE; next_attack = t + 1; }
         if (done == STEAMIN) doit(STEAM);
         if (done == STEAM || done == BLAST) doit(STEAMOUT);
         if (done == FINAL) { doit(DOWN); say_voice(V_HURT); announce("He has nothing left. Cut his nape!"); }
-        if (done == STEAMOUT) { next_steam = t + EVERY / quick(); next_attack = t + 1.2; }
+        if (done == STEAMOUT) { next_steam = t + EVERY * pick(1, 2.4f) / quick(); next_attack = t + 1.2; }
     }
     if (phase == COMING) { if (act < 0) next(BATTLE); }
     else if (phase == BATTLE) { find(t); hunts(t, dt); }
@@ -382,7 +391,7 @@ static void damage(int limb, float amount, int who)
         return;
     }
     if ((limb != 0 && limb != 1) || down() || t < safe_from || steams() || act >= BLAST || act == STEAMIN) return;
-    worn += amount / (WORN * frost_crowd());
+    worn += amount / ankles();
     if (worn >= 1) { worn = 0; doit(DOWN); say_voice(V_HURT); announce("His ankles give way! Cut his nape!"); send_state(1); return; }
     if (t > next_grunt) { next_grunt = t + rnd(9, 15); say_voice(V_HURT); }
 }
@@ -521,7 +530,7 @@ static int now_move(float *at)
     if (act == BLAST || act == FINAL) { if (act_time() < lasts[STEAMIN]) { *at = act_time(); return STEAMIN; } return STEAM; }
     if (act == GUST) { if (act_time() < 1.25f) { *at = act_time() * 1.28f; return STEAMIN; } *at = act_time() - 1.25f; return STEAMOUT; }
     if (act == STEAM) return STEAM;
-    if (act >= 0) { *at = act_time(); return act; }
+    if (act >= 0) { *at = clock_of(act, act_time()); return act; }
     return flags & WALKS ? WALK : flags & TURNS ? TURN : IDLE;
 }
 static void pose(float dt)
@@ -734,7 +743,7 @@ static void catches(V3 me, float dt)
     float t = act_time(), far = flat(me, shown), up = me.y - shown.y;
     double now = now_s();
     if (phase == COMING) {
-        if (act == ARISE && t < .6f) { if (far < 32 && up < 112) got_me(); else if (far < 210 && now > flung_) { flung_ = now + 2; safe_until = fmax(safe_until, now + 1.5); kit_fling(me, shown, mixf(75, 14, (far - 32) / 178)); } }
+        if (act == ARISE && t < .6f) { if (far < pick(48, 32) && up < 112) got_me(); else if (far < pick(315, 210) && now > flung_) { flung_ = now + 2; safe_until = fmax(safe_until, now + 1.5); kit_fling(me, shown, knocks() * mixf(75, 14, (far - 32) / pick(283, 178))); } }
         return;
     }
     if (phase != BATTLE) return;
@@ -751,7 +760,8 @@ static void catches(V3 me, float dt)
     if (act == FINAL) {
         if (t > FINAL_AT && t < FINAL_AT + .4f) {
             float d = vdist(me, vup(shown, clampf(up, 0, 90)));
-            if (d < FINAL_KILLS) got_me(); else if (d < FINAL_THROWS && now > flung_) { flung_ = now + 2; safe_until = fmax(safe_until, now + 1.5); kit_fling(me, shown, mixf(110, 30, (d - FINAL_KILLS) / (FINAL_THROWS - FINAL_KILLS))); tell("The explosion throws you away!"); }
+            float k_ = pick(260, FINAL_KILLS), w_ = pick(1200, FINAL_THROWS);
+            if (d < k_) got_me(); else if (d < w_ && now > flung_) { flung_ = now + 2; safe_until = fmax(safe_until, now + 1.5); kit_fling(me, shown, knocks() * mixf(110, 30, (d - k_) / (w_ - k_))); tell("The explosion throws you away!"); }
         }
         return;
     }
@@ -761,7 +771,8 @@ static void catches(V3 me, float dt)
     }
     if (act == BLAST && t > BLAST_AT && t < BLAST_AT + .35f) {
         float d = vdist(me, vup(shown, clampf(up, 0, 90)));
-        if (d < KILLS) got_me(); else if (d < THROWS && now > flung_) { flung_ = now + 2; shove_ = now + 1; safe_until = fmax(safe_until, now + 1.5); kit_fling(me, shown, mixf(85, 25, (d - KILLS) / (THROWS - KILLS))); tell("The explosion throws you away!"); }
+        float k_ = pick(100, KILLS), w_ = pick(520, THROWS);
+        if (d < k_) got_me(); else if (d < w_ && now > flung_) { flung_ = now + 2; shove_ = now + 1; safe_until = fmax(safe_until, now + 1.5); kit_fling(me, shown, knocks() * mixf(85, 25, (d - k_) / (w_ - k_))); tell("The explosion throws you away!"); }
         return;
     }
     EACH_BLOW {
@@ -1027,16 +1038,16 @@ static void smokes(void)
     double now = now_s();
     if (cue(0, .9)) {
         sfx("coloswing", body(.5f), 1, 320, .45f); sfx("rumble", shown, 1, 320, .8f);
-        wave(shown, 0, SMOKE, 1);
+        wave(shown, 0, SMOKE * pick(2, 1), 1);
         int n = quality_much(26);
-        for (int i = 0; i < n; i++) { V3 d = ahead(i * 360.f / n); air_smoke(vup(vadd(shown, vmul(d, 14)), rnd(4, 34)), vup(vmul(d, rnd(70, 118)), 2), rnd(44, 66), 6.5f, i % 3 ? SMOKE_GREY : SMOKE_DARK); }
+        for (int i = 0; i < n; i++) { V3 d = ahead(i * 360.f / n); air_smoke(vup(vadd(shown, vmul(d, 14)), rnd(4, 34)), vup(vmul(d, rnd(70, 118) * pick(2, 1)), 2), rnd(44, 66) * pick(1.6f, 1), 6.5f, i % 3 ? SMOKE_GREY : SMOKE_DARK); }
     }
     if (t > .9f && t < FINAL_AT - .1f && now > next_puff) {
         static int turn_;
         int near = turn_++ & 1;                              // by turns one around him, so high that he is gone in it, and one further out. Few and big ones: many would be too much for the headset
         next_puff = now + .4 / fmaxf(2, quality_much(4));
-        V3 d = vmul(ahead(rnd(0, 360)), near ? rnd(14, 38) : sqrtf(rnd(0, 1)) * SMOKE);
-        air_smoke(vup(vadd(shown, d), near ? rnd(6, 104) : rnd(4, 40)), vup(vmul(vunit(d), 2.5f), 1.5f), rnd(58, 88), 4.8f, rolls(3) ? SMOKE_GREY : SMOKE_DARK);
+        V3 d = vmul(ahead(rnd(0, 360)), near ? rnd(14, 38) : sqrtf(rnd(0, 1)) * SMOKE * pick(2, 1));
+        air_smoke(vup(vadd(shown, d), near ? rnd(6, 104) : rnd(4, 40)), vup(vmul(vunit(d), 2.5f), 1.5f), rnd(58, 88) * pick(1.6f, 1), 4.8f, rolls(3) ? SMOKE_GREY : SMOKE_DARK);
         if (!rolls(3)) cloud(2);
     }
     if (now > hiss_at && t < FINAL_AT - .5f) { hiss_at = now + 1.1; sfx("flame", body(.7f), 1, 260, .45f); }
@@ -1049,20 +1060,20 @@ static void smokes(void)
         glow(body(rnd(0, 1)), .35f, 14 + 70 * k, 10 + 60 * k, 0xFFC06000u | (unsigned)(60 + 170 * k));
         if (t > 16.5f) { buzz(0, .6f * k, .09f); buzz(1, .6f * k, .09f); }
     }
-    if (cue(3, FINAL_AT)) { bolt(); boom(shown, 4.2f); razes(135); rain(vup(shown, 20), shown, 170, 16, 11); sfx("blast", vup(shown, 40), 1, 600, .3f); }
+    if (cue(3, FINAL_AT)) { bolt(); boom(shown, pick(9, 4.2f)); if (hard_()) boom(vup(shown, 60), 5); razes(pick(300, 135)); rain(vup(shown, 20), shown, 170, 16, 11); sfx("blast", vup(shown, 40), 1, 600, .3f); }
 }
 static void looks(void)
 {
     double t = now_s();
     float at = act_time();
-    if (act == ARISE && cue(0, 0)) { boom(shown, phase == COMING ? 2.4f : 1); if (phase == COMING) { bolt(); razes(85); } }
+    if (act == ARISE && cue(0, 0)) { boom(shown, phase == COMING ? pick(3.6f, 2.4f) : 1); if (phase == COMING) { bolt(); razes(pick(128, 85)); } }
     if (act == ARISE && phase == COMING && cue(2, .35)) rain(vup(shown, 12), shown, 105, 14, 9);
     if (act == ARISE && cue(1, 2.2)) speaks(V_ROAR);
     if (act == BLAST) {
         if (cue(0, .1)) sfx("ignite", body(.6f), 1, 260, .5f);
         if (at < BLAST_AT) {                                 // he glows more and more
             if (t > next_puff) { next_puff = t + .12; float k = at / BLAST_AT; glow(body(rnd(0, 1)), .5f, 12 + 34 * k, 8 + 26 * k, 0xFF8C3800u | (unsigned)(60 + 150 * k)); }
-        } else if (cue(1, BLAST_AT)) { bolt(); boom(shown, 1.5f); razes(70); }
+        } else if (cue(1, BLAST_AT)) { bolt(); boom(shown, pick(3, 1.5f)); razes(pick(140, 70)); }
     }
     if (act == FINAL) smokes();
     if (act == GUST && cue(0, GUST_AT)) { cloud(22); sfx("flame", body(.7f), 1, 240, .9f); sfx("coloswing", body(.7f), 1, 240, .6f); }

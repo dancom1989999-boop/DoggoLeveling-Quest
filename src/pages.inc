@@ -260,12 +260,13 @@ static const char *const boss_texts[BOSSES] = {
     "Two titans, and the host chooses who comes: on the page Bosses, at the side. Or shoot a <color=#3C96FF>blue flare</color>.\n\n- <b>Porco</b> climbs, leaps and bites. His mask is too hard. Cut him while he hangs or flies, and he falls\n- <b>Falco</b> flies and dives. Cut his wings, and he crashes\n\nThen only the nape counts.\n\n<color=#8C94A6>Models by HiGuys920, CC BY 4.0, changed.</color>",
     "107 metres tall. Call him here, or with a <color=#FF5CA8>pink flare</color>. Stay away: he comes with an explosion.\n\nHook on to him and cut his nape. Or cut his ankles: he falls on his knees, and your cuts do much more.\n\n- <b>Steam</b> and gusts, often: get off him, or you burn\n- <b>His feet and fists</b> make waves over the ground, and rocks rain down: stay in the air\n- <b>He glows:</b> 5 seconds, then he explodes. Get 60 metres away\n- <b>His last attack:</b> smoke hides him. After 10 seconds it glows orange, 10 seconds later all of it explodes. Get more than 130 metres away! Then he is on his knees: finish him.\n\n<color=#8C94A6>Model by Falah3D, CC BY 4.0, changed.</color>" };
 static void boss_call(int b) { boss_pick = b; pr_put("set_lastboss", b); frost_summon(b); }
-static const char *boss_pays(int i) { static char t[60]; snprintf(t, sizeof t, "%s coins and XP%s", num(worth_boss(i) * (bosses_hard() ? 2 : 1)), bosses_hard() ? ", and a purple trophy" : ""); return t; }
+static const char *boss_pays(int i) { static char t[60]; snprintf(t, sizeof t, "%s coins and XP%s", num(worth_boss(i) * (hard_of(i) ? 2 : 1)), hard_of(i) ? ", and a purple trophy" : ""); return t; }
 static int boss_hard_n(int i) { char k[24]; snprintf(k, sizeof k, "hard_%s", boss_stats[i]); return pr_get(k); }
 static void boss_order(int o) { if (o < 100) ape_order(o); else eren_order(o - 100); }
 static void boss_choose(int i) { boss_pick = i; pr_put("set_lastboss", i); }
 static void boss_call_it(void) { boss_call(boss_pick); }
 static void boss_two(void);
+static void boss_hardness(int on) { hard_set(boss_pick, on); }
 static void boss_third(void);
 static void boss_away(void) { if (boss_pick >= B_APE) frost_dismiss_one(boss_pick); else frost_dismiss(); }
 static void boss_how(void) { int k = boss_pick; to_page(BOSS_HOW); row = k; }
@@ -279,7 +280,7 @@ static void boss_page(void)
     int any = frost_here() || ape_here() || bosses_rushing(), c = boss_pick = quick_boss(), won = pr_get(boss_stats[c]);
     boss_there();
     if (kit_many() && i_decide()) words("The Beast, Attack, Jaw and Colossal Titan can be here together. Choose one more and call it.");
-    if (!any && (!in_room || !am_host)) words("%s", !in_room ? "Bosses come in a server. Host one first, it can be a private one." : "Only the host can call a boss.");
+    if (!any && !am_host && !solo_can()) words("%s", !in_room ? "Go to a map first." : "Only the host can call a boss.");
     tiles(5, 226);
     for (int i = 0; i < BOSSES; i++) {
         int n = pr_get(boss_stats[i]), h = boss_hard_n(i);
@@ -289,7 +290,7 @@ static void boss_page(void)
         if (i == c) state(S_ON);
     }
     // what you have chosen, on the right side
-    about(P_BOSS_FROST + c, boss_name(c), "%s, %d minutes.%s%s%s", boss_pays(c), c == B_COLOSSAL ? 12 : c == B_EREN ? 7 : 5, won && *boss_time(c) ? "\n<color=" GOLD ">Your best: </color>" : "", won ? boss_time(c) : "", "");
+    about(P_BOSS_FROST + c, boss_name(c), "%s, %d minutes.\n%s%s%s%s", boss_pays(c), c == B_COLOSSAL ? 12 : c == B_EREN ? 7 : 5, c == B_EREN ? "Hard: he goes berserk." : c == B_JAW ? "Normal: he roars before he leaps at you. Hard: much faster, and he leaps to where you are going." : c == B_COLOSSAL ? "Normal: half the health, less steam. Hard: far bigger explosions, much more smoke." : "Hard: twice the health, faster.", won && *boss_time(c) ? "\n<color=" GOLD ">Your best: </color>" : "", won ? boss_time(c) : "", "");
     beside();
     unsigned char list[BOSSES] = { 0 };
     frost_list(list);
@@ -300,7 +301,7 @@ static void boss_page(void)
     tiles(1, 0);
     if (c == B_JAW) { tiles(2, 0); thing_n(jaw_choose, 0, "Porco"); turned(!jaw_picked()); thing_n(jaw_choose, 1, "Falco"); turned(jaw_picked()); tiles(1, 0); }
     if (c == 11) { int v = pr_get("set_jack3"); thing_to(boss_third, "His third phase"); face(P_I_TREE); value("%s", third_[v < 0 || v > 2 ? 0 : v]); }
-    thing_to(bosses_next_hard, "Hard version"); face(P_I_FIRE); turned(bosses_hard());
+    tiles(2, 0); thing_n(boss_hardness, 0, "Normal"); face(P_I_SWORDS); turned(!hard_of(c)); thing_n(boss_hardness, 1, "Hard"); face(P_I_FIRE); turned(hard_of(c)); tiles(1, 0);
     if (c >= B_APE) { thing_n(flare_flip, c - B_APE, "%s", flare_names[c - B_APE]); face(P_I_AIM); turned(flare_ticked(c - B_APE)); }
     else if (c >= 2) { thing_to(boss_two, "Call it with the Frost Titan"); face(P_I_PEOPLE); }
     thing_to(boss_how, "How to beat it"); face(P_I_BOOK);
@@ -369,11 +370,11 @@ static void level_page(void)
         { TRAINING, "Training: Foxwood Camp", P_MAP_CAMP, "A camp in the woods around the field: barracks, stables, a smithy, and frames to swing through." },
         { UTGARD, "Utgard", P_MAP_UTGARD, "The old keep with new stone, or Greywatch: a much bigger fortress in its place." },
         { TOWN, "Shiganshina", P_MAP_TOWN, "New houses, gates, churches, towers and bridges. Or the old map of AoQ 0.3." },
-        { CAVERN, "Crystal Caverns", P_MAP_CAVE, "236 new crystals, and dark rock with fine blue veins." } };
+        { CAVERN, "Crystal Caverns", P_MAP_CAVE, "Glowing crystals in many colours, or Deep Caverns with many more caves." } };
     if (!maps_in()) words("Doggo Maps is not here yet. You can get it in Settings, Updates.");
     tiles(2, 250);
     for (int i = 0; i < 5; i++) {
-        const char *s = i == 0 ? forest_here() == 2 ? "on" : forest_here() == 1 ? "better look" : forest_wanted() ? "on, go to that map" : "off" : i == 1 ? camp_status() : i == 2 ? utgard_wanted() ? utgard_status() : utgard_looks() ? "better look" : "off" : i == 3 ? town_map_wanted() ? town_map_status() : town_looks() ? "better look" : "off" : cave_status();
+        const char *s = i == 0 ? forest_here() == 2 ? "on" : forest_here() == 1 ? "better look" : forest_wanted() ? "on, go to that map" : "off" : i == 1 ? camp_status() : i == 2 ? utgard_wanted() ? utgard_status() : utgard_looks() ? "better look" : "off" : i == 3 ? town_map_wanted() ? town_map_status() : town_looks() ? "better look" : "off" : cave_deep() ? "Deep Caverns" : cave_status();
         thing_n(to_page, m[i].page, "%s", m[i].name); face(m[i].pic); value("%s", nice(s)); tip("%s", m[i].text); does("Press to open its page");
     }
     tiles(1, 0);
@@ -418,8 +419,10 @@ static void town_page(void)
 }
 static void cavern_page(void)
 {
-    thing_to(cave_next_look, "The new crystals"); face(P_I_GEM); value("%s", nice(cave_status())); does("Press for the next choice");
-    about(P_MAP_CAVE, "Crystal Caverns", "236 crystals with smaller ones growing around them, and dark rock with fine blue veins.\n\nYou hook and hit the same pillars as always. The small crystals are only there to look at.\n\nOnly for you, on every server.");
+    int mine = forest_mine();
+    thing_to(cave_deep_switch, "Deep Caverns"); face(P_MAP_CAVE); value("%s", nice(cave_deep_status())); tip("The same map with many more caves: five halls, a shaft of 220 m with ledges and bridges, a rift, and tunnels that join them all. Look for the big crystals beside the openings.\n\nPlayers without the mod don't have these caves: they see you inside the rock, and they can't follow you.\n\nTitans come into them only when a PC is the host.\n\n%s", who_decides(mine)); does("Press for the next choice");
+    thing_to(cave_next_look, "Only the new look, for me"); face(P_I_GEM); value("%s", nice(cave_status())); tip("The two halls you know, with new rock, moss, water, and 236 glowing crystals in many colours.\n\n" ONLY_LOOK); does("Press for the next choice");
+    about(P_MAP_CAVE, "Crystal Caverns", "You hook and hit the same pillars as always. The small crystals are only there to look at.");
 }
 static void utgard_page(void)
 {
@@ -445,7 +448,7 @@ static void shop(void)
 {
     static const struct { const char *key, *name, *text; short pic; } w[2] = {
         { "own_boomerang", "Boomerang", "Flies out, cuts napes on the way and comes back to your hand.", P_I_BOOMERANG },
-        { "own_spear", "Thunder spears", "Press a stick in and hold the grip of the same hand for 2 seconds: that puts them on, and away again.\n\nThrow your arm forward and press <b>B</b> or <b>Y</b> to fire. The spear sticks. Pull that hand back and it explodes. It only hurts near the nape.", P_I_ROCKET } };
+        { "own_spear", "Thunder spears", "Press a stick in and hold the grip of the same hand for 2 seconds: that puts them on, and away again.\n\nThrow your arm forward and press <b>B</b> or <b>Y</b> to fire. The spear flies to the reticle of that hand and sticks. Pull that hand back and it explodes. It only hurts near the nape.", P_I_ROCKET } };
     lock_word();
     for (int i = 0; i < 2; i++) {
         int have = pr_get(w[i].key) == 1;
@@ -481,24 +484,31 @@ static void perk_page(int from, int to)
 static void fight_page(void) { perk_page(0, FIGHT); }
 static void reward_page(void) { perk_page(FIGHT, PERKS); }
 
+static int pet_face(int i)                                    // its picture on the board. The small bosses have the picture of the big ones
+{
+    if (i < PETS) return board_named("pet_", models[i].id);
+    const char *b = boss_stats[i - PETS];
+    int p = board_named("boss_", !strcmp(b, "widow") ? "spider" : !strcmp(b, "ember") ? "dragon" : !strcmp(b, "ape") ? "beast" : !strcmp(b, "eren") ? "attack" : b);
+    return p >= 0 ? p : P_I_PAW;
+}
 static void pet_page(void)
 {
     tiles(2, 74);
     thing_to(pet_next_angle, "Place"); face(P_I_HERE); value("%s", pet_side(pet_angle())); does("Press for the next place");
     thing_to(pet_next_size, "Size"); face(P_I_SIZES); value("%d%%", pet_percent()); does("Press for the next size");
     tiles(5, 190);
-    for (int i = 0; i < PETS; i++) {
-        const Model *m = &models[i];
-        thing_n(pet_use, i, "%s", m->name); face(board_named("pet_", m->id));
-        if (pet_worn() == i) { state(S_ON); value("with you"); does("Press to send it home"); } else if (pet_have(i)) { state(S_MINE); does("Press to call it"); } else if (m->need) { state(S_NOT); value("%d awards", m->need); does("You get it for %d awards", m->need); } else price(m->price);
+    for (int i = 0; i < pets_n; i++) {
+        const Model *m = &models[i < PETS ? i : 0];
+        thing_n(pet_use, i, "%s", pet_name(i)); face(pet_face(i));
+        if (pet_worn() == i) { state(S_ON); value("with you"); does("Press to send it home"); } else if (pet_have(i)) { state(S_MINE); does("Press to call it"); } else if (i >= PETS) { state(S_NOT); value("%d of %d", pet_wins(i), PET_WINS); does("Beat it %d times on hard: %d of %d", PET_WINS, pet_wins(i), PET_WINS); } else if (m->need) { state(S_NOT); value("%d awards", m->need); does("You get it for %d awards", m->need); } else price(m->price);
     }
-    about(pet_worn() >= 0 ? board_named("pet_", models[pet_worn()].id) : P_I_PAW, "Pets", "They follow you, and everyone with this mod sees your pet where you see it.\n\nThey only look nice: they don't fight.");
+    about(pet_worn() >= 0 ? pet_face(pet_worn()) : P_I_PAW, "Pets", "They follow you, and everyone with this mod sees your pet where you see it.\n\nThey only look nice: they don't fight.\n\nBeat a boss 5 times on hard and you get a small one of it.");
 }
 static void skin_page(int grips)
 {
     tiles(5, 160);
     for (int i = 0; i < skin_count; i++) {
-        if (skins[i].grip != grips) continue;
+        if (skins[i].grip != grips || (skin_reward(i) && !skin_have(i))) continue;      // not a reward that you don't have
         int p = board_named("skin_", skins[i].id);
         thing_n(skin_use, i, "%s", skins[i].name);
         if (p >= 0) face(p); else if (skins[i].colour) tint_((uint32_t)skins[i].colour << 8 | 255);
@@ -742,7 +752,7 @@ static void tutorial_page(void)
     static const struct { int pic; const char *name, *text; } l[] = {
         { P_I_MENU, "The menu", "Hold X to open it, hold X again to shut it. Or press both sticks in.\n\nPoint with a hand and pull the trigger. The groups are on the left, their pages at the top. To scroll, hold the trigger on an arrow of the bar, or use the right stick.\n\n<b>Does a joystick drift?</b> Switch on Stick drift in the settings: then the joysticks do nothing in the menu.\n\nPress on a boss, and everything about it is on the right side." },
         { P_I_FIRE, "The flares", "Take your flare gun and press B: the colour changes. Then shoot.\n\n- <color=#C08A55>Brown</color>: the Beast Titan\n- <color=#FFC83C>Golden</color>: the Attack Titan\n- <color=#3C96FF>Blue</color>: the Jaw Titan\n- <color=#FF5CA8>Pink</color>: the Colossal Titan\n- Green: sends them away\n\nOnly the host's flare calls a boss. You can leave a colour out: press on the boss, on the page Bosses." },
-        { P_I_ROCKET, "Thunder spears", "Buy them in the shop.\n\n<b>Put them on:</b> press a stick in and hold the grip of the same hand for 2 seconds. They hang under your handles, and your blades are away. The same again puts them away.\n\n<b>Fire:</b> throw your arm forward and press the button of that hand, B or Y. The spear sticks where it hits.\n\n<b>Explode:</b> pull that hand back. It works too when the spears are away again.\n\n<b>Only near the nape it hurts a titan.</b>" },
+        { P_I_ROCKET, "Thunder spears", "Buy them in the shop.\n\n<b>Put them on:</b> press a stick in and hold the grip of the same hand for 2 seconds. They hang under your handles, and your blades are away. The same again puts them away.\n\n<b>Fire:</b> throw your arm forward and press the button of that hand, B or Y. The spear flies to the reticle of that hand and sticks where it hits. If it hits nothing, it explodes by itself after 15 seconds.\n\n<b>Explode:</b> pull that hand back. It works too when the spears are away again.\n\n<b>Only near the nape it hurts a titan.</b> The crystal legs of the Attack Titan break with two spears." },
         { P_I_BOOMERANG, "The boomerang", "Buy it in the shop. The buttons for it are in the settings. It flies, cuts and comes back." },
         { P_I_RANK, "Levels and coins", "Every titan gives XP and coins, and so do bosses, games and challenges. Each new level gives coins too." },
         { P_I_FIST, "Perks", "You buy them in the shop with coins. While they are on, your kills don't count for the leaderboard. You can switch them off in the settings." },

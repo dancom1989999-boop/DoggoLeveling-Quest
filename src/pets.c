@@ -6,31 +6,157 @@
 #include "players.h"
 #include "progress.h"
 #include "vec.h"
+#include "records.h"
+#include "frost.h"
+#include <math.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-typedef struct { int used, actor, pet, placed, on_ground, turning; uint32_t go, part[6]; V3 pos, last, told; float side, facing, speed, pace, phase, floor, told_facing; double next_look, heard, cheer; } Follower;     // told: where its owner sees it
+typedef struct { int used, actor, pet, placed, on_ground, turning; uint32_t go, part[6], mesh, va, na; int turns; float steps, breath, goes; V3 pos, last, told; float side, facing, speed, pace, phase, floor, told_facing; double next_look, heard, cheer; } Follower;     // told: where its owner sees it
 static Follower all[12];
 static double next_check;
 #define AWAY 1.7f                                            // so far from you, all the way around
 static const char moving[] = "lrt12";
 
-static const char *key(const char *a, int i) { static char k[48]; snprintf(k, sizeof k, "%s%s", a, models[i].id); return k; }
-int pet_have(int i) { return pr_get(key("own_pet_", i)) == 1 || (models[i].need && pr_awards_got() >= models[i].need); }
-int pet_worn(void) { int i = pr_get("wear_pet") - 1; return i >= 0 && i < PETS && pet_have(i) ? i : -1; }
+// ---- the small bosses ----
+// Each of our bosses that you beat 5 times on hard sends you one: free, never for coins. Their shapes and steps are in bosspets.pak, made from the bosses themselves by tools/bosspets.py:
+// one shape of less than 3,000 triangles each, 8 pictures of its walk and 4 of how it stands, and what is between two of them is worked out here. The same as BossPets.cs of the PC version.
+
+#ifndef SRC
+#define SRC "."
+#endif
+__asm__(".section .rodata\n.balign 4\n.global bosspets_pak\n.hidden bosspets_pak\nbosspets_pak:\n.incbin \"" SRC "/bosspets.pak\"\n.balign 4\n.previous\n"); extern const unsigned char bosspets_pak[];
+// In the order of the bosses. A player's choice is saved as the place in the list of pets, so only add at the end.
+static const char *const boss_names_[BOSSES] = { "Mini Frost Titan", "Mini Mountain Titan", "Mini Monkey King", "Mini Storm Roc", "Mini Sand Wyrm", "Mini Widow Queen", "Mini Kraken", "Mini Ember Wyvern", "Mini Golem", "Mini Samurai", "Mini Ripper", "Mini Lumberjack",
+    "Mini Captain Rusk", "Mini Beast Titan", "Mini Attack Titan", "Mini Jaw Titan", "Mini Colossal Titan" };
+typedef struct { const unsigned char *from; int points, corners, wide, high; float size; int flies; } Small;
+static Small small_[BOSSES];
+static uint32_t small_mat[BOSSES];
+static int walk_n, idle_n;
+static void small_read(void)
+{
+    static int done;
+    if (done) return;
+    done = 1;
+    const unsigned char *p = bosspets_pak + 16;
+    int n;
+    memcpy(&n, bosspets_pak + 4, 4); memcpy(&walk_n, bosspets_pak + 8, 4); memcpy(&idle_n, bosspets_pak + 12, 4);
+    for (int i = 0; i < n; i++) {
+        Small s;
+        int h[4];
+        memcpy(h, p + 20, 16); memcpy(&s.size, p + 36, 4);
+        s.points = h[0]; s.corners = h[1]; s.wide = h[2]; s.high = h[3]; s.flies = p[16] == 'f'; s.from = p + 40;
+        for (int b = 0; b < BOSSES; b++) if (!strncmp((const char *)p, boss_stats[b], 16)) small_[b] = s;
+        long long size = 40 + s.points * 4 + s.corners * 2 + (long long)(walk_n + idle_n) * s.points * 9 + 768 + s.wide * s.high;
+        p += (size + 3) & ~3LL;
+    }
+}
+int pet_boss(int i) { return i >= PETS ? i - PETS : -1; }
+const char *pet_id(int i) { static char s[4][24]; static int at; if (i < PETS) return models[i].id; char *o = s[at = (at + 1) % 4]; snprintf(o, sizeof *s, "boss_%s", boss_stats[i - PETS]); return o; }
+const char *pet_name(int i) { return i < PETS ? models[i].name : boss_names_[i - PETS]; }
+int pet_wins(int i) { char k[40]; snprintf(k, sizeof k, "hard_%s", boss_stats[i - PETS]); int n = pr_get(k); return n > PET_WINS ? PET_WINS : n; }
+/// This boss was just beaten on hard.
+void pet_boss_beaten(const char *stat)
+{
+    char k[40];
+    snprintf(k, sizeof k, "hard_%s", stat);
+    for (int b = 0; b < BOSSES; b++) if (!strcmp(boss_stats[b], stat) && pr_get(k) == PET_WINS) {
+        char s[120];
+        snprintf(s, sizeof s, "%d times on hard! The %s is yours. Call it in the menu: Pets", PET_WINS, boss_names_[b]);
+        tell_sure(s);
+    }
+}
+/// The corners of one of its pictures: where they are, or which way they look.
+static void small_add(const Small *s, int frame, float k, V3 *v, V3 *n)
+{
+    if (k <= 0) return;
+    const unsigned char *p = s->from + s->points * 4 + s->corners * 2 + (size_t)frame * s->points * 9;
+    const signed char *c = (const signed char *)p + s->points * 6;
+    float a = k * s->size / 32767, b = k / 127;
+    for (int i = 0; i < s->points; i++) {
+        int16_t q[3];
+        memcpy(q, p + i * 6, 6);
+        v[i].x += q[0] * a; v[i].y += q[1] * a; v[i].z += q[2] * a;
+        n[i].x += c[i * 3] * b; n[i].y += c[i * 3 + 1] * b; n[i].z += c[i * 3 + 2] * b;
+    }
+}
+#define SMALL_MOST 4096
+static V3 sv[SMALL_MOST], sn[SMALL_MOST];
+static void *small_paint(int b)
+{
+    void *m = il2_held(small_mat[b]), *base;
+    const Small *s = &small_[b];
+    if (il2_alive(m)) return m;
+    if (!(base = paint_of(0))) return 0;
+    il2_drop(small_mat[b]);
+    small_mat[b] = 0;
+    const unsigned char *p = s->from + s->points * 4 + s->corners * 2 + (size_t)(walk_n + idle_n) * s->points * 9;
+    int n = s->wide * s->high;
+    unsigned char *px = malloc(n * 4);
+    if (!px) return 0;
+    for (int i = 0; i < n; i++) { memcpy(px + i * 4, p + p[768 + i] * 3, 3); px[i * 4 + 3] = 255; }
+    void *t = texture_raw(px, s->wide, s->high, 0);
+    free(px);
+    m = t ? material_like(base) : 0;
+    if (m) material_picture(m, t, 0, 1);
+    small_mat[b] = il2_hold(m);
+    return m;
+}
+static void *small_mesh(int b)
+{
+    const Small *s = &small_[b];
+    if (s->points > SMALL_MOST) return 0;
+    float *uv = malloc(s->points * 8);
+    int *t = malloc(s->corners * sizeof(int));
+    void *m = 0;
+    if (uv && t) {
+        for (int i = 0; i < s->points * 2; i++) { uint16_t q; memcpy(&q, s->from + i * 2, 2); uv[i] = q / 65535.f; }
+        for (int i = 0; i < s->corners; i++) { uint16_t q; memcpy(&q, s->from + s->points * 4 + i * 2, 2); t[i] = q; }
+        memset(sv, 0, s->points * sizeof *sv); memset(sn, 0, s->points * sizeof *sn);
+        small_add(s, walk_n, 1, sv, sn);
+        m = mesh_raw(sv, sn, uv, s->points, t, s->corners);
+    }
+    free(uv); free(t);
+    return m;
+}
+/// busy: how much it walks, 0 = it stands. pace: steps in a second, both feet.
+static void small_move(Follower *f, float busy, float pace, float dt)
+{
+    f->steps += pace * dt; f->steps -= floorf(f->steps); f->breath += .4f * dt; f->breath -= floorf(f->breath); f->goes += (busy - f->goes) * (1 - expf(-8 * dt));
+    V3 me;
+    if ((f->turns++ & 1) || !my_head(&me, 0) || vdist(me, f->pos) > 25) return;      // every second time is enough, and further away it stands still
+    void *m = il2_held(f->mesh);
+    const Small *s = &small_[f->pet - PETS];
+    if (!il2_alive(m)) return;
+    float a = f->steps * walk_n, b = f->breath * idle_n, g = f->goes < .02f ? 0 : f->goes > .98f ? 1 : f->goes;
+    int a0 = (int)a % walk_n, b0 = (int)b % idle_n;
+    a -= (int)a; b -= (int)b;
+    memset(sv, 0, s->points * sizeof *sv); memset(sn, 0, s->points * sizeof *sn);
+    small_add(s, a0, g * (1 - a), sv, sn); small_add(s, (a0 + 1) % walk_n, g * a, sv, sn);
+    small_add(s, walk_n + b0, (1 - g) * (1 - b), sv, sn); small_add(s, walk_n + (b0 + 1) % idle_n, (1 - g) * b, sv, sn);
+    mesh_move(m, &f->va, &f->na, sv, sn, s->points);
+}
+
+const int pets_n = PETS + BOSSES;
+static const char *key(const char *a, int i) { static char k[48]; snprintf(k, sizeof k, "%s%s", a, pet_id(i)); return k; }
+int pet_have(int i) { return pr_get(key("own_pet_", i)) == 1 || (i >= PETS ? pet_wins(i) >= PET_WINS : models[i].need && pr_awards_got() >= models[i].need); }
+int pet_worn(void) { int i = pr_get("wear_pet") - 1; return i >= 0 && i < pets_n && pet_have(i) ? i : -1; }
 
 void pet_use(int i)
 {
     next_check = 0;
     if (pet_worn() == i) { pr_put("wear_pet", 0); note("Your pet went home"); return; }
     if (!pet_have(i)) {
+        if (i >= PETS) { note("Beat it %d times on hard: %d of %d", PET_WINS, pet_wins(i), PET_WINS); return; }
         if (models[i].need) { note("You get this one for %d awards", models[i].need); return; }
         if (!pr_spend(models[i].price)) return;
         pr_put(key("own_pet_", i), 1);
         pr_check();
     }
     pr_put("wear_pet", i + 1);
-    note("%s follows you now", models[i].name);
+    note("%s follows you now", pet_name(i));
 }
 
 void pets_cheer(void)
@@ -91,6 +217,9 @@ static void gone(Follower *f)
     if (il2_alive(go)) game_destroy(go);
     il2_drop(f->go);
     for (int i = 0; i < 5; i++) il2_drop(f->part[i]);
+    void *mesh = il2_held(f->mesh);
+    if (il2_alive(mesh)) game_destroy(mesh);                 // each small boss has a shape of its own
+    il2_drop(f->mesh); il2_drop(f->va); il2_drop(f->na);
     memset(f, 0, sizeof *f);
 }
 
@@ -98,7 +227,9 @@ void pets_again(void) { for (int i = 0; i < 12; i++) if (all[i].used) gone(&all[
 
 static void make(Follower *f, int actor, int pet)
 {
-    void *mat = paint_of(pet), *go = mat ? thing("DoggoLeveling_Pet", 0, (V3){ 0, 0, 0 }, mesh_of(pet, 'b'), mat) : 0;
+    int b = pet_boss(pet);
+    if (b >= 0) small_read();
+    void *mat = b < 0 ? paint_of(pet) : small_[b].from ? small_paint(b) : 0, *shape = !mat ? 0 : b < 0 ? mesh_of(pet, 'b') : small_mesh(b), *go = shape ? thing("DoggoLeveling_Pet", 0, (V3){ 0, 0, 0 }, shape, mat) : 0;
     if (!go) return;
     memset(f, 0, sizeof *f);
     f->used = 1;
@@ -106,6 +237,7 @@ static void make(Follower *f, int actor, int pet)
     f->pet = pet;
     f->heard = f->cheer = -99;
     f->go = il2_hold(go);
+    if (b >= 0) { f->mesh = il2_hold(shape); return; }
     for (int i = 0; i < 5; i++) {
         void *mesh = mesh_of(pet, moving[i]), *p = mesh ? thing("part", go_transform(go), pivot_of(pet, moving[i]), mesh, mat) : 0;
         f->part[i] = il2_hold(p);
@@ -117,12 +249,12 @@ static void check(void)
     struct { int actor, pet; } want[12];
     int n = 0, mine = pet_worn(), hunt = paint_hunt();       // prop hunt: a pet would show where someone hides
     if (mine >= 0 && !hunt) { want[n].actor = 0; want[n++].pet = mine; }
-    publish_text("dgPet", mine >= 0 ? models[mine].id : "");
+    publish_text("dgPet", mine >= 0 ? pet_id(mine) : "");
     publish_int("dgPetAt", pet_angle());
     publish_int("dgPetSize", pet_percent());
     for (int i = 0; i < people_n && n < 12 && !hunt; i++)
-        for (int k = 0; !people[i].mine && people[i].seen && people[i].pet[0] && k < PETS; k++)
-            if (!strcmp(people[i].pet, models[k].id)) { want[n].actor = people[i].actor; want[n++].pet = k; break; }
+        for (int k = 0; !people[i].mine && people[i].seen && people[i].pet[0] && k < pets_n; k++)
+            if (!strcmp(people[i].pet, pet_id(k))) { want[n].actor = people[i].actor; want[n++].pet = k; break; }
     for (int i = 0; i < 12; i++) {
         int keep = 0;
         for (int j = 0; j < n; j++) keep |= all[i].used && want[j].actor == all[i].actor && want[j].pet == all[i].pet && il2_alive(il2_held(all[i].go));
@@ -140,8 +272,9 @@ static float near_(float speed, float dt) { return 1 - expf(-speed * dt); }
 
 static void follow(Follower *f, V3 head, float yaw, int around, float size, float dt)
 {
-    const Model *m = &models[f->pet];
-    int mine = f->actor == 0, flies = m->moves == 'f';
+    int boss = pet_boss(f->pet);
+    const Model *m = &models[boss < 0 ? f->pet : 0];
+    int mine = f->actor == 0, flies = boss < 0 ? m->moves == 'f' : small_[boss].flies;
     V3 way = vsub(head, f->last);
     f->last = head;
     if (!f->placed || vlen(way) > 15) { f->side = yaw; f->speed = 0; way = (V3){ 0, 0, 0 }; }
@@ -173,13 +306,14 @@ static void follow(Follower *f, V3 head, float yaw, int around, float size, floa
     float busy = clamp01(f->pace / 1.2f), t = fmodf((float)now_s(), 1000), up, lean = 0, swing = 0, spin = 0, joy = (float)(now_s() - f->cheer) / .7f;
     f->phase = fmodf(f->phase + dt * (6 + fminf(f->pace, 5) * 2.4f), 2 * PI * 100);
     if (!walks) { up = sinf(t * 2.2f) * .05f; lean = fminf(f->speed, 20) * .9f; swing = sinf(t * 6) * 14; }
-    else if (m->moves == 'h') { up = fabsf(sinf(f->phase)) * .13f * busy; lean = cosf(f->phase) * 10 * busy; }
+    else if (boss < 0 && m->moves == 'h') { up = fabsf(sinf(f->phase)) * .13f * busy; lean = cosf(f->phase) * 10 * busy; }
     else { up = fabsf(sinf(f->phase)) * .02f * busy; swing = sinf(f->phase) * 32 * busy; }
     if (joy >= 0 && joy < 1) { up += sinf(joy * PI) * .35f; spin = 360 * smooth(joy); }
     float flap = sinf(t * (strcmp(m->id, "bee") ? 11 : 55)) * 32;
     void *tr = go_transform(il2_held(f->go));
     game_place(tr, vup(f->pos, up * size), qturn(lean, f->facing + spin, 0));
     game_scale(tr, (V3){ size, size, size });
+    if (boss >= 0) { small_move(f, flies ? 1 : walks ? busy : .6f, flies ? 1.3f + fminf(f->speed, 10) * .12f : walks ? fminf(f->pace / (.55f * size), 2.4f) : 1, dt); return; }
     turn(f, 0, 0, 0, flies ? -flap : -fabsf(swing) * .5f);
     turn(f, 1, 0, 0, flies ? flap : fabsf(swing) * .5f);
     turn(f, 2, 0, sinf(t * (busy > .3f ? 6 : 11)) * 22, 0);

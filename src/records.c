@@ -155,7 +155,7 @@ void records_won(const char *stat)
     int boss = 0;
     while (boss < BOSSES && strcmp(boss_stats[boss], stat)) boss++;
     if (boss == BOSSES || !runs[boss].on) return;
-    int t = (int)((now_s() - runs[boss].from) * 100 + .5), hard = bosses_hard(), g = group(), best = pr_get(key("bt", boss, hard, g));
+    int t = (int)((now_s() - runs[boss].from) * 100 + .5), hard = hard_of(boss), g = group(), best = pr_get(key("bt", boss, hard, g));
     runs[boss].on = 0; runs[boss].told = -1; done[boss] = 1;
     frozen = (float)(runs[boss].end - now_s());
     frozen_until = now_s() + 8;

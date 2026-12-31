@@ -23,7 +23,7 @@ static int only_digits(const char *s);
 /// Without the tips only results come: levels, rewards, who won, that something is locked, and in a game what its players have to know.
 static int notice_result(const char *s)
 {
-    static const char *const results[] = { "Level ", "level ", "beaten", " won", "won ", "cleared", "Your best", "New best", "best time", "award", "STRIKE", "gave you", "coins", "You are out", "You got ", "got you", "locked", "don't count", "admin", "Welcome back", "The time is over", "has left", "are off until", "work again", "quest done", "brought you here", "could not" };
+    static const char *const results[] = { "Level ", "level ", "beaten", " won", "won ", "cleared", "Your best", "New best", "best time", "award", "STRIKE", "gave you", "coins", "You are out", "You got ", "got you", "locked", "don't count", "admin", "Welcome back", "The time is over", "has left", "are off until", "work again", "quest done", "brought you here", "could not", "Wave ", "The horde" };
     if (only_digits(s) || ((games_on() || games_unfair() || inside() || race_on()) && !frost_here())) return 1;
     for (unsigned i = 0; i < sizeof results / sizeof *results; i++) if (strstr(s, results[i])) return 1;
     return 0;

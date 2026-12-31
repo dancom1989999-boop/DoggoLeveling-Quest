@@ -53,7 +53,7 @@ static void jk_set(int phase, int tree) { health[3] = phase + 16 * (tree < 0 ? 4
 static int jk_now_tree(void) { int t = health[3] >> 4; return forest_tree_is(t) ? t : -1; }
 static int jk_part(void) { return most(CORE) / 6; }
 static int jk_notch(void) { return (int)(900 * strength + .5f); }
-static int jk_need(void) { return bosses_hard() ? 4 : 3; }
+static int jk_need(void) { return hard_of(2 + beasts_now()) ? 4 : 3; }
 static const char can_groups[] = "ABC";
 static V3 jk_can(int i) { void *tr = P(can_groups[i]); return tr ? tr_point(tr, (V3){ 0, 0, 0 }) : vup(shown, 12); }
 static V3 jk_point(char g, float x, float y, float z) { void *tr = P(g); return tr ? tr_point(tr, (V3){ x, y, z }) : vup(shown, 12); }

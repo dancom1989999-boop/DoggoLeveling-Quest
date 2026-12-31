@@ -38,3 +38,4 @@ extern const int clan_goals[3], clan_coins[3];
 int  clan_got(int i);
 void extra_tick(float dt);
 int  extra_message(int from, void **d, int n);
+void extra_before_boss_reset(void);                          // progress.c: before the counts of the bosses go

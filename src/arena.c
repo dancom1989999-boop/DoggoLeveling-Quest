@@ -1,5 +1,6 @@
 #include "arena.h"
 #include "dungeon.h"
+#include "forest.h"
 #include "game.h"
 #include "games.h"
 #include "models.h"
@@ -108,7 +109,7 @@ void arena_open(int k)
     if (!my_place(&me)) { note("Go into a level first"); return; }
     if (wanted(&p) != k) {
         if (k == A_DUNGEON) arena_room_put(1); else if (A_FIGHTS(k)) arena_room_put(0); else if (k == A_HALL) arena_room_put(off_room >= 1 && off_room <= 3 ? off_room : 1);      // the sport that was asked for a moment ago, not the one that stands there now
-        if (inside()) p = place; else p = vup(me, 150);
+        if (inside()) p = place; else { p = vup(me, 150); if (cave_deep_here()) p.y = 300; }      // above the highest cave, and below where the game takes you back
         if (in_room) room_put("dgGym", net_v3(p), "dgArena", il2_str(names[k])); else { off_place = p; off_kind = k; }
         red = blue = 0;
         static const char *const say_it[A_KINDS] = { "", "The gym is open! Menu: Play", "The paintball map is open! Menu: Play", "The flag arena is open! Menu: Play", "The colosseum is open! Menu: Play", "The paintball fort is open! Menu: Play", "The dungeon is open! Menu: Play", "The graveyard is open! Menu: Play", "The castle is open! Menu: Play", "The sports hall is open! Menu: Play", "The parkour is open! Menu: Play", "The lobby is open! Menu: Play", "The prop hunt village is open! Menu: Play" };

@@ -44,7 +44,7 @@ enum { OP_STATE, OP_HIT, OP_GONE, OP_VOICE };
 enum { HIPS, HEAD, LARM, RARM, LFORE, RFORE, LHAND, RHAND, LUPLEG, RUPLEG, LLEG, RLEG, LFOOT, RFOOT, CHEST, NECK };
 enum { V_ROAR, V_HURT, V_KILL, V_GROWL, VOICES };
 enum { WALKS = 1, RUNS = 2, WILD = 4, HOVERS = 8 };
-#define HEALTH 6000
+#define HEALTH 4000
 #define WORN_PORCO 2500
 #define WORN_FALCO 2200
 #define KNOCK 300                                            // such a cut takes Porco out of the air
@@ -52,7 +52,7 @@ enum { WALKS = 1, RUNS = 2, WILD = 4, HOVERS = 8 };
 #define NAPE_TO 8.f
 #define SAFE 5
 #define FORGETS 260
-#define HANGS_OFF .95f
+#define HANGS_OFF 1.2f
 #define HIT .34f                                             // in POUNCE his feet are down and his teeth shut, in AIRBITE they shut
 static const char *const who_[2] = { "Porco", "Falco" };
 static const float lasts[2][MOVES] = { { 0, 0, 0, 0, 0, 0, .7f, 0, .6f, 1.1f, 1, 1, 2.6f, 1.25f, 3, 10, 1e9f, 0 }, { 0, 0, 0, 0, 0, 0, 1.2f, 1.2f, 0, 1.2f, 2.5f, 2.4f, 1.6f, 1.1f, 0, 10, 1e9f, 0 } };
@@ -138,7 +138,8 @@ static int down(void) { return act == DOWN; }
 static int mad(void) { return part01 < .5f; }
 static float act_time(void) { return (float)(now_s() - act_at); }
 static int nape_open(void) { return phase == BATTLE && down() && act_time() > NAPE_FROM && act_time() < NAPE_TO; }
-static float quick(void) { return (bosses_hard() ? 1.2f : 1) * (mad() ? 1.25f : 1); }
+static int hard_(void) { return hard_of(15); }                // the normal one is slower, waits longer, growls before he leaps and leaps to where you are, not to where you will be
+static float quick(void) { return (hard_() ? 1 : .85f) * (mad() ? 1.25f : 1); }
 static V3 ahead(float y) { return (V3){ sinf(y * PI / 180), 0, cosf(y * PI / 180) }; }
 static float flat(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static float towards(float a, float b, float step) { float d = angle_to(a, b); return a + clampf(d, -step, step); }
@@ -202,7 +203,7 @@ void jaw_summon(V3 where)
     home = pos = shown = where;
     yaw = syaw = boss_facing();
     ways_who = 5; ways_clear();
-    most_ = health = HEALTH * frost_crowd();
+    most_ = health = HEALTH * frost_crowd(15);
     part01 = 1; worn = 0; target = -1; last_hurt = -100; next_way = safe_from = 0; attacks = 0; angry_until = 0;
     next_attack = next_trick = now_s() + 5;
     next(COMING); mode = GROUND;
@@ -287,13 +288,13 @@ static void watch(V3 head)
 static int attack(V3 head, float speed)
 {
     float soon_ = clampf(vdist(pos, head) / speed, 0, 1.2f);
-    V3 at = vup(vadd(head, vmul((V3){ seen_goes.x, seen_goes.y * .4f, seen_goes.z }, soon_ * .6f)), -.4f), dir = vsub(at, pos), end, mid, c;
+    V3 at = vup(vadd(head, vmul((V3){ seen_goes.x, seen_goes.y * .4f, seen_goes.z }, soon_ * (hard_() ? .6f : 0))), -.4f), dir = vsub(at, pos), end, mid, c;
     dir.y = 0;
     dir = vlen(dir) < 1 ? ahead(yaw) : vunit(dir);
     if (kind == PORCO) {
-        V3 stands = vsub(at, vmul(dir, 3));
+        V3 stands = vsub(at, vmul(dir, 3.75f));
         float fl = floor_here(stands, at.y - 1.2f);
-        if (at.y - fl < 4.2f) {
+        if (at.y - fl < 5) {
             stands.y = fl;
             if (!free_way(pos, stands, .95f, &c)) return 0;
             go(PATTACK, stands, c, clampf((vdist(pos, c) + vdist(c, stands) + vdist(pos, stands)) * .5f / speed, .5f, 2.2f));
@@ -303,7 +304,7 @@ static int attack(V3 head, float speed)
     end = vadd(at, vmul(dir, kind == PORCO ? 8 : 26));
     float low = floor_here(end, at.y - 1.6f);
     end.y = kind == PORCO ? low : fmaxf(low + 14, at.y + 12);
-    mid = vup(vsub(at, vmul(dir, kind == PORCO ? 3.5f : 0)), kind == PORCO ? -2.8f : -5);      // that is where his feet are when his mouth or his claws are at you
+    mid = vup(vsub(at, vmul(dir, kind == PORCO ? 4.4f : 0)), kind == PORCO ? -3.5f : -5);      // that is where his feet are when his mouth or his claws are at you
     c = vsub(vmul(mid, 2), vlerp(pos, end, .5f));
     if (!fits(pos, c, end, .95f)) return 0;
     go(kind == PORCO ? PTHROUGH : PATTACK, end, c, clampf((vdist(pos, mid) + vdist(mid, end)) / speed, .7f, 2.6f));
@@ -319,7 +320,7 @@ static void falls(void)
     to.y = floor_here(to, pos.y - 10);
     go(PFALL, to, vup(vlerp(pos, to, .5f), 2), clampf(sqrtf(fmaxf(.5f, pos.y - to.y) / 12), .4f, 1.8f));
 }
-static float wait_(float a, float b) { return rnd(a, b) / quick(); }
+static float wait_(float a, float b) { return rnd(a, b) * (hard_() ? 1 : 1.9f) / quick(); }
 /// A trunk or a wall to hold on to: all around, not too far, with a free way to it, and best with a free way from it to you. He ends up high on it, with his face to it.
 static int perch(V3 near, V3 *at, float *turn, V3 *bend)
 {
@@ -330,7 +331,7 @@ static int perch(V3 near, V3 *at, float *turn, V3 *bend)
         if (!titans_solid(a, vadd(a, vmul(d, 90)), &hit, &n) || vdist(a, hit) < 9 || fabsf(n.y) > .4f) continue;
         V3 b = vup(a, -5), p, w, w2;
         if (!titans_solid(b, vadd(b, vmul(d, vdist(a, hit) + 3)), &h2, &n2) || flat(hit, near) > 75 || flat(hit, near) < 8) continue;
-        p = vup(vadd(hit, vmul(n, HANGS_OFF)), -4); tries++;
+        p = vup(vadd(hit, vmul(n, HANGS_OFF)), -5); tries++;
         if (!free_way(pos, p, .8f, &w)) continue;
         int good = free_way(p, vup(vadd(near, vmul(vunit(vsub(p, near)), 3)), -1.5f), .9f, &w2);
         if (any && !good) continue;
@@ -347,6 +348,7 @@ static int climbs(V3 head, double t)
     hangs_to = t + 60;
     go(PLEAP, at, bend, clampf((vdist(pos, bend) + vdist(bend, at) + vdist(pos, at)) * .5f / (31 * quick()), .5f, 2.2f));
     hangs_to = t + way_for + wait_(.35f, .8f);
+    if (!hard_()) say_voice(V_ROAR);                         // you hear when he goes up, and he looks at you for a moment
     return 1;
 }
 static V3 gone(int m, float time)
@@ -374,7 +376,7 @@ static void arrives(double t)
         mode = GROUND;
         if (what == PATTACK) { doit(POUNCE); act_at = t - HIT; } else doit(LAND);      // his teeth are shut now: he began to bite in the air
         next_attack = t + (what == PATTACK ? 1 : .65); links = 0;
-        if (rolls(100) < (mad() ? 60 : 25)) next_trick = t + 1.1;
+        if (rolls(100) < (!hard_() ? 0 : mad() ? 60 : 25)) next_trick = t + 1.1;
         return;
     }
     if (what == PLAND) { mode = GROUND; lands_at = t + 9; next_attack = t + .8; return; }
@@ -384,7 +386,7 @@ static void find(double t)
 {
     if (t < next_target) return;
     next_target = t + 1;
-    float whole = HEALTH * frost_crowd(), near = 1e9f;
+    float whole = HEALTH * frost_crowd(15), near = 1e9f;
     if (health > 0 && fabsf(whole - most_) > 1) { health = fmaxf(1, health * whole / most_); most_ = whole; soon = 1; }
     target = -1;
     for (int i = 0; i < people_n; i++) {
@@ -542,7 +544,7 @@ static void damage(int limb, float amount, int who)
     }
     if (down() || t < safe_from || limb == 2 || limb == 5 || limb < 0 || (mode == PATH && way == PFALL)) return;
     if (kind == PORCO && mode != GROUND && amount >= KNOCK) { falls(); return; }
-    worn += amount * (kind == PORCO ? limb == 0 || limb == 1 ? 1.5f : 1 : limb == 3 || limb == 4 ? 1.5f : .8f) / ((kind == PORCO ? WORN_PORCO : WORN_FALCO) * frost_crowd());
+    worn += amount * (kind == PORCO ? limb == 0 || limb == 1 ? 1.5f : 1 : limb == 3 || limb == 4 ? 1.5f : .8f) / ((kind == PORCO ? WORN_PORCO : WORN_FALCO) * frost_crowd(15));
     if (worn >= 1) { falls(); return; }
     if (t > next_grunt) { next_grunt = t + rnd(7, 12); say_voice(V_HURT); }
 }
@@ -654,7 +656,7 @@ static int now_move(float *at)
     if (mode == FLIES) return flags & HOVERS ? HOVER : fmod(now_s(), 7) < 3.2 ? GLIDE : FLY;
     return !(flags & WALKS) ? hunting ? kind == PORCO && mad() ? SHIELD : GUARD : REST : kind == PORCO && flags & RUNS ? RUN : WALK;
 }
-static const float pace[2][2] = { { 5.79f, 25.77f }, { 3.33f, 3.33f } };      // for how fast each move was made, metres a second
+static const float pace[2][2] = { { 7.24f, 32.2f }, { 3.33f, 3.33f } };      // for how fast each move was made, metres a second
 static void pose(float dt)
 {
     float at;

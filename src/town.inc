@@ -43,10 +43,11 @@ static void town_flip(const char *key, int on, const char *name)
     note("The new look of %s: %s", name, on ? "ON, for you alone" : "off");
 }
 void town_next_look(void) { town_flip("set_town_look", !town_looks(), "Shiganshina"); }
-void cave_next_look(void) { town_flip("set_cave_look", !cave_looks(), "Crystal Caverns"); }
+static const unsigned char *cave_pak;
+void cave_next_look(void) { if (cave_deep()) { note("Deep Caverns bring the new look with them"); return; } town_flip("set_cave_look", !cave_looks(), "Crystal Caverns"); }
 static const char *look_status(int on, const char *map) { return !maps_in() ? "Needs Doggo Maps" : !on ? "Off" : town_up && !town_done && strstr(map_name(), map) ? "Being painted.." : "ON"; }
 const char *town_status(void) { return look_status(town_looks(), "Shiganshina"); }
-const char *cave_status(void) { return look_status(cave_looks(), "CrystalCaves"); }
+const char *cave_status(void) { return cave_deep() ? "ON, with Deep Caverns" : look_status(cave_looks(), "CrystalCaves"); }
 
 static const unsigned char *town_where_pic(const char *name, int32_t *h)
 {
@@ -348,6 +349,7 @@ static int cavern(void)
     int k = town_step++;
     if (k == 0) { town_ready(); town_mn = 1; return 0; }
     if (--k < CAVE_SWAPS) { cave_paint(k); return 0; }
+    if (cave_pak) return 1;                                  // all else is in a file of its own now: cave.inc. What is below is for a Doggo Maps before 1.85.0
     k -= CAVE_SWAPS;
     if (k < 2) { town_floor(TOWN_GROUND + k); return 0; }
     if (k == 2) {
@@ -406,7 +408,7 @@ static void town_tick(void)
     const char *map = map_name();
     if (strcmp(town_where, map)) { town_down(); snprintf(town_where, sizeof town_where, "%s", map); town_tried = 0; town_next = now_s() + .3; town_began = now_s(); }
     if (now_s() < town_next) return;
-    int cave = strstr(map, "CrystalCaves") != 0, want = cave ? cave_looks() : strstr(map, "Shiganshina") && !town_old_here() && (town_looks() || town_map_wanted());
+    int cave = strstr(map, "CrystalCaves") != 0, want = cave ? cave_looks() || cave_deep() : strstr(map, "Shiganshina") && !town_old_here() && (town_looks() || town_map_wanted());
     if (town_up && !want) { if (rip_wall_open()) return; town_down(); }          // not while the wall is in pieces
     if (!want) { town_next = now_s() + .5; return; }
     if (town_done) { town_next = now_s() + .3; if ((town_n && !il2_alive(il2_held(town_r[0].rend))) || (cave_n && !il2_alive(il2_held(cave_r[0].rend)))) { town_down(); town_next = now_s() + 1.5; return; } town_watch(); return; }      // the same map once more

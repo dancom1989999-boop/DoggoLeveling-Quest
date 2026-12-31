@@ -117,7 +117,7 @@ static const Look titles[] = { { "", "No title", 0, 0, 0, 0 }, { "slayer", "Tita
 const Look *const looks[LOOKS] = { hats, trails, effects, titles };
 const int look_n[LOOKS] = { N(hats), N(trails), N(effects), N(titles) };
 static const char *const look_key[LOOKS] = { "own_hat_", "own_trail_", "own_effect_", "" }, *const wear_key[LOOKS] = { "wear_hat", "wear_trail", "wear_effect", "wear_title" };
-int look_have(int kind, int i) { const Look *l = &looks[kind][i]; return i == 0 || (l->stat ? pr_get(l->stat) >= l->goal : pr_get(key2(look_key[kind], l->id)) == 1); }
+int look_have(int kind, int i) { const Look *l = &looks[kind][i]; return i == 0 || (l->stat ? pr_get(l->stat) >= l->goal || pr_get(key2("own_title_", l->id)) == 1 : pr_get(key2(look_key[kind], l->id)) == 1); }
 int look_worn(int kind) { int i = pr_get(wear_key[kind]); return i > 0 && i < look_n[kind] && look_have(kind, i) ? i : 0; }
 void look_use(int kind, int i)
 {
@@ -131,6 +131,13 @@ void look_use(int kind, int i)
     }
     pr_put(wear_key[kind], look_worn(kind) == i ? 0 : i);
     note(look_worn(kind) == i && i ? "%s: on" : "%s: off", l->name);
+}
+
+/// The counts of the bosses go back to 0: titles you have stay yours, and what you did for today's quests still counts.
+void extra_before_boss_reset(void)
+{
+    for (int i = 1; i < N(titles); i++) if (look_have(L_TITLE, i)) pr_put(key2("own_title_", titles[i].id), 1);
+    for (int i = 0; i < QUESTS; i++) { quest_fresh(i); if (!strcmp(quest(i)->stat, "all_bosses")) pr_put(key("q_from", i), pr_get(key("q_from", i)) - pr_get("all_bosses")); }
 }
 
 static void effect(int e, V3 at)

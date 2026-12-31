@@ -12,6 +12,7 @@ extern int test_ripper_anywhere;
 #include "jaw.h"
 #include "colossal.h"
 #include "rebels.h"
+#include "solo.h"
 #include "ruins.h"
 #include "models.h"
 #include "moves.h"
@@ -163,21 +164,46 @@ const char *frost_status(void)
 
 void frost_announce(const char *s) { tell("%s", s); if (am_host) net_say(s); }
 
-/// +75% health for every other player here who can fight it.
-float frost_crowd(void) { int n = 0; for (int i = 0; i < people_n; i++) n += people[i].has_mod; return (1 + .75f * (n > 1 ? n - 1 : 0)) * (bosses_hard() ? 2 : 1) * (rush >= 0 ? .4f : pair ? .7f : 1); }
+/// For so many players this server is made. Alone in single player: 1.
+int frost_slots(void) { return !in_room ? 1 : room_max() <= 0 ? 10 : room_max() > 20 ? 20 : room_max(); }
+/// Its health: more for every place in the server, as the game's own bosses have it. A server for one: 0.6, for four 1.8, for ten 4.2 of what stands in its file.
+float frost_crowd(int which) { return (.6f + .4f * (frost_slots() - 1)) * (hard_of(which) ? 2 : 1) * (rush >= 0 ? .4f : pair ? .7f : 1); }
 
 // ---- hard versions, two at once, and all of them against the clock ----
 
 int bosses_rushing(void) { return rush >= 0; }
-int bosses_hard(void) { void *v = room_prop("dgHardB"); return in_room && il2_is(v, "Int32") && UNBOX(v, int32_t) == 1; }
-static int may_change(void) { if (!am_host) { not_host("do that"); return 0; } return 1; }
-void bosses_next_hard(void)
+/// Which bosses are the hard ones here: a bit for each. The host's choice, it stays for the next server too.
+int hard_of(int which)
 {
-    if (!may_change()) return;
-    if (frost_here()) { note("Not while there is a boss"); return; }
-    int h = !bosses_hard();
-    room_put("dgHardB", net_int(h), 0, 0);
-    note(h ? "Hard bosses: twice the health, faster, and more than twice the reward" : "Normal bosses");
+    void *v = in_room && !solo_on() ? room_prop("dgHardM") : 0;
+    int n = in_room && !solo_on() ? il2_is(v, "Int32") ? UNBOX(v, int32_t) : 0 : pr_get("set_hardb");
+    return which >= 0 && which < 31 && (n >> which & 1);
+}
+static int may_change(void) { if (!am_host) { not_host("do that"); return 0; } return 1; }
+static double next_hard;
+/// The host tells the server what he has chosen.
+static void hard_tick(void)
+{
+    if (now_s() < next_hard) return;
+    next_hard = now_s() + 2;
+    if (!am_host || !in_room || solo_on() || rush >= 0) return;
+    void *v = room_prop("dgHardM");
+    int n = pr_get("set_hardb"), was = il2_is(v, "Int32") ? UNBOX(v, int32_t) : 0;
+    unsigned char list[BOSSES] = { 0 };
+    frost_list(list);
+    for (int i = 0; i < BOSSES; i++) if (list[i]) n = (n & ~(1 << i)) | (was & 1 << i);      // who is here stays as he is
+    if (n != was) room_put("dgHardM", net_int(n), 0, 0);
+}
+void hard_set(int which, int on)
+{
+    unsigned char list[BOSSES] = { 0 };
+    if (in_room && !may_change()) return;
+    frost_list(list);
+    if (which < 0 || which >= BOSSES || list[which] || rush >= 0) { note("Not while he is here. Send him away first"); return; }
+    int n = pr_get("set_hardb");
+    n = on ? n | 1 << which : n & ~(1 << which);
+    pr_put("set_hardb", n); next_hard = 0; hard_tick();
+    note("%s: %s", boss_name(which), on ? "hard. More health, new attacks or faster, and twice the reward" : "normal");
 }
 static void stop_rush(const char *why) { if (rush < 0) return; rush = -1; if (why) frost_announce(why); }
 void bosses_pair(int which)
@@ -210,7 +236,7 @@ void bosses_over(int seconds)
     int best = pr_get("rush_best");
     if (seconds < 30 || seconds > 36000) return;
     if (!best || seconds < best) pr_put("rush_best", seconds);
-    tell("Boss rush in %d:%02d! %s%s", seconds / 60, seconds % 60, !best || seconds < best ? "Your best time. " : "", pr_give(bosses_hard() ? W_RUSH * 2 : W_RUSH, 0));
+    tell("Boss rush in %d:%02d! %s%s", seconds / 60, seconds % 60, !best || seconds < best ? "Your best time. " : "", pr_give(0 ? W_RUSH * 2 : W_RUSH, 0));
 }
 static void rush_tick(void)
 {
@@ -346,6 +372,7 @@ static void arrive(V3 where, float turn, float age)
 void frost_summon(int which)
 {
     V3 head;
+    if (!in_room && solo_can()) { solo_call(which); return; }
     if (!am_host) { not_host("summon it"); return; }
     if (which >= B_APE && !frost_alone() && frost_taken(which)) { note("He is here already"); return; }
     if (which >= B_APE ? frost_alone() && !(second || pair) : on || mountain_here() || rebels_here() || kit_many() || (beasts_here() && !second)) { note("There is a boss here already"); return; }
@@ -379,7 +406,7 @@ void frost_summon(int which)
     if (second) { pos.x += 38; pos.z += 24; float y; if (ground(vup(pos, 40), 120, pos.y, &y)) pos.y = y; }
     yaw = yaw_of(vsub(head, pos));
     if (which == 1) { mountain_summon(pos, yaw); return; }
-    strength = frost_crowd();
+    strength = frost_crowd(0);
     regrown = helped_n = 0;
     last_kind = target = attack = -1;
     for (int i = 0; i < 8; i++) health[i] = most(i);
@@ -436,8 +463,11 @@ void boss_capsule(void *parent, V3 at, float wide, float high, int layer)
 }
 
 /// The same between two points of a part, however it lies.
+static void own_body(void *go) { unsigned char yes = 1; void *rb = go ? game_add(go, t_body) : 0, *k[] = { &yes }; if (il2_alive(rb)) il2_call(m_kinematic, rb, k); }      // the game ties a hook to the body that it hits
+static void *last_bar;
 void boss_bar(void *parent, V3 a, V3 b, float r, int layer)
 {
+    last_bar = 0;
     V3 way = vsub(b, a);
     float len = vlen(way);
     void *go = parent ? thing("body", parent, vmul(vadd(a, b), .5f), 0, 0) : 0, *c = go ? game_add(go, t_capsule) : 0, *l[] = { &layer };
@@ -445,6 +475,7 @@ void boss_bar(void *parent, V3 a, V3 b, float r, int layer)
     il2_call(m_layer, go, l);
     if (len > .001f) tr_turn(go_transform(go), qmul(qlook(way), qturn(90, 0, 0)));
     game_scale(go_transform(go), (V3){ r * 2, len / 2 + r, r * 2 });
+    last_bar = go;
 }
 
 /// A health bar that hangs in the air.
@@ -475,7 +506,7 @@ static int build(void)
     int layer = 0;                                           // something for the hooks to hold on to
     void *a[] = { t_hooks }, *arr = t_hooks ? il2_call(m_find, 0, a) : 0;
     if (il2_count(arr)) { int mask = il2_int(il2_items(arr)[0], f_hookable); if (mask && !(mask & 1)) while (!(mask >> layer & 1)) layer++; }
-    for (int i = 0; i < 11; i++) boss_bar(joint(S->body[i].g), S->body[i].a, S->body[i].b, S->body[i].wide, layer);
+    for (int i = 0; i < 11; i++) { boss_bar(joint(S->body[i].g), S->body[i].a, S->body[i].b, S->body[i].wide, layer); own_body(last_bar); }
     bar = frost_bar(&fill);
     return 1;
 }
@@ -657,7 +688,7 @@ static void lead(float dt)
         next_target = now + .4;
         target = -1;
         crowded = 0;
-        float size = frost_crowd(), near = 1500;
+        float size = frost_crowd(0), near = 1500;
         if (fabsf(size - strength) > .01f) {                 // someone came or left
             for (int i = 0; i < 8; i++) if (health[i] > 0) { int h = (int)(health[i] * size / strength + .5f); health[i] = h > 1 ? h : 1; }
             strength = size;
@@ -677,7 +708,7 @@ static void lead(float dt)
         float far = vlen(way);
         int busy = attack >= 0, slowly = attack == SNOWBALL || attack == RAIN || attack == BEAM;
         if ((!busy || slowly) && far > 12) { V3 c = vsub(ways_corner(2, pos, aim), pos); c.y = 0; if (vlen(c) > 1) way = c; way = qrot(qturn(0, ways_steer_for(2, pos, vadd(pos, way)), 0), (V3){ 0, 0, 1 }); }      // the game's own way there, and around what stands in it
-        if (far > 1 && attack != LEAP) { float d = angle_to(yaw, yaw_of(way)), step = boss_turn() * dt; yaw += clampf(d, -step, step); }
+        if (far > 1 && attack != LEAP) { float d = angle_to(yaw, yaw_of(way)), step = boss_turn(hard_of(0)) * dt; yaw += clampf(d, -step, step); }
         if ((!busy || slowly) && far > 9) { walking = 1; pos = ways_step_for(2, pos, vadd(pos, vmul(qrot(qturn(0, yaw, 0), (V3){ 0, 0, 1 }), (rage() ? 21 : far > 90 ? 19 : 14) * S->pace * (slowly ? .5f : act == MV_ROAR || act == MV_HURT ? .2f : 1) * dt))); }      // not through walls
         if (!busy && now > next_attack) {
             int what = choose(far, aim.y - pos.y);
@@ -1065,6 +1096,7 @@ void frost_tick(float dt)
     jaw_tick(dt);
     colossal_tick(dt);
     air_tick(dt);
+    solo_tick(); hard_tick();
     if (!in_room) { if (on || root) remove_it(); return; }
     if (dying) { fall(dt); return; }
     if (!on) return;

@@ -44,11 +44,13 @@ for s in split(first):
     elif n=='W': add(a[0][1:-1],a[1],1,body='Wrap2(x, y, %s, %s)'%(a[2],a[3]))
     elif n=='N': add('named_'+a[0],a[1],0,named=int(a[0]))
     else: raise SystemExit(s)
+painted_=0
 for s in split(more):
+    if s.startswith('Reward('): s=s[7:-1]                 # the game's side of it is skin_reward() in skins.c
     n,a=args(s)
     if n=='H': add(a[0][1:-1],a[1],0,main=a[2],body=lam(s[:-1]))
     elif n=='G': add(a[0][1:-1],a[1],1,body=lam(s[:-1]))
-    elif n=='Painted': add(a[0][1:-1],a[1],0,main=a[2],painted=1)
+    elif n=='Painted': painted_+=1; add(a[0][1:-1],a[1],0,main=a[2],painted=painted_)
     else: raise SystemExit(s)
 def grab(src,start,end): t=src[src.index(start):]; return t[:t.index(end)] if end else t
 h=grab(A,'internal static float Wave(','private const int Pixels'); h2=grab(B,'private static Color Blend(','\n    }\n}')

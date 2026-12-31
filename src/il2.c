@@ -161,6 +161,7 @@ static void *engine_call(int i, void *self, void **a)
     void *fn = engine_[i].fn;
     if (engine_[i].kind == IC_SETBOOL) { ((void (*)(void *, unsigned char))fn)(self, *(unsigned char *)a[0]); return 0; }
     if (engine_[i].kind == IC_GETO) return ((void *(*)(void *))fn)(self);
+    if (engine_[i].kind == IC_GETBOOL) { unsigned char b = ((unsigned char (*)(void *))fn)(self) != 0; return il2_box(il2_class("System", "Boolean"), &b); }
     if (engine_[i].kind == IC_SETO) { ((void (*)(void *, void *))fn)(self, a[0]); return 0; }
     if (engine_[i].kind == IC_SETV3) { ((void (*)(void *, V3 *))fn)(self, (V3 *)a[0]); return 0; }
     if (engine_[i].kind == IC_FILL) { int n = ((int (*)(void *, void *))fn)(self, a[0]); return il2_box(il2_class("System", "Int32"), &n); }

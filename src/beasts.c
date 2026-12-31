@@ -426,7 +426,7 @@ void beasts_summon(int which, V3 where, V3 caller)
     home = where;
     V3 out = { where.x - caller.x, 0, where.z - caller.z };
     out = vlen(out) > 2 ? vunit(out) : (V3){ 0, 0, 1 };
-    strength = frost_crowd();
+    strength = frost_crowd(2 + beasts_now());
     for (int i = 0; i < 5; i++) { health[i] = most(i); had[i] = 1; }
     helped_n = raged = 0;
     last_act = target = want = -1;
@@ -559,7 +559,7 @@ static void lead(float dt)
     float t = (float)(now - act_at);
     if (now > next_target) {
         next_target = now + 1.5;
-        float near = 1e9f, crowd = frost_crowd();
+        float near = 1e9f, crowd = frost_crowd(2 + beasts_now());
         target = -1;
         for (int i = 0; i < people_n; i++) {
             Person *p = &people[i];
@@ -571,9 +571,9 @@ static void lead(float dt)
     }
     int k = person_of(target), has = k >= 0 && people[k].seen;
     V3 T = has ? people[k].head : home, O = { home.x + cosf(orbit) * 42, home.y + 30 + sinf(orbit * 2) * 4, home.z + sinf(orbit) * 42 };
-    float d = hdist(T, pos), speed = (raged ? 1.35f : 1) * (bosses_hard() ? 1.2f : 1);
+    float d = hdist(T, pos), speed = (raged ? 1.35f : 1) * (hard_of(2 + beasts_now()) ? 1.2f : 1);
     if (now > next_ground) { next_ground = now + .2; gy = floor_at(pos, LIKE == B_ROC || act == A_ARRIVE ? home.y : gy); }
-    if (act >= 0 && t > act_length(act)) { last_act = act; act = -1; next_attack = now + (raged ? 1 : 2.2) * (bosses_hard() ? .6 : 1); from = pos; }
+    if (act >= 0 && t > act_length(act)) { last_act = act; act = -1; next_attack = now + (raged ? 1 : 2.2) * (hard_of(2 + beasts_now()) ? .6 : 1); from = pos; }
     if (LIKE == B_ROC) orbit += (raged ? .5f : .35f) * dt;
     int a = act, pick = -1;
     float r = rnd(0, 1);
@@ -1068,7 +1068,7 @@ void beasts_tick(float dt)
     int whirls = kind == B_MONKEY ? act == A_4 && since > .4f && since < 1.4f : kind == B_KRAKEN ? act == A_4 && since > .9f && since < 1.8f : kind == B_JACK && act == A_3 && since > .8f && since < 3.7f;
     if (!whirls) {                                              // like a normal titan, so you can get to its side and its back
         int loose = act == A_ARRIVE || kind == B_WYRM || (kind == B_JACK && (act == J_FELLED || act == J_BURN)) || (LIKE == B_ROC && act >= 0);      // these don't turn after you
-        float most = (loose ? 400 : boss_turn()) * dt;
+        float most = (loose ? 400 : boss_turn(hard_of(2 + beasts_now()))) * dt;
         facing += clampf(angle_to(facing, yaw) * (1 - expf(-8 * dt)), -most, most);
     }
     moved = lerpf(moved, vdist(shown, before) / fmaxf(dt, .001f), 6 * dt);

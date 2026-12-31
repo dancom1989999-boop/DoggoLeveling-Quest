@@ -1,6 +1,7 @@
 #include "ruins.h"
 #include "beasts.h"
 #include "frost.h"
+#include "colossal.h"
 #include "game.h"
 #include "models.h"
 #include "net.h"
@@ -12,7 +13,7 @@
 #include <string.h>
 
 #define MOST 1800
-#define DOWN 60                                              // so many at once; then the oldest comes back
+#define DOWN 400                                             // so many at once; then the oldest comes back
 typedef struct { uint32_t go; V3 at, half; int kind; double back; } Thing;
 static Thing things[MOST];
 static int n_, last_kind = R_HOUSE;
@@ -128,7 +129,7 @@ static void fall(int i)
     for (int k = 0; k < n_; k++) if (things[k].back > 0) { down++; if (old < 0 || things[k].back < things[old].back) old = k; }
     if (down >= DOWN && old >= 0) things[old].back = now_s();
     go_show(go, 0);
-    t->back = now_s() + 75;
+    t->back = now_s() + (colossal_here() ? 100000 : 75);     // what he breaks stays broken while he is here
     last_kind = t->kind;
     V3 low = { t->at.x, t->at.y - t->half.y + 2, t->at.z };
     float size = clampf(fmaxf(t->half.x, t->half.z), 2, 9);
@@ -191,7 +192,7 @@ void ruins_tick(void)
     for (int i = 0; i < n_; i++) {
         Thing *t = &things[i];
         if (t->back <= 0) continue;
-        if (!boss && t->back > now_s() + 8) t->back = now_s() + 8;
+        if (!boss && t->back > now_s() + 30) t->back = now_s() + rnd(15, 30);
         if (now_s() < t->back || (have && edge(t, me) < 8 && me.y < t->at.y + t->half.y + 4) || (beasts_here() && edge(t, beasts_at()) < 14)) continue;       // not on top of someone
         go_show(il2_held(t->go), 1);
         t->back = 0;

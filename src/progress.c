@@ -198,7 +198,7 @@ int pr_award_value(const Award *a)
         case V_PERKSAT5: return perks_at(MAXPERK);
         case V_GOT: return pr_awards_got();
         case V_PETS: { int c = 0; for (int i = 0; i < PETS; i++) c += get2("own_pet_", models[i].id) == 1; return c; }
-        case V_SKINS: { int c = 0; for (int i = 0; i < skin_count; i++) c += get2("own_", skins[i].id) == 1; return c; }
+        case V_SKINS: { int c = 0; for (int i = 0; i < skin_count; i++) c += !skin_reward(i) && get2("own_", skins[i].id) == 1; return c; }
     }
     return pr_get(a->stat);
 }
@@ -458,12 +458,12 @@ void pr_won_boss(const char *stat, const char *name)
     snprintf(last, sizeof last, "%s", stat);
     next = now_s() + 60;
     records_won(stat);
-    int hard = bosses_hard();
-    add(stat, 1);
-    add("all_bosses", 1);
-    if (hard) { snprintf(key, sizeof key, "hard_%s", stat); add(key, 1); }
     int i = 0;
     while (i < BOSSES - 1 && strcmp(boss_stats[i], stat)) i++;
+    int hard = hard_of(i);
+    add(stat, 1);
+    add("all_bosses", 1);
+    if (hard) { snprintf(key, sizeof key, "hard_%s", stat); add(key, 1); pet_boss_beaten(stat); }
     int much = worth_tens(worth_boss(i) * (hard ? 2 : 1) * records_share(i));
     if (am_host) bosses_won();
     tell(hard ? "%s beaten on hard! %s" : "%s beaten! %s", name, pr_give(more(much, "bounty"), 0));
@@ -473,7 +473,7 @@ void pr_won_boss(const char *stat, const char *name)
 void pr_lost_boss(int boss, float left)
 {
     left = left < 0 ? 0 : left > 1 ? 1 : left;
-    int much = worth_tens(worth_boss(boss) * (bosses_hard() ? 2 : 1) * records_share(boss) * .5f * (1 - left));
+    int much = worth_tens(worth_boss(boss) * (hard_of(boss) ? 2 : 1) * records_share(boss) * .5f * (1 - left));
     if (much >= 20) tell("You took %d%% of his health. %s", 100 - (int)ceilf(left * 100), pr_give(more(much, "bounty"), 0));
 }
 
@@ -574,7 +574,7 @@ const char *pr_change(const char *what, int amount, const char *text)
         check_awards(1);
         snprintf(s, sizeof s, "level is now %d", pr_level());
     } else if (!strcmp(what, "stats")) {
-        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_", "skill_", "prestige", "q_", "clan_", "gift_", "rush_best", "eco", "was_" };
+        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_", "skill_", "prestige", "q_", "clan_", "gift_", "rush_best", "eco", "was_", "bossreset" };
         backup("progress-before-change.txt");
         for (int i = 0; i < SLOTS; i++) {
             int kept = 0;
@@ -614,6 +614,7 @@ const char *pr_change(const char *what, int amount, const char *text)
         int n = item_give(text, amount > 0, *what == 'k');
         if (!n) return "that does not exist in this version";
         if (*what == 'i' && amount > 0 && wear_reward(text)) { snprintf(s, sizeof s, "%s given as a reward! Put it on in the Shop, Custom capes", wear_reward(text)); return s; }
+        if (*what == 'i' && amount > 0 && skin_reward_name(text)) { snprintf(s, sizeof s, "%s given as a reward! Put it on in the Shop, Handles", skin_reward_name(text)); return s; }
         snprintf(s, sizeof s, "%d %s %s", n, n == 1 ? "thing" : "things", amount > 0 ? "given" : "removed");
     } else if (!strcmp(what, "swap")) { add("coins", pr_refresh_cost()); pr_refresh(); return "three new challenges"; }
     else if (!strcmp(what, "all")) { pr_reset(); return "everything reset"; }
@@ -698,8 +699,44 @@ void pr_reset(void)
     set("xp", 0);
     set("earned", 0);
     set("eco", 2);
+    set("bossreset", 1);
     pr_save(1);
     note("Everything is reset. You start at level 1");
+}
+
+/// Once, with this version: everybody's times and trophies of our bosses start again. Awards and titles that you got with them stay, and so does everything else.
+static int boss_key(const char *k)
+{
+    if (!strcmp(k, "all_bosses") || !strcmp(k, "rush_best")) return 1;
+    int time = k[0] == 'b' && k[1] && strchr("tln", k[1]) && k[2] == '_';
+    if (starts(k, "hard_")) k += 5; else if (time) k += 3;
+    for (int i = 0; i < BOSSES; i++) { size_t n = strlen(boss_stats[i]); if (!strncmp(k, boss_stats[i], n) && k[n] == (time ? '_' : 0)) return 1; }
+    return 0;
+}
+static int boss_reset_told;
+static void boss_reset(void)
+{
+    if (pr_get("bossreset")) return;
+    int had = 0;
+    for (int i = 0; i < SLOTS; i++) had |= table[i].k[0] && table[i].v && boss_key(table[i].k);
+    if (had) {
+        backup("progress-before-boss-reset.txt");
+        extra_before_boss_reset();
+        for (int i = 0; i < SLOTS; i++) if (table[i].k[0] && boss_key(table[i].k)) table[i].v = 0;
+        boss_reset_told = 1;
+    }
+    set("bossreset", 1);
+    pr_save(1);
+}
+void pr_tick(void)
+{
+    static double here;
+    if (!boss_reset_told) return;
+    if (!cosmetics()) { here = 0; return; }                  // once you are in a level
+    if (!here) here = now_s();
+    if (now_s() < here + 8) return;
+    boss_reset_told = 0;
+    tell_sure("New season: all boss times and trophies start again. Everything else is still yours");
 }
 
 void pr_load(const char *folder)
@@ -742,5 +779,6 @@ void pr_load(const char *folder)
     }
     if (pr_get("best_force") > TOPFORCE) set("best_force", TOPFORCE);
     check_awards(0);
+    boss_reset();
     say("save loaded: %d lines, level %d, %d coins", lines, pr_level(), pr_get("coins"));
 }

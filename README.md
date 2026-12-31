@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.94.0 - test version
+# DoggoLeveling for Quest (standalone) 1.95.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 222 awards for your titan kills
@@ -24,9 +24,45 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.94.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.95.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.95.0
+**Every boss has its own normal and hard mode.** Choose it beside the boss, on the page Bosses. Before, hard did not work on all of them.
+* The bigger the server (its number of places), the more health a boss has.
+* **You can fight bosses in single player.** Not the Mountain Titan, Captain Rusk, the Wall Ripper and the Giant Lumberjack: they need the map of a server.
+* Your grapple holds on to the arm, leg or head that it hit, and moves with it.
+* Beat a boss 5 times on hard and you get a small pet of it. There are 17.
+* **All boss times, trophies and beaten counts start again,** once. Your coins, levels, awards and titles stay. The old save is kept as `progress-before-boss-reset.txt`.
+
+**Attack Titan**
+* Normal: no berserk. When the crystal on his nape breaks, cut the nape until he falls. Hard: berserk, as before.
+* He rests 2 to 3 seconds after a blow and 6 seconds after a row of blows, and walks around you.
+* His jaw does not come apart any more. All his sounds are his own, and he is quiet when you hit him.
+
+**Colossal Titan**
+* Hard: his nape has 20,000 health for each place in the server, his ankles 5,000 and 2,500 for each place more. He arrives with a bigger explosion, the next ones are twice as big, and the last one is much bigger, with far more smoke before it. They throw you much further.
+* Normal: half of that health, longer breaks between his steam, and the explosions of before.
+* He stays on his knees for 15 seconds.
+* Houses that he breaks stay broken until he is gone.
+
+**Jaw Titan:** Porco is bigger, and both have the least health of the four. On normal he is slower, waits longer and roars before he leaps. On hard he leaps to where you are going.
+
+**Thunder spears**
+* They sit under your grips, follow your hands, and fly to the reticle of the game.
+* They land on what they really hit. One that hits nothing explodes after 15 seconds.
+* A new model, all dark grey.
+* 600 damage on the Attack Titan, and two of them break the crystal of a leg.
+
+**Games with waves** get harder with each wave: more enemies, tougher and faster ones, new kinds later on, and in Horde too.
+
+**Crystal Caverns** look much better: new rock, crystals in many colours, water and mist. It is a setting, only for you.
+* **New: Deep Caverns.** The host switches it on, on the page of the map: five new halls, a shaft 220 metres high and almost 6 km of tunnels.
+* On PC you need Doggo Maps 1.85.0 for it. The mod offers it in its update window.
+
+* A new handle, "1,000,000". It is a reward: you can't buy it.
+* **Everyone in the fight needs 1.95 or newer.**
 
 ## New in 1.94.0
 **Captain Rusk's fight begins in a new way.** The town bell rings, the soldiers come out of their houses, and she comes out on the balcony of the second floor and jumps down.
@@ -891,7 +927,7 @@ Once you have used any of them, kill streaks and clear times are not sent anymor
 - Or in the loader's own menu: *Mods*, *Configure Mods*, *DoggoLeveling*, switch on **OpenMenu**. There you can also choose another button for the menu,
   and how loud the sounds are
 - Boomerang: hold **left stick click** and press **Y**. You can change that in Settings
-- Thunder spears: press a **stick** in and hold the **grip** of the same hand for 2 seconds to put them on or away. Throw your arm forward and press **B** or **Y** to fire. The spear sticks: pull that hand back and it explodes. It only hurts near the nape
+- Thunder spears: press a **stick** in and hold the **grip** of the same hand for 2 seconds to put them on or away. Throw your arm forward and press **B** or **Y** to fire: it flies to the reticle of that hand. The spear sticks: pull that hand back and it explodes. One that hits nothing explodes by itself after 15 seconds. It only hurts near the nape. On the Attack Titan a spear does 600, and two spears break the crystal of a leg
 
 - Gym: hold a **grip** button near a ball, let go to throw it. Paintball: **right trigger** shoots, **right grip** reloads
 

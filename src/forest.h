@@ -19,6 +19,11 @@ void town_next_look(void);
 const char *town_status(void);
 void cave_next_look(void);                                   // the new look of Crystal Caverns
 const char *cave_status(void);
+int  cave_deep(void);                                        // Deep Caverns, for everyone with the mod: is it switched on
+int  cave_deep_can(void);                                    // is the file for it there
+int  cave_deep_here(void);                                   // does it stand now
+void cave_deep_switch(void);
+const char *cave_deep_status(void);
 int  town_map_wanted(void);                                  // the new Shiganshina, for everyone with the mod
 void town_map_switch(void);
 int  town_old_here(void);                                    // the Shiganshina of the old game stands here

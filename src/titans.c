@@ -7,6 +7,7 @@
 #include "jaw.h"
 #include "colossal.h"
 #include "titans.h"
+#include "spears.h"
 #include "crazy.h"
 #include "frost.h"
 #include "kit.h"
@@ -856,12 +857,12 @@ void titans_late(void)
         jaw(t, t->now_.jaw * soft);
     }
 }
-static void on_late(void *self, void *m) { old_late(self, m); titans_late(); }
+static void on_late(void *self, void *m) { old_late(self, m); titans_late(); spears_late(); }
 
 // ---- how fast they turn: bosses turn like a normal one ----
 
 static float normal_turn = 60;
-float boss_turn(void) { return normal_turn * (bosses_hard() ? 2.2f : 1); }      // degrees a second. Hard bosses are quicker
+float boss_turn(int hard) { return normal_turn * (hard ? 2.2f : 1); }      // degrees a second. Hard bosses are quicker
 static void turn_tick(void)
 {
     float sum = 0;

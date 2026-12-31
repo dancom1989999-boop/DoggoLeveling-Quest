@@ -48,6 +48,7 @@ void players_init(void)
 }
 
 static int yes(void *r) { return r && UNBOX(r, unsigned char); }
+int room_max(void) { static void *m; if (!m) m = il2_method(il2_class("Photon.Realtime", "Room"), "get_MaxPlayers", 0, 0); void *r = in_room ? il2_call(m_room, 0, 0) : 0, *n = r && m ? il2_call(m, r, 0) : 0; return n ? UNBOX(n, unsigned char) : 0; }
 int person_of(int actor) { for (int i = 0; i < people_n; i++) if (people[i].actor == actor) return i; return -1; }
 
 int my_head(V3 *at, float *yaw)
@@ -308,9 +309,9 @@ int person_head(int i, V3 *at, Q4 *turn)
     return 1;
 }
 
-int person_hand(int i, int right, V3 *at, Q4 *turn)
+static void *handle_of(int i, int right)                      // what shows the handle of this player
 {
-    static void *t_look, *f_handle[2], *m_rot;
+    static void *t_look, *f_handle[2];
     static uint32_t hold[24];
     static int who[24];
     static double next_look;
@@ -318,7 +319,6 @@ int person_hand(int i, int right, V3 *at, Q4 *turn)
         void *k = il2_class("", "NetworkCosmetics");
         t_look = il2_held(il2_hold(il2_type(k)));
         f_handle[0] = il2_field(k, "leftHandle"); f_handle[1] = il2_field(k, "rightHandle");
-        m_rot = il2_method(il2_class("UnityEngine", "Transform"), "get_rotation", 0, 0);
     }
     if (now_s() > next_look) {
         next_look = now_s() + 1;
@@ -331,13 +331,28 @@ int person_hand(int i, int right, V3 *at, Q4 *turn)
     }
     for (int k = 0; k < 24; k++) {
         if (!hold[k] || who[k] != people[i].actor) continue;
-        void *h = il2_ref(il2_held(hold[k]), f_handle[right]), *tr = il2_alive(h) ? game_transform(h) : 0, *r = tr ? il2_call(m_rot, tr, 0) : 0;
-        if (!r) return 0;
-        Q4 blade = qmul(UNBOX(r, Q4), qturn(0, 180, 0));     // it points along -z. The handle's own place is far beside what you see of it
-        *at = vadd(game_pos(tr), qrot(blade, (V3){ .129f, -.003f, -.341f }));
-        *turn = qmul(blade, qturn(40, 0, 0));                // as my own hand is: the game puts the handle in it 40 degrees up
-        return 1;
+        void *h = il2_ref(il2_held(hold[k]), f_handle[right]);
+        return il2_alive(h) ? h : 0;
     }
     return 0;
+}
+int person_hand(int i, int right, V3 *at, Q4 *turn)
+{
+    static void *m_rot;
+    if (!m_rot) m_rot = il2_method(il2_class("UnityEngine", "Transform"), "get_rotation", 0, 0);
+    void *h = handle_of(i, right), *tr = h ? game_transform(h) : 0, *r = tr ? il2_call(m_rot, tr, 0) : 0;
+    if (!r) return 0;
+    Q4 blade = qmul(UNBOX(r, Q4), qturn(0, 180, 0));         // it points along -z. The handle's own place is far beside what you see of it
+    *at = vadd(game_pos(tr), qrot(blade, (V3){ .129f, -.003f, -.341f }));
+    *turn = qmul(blade, qturn(40, 0, 0));                    // as my own hand is: the game puts the handle in it 40 degrees up
+    return 1;
+}
+/// What moves with it: the object his handle is in.
+void *person_holds(int i, int right)
+{
+    static void *m_up;
+    if (!m_up) m_up = il2_method(il2_class("UnityEngine", "Transform"), "get_parent", 0, 0);
+    void *h = handle_of(i, right), *tr = h ? game_transform(h) : 0, *up = tr ? il2_call(m_up, tr, 0) : 0;
+    return il2_alive(up) ? up : tr;
 }
 void *room_name(void) { void *r = in_room ? il2_call(m_room, 0, 0) : 0; return r ? il2_call(m_roomname, r, 0) : 0; }

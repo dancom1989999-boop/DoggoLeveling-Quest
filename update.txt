@@ -1,15 +1,15 @@
-1.94.0
+1.95.0
 libdoggoleveling.so
-7a71223e7710d48e2d8f5158b1a287a5ac4d3dce46e9f333017ab3f0b00b6a53
-71919556
+39a592aa25b077c8f36bbf0104ab8e6a5c15c47cb64e59a8546c465f1ed243c9
+76212996
 maps
-1.84.0
+1.85.0
 doggomaps.pak
-940fa6b207fd29c6c6b265cb02a4f586f23196201faa26043bcdbcbcbdec3d5b
-52193140
+0e1aa392272863830a0da0b25c39954dcdd22f4aa76e764ea058ab57a20ff6dd
+55879716
 news
-Fixed: the maps on PC (forest, camp and Utgard were broken in 1.93)
-Captain Rusk: a bell, soldiers come out of their houses, every one has a health bar
-The Beast Titan takes his titans with him when he goes
-Better hit boxes for most bosses
+Every boss has its own normal and hard mode, and works in single player
+Attack, Colossal and Jaw Titan changed. Beat a boss 5 times on hard for a small pet of it
+Thunder spears: new look, they aim with the reticle, 600 on the Attack Titan
+New Deep Caverns. All boss times and trophies start again. Waves in the games get harder
 Everyone in the fight needs this version

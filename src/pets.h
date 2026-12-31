@@ -12,3 +12,11 @@ int  pet_percent(void);                  // how big it is
 void pet_next_size(void);
 int  pets_message(int from, void **d, int n);
 void pets_again(void);                                    // other graphics: it is built again
+// After the PETS of models.h come the small bosses, one for each boss. You get it for beating him PET_WINS times on hard.
+#define PET_WINS 5
+extern const int pets_n;
+const char *pet_id(int i);
+const char *pet_name(int i);
+int  pet_boss(int i);                     // which boss, -1 = it is another pet
+int  pet_wins(int i);                     // how often he was beaten on hard, up to PET_WINS
+void pet_boss_beaten(const char *stat);

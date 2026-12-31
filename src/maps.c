@@ -59,11 +59,11 @@ void maps_tick(void)
 {
     static double next;
     static int told;
-    static const char *const keys[] = { "dgForest", "dgCamp", "dgUtgard", "dgTown" };
+    static const char *const keys[] = { "dgForest", "dgCamp", "dgUtgard", "dgTown", "dgCave" };
     if (pack || now_s() < next) return;
     next = now_s() + 3;
     if (!in_room) { told = 0; return; }
-    for (int i = 0; i < 4 && !told; i++) {
+    for (int i = 0; i < 5 && !told; i++) {
         void *v = room_prop(keys[i]);
         if (il2_is(v, "Int32") && UNBOX(v, int32_t) > 0) { told = 1; note("This server uses Doggo Maps and you don't have it, so your map looks different. %s", maps_missing()); }
     }

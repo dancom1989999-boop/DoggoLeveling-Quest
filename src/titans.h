@@ -12,7 +12,7 @@ int  titans_come(void);                                      // the host can swi
 int  titans_mad(void);                                       // and the Super Abnormals
 void titans_next_come(void);
 void titans_next_mad(void);
-float boss_turn(void);                                       // how fast bosses turn: like a normal titan
+float boss_turn(int hard);                                       // how fast bosses turn: like a normal titan
 int  titans_message(int from, void **d, int n);
 void *titan_nape_of(void *titan);                            // the place itself, 0 = it has none
 V3   titan_nape(void *titan, float *tall);                   // weapons.c: where its nape is, and how high over its feet

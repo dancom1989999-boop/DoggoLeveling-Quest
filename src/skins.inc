@@ -308,4 +308,5 @@ const Skin skins[] = {
     { "grip_blossom", "Blossom grip", 1, 0, 0, -1, 0, paint_107, 0 },
     { "fox_both", "Forest and beach fox", 0, 0, 0, -1, 0x8A8A90, 0, 1 },
     { "philosopher", "The philosopher", 0, 0, 0, -1, 0x4A3D2C, 0, 2 },
+    { "million", "1,000,000", 0, 0, 0, -1, 0xD9A83A, 0, 3 },
 };

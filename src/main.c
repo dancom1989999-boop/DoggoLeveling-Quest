@@ -154,6 +154,14 @@ static void *player(void) { void *p = awake ? il2_sref(f_player) : 0; return il2
 
 void *game_player(void) { return player(); }
 
+/// Something that comes only once: also for who has the tips off.
+void tell_sure(const char *s)
+{
+#ifdef NOTICE_SEEN
+    void notice_seen(const char *s); notice_seen(s);
+#endif
+    if (menu_open()) note("%s", s); else notice_add(s);
+}
 void tell(const char *fmt, ...)
 {
     char s[200];
@@ -331,6 +339,7 @@ static void on_frame(void *self, void *m)
     players_tell();
     lists_tick();
     map_frame(0);
+    pr_tick();
     pr_save(0);
 }
 

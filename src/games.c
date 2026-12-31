@@ -19,6 +19,7 @@
 #include "progress.h"
 #include "sfx.h"
 #include "vec.h"
+#include "waves.h"
 #include "world.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -154,6 +155,26 @@ static void *make(const char *prefab, V3 at)
     return il2_alive(go) ? go : 0;
 }
 
+/// What moves this titan, or this crawler. fell: is it dead?
+static void *titan_part(void *go, int *fell)
+{
+    static void *type[2], *dead[2], *m;
+    static const char *const names[] = { "TitanAI_Multi", "CrawlerAIMulti" };
+    if (!m) {
+        for (int i = 0; i < 2; i++) { void *k = il2_class("", names[i]); type[i] = il2_held(il2_hold(il2_type(k))); dead[i] = il2_field(k, "titanKilled"); }
+        m = il2_method(il2_class("UnityEngine", "GameObject"), "GetComponentInChildren", 2, "Type");
+    }
+    unsigned char yes = 1;
+    for (int i = 0; i < 2 && il2_alive(go); i++) { void *a[] = { type[i], &yes }, *t = type[i] && m ? il2_call(m, go, a) : 0; if (il2_alive(t)) { if (fell) *fell = il2_bool(t, dead[i]); return t; } }
+    return 0;
+}
+static struct { uint32_t go; float by; double at; } to_pace[60];
+/// This one walks and runs so many times as fast. The host moves the titans, so everybody sees it.
+static void titan_quicker(void *go, float by)
+{
+    if (!il2_alive(go) || by <= 1.001f) return;
+    for (int i = 0; i < 60; i++) if (!to_pace[i].go) { to_pace[i].go = il2_hold(go); to_pace[i].by = by; to_pace[i].at = now_s() + 1; return; }      // after the game has rolled its own speed for it
+}
 static struct { uint32_t go; float size; double at; } to_size[60];
 void *spawn_titan(const char *kind, float size)
 {
@@ -258,6 +279,16 @@ static void place_tick(void)
 
 static void size_tick(void)
 {
+    for (int i = 0; i < 60; i++) {
+        if (!to_pace[i].go || now_s() < to_pace[i].at) continue;
+        void *t = titan_part(il2_held(to_pace[i].go), 0);
+        static void *walks[2], *runs[2];
+        if (!walks[0]) for (int k = 0; k < 2; k++) { void *c = il2_class("", k ? "CrawlerAIMulti" : "TitanAI_Multi"); walks[k] = il2_field(c, "walkSpeed"); runs[k] = il2_field(c, "runSpeed"); }
+        int k = t && il2_is(t, "CrawlerAIMulti");
+        for (int j = 0; j < 2 && t; j++) { void *f = j ? runs[k] : walks[k]; float v = 0; if (!f) continue; il2_get(t, f, &v); v *= to_pace[i].by; il2_set(t, f, &v); }
+        il2_drop(to_pace[i].go);
+        to_pace[i].go = 0;
+    }
     for (int i = 0; i < 60; i++) {
         if (!to_size[i].go || now_s() < to_size[i].at) continue;
         void *go = il2_held(to_size[i].go);
@@ -496,7 +527,7 @@ const char *games_status(void)
     if (running == G_WAVES) snprintf(s, sizeof s, "Wave %d, %d titans left", wave, left_);
     else if (running == G_SIZES) snprintf(s, sizeof s, "%s titans", size_names[size_]);
     else if (running == G_RUSH) snprintf(s, sizeof s, "Boss %d", wave);
-    else if (running == G_HORDE) return "Horde";
+    else if (running == G_HORDE) snprintf(s, sizeof s, "The horde, wave %d", wave);
     else if (running == G_FLAGS) snprintf(s, sizeof s, "Capture the flag. %s", scores());
     else if (fights(running)) snprintf(s, sizeof s, "%s", scores());
     else snprintf(s, sizeof s, "%s, %.0f s left. %s", game_names[running], ends > now_s() ? ends - now_s() : 0, scores());
@@ -671,44 +702,66 @@ void games_flags_over(int side, const char *text)
 
 // ---- upkeep, twice a second ----
 
-static int titan_lives(void *go)
-{
-    static void *type[2], *dead[2], *m;
-    static const char *const names[] = { "TitanAI_Multi", "CrawlerAIMulti" };
-    if (!m) {
-        for (int i = 0; i < 2; i++) { void *k = il2_class("", names[i]); type[i] = il2_held(il2_hold(il2_type(k))); dead[i] = il2_field(k, "titanKilled"); }
-        m = il2_method(il2_class("UnityEngine", "GameObject"), "GetComponentInChildren", 2, "Type");
-    }
-    unsigned char yes = 1;
-    for (int i = 0; i < 2; i++) { void *a[] = { type[i], &yes }, *t = type[i] && m ? il2_call(m, go, a) : 0; if (il2_alive(t)) return !il2_bool(t, dead[i]); }
-    return 0;
-}
+static int titan_lives(void *go) { int fell; return titan_part(go, &fell) && !fell; }
 
 static int titans(void) { static void *l[80]; return game_titans(l, 80); }
 
-static void wave_tick(void)
+static int to_make;                                          // titans of this wave that wait until there is room for them
+static void count_titans(void)
 {
     left_ = 0;
     for (int i = 0; i < 60; i++) if (mine[i]) { if (il2_alive(il2_held(mine[i])) && titan_lives(il2_held(mine[i]))) left_++; else { il2_drop(mine[i]); mine[i] = 0; } }
+}
+/// The titans of a wave don't come all at once: never more than the headsets can take.
+static void more_titans(void)
+{
+    count_titans();
+    int most = wave_titans_at_once(wave, people_n);
+    for (int n = 0; to_make > 0 && left_ < most && n < 6; n++) {
+        float r = rnd(0, 1), big = wave_size(wave);
+        const char *kind = r < wave_abnormal(wave) ? "Abnormal" : r > .9f ? "Crawler" : "Normal";
+        void *go = spawn_titan(kind, *kind == 'C' ? 0 : rnd(big, big + 1.5f));
+        to_make--;
+        if (!go) continue;
+        for (int k = 0; k < 60; k++) if (!mine[k]) { mine[k] = il2_hold(go); left_++; break; }
+        titan_quicker(go, wave_speed(wave));
+    }
+    left_ += to_make;
+}
+static void wave_tick(void)
+{
+    if (!wave) to_make = 0;
+    if (wave > 0 && now_s() < wave_ends) more_titans(); else { count_titans(); left_ += to_make; }
     if (wave > 0 && (left_ > 0 || boss_count()) && now_s() < wave_ends) return;
     if (wave > 0 && wave_ends > 0) {
         if (left_) all("Wave %d ran out of time", wave); else all("Wave %d cleared!", wave);
-        wave_ends = 0;
+        wave_ends = to_make = 0;
         next = now_s() + 8;
         return;
     }
     wave++;
-    wave_ends = now_s() + 360;
-    int count = 4 + wave * 2;
-    float grow = fminf(1.5f + wave * .15f, 5);
-    if (count > 24) count = 24;                              // the headset has to keep up
-    for (int i = 0; i < count; i++) {
-        float r = rnd(0, 1);
-        const char *kind = r < .1f + wave * .02f ? "Abnormal" : r > .88f ? "Crawler" : "Normal";
-        void *go = spawn_titan(kind, *kind == 'C' ? 0 : rnd(grow, grow + 1.5f));
-        if (go) for (int k = 0; k < 60; k++) if (!mine[k]) { mine[k] = il2_hold(go); left_++; break; }
+    to_make = wave_titans(wave, people_n);
+    wave_ends = now_s() + wave_time(to_make);
+    more_titans();
+    int bosses = 0;
+    if (wave % 5 == 0) for (int k = rand() % 3, i = 0; i < wave_bosses(wave); i++, k = (k + 1) % 3) bosses += spawn_boss(k) != 0;
+    const char *news = wave_titan_news(wave);
+    all("Wave %d%s%s: %d titans%s", wave, *news ? ", " : "", news, left_, bosses > 1 ? " and two bosses" : bosses ? " and a boss" : "");
+}
+
+/// The horde never ends, and every 75 seconds a harder wave of it begins.
+static void horde_tick(void)
+{
+    if (now_s() > wave_ends) {
+        wave++;
+        wave_ends = now_s() + HORDE_STEP;
+        const char *news = wave_titan_news(wave);
+        if (*news) all("The horde, wave %d: %s!", wave, news); else all("The horde is coming!");
     }
-    if (wave % 5 == 0 && spawn_boss(rand() % 3)) all("Wave %d: %d titans and a boss", wave, left_); else all("Wave %d: %d titans", wave, left_);
+    if (titans() >= wave_horde(wave, people_n, pr_option("set_horde", 20))) return;
+    float r = rnd(0, 1), big = wave_size(wave);
+    const char *kind = r < wave_abnormal(wave + 2) ? "Abnormal" : r > .92f ? "Crawler" : "Normal";
+    titan_quicker(spawn_titan(kind, *kind == 'C' ? 0 : rnd(big, big + 1.5f)), wave_speed(wave));
 }
 
 static void sizes_tick(void)
@@ -953,7 +1006,7 @@ static void slow(void)
     if (waiting >= 0) { if (arena_ready(waiting)) games_start(waiting); else if (now_s() > wait_ends) { waiting = -1; tell("The map could not be opened"); } }
     if (running < 0 || now_s() < next) return;
     if (running == G_WAVES) { wave_tick(); return; }
-    if (running == G_HORDE) { if (titans() < pr_option("set_horde", 20)) { float r = rnd(0, 1); spawn_titan(r < .2f ? "Abnormal" : r > .9f ? "Crawler" : "Normal", 0); } return; }
+    if (running == G_HORDE) { horde_tick(); return; }
     if (running == G_SIZES) { sizes_tick(); return; }
     if (running == G_RUSH) { rush_tick(); return; }
     if (running == G_FLAGS) {                                // it keeps its own time

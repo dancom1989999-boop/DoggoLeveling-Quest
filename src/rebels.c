@@ -62,7 +62,7 @@ static V3 middle(void) { return (seen_phase || phase ? (leads ? layout : seen_la
 static float floor_of(float x, float z) { V3 p = middle(); return fabsf(x - p.x) < 4.2f && fabsf(z - p.z) < 2.6f ? DECK : 0; }
 static int training(void) { return strstr(map_name(), "Training") != 0; }
 static int is_leading(void) { return am_host && leads; }
-static float quick(void) { return bosses_hard() ? 1.15f : 1; }
+static float quick(void) { return hard_of(12) ? 1.15f : 1; }
 int rebels_here(void) { return seen_phase > OFF && seen_phase < OVER; }
 V3 rebels_at(void) { V3 p = middle(); return (V3){ p.x, 0, p.z + 5.6f }; }
 static V3 ahead(float yaw) { return qrot(qturn(0, yaw, 0), (V3){ 0, 0, 1 }); }
@@ -502,7 +502,7 @@ static void begin(void)
     began = now_s();
     memset(man, 0, sizeof man);
     leads = 1; layout = camp_shown() == 1 ? 1 : 2; players = n; seed = (rand() & 0xffffff) | 1; calls = missed = wins = 0; buckles = 7; coat_back = 0;
-    most = health = (int)(HEALTH * frost_crowd());
+    most = health = (int)(HEALTH * frost_crowd(12));
     seen_layout = layout;
     V3 p = middle();
     man[0] = (Man){ .id = 0, .x = p.x - 1.5f, .z = p.z + 1.6f, .target = -1 };
@@ -705,7 +705,7 @@ static void lead_soldiers(float dt)
         if (m->act == STRIKE) { if (now >= m->until) { act(m, STAND); m->next = now + rnd(1.5f, 2.4f); } continue; }
         if (m->near_ && d < 1.9f) {
             face(m, yaw, 1 - expf(-10 * dt));
-            if (now > m->next && fabsf(high) < 1.6f && fabsf(angle_to(m->yaw, yaw)) < 40) { act(m, UP); m->until = now + (bosses_hard() ? .55 : .7); next_send = 0; }
+            if (now > m->next && fabsf(high) < 1.6f && fabsf(angle_to(m->yaw, yaw)) < 40) { act(m, UP); m->until = now + (hard_of(12) ? .55 : .7); next_send = 0; }
             else if (m->act != STAND) act(m, STAND);
             continue;
         }
@@ -794,7 +794,7 @@ static void lead_rusk(float dt)
         shots_done++;
         return;
     }
-    if (now > m->next && d < 9) { m->yaw = yaw; act(m, UP); m->until = now + (bosses_hard() ? .5 : .65); next_send = 0; return; }
+    if (now > m->next && d < 9) { m->yaw = yaw; act(m, UP); m->until = now + (hard_of(12) ? .5 : .65); next_send = 0; return; }
     if (now > m->next && d >= 9 && d < 90 && shots_done < 2) {
         act(m, AIM);
         m->until = now + 1.2;
@@ -863,7 +863,7 @@ static void inherit(void)
     leads = 1;
     phase = seen_phase; phase_at = seen_at; layout = seen_layout; seed = seen_seed; buckles = seen_buckles ? seen_buckles : 7; coat_back = 0;
     for (int i = players = 0; i < people_n; i++) players += people[i].mine || people[i].has_mod;
-    most = (int)(HEALTH * frost_crowd());
+    most = (int)(HEALTH * frost_crowd(12));
     health = (int)fmaxf(1, most * seen_health);
     calls = seen_health < .33f ? 2 : seen_health < .66f;
     began = now_s(); call_at = 0; wins = 0; next_id = 1; shots_left = shots_done = 0;

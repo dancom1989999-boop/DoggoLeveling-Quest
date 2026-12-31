@@ -169,7 +169,7 @@ static int off(int limb) { return limbs >> limb & 1; }
 static int hurts(void) { return fights() || (phase == DOWN && act == FALL && now_s() - act_at > NAPE_FROM); }
 static int limps(void) { return limbs & 15; }              // without an arm or a leg he never stands still
 static int lying(void) { return phase == DOWN || (off(0) && off(1)); }
-static float quick(void) { return bosses_hard() ? 1.2f : 1; }
+static float quick(void) { return hard_of(13) ? 1.2f : 1; }
 static V3 ahead(float y) { return (V3){ sinf(y * PI / 180), 0, cosf(y * PI / 180) }; }
 static float flat(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static float towards(float a, float b, float step) { float d = angle_to(a, b); return a + clampf(d, -step, step); }
@@ -252,7 +252,7 @@ void ape_summon(V3 where, V3 from)
     (void)from;
     yaw = syaw = boss_facing();                              // the way the game's own bosses face here, whoever called him
     ways_who = 0; ways_clear();
-    most_ = health = HEALTH * frost_crowd();
+    most_ = health = HEALTH * frost_crowd(13);
     part01 = 1; left_ = CALLED; target = -1; last_hurt = -100; next_way = 0;
     memset(worn, 0, sizeof worn);
     next_attack = now_s() + 8;
@@ -344,7 +344,7 @@ static int limb_to_fetch(V3 *at)
 /// What was cut off grows back, slowly, each one on its own.
 static void regrows(double t)
 {
-    float wait = bosses_hard() ? REGROW_WAIT * .65f : REGROW_WAIT, takes = bosses_hard() ? REGROW_FOR * .75f : REGROW_FOR;
+    float wait = hard_of(13) ? REGROW_WAIT * .65f : REGROW_WAIT, takes = hard_of(13) ? REGROW_FOR * .75f : REGROW_FOR;
     for (int i = 0; i < 4; i++) {
         if (!off(i)) { grow[i] = 0; continue; }
         float g = clamp01((float)(t - cut_at[i] - wait) / takes);
@@ -361,7 +361,7 @@ static void hunt(double t, float dt)
     walking = 0;
     if (t > next_target) {
         next_target = t + 1;
-        float whole = HEALTH * frost_crowd();
+        float whole = HEALTH * frost_crowd(13);
         if (health > 0 && fabsf(whole - most_) > 1) { health = fmaxf(1, health * whole / most_); most_ = whole; soon = 1; }      // someone came or left
         target = -1;
         float near = 1e9f;
@@ -372,7 +372,7 @@ static void hunt(double t, float dt)
         }
     }
     int have = target >= 0 && head_of(target, &head);
-    float far = have ? flat(head, pos) : 1e9f, turn = boss_turn();
+    float far = have ? flat(head, pos) : 1e9f, turn = boss_turn(hard_of(13));
     if (hunting) { if (far > FORGETS && t > last_hurt + 10) hunting = 0; }
     else if (have && ((far < SEES && (t - phase_at < 6 || fabsf(angle_to(yaw, yaw_of(vsub(head, pos)))) < 90)) || t < last_hurt + 3)) { hunting = 1; next_attack = t + COOLDOWN; say_voice(0); }
     int around = 0;
@@ -435,7 +435,7 @@ static void waits(double t)
     if (!known) alive = left_;                               // the old host called them, and did not say which: I can only wait
     if (alive != left_) { left_ = alive; soon = 1; }
     if (left_ > 0 && t - called_at < (known ? WAITS_MOST : 30)) return;
-    most_ = HEALTH * frost_crowd();                          // whoever has joined by now counts too
+    most_ = HEALTH * frost_crowd(13);                          // whoever has joined by now counts too
     part01 = fmaxf(.25f, part01); health = most_ * part01;   // cuts into his nape while he was down count
     limbs = left_ = 0; cover = -1; hunting = 1;
     memset(worn, 0, sizeof worn);
