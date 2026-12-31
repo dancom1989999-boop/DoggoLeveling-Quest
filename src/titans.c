@@ -6,7 +6,11 @@
 #include "eren.h"
 #include "jaw.h"
 #include "colossal.h"
+#include "rod.h"
+#include "ymir.h"
+#include "founder.h"
 #include "titans.h"
+#include "smile.h"
 #include "spears.h"
 #include "crazy.h"
 #include "frost.h"
@@ -469,7 +473,7 @@ int titan_super(void *o)
 {
     Titan *t = o && !mountain_is(o) ? known(o) : 0;
     if (!t || t->kind & 1) return 0;
-    if (!mad_ && !t->super) t->plain = 1;                    // it stays a normal one
+    if ((!mad_ && !t->super) || (!t->id && smile_could(o))) t->plain = 1;      // it stays a normal one
     if (t->plain) return 0;
     if (!t->id) t->id = t->kind == 0 ? photon_id(o) : (int)(((uintptr_t)o >> 4) % 1000000);
     uint32_t n = (uint32_t)t->id;

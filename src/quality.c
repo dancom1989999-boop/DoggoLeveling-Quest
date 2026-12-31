@@ -15,6 +15,9 @@
 #include "eren.h"
 #include "jaw.h"
 #include "colossal.h"
+#include "rod.h"
+#include "ymir.h"
+#include "founder.h"
 #include "looks.h"
 #include "rebels.h"
 #include "vec.h"
@@ -94,6 +97,9 @@ void quality_set(int q)
     eren_again();
     jaw_again();
     colossal_again();
+    rod_again();
+    ymir_again();
+    founder_again();
     pets_again();
     arena_again();
     forest_again();

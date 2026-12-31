@@ -7,7 +7,7 @@ from PIL import Image,ImageDraw,ImageFont
 from scipy import ndimage as nd
 from rectpack import newPacker,PackingMode,MaxRectsBssf,SORT_AREA
 import uharfbuzz as hb
-SRC,QUEST,PC=sys.argv[1:4]; HERE=os.path.dirname(os.path.abspath(__file__)); W=H=2048; PAD=3
+SRC,QUEST,PC=sys.argv[1:4]; HERE=os.path.dirname(os.path.abspath(__file__)); W=2048; H=2304; PAD=3
 L1=[c for c in list(range(32,127))+list(range(161,256)) if c not in(173,)]+[0x152,0x153,0x160,0x161,0x178,0x17D,0x17E,0x2013,0x2014,0x2018,0x2019,0x201C,0x201D,0x2022,0x2026,0x20AC,0xD7]
 L1=sorted(set(L1)); ASCII=list(range(32,127))
 FONTS=[('TEXT','fira-sans-latin-500.ttf',50,L1),('BOLD','fira-sans-latin-600.ttf',50,L1),('HEAD','grenze-latin-700.ttf',76,ASCII),('TINY','fira-sans-latin-500.ttf',36,ASCII)]
@@ -52,7 +52,7 @@ for n,s in OWN.items(): items['i_'+n]=white(icon(s))
 c=np.zeros((60,60,4),np.uint8); d=[(disc(60,1),(196,140,40)),(np.pad(disc(50,1),5),(240,190,84)),(np.pad(disc(42,1),9),(222,168,62))]; q=np.zeros((60,60,3)); al=np.zeros((60,60))
 for m,col in d: q=q*(1-m[...,None])+np.array(col)*m[...,None]; al=np.maximum(al,m)
 m=np.asarray(icon(open(os.path.join(SRC,'svg','paw.svg')).read(),30,1)).astype(float)/255; m=np.pad(m,15); q=q*(1-m[...,None])+np.array((120,78,16))*m[...,None]; items['coin']=np.dstack([q,al*255]).astype(np.uint8)
-BOSS='frost mountain monkey roc wyrm spider kraken dragon golem samurai ripper jack rusk beast attack jaw colossal'.split()
+BOSS='frost mountain monkey roc wyrm spider kraken dragon golem samurai ripper jack rusk beast attack jaw colossal rod ymir founder'.split()
 B=os.path.join(HERE,'board'); 
 def pic(n,f,w,h): items[n]=bleed(pre(Image.open(f),w,h))
 for n in BOSS: pic('boss_'+n,B+'/%s.png'%n,208,208)

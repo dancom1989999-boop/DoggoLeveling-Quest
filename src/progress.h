@@ -4,7 +4,7 @@ enum { V_STAT, V_LEVEL, V_PERKLEVELS, V_PERKSAT1, V_PERKSAT5, V_GOT, V_PETS, V_S
 typedef struct { const char *id; int group, goal, coins, what; const char *stat, *name, *how; } Award;
 typedef struct { const char *id, *name, *text; } PerkInfo;
 
-#define MOD_VERSION "1.96.0"           // the same number as the PC mod with the same games, because players check it
+#define MOD_VERSION "1.97.0"           // the same number as the PC mod with the same games, because players check it
 #define PERKS 20
 #define FIGHT 13                         // the first 13 help you fight
 #include "worth.h"
@@ -17,7 +17,7 @@ extern const PerkInfo perks[PERKS];
 extern const char *const perk_groups[];
 
 // What is known about a kill
-typedef struct { int crawler, abnormal, solo, force, hooked, dry, worn; const char *thrown; } KillInfo;
+typedef struct { int crawler, abnormal, solo, force, hooked, dry, worn, smile; const char *thrown; } KillInfo;
 
 void pr_load(const char *folder);
 void pr_save(int now);

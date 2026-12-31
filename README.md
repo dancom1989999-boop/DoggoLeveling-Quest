@@ -1,11 +1,11 @@
-# DoggoLeveling for Quest (standalone) 1.96.0 - test version
+# DoggoLeveling for Quest (standalone) 1.97.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
-- Levels, XP, coins, 20 perks, challenges and 222 awards for your titan kills
-- Shop: boomerang, thunder spears, 24 custom blades, 26 custom capes and 11 cloak shapes for them, 25 pets, 109 handles and grips
-- Seventeen bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
+- Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
+- Shop: boomerang, thunder spears, 24 custom blades, 26 custom capes and 11 cloak shapes for them, 28 pets, 109 handles and grips
+- Twenty bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
   the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem, the Ghost Samurai, the Wall Ripper, the Giant Lumberjack, Captain Rusk,
-  the Beast Titan, the Attack Titan, the Jaw Titan and the Colossal Titan
+  the Beast Titan, the Attack Titan, the Jaw Titan, the Colossal Titan, the Rod Reiss Titan and the Ymir and Eren Founding Titans
 - Quests, a skill tree, prestige, hats, trails, kill effects, titles, clans and giving coins
 - A dungeon, alone or together: a new room each round, goblins, skeletons, slimes and mages, and a boss every third room
 - Weapons and spells for the dungeon: long sword, war hammer, bow, fire, ice, storm and healing staff, shield and armour
@@ -24,9 +24,24 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.96.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.97.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.97.0
+**Three giants, on one orange flare**
+The host chooses which of them comes, on the page *Bosses*. Only one of them can be here at a time. Everyone in the fight needs 1.97.0.
+* **Rod Reiss Titan.** The burning giant crawls, and the air at his face burns you. When he rises up, hit his glowing belly to bring him down. At the end he bursts: get far away.
+* **Ymir Founding Titan.** 80 metres tall. Spikes of bone shoot out of the ground, spears of bone fly, and a plate of bone covers her nape.
+* **Eren Founding Titan.** 260 metres long. Run along his spine to his nape. He stabs with his ribs, his spikes stand up, and splinters of bone rain down.
+
+**The Smiling Titan**
+* No boss, but very rarely one of the game's own titans is her. She walks slowly, smiles, and grabs suddenly. She pays 5 times as much. The host can switch her off.
+
+**Also new**
+* **Die from flares:** with this switch on, your own flare can kill you too when it comes down on you.
+* **Shiganshina:** the gates and the undersides of the houses are closed. For this you need Doggo Maps 1.86.1. The mod offers it in its update window.
+* Six new awards and three new mini pets.
 
 ## New in 1.96.0
 **Crystal Caverns: the invisible barriers are gone**
@@ -169,6 +184,8 @@ The better maps are a file of their own now. The mod asks you when the game star
 **Credit:** the bodies of both Jaw Titans are made from "AoT 4 - Porco Galliard Jaw Titan" and "aot 4 - falco jaw titan fv 3d model" by **HiGuys920** on Sketchfab, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: new skeletons, mouths, wings, pictures and moves, and fewer triangles. [Porco](https://sketchfab.com/3d-models/aot-4-porco-galliard-jaw-titan-3d-model-38ba8a362dfb44c4bf402adee9188bcd), [Falco](https://sketchfab.com/3d-models/aot-4-falco-jaw-titan-fv-3d-model-09cc1dd0467344f9acc9a9d6b51f652e)
 
 The Colossal Titan is made from "Colossal Titan" by **Falah3D** on Sketchfab ([here](https://sketchfab.com/3d-models/colossal-titan-a4e73ec043e646dc9138f8346165987a)), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: new mesh, skeleton, pictures and moves.
+
+The Rod Reiss Titan is made from "Rod Reiss Titan" by **Lightning McQueen productions**, the Ymir and Eren Founding Titans from "AoT 4 - Ymir Founding Titan (F.V) (3D Model)" and "AoT 4 - Eren Founding Titan (F.V) (3D Model)" by **HiGuys920**, and the Smiling Titan from "Aot Smiling Titan rig" by **Prime Slayer3D**, all on Sketchfab, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: new meshes, skeletons, pictures and moves.
 
 ## New in 1.90.0
 **Coins, XP, levels, prices and rewards are redone, so that they fit each other.** The same on PC and Quest.

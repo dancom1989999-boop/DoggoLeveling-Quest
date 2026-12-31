@@ -11,6 +11,9 @@ extern int test_ripper_anywhere;
 #include "eren.h"
 #include "jaw.h"
 #include "colossal.h"
+#include "rod.h"
+#include "ymir.h"
+#include "founder.h"
 #include "rebels.h"
 #include "solo.h"
 #include "ruins.h"
@@ -105,7 +108,7 @@ static float since(void) { return (float)(now_s() - attack_at) * rate; }
 static void *joint(char g) { const char *p = strchr(order, g); return go_transform(il2_held(bone[p - order])); }
 static V3 on_joint(char g, float x, float y, float z) { return tr_point(joint(g), (V3){ x, y, z }); }
 static int here_(void) { return on && il2_alive(il2_held(root)); }
-int frost_here(void) { return here_() || mountain_here() || beasts_here() || rebels_here() || ape_here() || eren_here() || jaw_here() || colossal_here(); }
+int frost_here(void) { return here_() || mountain_here() || beasts_here() || rebels_here() || ape_here() || eren_here() || jaw_here() || colossal_here() || rod_here() || ymir_here() || founder_here(); }
 /// One flag for each boss, in the order of the menu.
 void frost_list(unsigned char *list)
 {
@@ -115,28 +118,28 @@ void frost_list(unsigned char *list)
 /// A boss who does not come with a flare: he wants to be alone.
 int frost_alone(void) { return here_() || mountain_here() || beasts_here() || rebels_here() || bosses_rushing(); }
 /// This one can't come now. Those who come with a flare can be here together.
-int frost_taken(int which) { return which >= B_APE ? frost_alone() || kit_is(which - B_APE) || kit_comes(which - B_APE) : frost_here() || kit_comes(-1); }
+int frost_taken(int which) { return which >= B_APE ? frost_alone() || kit_is(which - B_APE) || kit_comes(which - B_APE) || (which >= B_GIANTS && giant_here()) : frost_here() || kit_comes(-1); }
 /// The signs are over: now he is here.
 void frost_arrives(int i, V3 p)
 {
     V3 head = { 0, 0, 0 };
     if (!am_host || kit_is(i)) return;
     my_head(&head, 0);
-    if (i == KIT_APE) ape_summon(p, head); else if (i == KIT_COLOSSAL) colossal_summon(p); else if (i == KIT_JAW) jaw_summon(p); else eren_summon(p);
+    if (i == KIT_APE) ape_summon(p, head); else if (i == KIT_COLOSSAL) colossal_summon(p); else if (i == KIT_ROD) rod_summon(p); else if (i == KIT_YMIR) ymir_summon(p); else if (i == KIT_FOUNDER) founder_summon(p); else if (i == KIT_JAW) jaw_summon(p); else eren_summon(p);
 }
 void frost_dismiss_one(int which)
 {
     if (kit_comes(which - B_APE)) { kit_cancel(which - B_APE); return; }
-    if (which == B_APE) { if (ape_here()) ape_dismiss(); } else if (which == B_EREN) { if (eren_here()) eren_dismiss(); } else if (which == B_JAW) { if (jaw_here()) jaw_dismiss(); } else if (which == B_COLOSSAL && colossal_here()) colossal_dismiss();
+    if (which == B_APE) { if (ape_here()) ape_dismiss(); } else if (which == B_EREN) { if (eren_here()) eren_dismiss(); } else if (which == B_JAW) { if (jaw_here()) jaw_dismiss(); } else if (which == B_COLOSSAL) { if (colossal_here()) colossal_dismiss(); } else if (which == B_ROD) { if (rod_here()) rod_dismiss(); } else if (which == B_YMIR) { if (ymir_here()) ymir_dismiss(); } else if (which == B_FOUNDER) { if (founder_here()) founder_dismiss(); }
 }
-int frost_which(void) { return colossal_here() ? B_COLOSSAL : jaw_here() ? B_JAW : eren_here() ? B_EREN : ape_here() ? B_APE : rebels_here() ? B_RUSK : beasts_here() ? 2 + beasts_now() : mountain_here() ? 1 : here_() ? 0 : -1; }
+int frost_which(void) { return founder_here() ? B_FOUNDER : ymir_here() ? B_YMIR : rod_here() ? B_ROD : colossal_here() ? B_COLOSSAL : jaw_here() ? B_JAW : eren_here() ? B_EREN : ape_here() ? B_APE : rebels_here() ? B_RUSK : beasts_here() ? 2 + beasts_now() : mountain_here() ? 1 : here_() ? 0 : -1; }
 int frost_whole(void) { return rush < 0 && !pair; }
 float frost_slow(void) { return (now_s() < slow_until ? .45f : 1) * beasts_slow(); }
 static void drop(uint32_t *h) { void *o = il2_held(*h); if (il2_alive(o)) game_destroy(o); il2_drop(*h); *h = 0; }
 
 int frost_kind(void) { return kind; }
 void frost_as_mountain(void) { kind = 1; }
-const char *boss_name(int which) { return which == B_COLOSSAL ? "Colossal Titan" : which == B_JAW ? "Jaw Titan" : which == B_EREN ? "Attack Titan" : which == B_APE ? "Beast Titan" : which == B_RUSK ? "Captain Rusk" : which >= 2 ? beasts_name(which - 2) : styles[which].name; }
+const char *boss_name(int which) { return which == B_FOUNDER ? "Eren Founding Titan" : which == B_YMIR ? "Ymir Founding Titan" : which == B_ROD ? "Rod Reiss Titan" : which == B_COLOSSAL ? "Colossal Titan" : which == B_JAW ? "Jaw Titan" : which == B_EREN ? "Attack Titan" : which == B_APE ? "Beast Titan" : which == B_RUSK ? "Captain Rusk" : which >= 2 ? beasts_name(which - 2) : styles[which].name; }
 
 const char *frost_status(void)
 {
@@ -150,7 +153,7 @@ const char *frost_status(void)
     if (rebels_here()) return rebels_status();
     if (kit_many()) {
         static char all[700];
-        const char *one[] = { ape_here() ? ape_status() : 0, eren_here() ? eren_status() : 0, jaw_here() ? jaw_status() : 0, colossal_here() ? colossal_status() : 0 };
+        const char *one[] = { ape_here() ? ape_status() : 0, eren_here() ? eren_status() : 0, jaw_here() ? jaw_status() : 0, colossal_here() ? colossal_status() : 0, rod_here() ? rod_status() : 0, ymir_here() ? ymir_status() : 0, founder_here() ? founder_status() : 0 };
         int k = 0;
         for (int i = 0; i < 4; i++) if (one[i]) k += snprintf(all + k, sizeof all - k, "%s%s", k ? "\n" : "", one[i]);
         return all;
@@ -349,7 +352,7 @@ void frost_go(void)
     if (rebels_here()) { if (!teleport(rebels_at(), 1)) note("Not now: you are dead or grabbed"); return; }
     if (kit_many()) { V3 h = { 0, 0, 0 }, c = p; float d = 1e9f; my_head(&h, 0); for (int i = 0; i < KITS; i++) if (kit_is(i) && vdist(kit_at(i), h) < d) { d = vdist(kit_at(i), h); c = kit_at(i); } p = c; } else if (beasts_here()) p = beasts_at(); else if (mountain_here()) p = mountain_at(); else if (here_()) p = pos;
     V3 way = { -p.x, 0, -p.z };
-    p = vadd(p, vmul(vlen(way) > 45 ? vunit(way) : (V3){ 0, 0, 1 }, mountain_here() ? 75 : colossal_here() ? 95 : 42));
+    p = vadd(p, vmul(vlen(way) > 45 ? vunit(way) : (V3){ 0, 0, 1 }, mountain_here() ? 75 : colossal_here() || ymir_here() ? 95 : rod_here() ? 120 : founder_here() ? 190 : 42));
     float y;
     if (ground(vup(p, 30), 90, p.y, &y)) p.y = y;
     if (!teleport(p, 1)) note("Not now: you are dead or grabbed");
@@ -374,12 +377,12 @@ void frost_summon(int which)
     V3 head;
     if (!in_room && solo_can()) { solo_call(which); return; }
     if (!am_host) { not_host("summon it"); return; }
-    if (which >= B_APE && !frost_alone() && frost_taken(which)) { note("He is here already"); return; }
+    if (which >= B_APE && !frost_alone() && frost_taken(which)) { note(which >= B_GIANTS ? "One of the three giants is here already" : "He is here already"); return; }
     if (which >= B_APE ? frost_alone() && !(second || pair) : on || mountain_here() || rebels_here() || kit_many() || (beasts_here() && !second)) { note("There is a boss here already"); return; }
     if (which == B_RUSK) { if (pair || second || rush >= 0) { pair = 0; note("Captain Rusk brings her own people. She comes alone"); return; } rebels_summon(); return; }
-    if (which == B_APE || which == B_EREN || which == B_JAW || which == B_COLOSSAL) {
+    if (which >= B_APE) {
         V3 p;
-        if (pair || second || rush >= 0) { pair = 0; note("%s does not come with these", which == B_APE ? "The Beast Titan" : which == B_COLOSSAL ? "The Colossal Titan" : which == B_JAW ? "The Jaw Titan" : "The Attack Titan"); return; }
+        if (pair || second || rush >= 0) { pair = 0; note("The %s does not come with these", boss_name(which)); return; }
         if (inside() || !my_head(&head, 0) || !place_of(&p, 0)) { note("Not now. Go to the normal map and try again"); return; }
         kit_call(which - B_APE, p);
         return;
@@ -424,7 +427,7 @@ void frost_weaken(int percent)
     records_spoil();
     if (beasts_here()) { beasts_weaken(percent); if (!on) return; }
     if (rebels_here()) { rebels_weaken(percent); return; }
-    if (kit_many()) { if (ape_here()) ape_weaken(percent); if (eren_here()) eren_weaken(percent); if (jaw_here()) jaw_weaken(percent); if (colossal_here()) colossal_weaken(percent); return; }
+    if (kit_many()) { if (ape_here()) ape_weaken(percent); if (eren_here()) eren_weaken(percent); if (jaw_here()) jaw_weaken(percent); if (colossal_here()) colossal_weaken(percent); if (rod_here()) rod_weaken(percent); if (ymir_here()) ymir_weaken(percent); if (founder_here()) founder_weaken(percent); return; }
     if (mountain_here()) { mountain_weaken(percent); return; }
     if (!am_host || !on) return;
     for (int i = 0; i < 8; i++) if (health[i] > 0) { health[i] = (int)(health[i] * (100ll - percent) / 100); if (health[i] < 1) health[i] = 1; }
@@ -895,7 +898,7 @@ static void cut(void)
 void frost_speared(V3 p, int amount)
 {
     if (rebels_here() || !kit_many()) { frost_thrown(p, rebels_here() ? 5 : 3.5f, amount); return; }
-    ape_speared(p, amount); eren_speared(p, amount); jaw_speared(p, amount); colossal_speared(p, amount);
+    ape_speared(p, amount); eren_speared(p, amount); jaw_speared(p, amount); colossal_speared(p, amount); rod_speared(p, amount); ymir_speared(p, amount); founder_speared(p, amount);
 }
 /// The bone of a flare boss that is closest to this place. Returns which boss, or -1.
 int frost_bone(V3 p, int *bone)
@@ -906,18 +909,21 @@ int frost_bone(V3 p, int *bone)
     if (eren_here() && (d = eren_bone(p, &b)) < best) { best = d; found = 1; *bone = b; }
     if (jaw_here() && (d = jaw_bone(p, &b)) < best) { best = d; found = 2; *bone = b; }
     if (colossal_here() && (d = colossal_bone(p, &b) * .3f) < best) { best = d; found = 3; *bone = b; }
+    if (rod_here() && (d = rod_bone(p, &b) * .3f) < best) { best = d; found = 4; *bone = b; }
+    if (ymir_here() && (d = ymir_bone(p, &b) * .3f) < best) { best = d; found = 5; *bone = b; }
+    if (founder_here() && (d = founder_bone(p, &b) * .3f) < best) { best = d; found = 6; *bone = b; }
     return best < 8 ? found : -1;
 }
 int frost_bone_at(int boss, int bone, V3 *at, Q4 *turn)
 {
-    return boss == 0 ? ape_here() && ape_bone_at(bone, at, turn) : boss == 1 ? eren_here() && eren_bone_at(bone, at, turn) : boss == 2 ? jaw_here() && jaw_bone_at(bone, at, turn) : colossal_here() && colossal_bone_at(bone, at, turn);
+    return boss == 0 ? ape_here() && ape_bone_at(bone, at, turn) : boss == 1 ? eren_here() && eren_bone_at(bone, at, turn) : boss == 2 ? jaw_here() && jaw_bone_at(bone, at, turn) : boss == 3 ? colossal_here() && colossal_bone_at(bone, at, turn) : boss == 4 ? rod_here() && rod_bone_at(bone, at, turn) : boss == 5 ? ymir_here() && ymir_bone_at(bone, at, turn) : founder_here() && founder_bone_at(bone, at, turn);
 }
 
 void frost_thrown(V3 p, float reach, int amount)
 {
     if (beasts_here()) { beasts_thrown(p, reach, amount); if (!here_()) return; }
     if (rebels_here()) { rebels_thrown(p, reach, amount); return; }
-    if (kit_many()) { if (ape_here()) ape_thrown(p, reach, amount); if (eren_here()) eren_thrown(p, reach, amount); if (jaw_here()) jaw_thrown(p, reach, amount); if (colossal_here()) colossal_thrown(p, reach, amount); return; }
+    if (kit_many()) { if (ape_here()) ape_thrown(p, reach, amount); if (eren_here()) eren_thrown(p, reach, amount); if (jaw_here()) jaw_thrown(p, reach, amount); if (colossal_here()) colossal_thrown(p, reach, amount); if (rod_here()) rod_thrown(p, reach, amount); if (ymir_here()) ymir_thrown(p, reach, amount); if (founder_here()) founder_thrown(p, reach, amount); return; }
     if (mountain_here()) { mountain_thrown(p, reach, amount); return; }
     if (!here_() || now_s() < next_thrown) return;
     int spot = spot_at(p, reach);
@@ -935,7 +941,7 @@ int frost_aim(V3 from, V3 dir, float far, V3 *out)
         float best = -1;
         V3 p;
         for (int i = 0; i < KITS; i++) {
-            if (!kit_is(i) || !(i == KIT_APE ? ape_aim(from, dir, far, &p) : i == KIT_EREN ? eren_aim(from, dir, far, &p) : i == KIT_JAW ? jaw_aim(from, dir, far, &p) : colossal_aim(from, dir, far, &p))) continue;
+            if (!kit_is(i) || !(i == KIT_APE ? ape_aim(from, dir, far, &p) : i == KIT_EREN ? eren_aim(from, dir, far, &p) : i == KIT_JAW ? jaw_aim(from, dir, far, &p) : i == KIT_COLOSSAL ? colossal_aim(from, dir, far, &p) : i == KIT_ROD ? rod_aim(from, dir, far, &p) : i == KIT_YMIR ? ymir_aim(from, dir, far, &p) : founder_aim(from, dir, far, &p))) continue;
             float d = vdot(vunit(vsub(p, from)), dir);
             if (d > best) { best = d; *out = p; }
         }
@@ -960,7 +966,7 @@ int frost_touches(V3 p)
 {
     if (beasts_here() && (beasts_touches(p) || !here_())) return beasts_touches(p);
     if (rebels_here()) return rebels_touches(p);
-    if (kit_many()) return ape_touches(p) || eren_touches(p) || jaw_touches(p) || colossal_touches(p);
+    if (kit_many()) return ape_touches(p) || eren_touches(p) || jaw_touches(p) || colossal_touches(p) || rod_touches(p) || ymir_touches(p) || founder_touches(p);
     if (mountain_here()) return mountain_touches(p);
     if (!here_()) return 0;
     if (vdist(p, vup(at, 12)) > 24) return 0;
@@ -1095,6 +1101,9 @@ void frost_tick(float dt)
     eren_tick(dt);
     jaw_tick(dt);
     colossal_tick(dt);
+    rod_tick(dt);
+    ymir_tick(dt);
+    founder_tick(dt);
     air_tick(dt);
     solo_tick(); hard_tick();
     if (!in_room) { if (on || root) remove_it(); return; }
@@ -1162,7 +1171,7 @@ int frost_message(int from, int host, void **d, int n)
 {
     if (il2_text_is(d[0], "rushwin")) { if (host && !am_host && n > 1 && il2_is(d[1], "Int32") && net_allowed(from, NET_RUSH, 30)) bosses_over(UNBOX(d[1], int32_t)); return 1; }
     if (ruins_message(from, host, d, n) || beasts_message(from, host, d, n)) return 1;
-    if (kit_message(from, host, d, n) || mountain_message(from, host, d, n) || rebels_message(from, host, d, n) || ape_message(from, host, d, n) || eren_message(from, host, d, n) || jaw_message(from, host, d, n) || colossal_message(from, host, d, n)) return 1;
+    if (kit_message(from, host, d, n) || mountain_message(from, host, d, n) || rebels_message(from, host, d, n) || ape_message(from, host, d, n) || eren_message(from, host, d, n) || jaw_message(from, host, d, n) || colossal_message(from, host, d, n) || rod_message(from, host, d, n) || ymir_message(from, host, d, n) || founder_message(from, host, d, n)) return 1;
     if (il2_text_is(d[0], "frost")) {
         if (!host || am_host || now_s() < quiet || n < 6 || !il2_is(d[1], "Vector3") || !il2_is(d[2], "Single") || !il2_is(d[3], "Boolean") || !il2_is(d[4], "Int32[]") || !il2_is(d[5], "Single")) return 1;
         V3 p = UNBOX(d[1], V3);

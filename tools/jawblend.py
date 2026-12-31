@@ -3,12 +3,16 @@
 import sys; sys.path.insert(0,'/root/x/quest/tools'); import bpy,mathutils,re,numpy as np
 from erenpak import *
 IN,OUT=sys.argv[1:3]; DO=sys.argv[3:] or ["porco","falco","bert"]; A='/root/x/DoggoMods-1.0.0/source/mods/DoggoLeveling/art/'; bpy.ops.wm.open_mainfile(filepath=IN); sc=bpy.context.scene; C=np.array([[-1,0,0,0],[0,0,-1,0],[0,1,0,0],[0,0,0,1.]])
-ONE={'porco':('Jaw Titan - Porco',134,('body','face','hair')),'falco':('Jaw Titan - Falco',154,('body','face','hair')),'bert':('Colossal Titan - Bertholdt',205,('body','head','limbs')),'armin':('Colossal Titan - Armin',265,('body','head','limbs'))}
+ONE={'porco':('Jaw Titan - Porco',134,('body','face','hair')),'falco':('Jaw Titan - Falco',154,('body','face','hair')),'bert':('Colossal Titan - Bertholdt',205,('body','head','limbs')),'armin':('Colossal Titan - Armin',265,('body','head','limbs')),
+ 'rod':('Rod Reiss Titan',350,('body','front','head')),'ymir':('Ymir Founding Titan',470,('body','bone','hair')),'founder':('Eren Founding Titan',590,('bone','head','hair'))}
+NEW=('rod','ymir','founder')
 BIG=[(0,'Stands'),(1,'Walk'),(2,'Turns'),(3,'Left hand down'),(4,'Right hand down'),(5,'Sweep left'),(6,'Sweep right'),(7,'Kick'),(8,'Stomp'),(9,'Wipes his nape'),(10,'Draws himself up'),(11,'Steam'),(12,'Steam ends'),(13,'Roar'),(14,'Throws rubble'),(15,'On his knees'),(16,'Beaten'),(17,'Arises')]
 NOTES={'bert':BIG+[(18,'Back of the hand'),(19,'Reaches out')],'armin':BIG+[(18,'Three punches'),(19,'Clap')],
 'porco':[(0,'Rest'),(1,'On guard'),(2,'Walk'),(3,'Run'),(4,'Clings to a tree'),(5,'Climbs'),(6,'Leaps'),(8,'Lands'),(9,'Bite'),(10,'Left claw'),(11,'Right claw'),(12,'Flurry'),(13,'Pounce'),(14,'Roar'),(17,'Hand over his nape'),(15,'Knocked down, nape free'),(16,'Beaten')],
  'falco':[(0,'Rest'),(1,'On guard'),(2,'Walk'),(6,'Takes off'),(5,'Hovers'),(3,'Flies'),(4,'Glides'),(8,'Dives'),(9,'Talons'),(7,'Lands'),(10,'Screech'),(11,'Gust'),(12,'Claws'),(13,'Bite'),(14,'Falls'),(15,'Crashed, nape free'),(16,'Beaten'),(17,'On a branch')]}
-def names(who):
+for w_ in NEW:                                                  # the names of their moves are in the code
+    e_=re.search(r'enum \{ (IDLE.*?)MOVES',open('/root/x/quest/src/%s.c'%w_).read(),re.S)[1]; NOTES[w_]=[(i,x.strip().capitalize()) for i,x in enumerate(y for y in e_.split(',') if y.strip())]
+def names_(who):
     s=open('/root/%s/%s/out/notes.md'%('jaw' if who in('porco','falco') else 'col',who)).read(); d={}
     if who!='falco':
         for n,x in re.findall(r'(\d+) (\w+)',s.split('0 Hips')[1].join(['0 Hips','']).split('\n')[0].replace('**','')): d.setdefault(int(n),x)
@@ -18,7 +22,7 @@ def names(who):
 for c in [c for c in bpy.data.collections if c.name in [ONE[w][0] for w in DO]]: [bpy.data.objects.remove(o,do_unlink=True) for o in list(c.objects)]; bpy.data.collections.remove(c)
 first=None
 for who in DO:
-    Who,X,PARTS=ONE[who]; p=ErenPak(A+who+'.pak'); N=names(who); nm=[N.get(i,'bone %02d'%i) for i in range(p.nb)]; assert len(set(nm))==p.nb,nm; OFF=int(sc.frame_end)+60; first=first or OFF
+    Who,X,PARTS=ONE[who]; p=ErenPak(A+who+'.pak'); N={} if who in NEW else names_(who); nm=[N.get(i,'bone %02d'%i) for i in range(p.nb)]; assert len(set(nm))==p.nb,nm; OFF=int(sc.frame_end)+60; first=first or OFF
     col=bpy.data.collections.new(Who); sc.collection.children.link(col); rq=np.array([r[4:] for r in p.rest]); P,Q=p.fk(rq,p.rest[0][1:4])
     def mats(P,Q): m=np.tile(np.eye(4),(p.nb,1,1)); [m.__setitem__((slice(None),slice(0,3),k),rot(Q,np.tile(np.eye(3)[k],(p.nb,1)))) for k in range(3)]; m[:,:3,3]=P; return m
     B4=np.tile(np.eye(4),(p.nb,1,1)); B4[:,:3]=p.B; RI=np.linalg.inv(mats(P,Q)@B4); v0,_=p.skin(rq,p.rest[0][1:4])
@@ -72,6 +76,9 @@ bpy.data.texts.new('Who made these models').write('''Jaw Titans (Porco, Falco): 
 Colossal Titan (Bertholdt): made from "Colossal Titan" by Falah3D on Sketchfab, licence CC BY 4.0.
   https://sketchfab.com/3d-models/colossal-titan-a4e73ec043e646dc9138f8346165987a
   https://creativecommons.org/licenses/by/4.0/
+Rod Reiss Titan: made from "Rod Reiss Titan" by Lightning McQueen productions on Sketchfab, licence CC BY 4.0.
+Ymir and Eren Founding Titan: made from two models by HiGuys920 on Sketchfab, licence CC BY 4.0.
+Smiling Titan: made from "Aot Smiling Titan rig" by Prime Slayer3D on Sketchfab, licence CC BY 4.0.
 Changed: new mesh, skeletons, pictures and moves.
 ''')
 sc.frame_set(first+1); bpy.ops.object.select_all(action='DESELECT')

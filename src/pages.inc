@@ -8,10 +8,10 @@ static const unsigned char game_kinds[GAMES] = { 4, 4, 4, 4, 1, 1, 2, 1, 1, 3, 2
 static int boss_pick;
 static const char *const boss_texts[BOSSES];
 static int quick_game(void) { int g = pr_get("set_lastgame"); return g < 0 || g >= GAMES ? 0 : g; }
-static int quick_boss(void) { int b = pr_get("set_lastboss"); return b < 0 || b >= BOSSES ? 0 : b; }
+static int quick_boss(void) { int b = pr_get("set_lastboss"); return b < 0 || b >= BOSSES ? 0 : b >= B_GIANTS ? giant_now() : b; }
 static void quick_next(void) { pr_put("set_lastgame", (quick_game() + 1) % GAMES); }
 static void quick_start(void) { games_start(quick_game()); }
-static void quick_next_boss(void) { boss_pick = (quick_boss() + 1) % BOSSES; pr_put("set_lastboss", boss_pick); }
+static void quick_next_boss(void) { boss_pick = quick_boss() >= B_GIANTS ? 0 : quick_boss() + 1; pr_put("set_lastboss", boss_pick); }
 static void quick_call(void) { boss_pick = quick_boss(); frost_summon(boss_pick); }
 static void stop_game(void) { games_stop("Game stopped"); }
 static void go_boss(void) { if (inside()) arena_leave(); frost_go(); }
@@ -87,6 +87,8 @@ static void home_page(void)
     int may = i_decide();
     thing_to(titans_next_come, "New titans come"); face(P_I_BOSS); turned(titans_come());
     tip("Off: the game makes no new titans. Those that are there stay until they are killed.\n\n%s", may ? "It counts in the servers you host, and when you play alone." : "The host decides about it here.");
+    thing_to(smile_next_on, "Smiling Titan"); face(P_I_FACE); turned(smile_on());
+    tip("Very rarely one of the titans is the Smiling Titan. She walks slowly, always smiles, and grabs suddenly.\n\nOff: she never comes.\n\n<color=#8C94A6>Model by Prime Slayer3D, CC BY 4.0, changed.</color>%s", may ? "" : "\n\nThe host decides about it here.");
     thing_to(titans_next_mad, "Super abnormals among them"); face(P_I_FACE); turned(titans_mad());
     tip("Titans that act weird: they dance, crawl backwards and run at you in circles.\n\nOff: no new titan is one of them.%s", may ? "" : "\n\nThe host decides about it here.");
     about(P_I_ME, "You", "%s", "");
@@ -258,7 +260,10 @@ static const char *const boss_texts[BOSSES] = {
     "The real one of the game. Or shoot a <color=#C08A55>brown flare</color> (B changes the colour): he comes 3 seconds later, and a green flare sends him away.\n\nA cut of 1,000 takes off an arm or a leg. When his health is gone he calls four titans: kill them, then beat him once more. What you cut off grows back. With both legs off he is down: only his nape counts, and first you must cut off the hand he holds over it.\n\n<color=#8C94A6>Model, animations and voice by the makers of Attack on Quest, used with their permission.</color>",
     "A boxer, 22 metres tall. Or shoot a <color=#FFC83C>golden flare</color> (B changes the colour). A green one sends him away.\n\n- <b>1.</b> Cut his legs until he falls\n- <b>2. Crystal</b> on his calves, ankles and nape: 3 hits of 1,100 or more open a leg, then cut it 5 to 10 times, quickly. He does not limp: he gets wilder. Then the other leg, and he falls. One hit of 1,100 or more breaks his nape. If it is weaker he stands up: cut a leg 3 times, or hit his nape with 1,100\n- <b>3. Berserk:</b> lines glow on his body. He is much faster and hits 3 to 6 times in a row: six fists, a great leap, a bite, the back of his fist, a rock. Then he is too hot: cut his glowing back, below the nape.\n\n<color=#8C94A6>Made by the makers of Attack on Quest, used with their permission.</color>",
     "Two titans, and the host chooses who comes: on the page Bosses, at the side. Or shoot a <color=#3C96FF>blue flare</color>.\n\n- <b>Porco</b> climbs, leaps and bites. His mask is too hard. Cut him while he hangs or flies, and he falls\n- <b>Falco</b> flies and dives. Cut his wings, and he crashes\n\nThen only the nape counts.\n\n<color=#8C94A6>Models by HiGuys920, CC BY 4.0, changed.</color>",
-    "107 metres tall. Call him here, or with a <color=#FF5CA8>pink flare</color>. Stay away: he comes with an explosion.\n\nHook on to him and cut his nape. Or cut his ankles: he falls on his knees, and your cuts do much more.\n\n- <b>Steam</b> and gusts, often: get off him, or you burn\n- <b>His feet and fists</b> make waves over the ground, and rocks rain down: stay in the air\n- <b>He glows:</b> 5 seconds, then he explodes. Get 60 metres away\n- <b>His last attack:</b> smoke hides him. After 10 seconds it glows orange, 10 seconds later all of it explodes. Get more than 130 metres away! Then he is on his knees: finish him.\n\n<color=#8C94A6>Model by Falah3D, CC BY 4.0, changed.</color>" };
+    "107 metres tall. Call him here, or with a <color=#FF5CA8>pink flare</color>. Stay away: he comes with an explosion.\n\nHook on to him and cut his nape. Or cut his ankles: he falls on his knees, and your cuts do much more.\n\n- <b>Steam</b> and gusts, often: get off him, or you burn\n- <b>His feet and fists</b> make waves over the ground, and rocks rain down: stay in the air\n- <b>He glows:</b> 5 seconds, then he explodes. Get 60 metres away\n- <b>His last attack:</b> smoke hides him. After 10 seconds it glows orange, 10 seconds later all of it explodes. Get more than 130 metres away! Then he is on his knees: finish him.\n\n<color=#8C94A6>Model by Falah3D, CC BY 4.0, changed.</color>",
+    "The burning giant: he crawls on his belly. Call him here, or with an <color=#FF6A10>orange flare</color>: the host chooses which of the three comes, on the page Bosses, at the side.\n\nLand on his back, not in front of him, and cut his nape. Close to him the air burns after a moment: keep moving.\n\n- <b>His arms</b> sweep and slam: a wave runs over the ground\n- <b>He shakes</b> his shoulders: jump off\n- <b>He rises up:</b> hit his open belly. Enough hits, and he falls and lies still\n- <b>He falls forward:</b> don't be under him\n- <b>At the end</b> he swells and glows, and bursts: get far away\n\n<color=#8C94A6>Model by Lightning McQueen productions, CC BY 4.0, changed.</color>",
+    "80 metres tall and silent. Call her here, or with an <color=#FF6A10>orange flare</color>: the host chooses which of the three comes, on the page Bosses, at the side.\n\nHook on to her and cut her nape. Or cut her ankles: she goes down on her knees.\n\n- <b>Her hand on the ground glows:</b> spikes of bone shoot up. Be in the air! You can hook on to them while they stand\n- <b>Spears</b> of bone fly at those who are far away\n- <b>A plate of bone</b> over her nape: break it, or cut her ankles\n- <b>Her scream</b> throws you back\n\nAt half of her health the spikes come twice.\n\n<color=#8C94A6>Model by HiGuys920, CC BY 4.0, changed.</color>",
+    "260 metres long, and he walks on his ribs. Call him here, or with an <color=#FF6A10>orange flare</color>: the host chooses which of the three comes, on the page Bosses, at the side.\n\nHook on to his ribs, climb up on his spine and run along it to his nape, behind the head. Or cut the ribs of one side: he sinks down on that side.\n\n- <b>Ribs</b> lift and stab down in a row\n- <b>Spikes</b> stand up along his spine: a warning runs along, then jump\n- <b>Splinters of bone</b> rain down on the marked places\n- <b>His head</b> sweeps over the ground in front of him\n\n<color=#8C94A6>Model by HiGuys920, CC BY 4.0, changed.</color>" };
 static void boss_call(int b) { boss_pick = b; pr_put("set_lastboss", b); frost_summon(b); }
 static const char *boss_pays(int i) { static char t[60]; snprintf(t, sizeof t, "%s coins and XP%s", num(worth_boss(i) * (hard_of(i) ? 2 : 1)), hard_of(i) ? ", and a purple trophy" : ""); return t; }
 static int boss_hard_n(int i) { char k[24]; snprintf(k, sizeof k, "hard_%s", boss_stats[i]); return pr_get(k); }
@@ -272,25 +277,25 @@ static void boss_away(void) { if (boss_pick >= B_APE) frost_dismiss_one(boss_pic
 static void boss_how(void) { int k = boss_pick; to_page(BOSS_HOW); row = k; }
 static void jaw_choose(int i) { if (jaw_picked() != i) jaw_next(); }
 static const char *const third_[] = { "By chance", "Always", "Never" };
-static const char *const flare_names[] = { "Brown flare", "Golden flare", "Blue flare", "Pink flare" };
+static const char *const flare_names[] = { "Brown flare", "Golden flare", "Blue flare", "Pink flare", "Orange flare" };
 static void boss_page(void)
 {
     static const struct { int order; const char *text; } ape[] = { { APE_COME, "Come to me" }, { APE_SLAM, "Slam" }, { APE_SWEEP, "Swing" }, { APE_GRAB, "Snatch" }, { APE_THROW, "Throw" } },
         eren[] = { { 100 + EREN_COME, "Come" }, { 100 + EREN_HOOK, "Punch" }, { 100 + EREN_COMBO, "Punch x3" }, { 100 + EREN_CHARGE, "Charge" }, { 100 + EREN_HAMMER, "Hammer" }, { 100 + EREN_KICK, "Spin kick" }, { 100 + EREN_JUMP, "Fly kick" }, { 100 + EREN_STOMP, "Stomp" }, { 100 + EREN_POUND, "Six fists" }, { 100 + EREN_LEAP, "Leap" }, { 100 + EREN_BITE, "Bite" }, { 100 + EREN_BACKFIST, "Backfist" }, { 100 + EREN_HURL, "Rock" }, { 100 + EREN_ROAR, "Scream" } };
     int any = frost_here() || ape_here() || bosses_rushing(), c = boss_pick = quick_boss(), won = pr_get(boss_stats[c]);
     boss_there();
-    if (kit_many() && i_decide()) words("The Beast, Attack, Jaw and Colossal Titan can be here together. Choose one more and call it.");
+    if (kit_many() && i_decide()) words("Those who come with a flare can be here together. Choose one more and call it.");
     if (!any && !am_host && !solo_can()) words("%s", !in_room ? "Go to a map first." : "Only the host can call a boss.");
     tiles(5, 226);
-    for (int i = 0; i < BOSSES; i++) {
-        int n = pr_get(boss_stats[i]), h = boss_hard_n(i);
+    for (int at = 0; at <= B_GIANTS; at++) {                 // the three giants share one place
+        int i = at == B_GIANTS ? giant_now() : at, n = pr_get(boss_stats[i]), h = boss_hard_n(i);
         thing_n(boss_choose, i, "%s", boss_name(i));
         face(P_BOSS_FROST + i);
         if (n) value(h ? "<color=#C39BEE>beaten on hard</color>" : "<color=" GOLD ">beaten %d x</color>", n); else value("not beaten yet");
         if (i == c) state(S_ON);
     }
     // what you have chosen, on the right side
-    about(P_BOSS_FROST + c, boss_name(c), "%s, %d minutes.\n%s%s%s%s", boss_pays(c), c == B_COLOSSAL ? 12 : c == B_EREN ? 7 : 5, c == B_EREN ? "Hard: he goes berserk." : c == B_JAW ? "Normal: he roars before he leaps at you. Hard: much faster, and he leaps to where you are going." : c == B_COLOSSAL ? "Normal: half the health, less steam. Hard: far bigger explosions, much more smoke." : "Hard: twice the health, faster.", won && *boss_time(c) ? "\n<color=" GOLD ">Your best: </color>" : "", won ? boss_time(c) : "", "");
+    about(P_BOSS_FROST + c, boss_name(c), "%s, %d minutes.\n%s%s%s%s", boss_pays(c), c >= B_COLOSSAL ? 12 : c == B_EREN ? 7 : 5, c == B_EREN ? "Hard: he goes berserk." : c == B_JAW ? "Normal: he roars before he leaps at you. Hard: much faster, and he leaps to where you are going." : c == B_COLOSSAL ? "Normal: half the health, less steam. Hard: far bigger explosions, much more smoke." : c > B_COLOSSAL ? "Hard: twice the health, faster, and less warning." : "Hard: twice the health, faster.", won && *boss_time(c) ? "\n<color=" GOLD ">Your best: </color>" : "", won ? boss_time(c) : "", "");
     beside();
     unsigned char list[BOSSES] = { 0 };
     frost_list(list);
@@ -300,9 +305,10 @@ static void boss_page(void)
     if (here && i_decide()) { thing_to(boss_away, "Send it away"); face(P_I_STOP); tint_(RED_); }
     tiles(1, 0);
     if (c == B_JAW) { tiles(2, 0); thing_n(jaw_choose, 0, "Porco"); turned(!jaw_picked()); thing_n(jaw_choose, 1, "Falco"); turned(jaw_picked()); tiles(1, 0); }
+    if (c >= B_GIANTS) { tiles(3, 0); for (int i = 0; i < 3; i++) { thing_n(giant_pick, i, "%s", giants[i]); turned(giant() == i); } tiles(1, 0); }
     if (c == 11) { int v = pr_get("set_jack3"); thing_to(boss_third, "His third phase"); face(P_I_TREE); value("%s", third_[v < 0 || v > 2 ? 0 : v]); }
     tiles(2, 0); thing_n(boss_hardness, 0, "Normal"); face(P_I_SWORDS); turned(!hard_of(c)); thing_n(boss_hardness, 1, "Hard"); face(P_I_FIRE); turned(hard_of(c)); tiles(1, 0);
-    if (c >= B_APE) { thing_n(flare_flip, c - B_APE, "%s", flare_names[c - B_APE]); face(P_I_AIM); turned(flare_ticked(c - B_APE)); }
+    if (c >= B_APE) { int f = c > B_GIANTS ? B_GIANTS - B_APE : c - B_APE; thing_n(flare_flip, f, "%s", flare_names[f]); face(P_I_AIM); turned(flare_ticked(f)); }
     else if (c >= 2) { thing_to(boss_two, "Call it with the Frost Titan"); face(P_I_PEOPLE); }
     thing_to(boss_how, "How to beat it"); face(P_I_BOOK);
     if (i_decide() && here && c == B_APE) { head("Tell him"); tiles(2, 54); for (unsigned i = 0; i < sizeof ape / sizeof *ape; i++) thing_n(boss_order, ape[i].order, "%s", ape[i].text); }
@@ -708,11 +714,11 @@ static void settings(void)
     thing_to(quality_next, "Graphics"); face(P_I_SCREEN); value("%s", quality_names[quality()]); tip("%s", quality_texts[quality()]); does("Press for the next choice");
     thing_to(sharp_switch, "Sharper while the menu is open"); face(P_I_EYE); turned(!pr_get("set_softmenu")); tip("The picture in the headset has a quarter more dots while you read. Off: if the menu makes the game slow, or it flickers when it opens.");
     head("Flares in your flare gun");
-    static const char *const flares_[] = { "Brown flare", "Golden flare", "Blue flare", "Pink flare" };
+    static const char *const flares_[] = { "Brown flare", "Golden flare", "Blue flare", "Pink flare", "Orange flare" };
     tiles(2, 74);
-    for (int i = 0; i < 4; i++) { thing_n(flare_flip, i, "%s", flares_[i]); face(P_I_FIRE); turned(flare_ticked(i)); tip("Calls the %s.\n\nOff: B leaves it out when you go through the colours of your flare gun.", flare_calls(i)); }
+    for (int i = 0; i < 5; i++) { thing_n(flare_flip, i, "%s", flares_[i]); face(P_I_FIRE); turned(flare_ticked(i)); tip("Calls the %s.\n\nOff: B leaves it out when you go through the colours of your flare gun.", flare_calls(i)); }
     tiles(1, 0);
-    thing_to(flares_kill_flip, "Die from flares"); face(P_I_SKULL2); turned(flares_kill()); tip("Hit by a flare of another player: you are dead.\n\nOnly for you. If all of you switch it on, you can fight with flares.");
+    thing_to(flares_kill_flip, "Die from flares"); face(P_I_SKULL2); turned(flares_kill()); tip("Hit by a flare: you are dead. Your own flare counts too, so watch out when it comes down.\n\nOnly for you. If all of you switch it on, you can fight with flares.");
     head("The boomerang fires with");
     static const char *const what[] = { "Boomerang", "Hold" };
     static const short p[] = { P_I_BOOMERANG, P_I_FIST };
@@ -753,7 +759,7 @@ static void tutorial_page(void)
 {
     static const struct { int pic; const char *name, *text; } l[] = {
         { P_I_MENU, "The menu", "Hold X to open it, hold X again to shut it. Or press both sticks in.\n\nPoint with a hand and pull the trigger. The groups are on the left, their pages at the top. To scroll, hold the trigger on an arrow of the bar, or use the right stick.\n\n<b>Does a joystick drift?</b> Switch on Stick drift in the settings: then the joysticks do nothing in the menu.\n\nPress on a boss, and everything about it is on the right side." },
-        { P_I_FIRE, "The flares", "Take your flare gun and press B: the colour changes. Then shoot.\n\n- <color=#C08A55>Brown</color>: the Beast Titan\n- <color=#FFC83C>Golden</color>: the Attack Titan\n- <color=#3C96FF>Blue</color>: the Jaw Titan\n- <color=#FF5CA8>Pink</color>: the Colossal Titan\n- Green: sends them away\n\nOnly the host's flare calls a boss. You can leave a colour out: press on the boss, on the page Bosses." },
+        { P_I_FIRE, "The flares", "Take your flare gun and press B: the colour changes. Then shoot.\n\n- <color=#C08A55>Brown</color>: the Beast Titan\n- <color=#FFC83C>Golden</color>: the Attack Titan\n- <color=#3C96FF>Blue</color>: the Jaw Titan\n- <color=#FF5CA8>Pink</color>: the Colossal Titan\n- <color=#FF6A10>Orange</color>: Rod Reiss, Ymir or Eren: the host chooses\n- Green: sends them away\n\nOnly the host's flare calls a boss. You can leave a colour out: press on the boss, on the page Bosses." },
         { P_I_ROCKET, "Thunder spears", "Buy them in the shop.\n\n<b>Put them on:</b> press a stick in and hold the grip of the same hand for 2 seconds. They hang under your handles, and your blades are away. The same again puts them away.\n\n<b>Fire:</b> throw your arm forward and press the button of that hand, B or Y. The spear flies to the reticle of that hand and sticks where it hits. If it hits nothing, it explodes by itself after 15 seconds.\n\n<b>Explode:</b> pull that hand back. It works too when the spears are away again.\n\n<b>Only near the nape it hurts a titan.</b> The crystal legs of the Attack Titan break with two spears." },
         { P_I_BOOMERANG, "The boomerang", "Buy it in the shop. The buttons for it are in the settings. It flies, cuts and comes back." },
         { P_I_RANK, "Levels and coins", "Every titan gives XP and coins, and so do bosses, games and challenges. Each new level gives coins too." },

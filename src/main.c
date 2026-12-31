@@ -26,6 +26,9 @@
 #include "eren.h"
 #include "jaw.h"
 #include "colossal.h"
+#include "rod.h"
+#include "ymir.h"
+#include "founder.h"
 #include "rebels.h"
 #include "net.h"
 #include "pets.h"
@@ -33,6 +36,7 @@
 #include "races.h"
 #include "sfx.h"
 #include "titans.h"
+#include "smile.h"
 #include "skins.h"
 #include "spears.h"
 #include "weapons.h"
@@ -252,7 +256,7 @@ static void killed(const Kind *k, void *t)
 {
     float l = il2_sfloat(s_lforce), r = il2_sfloat(s_rforce), f = l > r ? l : r;
     KillInfo i = {
-        .crawler = k->crawler, .solo = k->solo,
+        .crawler = k->crawler, .solo = k->solo, .smile = smile_is(t),
         .abnormal = !k->crawler && il2_bool(t, k->abnormal),
         .force = thrown ? 0 : f > 0 && f < 1e6f ? (int)(f + .5f) : f > 0 ? 1000000 : 0,
         .thrown = thrown,
@@ -327,6 +331,7 @@ static void on_frame(void *self, void *m)
         skins_tick();
         wear_tick();
         titans_tick(dt);
+        smile_tick();
         flares_tick();
         frost_tick(dt);
         arena_tick(dt);
@@ -419,10 +424,14 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     eren_init();
     jaw_init();
     colossal_init();
+    rod_init();
+    ymir_init();
+    founder_init();
     looks_init();
     female_init();
     ways_init();
     titans_init();
+    smile_init();
     menu_init();
     pr_load(DATA);
     config_start();

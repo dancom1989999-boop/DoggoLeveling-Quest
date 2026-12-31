@@ -20,7 +20,7 @@
 #include <stdio.h>
 #include <string.h>
 
-const char *const boss_stats[] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape", "eren", "jaw", "colossal" };
+const char *const boss_stats[] = { "frost", "mountain", "monkey", "roc", "wyrm", "widow", "kraken", "ember", "golem", "samurai", "ripper", "jack", "rusk", "ape", "eren", "jaw", "colossal", "rod", "ymir", "founder" };
 /// One boss and his clock. Those who come with a flare can be here together, and the handle shows the one whose time ends first.
 static struct { int on, deaths, told, counts, late, whole; float share, left; double from, end, next_tell, lost_at; } runs[BOSSES];
 float boss_left = 1;
@@ -121,10 +121,10 @@ static void lose(const char *who, int b)
     tell_time(b);
     tell("%s died: %s less", who, cost(b) == 60 ? "1 minute" : "30 seconds");
 }
-static int limit_of(int boss) { return boss == 14 ? 420 : boss == 16 ? 720 : BOSS_TIME; }       // three parts, and 84 metres to climb
+static int limit_of(int boss) { return boss == 14 ? 420 : boss >= 16 ? 720 : BOSS_TIME; }       // three parts, and 84 metres to climb
 void records_heard_time(int boss, int left) { if (host() || boss < 0 || boss >= BOSSES || left < 0 || left > limit_of(boss) * 100 || !runs[boss].on) return; runs[boss].end = now_s() + left / 100.; }
 void records_heard_death(const char *who, int boss) { if (boss < 0 || boss >= BOSSES || !runs[boss].on) boss = first(); if (host() && boss >= 0) lose(who, boss); }
-static const char *one(int boss) { return boss == 16 ? "The Colossal Titan" : boss == 15 ? "The Jaw Titan" : boss == B_EREN ? "The Attack Titan" : boss == B_APE ? "The Beast Titan" : boss == B_RUSK ? "Captain Rusk" : "The boss"; }
+static const char *one(int boss) { return boss == 19 ? "The Eren Founding Titan" : boss == 18 ? "The Ymir Founding Titan" : boss == 17 ? "The Rod Reiss Titan" : boss == 16 ? "The Colossal Titan" : boss == 15 ? "The Jaw Titan" : boss == B_EREN ? "The Attack Titan" : boss == B_APE ? "The Beast Titan" : boss == B_RUSK ? "Captain Rusk" : "The boss"; }
 /// He got away: something for what was done to him, once.
 static void away(int b) { if (runs[b].lost_at && now_s() - runs[b].lost_at < 30) return; runs[b].lost_at = now_s(); pr_lost_boss(b, runs[b].left); }
 void records_heard_over(int boss) { if (host() || boss < 0 || boss >= BOSSES) return; tell("The time is over. %s is escaping!", one(boss)); if (runs[boss].on) away(boss); }

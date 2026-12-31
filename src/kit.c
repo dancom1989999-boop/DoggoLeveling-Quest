@@ -4,6 +4,9 @@
 #include "air.h"
 #include "ape.h"
 #include "colossal.h"
+#include "rod.h"
+#include "ymir.h"
+#include "founder.h"
 #include "eren.h"
 #include "frost.h"
 #include "game.h"
@@ -21,7 +24,7 @@
 #include <stdio.h>
 #include <string.h>
 
-float kit_left[KITS] = { 1, 1, 1, 1 };
+float kit_left[KITS] = { 1, 1, 1, 1, 1, 1, 1 };
 
 // ---- they get you like one of the game's own bosses (NetworkArmouredTitanController.PlayerCrushed) ----
 
@@ -139,11 +142,16 @@ void kit_life(Life *l, KitBone *w, const void *rest, int bones, V3 root, float s
 
 // ---- several at once ----
 
-static const float wide[KITS] = { 9, 8, 5, 30 };
+static const float wide[KITS] = { 9, 8, 5, 30, 60, 22, 90 };
 static float flat(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
-int kit_is(int i) { return i == KIT_APE ? ape_here() : i == KIT_EREN ? eren_here() : i == KIT_JAW ? jaw_here() : i == KIT_COLOSSAL && colossal_here(); }
-V3  kit_at(int i) { return i == KIT_APE ? ape_at() : i == KIT_EREN ? eren_at() : i == KIT_JAW ? jaw_at() : colossal_at(); }
-int kit_many(void) { return ape_here() + eren_here() + jaw_here() + colossal_here(); }
+int kit_is(int i) { return i == KIT_APE ? ape_here() : i == KIT_EREN ? eren_here() : i == KIT_JAW ? jaw_here() : i == KIT_COLOSSAL ? colossal_here() : i == KIT_ROD ? rod_here() : i == KIT_YMIR ? ymir_here() : i == KIT_FOUNDER && founder_here(); }
+V3  kit_at(int i) { return i == KIT_APE ? ape_at() : i == KIT_EREN ? eren_at() : i == KIT_JAW ? jaw_at() : i == KIT_COLOSSAL ? colossal_at() : i == KIT_ROD ? rod_at() : i == KIT_YMIR ? ymir_at() : founder_at(); }
+int kit_many(void) { return ape_here() + eren_here() + jaw_here() + colossal_here() + rod_here() + ymir_here() + founder_here(); }
+const char *const giants[3] = { "Rod Reiss", "Ymir", "Eren" };
+int  giant(void) { int g = pr_get("set_giant"); return g < 0 || g > 2 ? 0 : g; }
+int  giant_now(void) { return B_GIANTS + giant(); }
+void giant_pick(int i) { pr_put("set_giant", i); }
+int  giant_here(void) { for (int i = KIT_ROD; i < KITS; i++) if (kit_is(i) || kit_comes(i)) return 1; return 0; }
 V3 kit_free(int me, V3 place)
 {
     for (int ring = 0; ring < 4; ring++) for (int k = 0; k < (ring ? 12 : 1); k++) {
@@ -177,8 +185,8 @@ V3 kit_apart(int me, V3 p, float dt)
 #define LEAVES 1.9f
 #define FADES 4.5f
 #define FLASH 1.2f                                           // so long after he has begun to go
-static const float tall[KITS] = { 22, 22, 10, 107 };
-static const unsigned light[KITS] = { 0xFFC87800u, 0xFFE89A00u, 0x9ACCFF00u, 0xFF9A5000u };
+static const float tall[KITS] = { 22, 22, 10, 107, 40, 80, 120 };
+static const unsigned light[KITS] = { 0xFFC87800u, 0xFFE89A00u, 0x9ACCFF00u, 0xFF9A5000u, 0xFF602000u, 0xE8E0B000u, 0xFFD0A000u };
 static struct { int on, mine; V3 at; double from, next, bolt; } omens[KITS];
 static unsigned faint(int i, float a) { return light[i] | (unsigned)(clamp01(a) * 255); }
 static void glows(V3 at, float life, float from, float to, unsigned c) { air_add(&(Air){ AIR_GLOW, 1, at, (V3){ 0, 0, 0 }, life, from, to, 0, 0, 0, c }); }
@@ -233,8 +241,8 @@ static void signs(int which, V3 at, int mine)
     memset(&omens[which], 0, sizeof omens[which]);
     omens[which].on = 1; omens[which].mine = mine; omens[which].at = at; omens[which].from = now_s();
     ape_borrow();
-    sfx("bossomen", vup(at, 4), 1, which == KIT_COLOSSAL ? 260 : 130, which == KIT_COLOSSAL ? .8f : which == KIT_JAW ? 1.2f : 1);
-    tell(which == KIT_COLOSSAL ? "The air is getting hot... get away!" : which == KIT_JAW ? "Something fast is coming..." : "Something great is coming...");
+    sfx("bossomen", vup(at, 4), 1, which >= KIT_COLOSSAL ? 260 : 130, which >= KIT_COLOSSAL ? .8f : which == KIT_JAW ? 1.2f : 1);
+    tell(which == KIT_FOUNDER ? "The ground is shaking... something enormous is coming!" : which == KIT_YMIR ? "It is getting very quiet..." : which == KIT_COLOSSAL || which == KIT_ROD ? "The air is getting hot... get away!" : which == KIT_JAW ? "Something fast is coming..." : "Something great is coming...");
 }
 void kit_call(int which, V3 at)
 {

@@ -225,6 +225,9 @@ if len(sys.argv)<=4:
     titan('eren',ErenPak(P_+'eren.pak'),['eren_body.jpg','eren_face.jpg','eren_hair.jpg'],2,0,.55,[1050,650,500],E3)
     titan('jaw',ErenPak(P_+'porco.pak'),['porco_body.jpg','porco_face.jpg','porco_hair.jpg'],2,0,.45,[1000,650,550],E3)
     titan('colossal',ErenPak(P_+'bert.pak'),['bert_body.jpg','bert_head.jpg','bert_limbs.jpg'],1,0,.6,[1000,600,600],E3)
+    titan('rod',ErenPak(P_+'rod.pak'),['rod_body.jpg','rod_front.jpg','rod_head.jpg'],1,0,.5,[1200,600,450],E3)
+    titan('ymir',ErenPak(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','ymir.pak')),['ymir_body.jpg','ymir_bone.jpg','ymir_hair.jpg'],1,0,.6,[1000,700,500],E3)
+    titan('founder',ErenPak(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','founder.pak')),['founder_bone.jpg','founder_head.jpg','founder_hair.jpg'],1,0,.5,[1500,150,100],E3)
 d=b'BPT1'+struct.pack('<iii',len(out),WALK,IDLE)+b''.join(out); [open(o_,"wb").write(d) for o_ in(OUT,os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","src","bosspets.pak"))]; print(len(out),'pets',len(d)//1024,'KB')
 if SHOW:
     import pickle; pickle.dump(look,open(SHOW+'/look.pkl','wb'))

@@ -1,7 +1,14 @@
 // What all the bosses that come with a flare share. See kit.c
 #pragma once
 #include "il2.h"
-enum { KIT_APE, KIT_EREN, KIT_JAW, KIT_COLOSSAL, KITS };     // in the order of the menu, from B_APE on
+enum { KIT_APE, KIT_EREN, KIT_JAW, KIT_COLOSSAL, KIT_ROD, KIT_YMIR, KIT_FOUNDER, KITS };     // in the order of the menu, from B_APE on
+// Rod Reiss, Ymir and Eren are like the two Jaw Titans: one flare, one place in the menu, and the host chooses who comes. Only one of them at a time.
+#define B_GIANTS 17
+extern const char *const giants[3];
+int  giant(void);
+int  giant_now(void);                                        // his place in the list of bosses
+void giant_pick(int i);
+int  giant_here(void);                                       // one of them is here or on his way
 void kit_kills(const char *words, int boss);                 // he got me: like one of the game's own bosses
 void kit_cut(V3 at, float amount);                           // blood, and never the same sound twice in a row
 void kit_dull(V3 at);                                        // a place where nothing can hurt him

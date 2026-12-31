@@ -30,7 +30,7 @@ static const char moving[] = "lrt12";
 __asm__(".section .rodata\n.balign 4\n.global bosspets_pak\n.hidden bosspets_pak\nbosspets_pak:\n.incbin \"" SRC "/bosspets.pak\"\n.balign 4\n.previous\n"); extern const unsigned char bosspets_pak[];
 // In the order of the bosses. A player's choice is saved as the place in the list of pets, so only add at the end.
 static const char *const boss_names_[BOSSES] = { "Mini Frost Titan", "Mini Mountain Titan", "Mini Monkey King", "Mini Storm Roc", "Mini Sand Wyrm", "Mini Widow Queen", "Mini Kraken", "Mini Ember Wyvern", "Mini Golem", "Mini Samurai", "Mini Ripper", "Mini Lumberjack",
-    "Mini Captain Rusk", "Mini Beast Titan", "Mini Attack Titan", "Mini Jaw Titan", "Mini Colossal Titan" };
+    "Mini Captain Rusk", "Mini Beast Titan", "Mini Attack Titan", "Mini Jaw Titan", "Mini Colossal Titan", "Mini Rod Reiss", "Mini Ymir", "Mini Eren Founder" };
 typedef struct { const unsigned char *from; int points, corners, wide, high; float size; int flies; } Small;
 static Small small_[BOSSES];
 static uint32_t small_mat[BOSSES];

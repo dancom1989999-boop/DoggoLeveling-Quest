@@ -12,11 +12,11 @@
 #define LOOK 14.f
 #define BODY 2.2f
 static void *m_edge, *m_plan, *m_corners, *m_state, *k_path;
-#define SLOTS 8
+#define SLOTS 10
 int ways_who;                                                // each of those who walk this way has his own: 0 the Beast Titan, 4 the Attack Titan, 5 the Jaw Titan, 6 the Colossal Titan
 static float held_[SLOTS];
 static double next_[SLOTS];
-static int side_[SLOTS] = { 1, 1, 1, 1, 1, 1, 1, 1 }, loose_[SLOTS];
+static int side_[SLOTS] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }, loose_[SLOTS];
 #define held held_[ways_who]
 #define next next_[ways_who]
 #define side side_[ways_who]

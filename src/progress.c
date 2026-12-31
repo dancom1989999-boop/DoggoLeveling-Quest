@@ -1,5 +1,6 @@
 #include "records.h"
 #include "progress.h"
+#include "smile.h"
 #include "rooms.h"
 #include "admin.h"
 #include "wear.h"
@@ -398,6 +399,7 @@ void pr_kill(const KillInfo *k)
     task_best("combo", combo);
 
     int much = (k->crawler ? W_CRAWLER : k->abnormal ? W_ABNORMAL : W_TITAN) + (k->force >= 600 && k->force < 50000 ? W_HARD : 0) + imin(combo - 1, W_ROW), got[2];
+    if (k->smile) { much *= SMILE_TIMES; count("smile"); }
     task("xp", much);
     earn(much, 0, &got[0], &got[1]);
 

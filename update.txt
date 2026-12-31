@@ -1,15 +1,15 @@
-1.96.0
+1.97.0
 libdoggoleveling.so
-4b45146deb4e4f6fc95fe29b2b4e74234cca5a01c357663708cbebb4f70d91e6
-76219020
+f40f3cc3a87d8d81e910545b576d3198efef83231c5bfbf4fa352756f0e7488b
+90591880
 maps
-1.86.0
+1.86.1
 doggomaps.pak
-af7419cdb93136fb12258d709cff2eaffb2a27306d42562e714b32d6a91ff717
-61723760
+7c50bf73a555dc80c43bab750f56b49017b1225368891b21191ca880548288d1
+61767152
 news
-Crystal Caverns: no more invisible barriers, and you hit what you see
-New cave for the host: Ember Caverns, as big as the original
-New for you alone: the original cave in clear blue crystal
-Shiganshina: the wall is fixed
-Colossal Titan: longer arms, bigger explosions, much more smoke
+Three giants on one orange flare: Rod Reiss, Ymir or Eren, the host chooses
+The Smiling Titan: very rarely she comes among the normal titans
+Die from flares: your own flare can kill you too
+Shiganshina: gates and undersides of the houses are closed
+Everyone in a fight with the giants needs 1.97.0
