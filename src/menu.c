@@ -40,6 +40,7 @@
 #include "races.h"
 #include "sfx.h"
 #include "skins.h"
+#include "spears.h"
 #include "titans.h"
 #include "smile.h"
 #include "weapons.h"

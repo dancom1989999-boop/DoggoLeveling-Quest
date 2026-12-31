@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.98.0 - test version
+# DoggoLeveling for Quest (standalone) 1.99.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.98.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.99.0, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,17 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 1.99.0
+**Thunder spears, made new**
+* **At your hips:** the spears hang next to the blade boxes of your gear, 3 on each side. Press the grip with a hand at them: they go under your handles. The same again hangs them back. Your swords stay out.
+* **Fire:** press the grip of a hand twice. No arm thrust and no B or Y any more.
+* **Explode:** pull that hand back, also while the spear still flies.
+* **The cord** hangs in a curve and is 110 metres long: at its end the spear explodes. *Longer cord* in the shop: 5 levels, 2,000 coins each, 10 metres more each.
+* **3 on each side.** A hand in a refill station gives you all six again.
+* **600 damage,** and the blast has to be closer to the nape to kill a titan.
+* **Attack Titan:** two spears break the crystal on a leg, and one breaks the crystal on his nape while he is down.
+* Other players with the mod see the spears at your hips.
 
 ## New in 1.98.0
 **The flare bosses are a file of their own**

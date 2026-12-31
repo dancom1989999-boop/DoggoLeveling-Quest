@@ -1,7 +1,7 @@
-1.98.0
+1.99.0
 libdoggoleveling.so
-7f718e40a917e80f087d0a8b4286e26f35a830a5f305a04b15eaf363d5bf7952
-52178648
+b11b50e88f0507cb2591b1e5984b1dcb22895eebdf8373fe829347bb92658e17
+52183840
 maps
 1.86.1
 doggomaps.pak
@@ -13,7 +13,8 @@ doggobosses.pak
 011ab6254a4f606fe872e24a6efcc79ba410bdbb054697ee4b02311d3c88be41
 38419344
 news
-The mod is five parts now: DoggoLeveling, Doggo Maps, Doggo Bosses, Doggo Games, Doggo Dungeon
-Tick what you want in this window. The mod fetches the parts itself
-Without a part the menu says "This needs Doggo Bosses" and where you get it
-The shop capes are repainted: sharper, with their patterns
+Thunder spears hang at your hips: press the grip with a hand at them to take them
+Press the grip twice to fire. Pull your hand back: it explodes, also while it flies
+3 spears on each side, refill at a refill station. Your swords stay out
+The cord is 110 m, then it explodes. Longer cord: 5 levels in the shop
+600 damage, a smaller spot at the nape, one spear breaks Eren's nape crystal when he is down

@@ -449,7 +449,7 @@ static void lock_word(void) { if (mods_locked()) words("<color=" RED "><b>Locked
 static void buy_weapon(int i)
 {
     if (pr_get(i ? "own_spear" : "own_boomerang") == 1) note("You own it already");
-    else if (i) pr_buy_weapon("own_spear", "The thunder spears are", "Press a thumbstick in and hold the grip for 2 seconds", W_SPEARS);
+    else if (i) pr_buy_weapon("own_spear", "The thunder spears are", "Press the grip at the spears on your hip", W_SPEARS);
     else pr_buy_weapon("own_boomerang", "The boomerang is", "Throw it with the buttons shown here", W_BOOMERANG);
 }
 static void weapon_next(int k) { weapon_next_button(k / 2, k % 2); }
@@ -457,14 +457,22 @@ static void shop(void)
 {
     static const struct { const char *key, *name, *text; short pic; } w[2] = {
         { "own_boomerang", "Boomerang", "Flies out, cuts napes on the way and comes back to your hand.", P_I_BOOMERANG },
-        { "own_spear", "Thunder spears", "Press a stick in and hold the grip of the same hand for 2 seconds: that puts them on, and away again.\n\nThrow your arm forward and press <b>B</b> or <b>Y</b> to fire. The spear flies to the reticle of that hand and sticks. Pull that hand back and it explodes. It only hurts near the nape.", P_I_ROCKET } };
+        { "own_spear", "Thunder spears", "Grip at the spears on your hip: take them. Press the grip twice: fire. Pull your hand back: it explodes. 3 on each side, refill at a refill station.\n\nThe spear flies to the reticle of that hand and sticks. It only hurts near the nape. Your blades stay.", P_I_ROCKET } };
     lock_word();
     for (int i = 0; i < 2; i++) {
         int have = pr_get(w[i].key) == 1;
         head("%s", w[i].name);
         thing_n(buy_weapon, i, have ? "You have it" : "Buy it"); face(w[i].pic); called("%s", w[i].name); if (have) state(S_MINE); else price(i ? W_SPEARS : W_BOOMERANG);
         tip("%s\n\n<color=#F0A650>Kills with it don't count for the leaderboard.</color>", w[i].text); if (have) does(i ? "It is yours" : "It is yours. Fire it with the buttons below");
-        if (i) continue;
+        if (i) {
+            int level = spears_range_level();
+            if (!have) continue;
+            thing_to(spears_buy_range, "Longer cord"); face(P_I_ROCKET); sub("Level %d of 5. Your spears fly %d m now", level, spears_range()); part(level / 5.f);
+            if (level >= 5) { state(S_MINE); value("%d m", spears_range()); } else price(2000);
+            tip("A thunder spear explodes by itself at the end of its cord. Each of the five levels makes the cord 10 metres longer: 110 m without, 160 m with all of them.\n\nYou have level %d of 5: %d m.", level, spears_range());
+            does(level >= 5 ? "You have all of it" : "Press for level %d: %d m", level + 1, spears_range() + 10);
+            continue;
+        }
         tiles(2, 74);
         thing_n(weapon_next, i * 2, "Press"); face(P_I_HAND); value("%s", weapon_button(i, 0)); tip("The button that fires it."); does("Press for the next button");
         thing_n(weapon_next, i * 2 + 1, "Hold"); face(P_I_FIST); value("%s", weapon_button(i, 1)); tip("The button you hold meanwhile, so that it never goes off by accident."); does("Press for the next button");
@@ -765,7 +773,7 @@ static void tutorial_page(void)
     static const struct { int pic; const char *name, *text; } l[] = {
         { P_I_MENU, "The menu", "Hold X to open it, hold X again to shut it. Or press both sticks in.\n\nPoint with a hand and pull the trigger. The groups are on the left, their pages at the top. To scroll, hold the trigger on an arrow of the bar, or use the right stick.\n\n<b>Does a joystick drift?</b> Switch on Stick drift in the settings: then the joysticks do nothing in the menu.\n\nPress on a boss, and everything about it is on the right side." },
         { P_I_FIRE, "The flares", "Take your flare gun and press B: the colour changes. Then shoot.\n\n- <color=#C08A55>Brown</color>: the Beast Titan\n- <color=#FFC83C>Golden</color>: the Attack Titan\n- <color=#3C96FF>Blue</color>: the Jaw Titan\n- <color=#FF5CA8>Pink</color>: the Colossal Titan\n- <color=#FF6A10>Orange</color>: Rod Reiss, Ymir or Eren: the host chooses\n- Green: sends them away\n\nOnly the host's flare calls a boss. You can leave a colour out: press on the boss, on the page Bosses." },
-        { P_I_ROCKET, "Thunder spears", "Buy them in the shop.\n\n<b>Put them on:</b> press a stick in and hold the grip of the same hand for 2 seconds. They hang under your handles, and your blades are away. The same again puts them away.\n\n<b>Fire:</b> throw your arm forward and press the button of that hand, B or Y. The spear flies to the reticle of that hand and sticks where it hits. If it hits nothing, it explodes by itself after 15 seconds.\n\n<b>Explode:</b> pull that hand back. It works too when the spears are away again.\n\n<b>Only near the nape it hurts a titan.</b> The crystal legs of the Attack Titan break with two spears." },
+        { P_I_ROCKET, "Thunder spears", "Buy them in the shop.\n\nGrip at the spears on your hip: take them. Press the grip twice: fire. Pull your hand back: it explodes. 3 on each side, refill at a refill station.\n\n<b>Take them:</b> they hang beside the boxes of your blades. Press the grip with a hand at them: a frame with a spear hangs under each handle, and your blades stay. The same again hangs them back.\n\n<b>Fire:</b> press the grip of a hand twice, quickly. The spear flies to the reticle of that hand and sticks where it hits. At the end of its cord, 110 metres, it explodes by itself: the shop has longer cords.\n\n<b>Explode:</b> pull that hand back, also while it still flies.\n\n<b>Only near the nape it hurts a titan.</b> The crystal legs of the Attack Titan break with two spears." },
         { P_I_BOOMERANG, "The boomerang", "Buy it in the shop. The buttons for it are in the settings. It flies, cuts and comes back." },
         { P_I_RANK, "Levels and coins", "Every titan gives XP and coins, and so do bosses, games and challenges. Each new level gives coins too." },
         { P_I_FIST, "Perks", "You buy them in the shop with coins. While they are on, your kills don't count for the leaderboard. You can switch them off in the settings." },

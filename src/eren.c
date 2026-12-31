@@ -1229,7 +1229,7 @@ static void blades(void)
         hurt(limb, force, at, 1);
     }
 }
-/// His crystal takes two spears. The host counts strong hits, so for him one spear is half of those it needs.
+/// His crystal takes two spears, and the one on his nape only one while he is down. The host counts strong hits, so for him one spear is half of those it needs.
 static void speared_crystal(int limb, V3 at)
 {
     static double nape_cracked;
@@ -1239,6 +1239,7 @@ static void speared_crystal(int limb, V3 at)
     kit_struck(&life, syaw, shown, at, limb < 2 ? 12 : 22);
     int n = 1;
     if (limb < 2) n = (int)clampf(CRACKS - legs[limb].count, 1, (CRACKS + 1) / 2);
+    else if (phase == FIRM && down() && !mends()) { nape_cracked = 0; tell("600! He is down: one spear breaks the crystal on his nape!"); }
     else if (now_s() > nape_cracked) { nape_cracked = now_s() + 15; tell("600! The crystal on his nape cracks. One more spear!"); return; }
     else { nape_cracked = 0; tell("600! The crystal on his nape breaks!"); }
     for (int i = 0; i < n; i++) if (am_host) damage(limb, limb < 2 ? STRONG : NAPE_BREAKS, my_actor); else net_msg(1, 0, "eren2", "iifv", OP_HIT, limb, (double)(limb < 2 ? STRONG : NAPE_BREAKS), at);
