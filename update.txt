@@ -1,15 +1,15 @@
-1.93.0
+1.94.0
 libdoggoleveling.so
-34ac9ef0d5278bf904a0270cf1a16027f59c66dec48cfa70416d2a9fe97205eb
-71903044
+7a71223e7710d48e2d8f5158b1a287a5ac4d3dce46e9f333017ab3f0b00b6a53
+71919556
 maps
 1.84.0
 doggomaps.pak
 940fa6b207fd29c6c6b265cb02a4f586f23196201faa26043bcdbcbcbdec3d5b
 52193140
 news
-Colossal, Attack and Jaw Titan: bigger, faster, new attacks, much better moves
-Thunder spears: stick and grip for 2 seconds, fire, pull your hand back to explode
-Menu: PC has the Quest menu now, new Tutorial page, Stick drift, Die from flares
-Fixed: chat messages of all players, and the window with the updates
+Fixed: the maps on PC (forest, camp and Utgard were broken in 1.93)
+Captain Rusk: a bell, soldiers come out of their houses, every one has a health bar
+The Beast Titan takes his titans with him when he goes
+Better hit boxes for most bosses
 Everyone in the fight needs this version

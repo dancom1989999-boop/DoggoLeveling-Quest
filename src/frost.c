@@ -40,7 +40,7 @@ static V3 pos, at, aim, attack_to, attack_from, beam_to;
 static float yaw, strength = 1, facing, rate = 1, floor_y, turned;
 
 // The Frost Titan, and what the Mountain Titan (mountain.c) throws and says: it is one of the game's own titans, so the rest is not needed.
-typedef struct { char g; float x, y, z, wide, high; } Blob;                          // what hooks and spears can hit
+typedef struct { char g; V3 a, b; float wide; } Blob;                                // what hooks and spears can hit: from one end to the other, and how thick
 typedef struct {
     const char *name, *stat, *arrives, *core, *open, *furious, *got;
     int model, flesh, spike, ball, falling, shard, fog, beam, mark, fill;
@@ -53,8 +53,11 @@ static const Style styles[2] = {
     { "Frost Titan", "frost", "The Frost Titan is coming! Break its ice plates", "Ice hit!", "The core in its nape is open! Cut it!", "It is furious! Three ice plates grew back", "The Frost Titan got you",
       M_FROST, 1, M_SPIKE, M_SNOWBALL, M_ICICLE, M_SHARD, M_FOG, M_BEAM, M_MARK, M_BARFILL,
       { 10, 5.5f, .9f, 1.9f, .8f }, { 0, 2.3f, 1.7f }, { 0, 1.1f, 1.8f }, { .6f, -5, 1 }, { 0, -4.7f, .8f }, 13, 26.5f, 1, 2.4f, 1,
-      { { 'b', 0, 4.6f, 0, 2.6f, 7.5f }, { 'b', 0, .8f, 0, 1.8f, 4 }, { 'h', 0, 1.9f, .3f, 1.3f, 3.6f }, { 'u', .7f, -1.6f, 0, 1, 4.6f }, { 'v', -.7f, -1.6f, 0, 1, 4.6f },
-        { 'f', .4f, -2.4f, 0, .95f, 5 }, { 'g', -.4f, -2.4f, 0, .95f, 5 }, { '1', .1f, -2.2f, 0, 1.25f, 5 }, { '2', -.1f, -2.2f, 0, 1.25f, 5 }, { '3', 0, -2.6f, 0, 1, 5.4f }, { '4', 0, -2.6f, 0, 1, 5.4f } } },
+      // found by tools/boxes.py, so that they fit his skin and his ice
+      { { 'b', { 0, 4.03f, .21f }, { 0, 7, -.1f }, 2.45f }, { 'b', { 0, .47f, .23f }, { 0, 1.6f, -.29f }, 1.75f }, { 'h', { 0, 2.63f, .32f }, { 0, 3.81f, -.16f }, 1.35f },
+        { 'u', { .78f, -2.74f, -.12f }, { .41f, 1.14f, -.12f }, 1.1f }, { 'v', { -.78f, -2.74f, -.12f }, { -.41f, 1.14f, -.12f }, 1.1f }, { 'f', { .6f, -4.16f, .39f }, { .64f, -.38f, .17f }, .98f },
+        { 'g', { -.6f, -4.16f, .39f }, { -.64f, -.38f, .17f }, .98f }, { '1', { -.04f, -2.96f, -.02f }, { .5f, -.39f, .07f }, 1.18f }, { '2', { .04f, -2.96f, -.02f }, { -.5f, -.39f, .07f }, 1.18f },
+        { '3', { .04f, -4.87f, .92f }, { .14f, -.32f, .08f }, 1.15f }, { '4', { -.04f, -4.87f, .92f }, { -.14f, -.32f, .08f }, 1.15f } } },
     { .name = "Mountain Titan", .stat = "mountain", .got = "The Mountain Titan got you", .spike = M_ROOT, .falling = M_BOULDER, .shard = M_BARK, .fog = M_DUST, .mark = M_SAPMARK, .fill = M_GREENFILL, .pitch = .62f }
 };
 static int kind;                                             // which one is here, or was here last
@@ -405,15 +408,6 @@ void frost_dismiss(void) { if (kit_many() || kit_comes(-1)) { for (int i = 0; i 
 
 // ---- building it ----
 
-/// A capsule. The Quest game has no function to set how wide one is, so the object itself is stretched: normally it is 1 wide and 2 high.
-static void body(const Blob *o, int layer)
-{
-    void *go = thing("body", joint(o->g), (V3){ o->x, o->y, o->z }, 0, 0), *c = go ? game_add(go, t_capsule) : 0, *a[] = { &layer };
-    if (!il2_alive(c)) return;
-    il2_call(m_layer, go, a);
-    game_scale(go_transform(go), (V3){ o->wide * 2, o->high / 2, o->wide * 2 });
-}
-
 int boss_place(V3 *p) { return place_of(p, 0); }
 /// The way the game's own bosses face on this map.
 float boss_facing(void)
@@ -432,6 +426,7 @@ int hook_layer(void)
     if (il2_count(arr)) { int mask = il2_int(il2_items(arr)[0], f_hookable); if (mask && !(mask & 1)) while (!(mask >> layer & 1)) layer++; }
     return layer;
 }
+/// A capsule. The Quest game has no function to set how wide one is, so the object itself is stretched: normally it is 1 wide and 2 high.
 void boss_capsule(void *parent, V3 at, float wide, float high, int layer)
 {
     void *go = parent ? thing("body", parent, at, 0, 0) : 0, *c = go ? game_add(go, t_capsule) : 0, *a[] = { &layer };
@@ -480,7 +475,7 @@ static int build(void)
     int layer = 0;                                           // something for the hooks to hold on to
     void *a[] = { t_hooks }, *arr = t_hooks ? il2_call(m_find, 0, a) : 0;
     if (il2_count(arr)) { int mask = il2_int(il2_items(arr)[0], f_hookable); if (mask && !(mask & 1)) while (!(mask >> layer & 1)) layer++; }
-    for (int i = 0; i < 11; i++) body(&S->body[i], layer);
+    for (int i = 0; i < 11; i++) boss_bar(joint(S->body[i].g), S->body[i].a, S->body[i].b, S->body[i].wide, layer);
     bar = frost_bar(&fill);
     return 1;
 }
@@ -681,9 +676,9 @@ static void lead(float dt)
         way.y = 0;
         float far = vlen(way);
         int busy = attack >= 0, slowly = attack == SNOWBALL || attack == RAIN || attack == BEAM;
-        if ((!busy || slowly) && far > 12) { V3 c = vsub(ways_corner(2, pos, aim), pos); c.y = 0; if (vlen(c) > 1) way = c; }      // the game's own way there
+        if ((!busy || slowly) && far > 12) { V3 c = vsub(ways_corner(2, pos, aim), pos); c.y = 0; if (vlen(c) > 1) way = c; way = qrot(qturn(0, ways_steer_for(2, pos, vadd(pos, way)), 0), (V3){ 0, 0, 1 }); }      // the game's own way there, and around what stands in it
         if (far > 1 && attack != LEAP) { float d = angle_to(yaw, yaw_of(way)), step = boss_turn() * dt; yaw += clampf(d, -step, step); }
-        if ((!busy || slowly) && far > 9) { walking = 1; pos = vadd(pos, vmul(qrot(qturn(0, yaw, 0), (V3){ 0, 0, 1 }), (rage() ? 21 : far > 90 ? 19 : 14) * S->pace * (slowly ? .5f : act == MV_ROAR || act == MV_HURT ? .2f : 1) * dt)); }
+        if ((!busy || slowly) && far > 9) { walking = 1; pos = ways_step_for(2, pos, vadd(pos, vmul(qrot(qturn(0, yaw, 0), (V3){ 0, 0, 1 }), (rage() ? 21 : far > 90 ? 19 : 14) * S->pace * (slowly ? .5f : act == MV_ROAR || act == MV_HURT ? .2f : 1) * dt))); }      // not through walls
         if (!busy && now > next_attack) {
             int what = choose(far, aim.y - pos.y);
             float y;
@@ -937,8 +932,13 @@ int frost_touches(V3 p)
     if (kit_many()) return ape_touches(p) || eren_touches(p) || jaw_touches(p) || colossal_touches(p);
     if (mountain_here()) return mountain_touches(p);
     if (!here_()) return 0;
-    float y = clampf(p.y, at.y, at.y + 23);
-    return vdist(p, (V3){ at.x, y, at.z }) < (p.y > at.y + 10 ? 3.6f : 2.6f);
+    if (vdist(p, vup(at, 12)) > 24) return 0;
+    for (int i = 0; i < 11; i++) {
+        const Blob *o = &S->body[i];
+        V3 a = tr_point(joint(o->g), o->a), l = vsub(tr_point(joint(o->g), o->b), a);
+        if (vdist(p, vadd(a, vmul(l, clamp01(vdot(vsub(p, a), l) / fmaxf(1e-6f, vdot(l, l)))))) < o->wide + .5f) return 1;
+    }
+    return 0;
 }
 
 // ---- its attacks ----

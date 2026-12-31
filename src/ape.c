@@ -142,8 +142,7 @@ static int carries;                                          // what he throws n
 static double cut_at[4];
 static float grow[4];                                        // 0 to 1: how far it has grown back
 static float worn[5];                                        // what each limb took already, and his eyes
-static uint32_t called[CALLED];
-static int called_n;
+static int his[CALLED];                                      // the titans he called: their numbers in the server. Everyone is told, so they leave with him whoever is the host by then
 // what I see
 static uint32_t root, rock, joint[24], joint_tr[24], look_mat[5], look_tex[5], bump_tex[4], skin_mesh[4], skin_go[4], skin_va[4], skin_na[4], rock_mesh[STONES];
 static V3 shown, hip_now, hip_was;
@@ -202,10 +201,11 @@ static void clear(void)
     phase = OFF; act = playing = talk_now = -1; limbs = shown_limbs = leads = hunting = walking = carries = 0;
     cover = -1;
     memset(grow, 0, sizeof grow);
-    for (int i = 0; i < called_n; i++) il2_drop(called[i]);
-    called_n = 0;
+    memset(his, 0, sizeof his);
 }
-static void remove_him(void) { clear(); quiet = now_s() + 2; }      // late messages must not bring him back
+/// He leaves, however it happens: the titans he called leave with him.
+static void his_leave(void) { titans_leave(his, CALLED); memset(his, 0, sizeof his); }
+static void remove_him(void) { his_leave(); clear(); quiet = now_s() + 2; }      // late messages must not bring him back
 
 const char *ape_status(void)
 {
@@ -236,8 +236,9 @@ static void send_state(int sure)
     soon = 0;
     next_send = t + .125;
     heard = t;
-    float f[MORE] = { phase, pos.x, pos.y, pos.z, yaw, act, act >= 0 ? (float)(t - act_at) : 0, part01, limbs, hunting ? target : -1, walking, left_, (float)(t - phase_at), most_, carries, grow[0], grow[1], grow[2], grow[3], cover };
-    net_msg(sure, 0, "ape", "iF", OP_STATE, f, MORE);
+    float f[MORE + CALLED] = { phase, pos.x, pos.y, pos.z, yaw, act, act >= 0 ? (float)(t - act_at) : 0, part01, limbs, hunting ? target : -1, walking, left_, (float)(t - phase_at), most_, carries, grow[0], grow[1], grow[2], grow[3], cover };
+    for (int i = 0; i < CALLED; i++) f[MORE + i] = his[i];
+    net_msg(sure, 0, "ape", "iF", OP_STATE, f, his[0] || his[1] || his[2] || his[3] ? MORE + CALLED : MORE);      // an older version does not look at the last four
 }
 
 static void thunder(V3 p);
@@ -260,7 +261,7 @@ void ape_summon(V3 where, V3 from)
     send_state(1);
     frost_announce("Lightning! The Beast Titan is here!");
 }
-static void escapes(void) { if (!ape_here() || !root) { remove_him(); return; } tell("The Beast Titan is escaping!"); phase = OVER; phase_at = now_s(); act = -1; walking = leads = 0; kit_go(&passage, KIT_APE, shown); }
+static void escapes(void) { if (!ape_here() || !root) { remove_him(); return; } tell("The Beast Titan is escaping!"); phase = OVER; phase_at = now_s(); act = -1; walking = leads = 0; kit_go(&passage, KIT_APE, shown); his_leave(); }
 void ape_dismiss(void) { if (!am_host || !phase) return; net_msg(1, 0, "ape", "ii", OP_GONE, 0); escapes(); }
 void ape_weaken(int percent)
 {
@@ -425,17 +426,15 @@ static void waits(double t)
             V3 p = vadd(pos, vmul(ahead(yaw + 45 + i * 90), 35));
             p.y = floor_at(p, pos.y);
             void *go = spawn_titan_at(i % 2 ? "Abnormal" : "Normal", 0, p);
-            if (go) called[called_n++] = il2_hold(go);
+            his[i] = titan_id(go);
         }
     }
     if (called_at < phase_at || t < called_at + 2) return;
-    int alive = 0;
-    for (int i = 0; i < called_n; i++) alive += il2_alive(il2_held(called[i])) != 0;
-    if (!called_n) alive = left_;                            // the old host called them: I can only wait
+    int alive = 0, known = 0;
+    for (int i = 0; i < CALLED; i++) { known |= his[i] > 0; alive += titan_up(his[i]); }
+    if (!known) alive = left_;                               // the old host called them, and did not say which: I can only wait
     if (alive != left_) { left_ = alive; soon = 1; }
-    if (left_ > 0 && t - called_at < (called_n ? WAITS_MOST : 30)) return;
-    for (int i = 0; i < called_n; i++) il2_drop(called[i]);
-    called_n = 0;
+    if (left_ > 0 && t - called_at < (known ? WAITS_MOST : 30)) return;
     most_ = HEALTH * frost_crowd();                          // whoever has joined by now counts too
     part01 = fmaxf(.25f, part01); health = most_ * part01;   // cuts into his nape while he was down count
     limbs = left_ = 0; cover = -1; hunting = 1;
@@ -450,7 +449,7 @@ static void lead(float dt)
 {
     double t = now_s();
     ways_who = 0; pos = kit_apart(0, pos, dt);
-    if (!leads) { leads = 1; health = part01 * most_; home = pos; called_at = t; called_n = 0; next_attack = t + 3; for (int i = 0; i < 4; i++) cut_at[i] = t - (grow[i] > 0 ? REGROW_WAIT + grow[i] * REGROW_FOR : 0); }      // the old host has left: I go on from what I have seen
+    if (!leads) { leads = 1; health = part01 * most_; home = pos; called_at = t; next_attack = t + 3; for (int i = 0; i < 4; i++) cut_at[i] = t - (grow[i] > 0 ? REGROW_WAIT + grow[i] * REGROW_FOR : 0); }      // the old host has left: I go on from what I have seen
     if (act >= 0) carry(dt);
     if (act >= 0 && t - act_at > lasts[act]) {
         int done = act;
@@ -519,7 +518,7 @@ int ape_message(int from, int host, void **d, int n)
     double t = now_s();
     if (op == OP_STATE) {
         if (!host || am_host || t < quiet || kit_going(&passage) || !IS(2, "Single[]") || il2_count(d[2]) < NUMBERS || !ok) return 1;
-        int many = il2_count(d[2]) >= MORE ? MORE : NUMBERS;
+        int many = il2_count(d[2]) >= MORE + CALLED ? MORE + CALLED : il2_count(d[2]) >= MORE ? MORE : NUMBERS;
         const float *f = (const float *)il2_items(d[2]);
         for (int i = 0; i < many; i++) if (!isfinite(f[i]) || fabsf(f[i]) > 1e9f) return 1;
         int p = (int)f[0], a = (int)f[5];
@@ -532,6 +531,7 @@ int ape_message(int from, int host, void **d, int n)
         part01 = clamp01(f[7]); limbs = (int)f[8] & 15; target = (int)f[9]; hunting = target >= 0; walking = f[10] > 0; left_ = (int)f[11]; phase_at = t - f[12]; most_ = fmaxf(1, f[13]);
         phase = p; heard = t; leads = 0;
         if (n > 2 && il2_count(d[2]) >= MORE) { carries = (int)clampf(f[14], 0, 5); for (int i = 0; i < 4; i++) grow[i] = clamp01(f[15 + i]); cover = (int)clampf(f[19], -1, 1); }
+        if (many == MORE + CALLED && p != OVER) for (int i = 0; i < CALLED; i++) his[i] = (int)fmaxf(0, f[MORE + i]);
         if (dies) won();
     } else if (op == OP_HIT) {
         if (am_host && IS(2, "Int32") && IS(3, "Single") && isfinite(UNBOX(d[3], float)) && net_few(from, NET_HITS, 6, .3)) { static double told; if (now_s() > told) { told = now_s() + 10; say("Beast Titan: player %d hit him for %.0f", from, UNBOX(d[3], float)); } damage(UNBOX(d[2], int32_t), UNBOX(d[3], float)); }
@@ -561,6 +561,7 @@ static int cue(int n, double when) { double t = now_s() - act_at; if (t < when |
 static void won(void)
 {
     phase_at = now_s();
+    his_leave();
     sound(S_DEAD_, "death", 1, .8f);
     pr_won_boss("ape", "Beast Titan");
 }
@@ -1477,6 +1478,7 @@ void ape_tick(float dt)
     if (phase > COMING && phase < OVER) kit_left[0] = phase == ONE ? .5f + .5f * part01 : phase == TWO ? .5f * part01 : .5f;      // over both fights
     double t = now_s();
     V3 me = { 0, 0, 0 };
+    titans_leave_tick();
     if (!in_room) { if (phase) remove_him(); return; }
     if (!phase && dt > 0) flying(dt, (V3){ 0, -9999, 0 });   // the torn up ground of the Attack Titan
     if (!phase || dt <= 0) return;

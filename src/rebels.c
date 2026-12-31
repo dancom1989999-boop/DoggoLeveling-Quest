@@ -1,6 +1,6 @@
 // Captain Rusk and her soldiers. The host moves everyone and counts; what a sword or a bullet does to you, your own game decides, like with the other bosses.
-// Speech, then up to 48 soldiers who fall from one cut or bullet, then she herself: she can only be hurt while she staggers, after a lunge that missed
-// or when the three buckles are shot off her coat. While it lasts, your flare gun is a pistol. The same messages as Rebels.cs of the PC mod.
+// The bell rings and they gather, speech, then up to 48 soldiers, each with a health bar: two or three hits, or one strong one. Then she herself: she can only be hurt while
+// she staggers, after a lunge that missed or when the three buckles are shot off her coat. While it lasts, your flare gun is a pistol. The same messages as Rebels.cs of the PC mod.
 #include "records.h"
 #include "rebels.h"
 #include "arena.h"
@@ -19,12 +19,16 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { STAND, RUN, UP, STRIKE, CIRCLE, SPEAK, POINT, STAGGER, AIM, SHOOT, LUNGE, FALL, ACTS };
+enum { STAND, RUN, UP, STRIKE, CIRCLE, SPEAK, POINT, STAGGER, AIM, SHOOT, LUNGE, FALL, ACTS, WALK = ACTS, LEAP, LAND };      // the last three only while they gather: everyone works that out from the clock, they are never sent
 enum { OFF, SPEECH, SOLDIERS, RUSK, OVER };
-enum { OP_START, OP_STATE, OP_SHOT, OP_HIT, OP_DEAD, OP_OVER, OP_LINE };
+enum { OP_START, OP_STATE, OP_SHOT, OP_HIT, OP_DEAD, OP_OVER, OP_LINE, OP_HURT };
 #define MOST 60                                              // 48 soldiers and the twelve she calls. Number 0 is Captain Rusk
 #define EACH 6                                               // numbers for each one in the message: id, x, z, yaw, act, how long already
 #define SPEECH_TIME 13.8
+#define GATHER 22.f                                          // so long they have to come before the speech: until then the clock of that part is below zero
+#define SOLDIER_HEALTH 1000.f
+#define AT_ONCE 4                                            // so many go for one player
+#define FLINCH .45
 #define HEALTH 9000
 #define DECK .72f
 #define NUMBERS "bhufvg1324eK567"                            // the parts of the shapes, in this order everywhere here
@@ -35,18 +39,18 @@ static const struct { float at; const char *text; } lines[] = { { .6f, "Backs st
 #define LINES 6
 
 // What the host knows.
-typedef struct { int id, act, target, near_; float x, z, yaw, gx, gz, vx, vz; double at, until, next, pick; } Man;
+typedef struct { int id, act, target, near_; float x, z, yaw, gx, gz, vx, vz, lost; double at, until, next, pick; } Man;
 static Man man[MOST + 1];
 static int leads, phase, layout, seed, players, health, most, buckles, calls, next_id, shots_left, shots_done, missed, wins;
 static double phase_at, next_send, next_start, next_near, call_at, wait_from, stood, coat_back, began;
 static float line_to[3];
 // What everyone sees.
-typedef struct { int id, act, struck, frame, whole_of; float x, z, yaw, sx, sy, sz, syaw, legs, turn[PARTS][3], up; double seen, act_at, dead, told; V3 way; uint32_t go, whole, part[PARTS]; } View;
+typedef struct { int id, act, struck, frame, whole_of, waits; float x, z, yaw, sx, sy, sz, syaw, legs, turn[PARTS][3], up, high, left, pale; double seen, act_at, dead, told, hit_at, cut_at[2], thrown_at; V3 way; uint32_t go, whole, part[PARTS]; } View;
 static View view[MOST + 1];
-static int seen_phase, seen_layout, seen_seed, seen_left, seen_buckles = 7, said, warned, got_me, brought;
+static int seen_phase, seen_layout, seen_seed, seen_left, seen_buckles = 7, said, warned, got_me, brought, rung;
 static float seen_health = 1;
 static double seen_at, heard, got_at, next_cut[2], next_told, next_thrown, quiet;
-static uint32_t words, bar, fill, line_go, lane_go;
+static uint32_t words, bar, fill, line_go, lane_go, bars_go, bars_mesh, bars_mat, bars_v, bars_c;
 static struct { int actor; V3 to; double ends, from; } line_;
 typedef struct { uint32_t go; V3 at, way; int who; float left; double from; } Bullet;      // who: my own, somebody else's, hers
 enum { MINE = 1, THEIRS, HERS };
@@ -63,14 +67,16 @@ int rebels_here(void) { return seen_phase > OFF && seen_phase < OVER; }
 V3 rebels_at(void) { V3 p = middle(); return (V3){ p.x, 0, p.z + 5.6f }; }
 static V3 ahead(float yaw) { return qrot(qturn(0, yaw, 0), (V3){ 0, 0, 1 }); }
 static int model_of(int id) { return id ? M_SOLD0 + (id - 1) % 6 : M_RUSK; }
+static int gathering(void) { return seen_phase == SPEECH && now_s() < seen_at; }
 static float tall_of(int id) { return id ? 1.78f : 2; }
 
 const char *rebels_status(void)
 {
     static char s[160];
     if (wait_from) return "Captain Rusk: her camp is being built. One moment.";
+    if (gathering()) return "The bell rings! Captain Rusk and her soldiers come to the parade ground.";
     if (seen_phase == SPEECH) return "Captain Rusk gives a speech. Listen well!";
-    if (seen_phase == SOLDIERS) { snprintf(s, sizeof s, "Captain Rusk: %d soldier%s left. Your flare gun is a pistol now.", seen_left, seen_left == 1 ? "" : "s"); return s; }
+    if (seen_phase == SOLDIERS) { snprintf(s, sizeof s, "Captain Rusk: %d soldier%s left. Two or three hits for each. Your flare gun is a pistol now.", seen_left, seen_left == 1 ? "" : "s"); return s; }
     snprintf(s, sizeof s, "Captain Rusk: %d%% health left. Dodge her lunge, or shoot the three buckles off her coat.", (int)ceilf(seen_health * 100));
     return s;
 }
@@ -86,6 +92,19 @@ static void pose(int act, float t, float ph, float a[PARTS][3], float *up)
 #define P(i, x, y, z) (a[i][0] = (x), a[i][1] = (y), a[i][2] = (z))
     memcpy(a, still, sizeof still);
     *up = 0;
+    if (act == WALK) {
+        float s = sinf(ph), c = cosf(ph);
+        P(L1, -4 - 25 * s, 0, 2); P(L3, 7 + 40 * fmaxf(0, c), 0, 0); P(L2, -4 + 25 * s, 0, -2); P(L4, 7 + 40 * fmaxf(0, -c), 0, 0);
+        P(B, 3, 5 * s, 0); P(H, -2, -4 * s, 0); P(U, 20 * s - 4, 0, 6); P(F, -20, 0, 0); P(E, 14, 0, 0); P(V, -22 * s - 4, 0, -6); P(G, -22, 0, 0);
+        *up = .03f * fabsf(c) - .025f;
+    } else if (act == LEAP) {                                // up with the arms, the knees to the chest, and the legs down again before she lands
+        float k = smooth(t / .22f) * (1 - .75f * smooth((t - 1.05f) / .4f));
+        P(L1, -78 * k, 0, 5); P(L3, 20 + 82 * k, 0, 0); P(L2, -52 * k, 0, -5); P(L4, 20 + 74 * k, 0, 0); P(B, 16 * k, 0, 0); P(H, -10 * k, 0, 0);
+        P(U, 34 * k, 0, 58 * k + 8); P(F, -34, 0, 0); P(E, 30, 0, 0); P(V, 34 * k, 0, -58 * k - 8); P(G, -34, 0, 0);
+    } else if (act == LAND) {                                // deep in the knees
+        *up = -.34f;
+        P(L1, -64, 0, 6); P(L3, 98, 0, 0); P(L2, -40, 0, -6); P(L4, 92, 0, 0); P(B, 26, 0, 0); P(H, -16, 0, 0); P(U, 26, 0, 26); P(F, -40, 0, 0); P(E, 30, 0, 0); P(V, 26, 0, -26); P(G, -40, 0, 0);
+    } else
     if (act == RUN || act == CIRCLE) {
         float k = act == RUN ? 1 : .45f, s = sinf(ph), c = cosf(ph);
         P(L1, -10 * k - 40 * k * s, 0, 2); P(L3, 12 + 62 * k * fmaxf(0, c), 0, 0); P(L2, -10 * k + 40 * k * s, 0, -2); P(L4, 12 + 62 * k * fmaxf(0, -c), 0, 0);
@@ -122,14 +141,15 @@ static void joints(int id, float a[PARTS][3], float up, V3 *at, Q4 *turn)
 }
 
 // Soldiers far away are one shape each, out of a few poses that are made once: one thing to draw instead of eleven.
-#define FRAMES 19                                            // 0 still, 1-10 running, 11-14 going around you, 15 sword up, 16 17 the strike, 18 falling
+#define FRAMES 30                                            // 0 still, 1-10 running, 11-14 going around you, 15 sword up, 16 17 the strike, 18 falling, 19 hit, 20-29 walking
+#define WALKING 20
 static uint32_t whole[6][FRAMES];
 static int baked;                                            // in this frame
 static int frame_of(int act, float t, float ph)
 {
     float turn = fmodf(ph / (2 * PI), 1);
     if (turn < 0) turn += 1;
-    return act == RUN ? 1 + (int)(turn * 10) % 10 : act == CIRCLE ? 11 + (int)(turn * 4) % 4 : act == UP ? 15 : act == STRIKE ? t < .07f ? 16 : 17 : act == FALL ? 18 : 0;
+    return act == RUN ? 1 + (int)(turn * 10) % 10 : act == CIRCLE ? 11 + (int)(turn * 4) % 4 : act == UP ? 15 : act == STRIKE ? t < .07f ? 16 : 17 : act == FALL ? 18 : act == STAGGER ? 19 : act == WALK ? WALKING + (int)(turn * 10) % 10 : 0;
 }
 static void *whole_of(int kind, int f)
 {
@@ -140,7 +160,7 @@ static void *whole_of(int kind, int f)
     float a[PARTS][3], up;
     V3 at[PARTS];
     Q4 turn[PARTS];
-    pose(f == 0 ? STAND : f < 11 ? RUN : f < 15 ? CIRCLE : f == 15 ? UP : f == 18 ? FALL : STRIKE, f == 15 ? 1 : f == 16 ? .05f : 1, f < 11 ? (f - .5f) / 10 * 2 * PI : (f - 10.5f) / 4 * 2 * PI, a, &up);
+    pose(f == 0 ? STAND : f < 11 ? RUN : f < 15 ? CIRCLE : f == 15 ? UP : f == 18 ? FALL : f == 19 ? STAGGER : f >= WALKING ? WALK : STRIKE, f == 15 ? 1 : f == 16 ? .05f : f == 19 ? .3f : 1, f < 11 ? (f - .5f) / 10 * 2 * PI : f >= WALKING ? (f - WALKING + .5f) / 10 * 2 * PI : (f - 10.5f) / 4 * 2 * PI, a, &up);
     joints(kind + 1, a, up, at, turn);
     char only[SOLDIER_PARTS + 1] = { 0 };
     memcpy(only, NUMBERS, SOLDIER_PARTS);
@@ -149,7 +169,8 @@ static void *whole_of(int kind, int f)
     whole[kind][f] = m ? il2_hold(m) : 0;
     return m;
 }
-static void bake(void) { for (int f = 0; f < FRAMES && !baked; f++) for (int k = 0; k < 6 && !baked; k++) whole_of(k, f); }       // during the speech
+static void bake(void) { for (int n = 0; n < FRAMES && !baked; n++) for (int k = 0; k < 6 && !baked; k++) whole_of(k, (n + WALKING) % FRAMES); }       // while they gather and during the speech: the walking ones first
+static void walked(void) { for (int k = 0; k < 6; k++) for (int f = WALKING; f < FRAMES; f++) if (whole[k][f]) drop(&whole[k][f]); }                    // nobody walks any more
 
 static void unpart(View *v) { for (int i = 0; i < PARTS; i++) drop(&v->part[i]); }
 static void gone(View *v) { unpart(v); drop(&v->whole); drop(&v->go); memset(v, 0, sizeof *v); v->id = -1; }
@@ -162,6 +183,7 @@ static void nothing(void)                                    // everything of it
     words = 0;
     il2_drop(fill); fill = 0;
     drop(&bar); drop(&line_go); drop(&lane_go);
+    drop(&bars_go); drop(&bars_mesh); drop(&bars_mat);
     line_.ends = 0;
     seen_phase = phase = leads = got_me = 0;
     wait_from = 0;
@@ -320,6 +342,120 @@ static void pistols(int on)
     if (!mine) { pulled = trigger(1); down_from = 0; }
 }
 
+// ---- how they come ----
+// The bell on the office rings. The soldiers come out of the doors of the other houses, one after the other, and walk to their places. Captain Rusk comes out on the balcony,
+// points at the yard, jumps over the rail and walks to the platform. All of it follows from the clock alone, so everyone sees the same, also who comes late.
+// The ways were tried against everything solid in both camps, and so that nobody walks through another one. The same as in Rebels.cs.
+
+#define LATE 2.2f                                            // the first one leaves, then one after the other
+#define GAP .7f
+#define THERE 20.6f                                          // now they stand
+#define SLOW 2.2f                                            // metres a second
+#define RUNS_FROM 3.6f
+static const float bell_at[] = { .3f, 2.7f, 5.1f, 7.5f };
+// from the middle of the platform: in the house, the door, outside, and past what stands in the way. The whole camp first, then the small one
+static const float doors[2][5][4][2] = {
+    { { { -25.6f, 62 }, { -28, 62 }, { -30.6f, 62 }, { -30.6f, 54.5f } }, { { 6, 60.6f }, { 6, 57.8f }, { 6, 54.5f }, { 6, 54.5f } }, { { 30.4f, 62 }, { 28, 62 }, { 25.4f, 62 }, { 25.4f, 54.5f } }, { { -53.4f, -2 }, { -51, -2 }, { -47, -2 }, { -29, 0 } }, { { 64, -18.5f }, { 61.5f, -18.5f }, { 58.4f, -18.5f }, { 33, 1 } } },
+    { { { -23, 52.6f }, { -23, 49.8f }, { -23, 46.5f }, { -23, 46.5f } }, { { 13, 52.6f }, { 13, 49.8f }, { 13, 46.5f }, { 13, 46.5f } }, { { -42.4f, 4 }, { -40, 4 }, { -35.2f, 4 }, { -35.2f, 4 } }, { { 46, -12.5f }, { 43.5f, -12.5f }, { 40.2f, -12.5f }, { 30, 1 } }, { { 46.8f, 26 }, { 45, 26 }, { 41.5f, 26 }, { 41.5f, 26 } } }
+};
+static const char *const door_of[2] = { "124444112331003133000222030122130012331232300112", "220433220430241144003111021144022144200114202014" };      // which door each of them comes out of
+static const char *const turn_of[2] = { "aaabcdcdbdcbcaeebaebdcdeffggfgfgihhiihihjjkkjkjk", "daabcdebccbbcaabdedeadecfffgfgggihhihihijkjkkjkj" };      // and as which one, a = first
+static const float upstairs[2][2] = { { 0, -36.5f }, { 0, -31 } }, to_platform[5][2] = { { 0, -27.7f }, { 0, -4.6f }, { 0, -2.4f }, { -1.5f, -.6f }, { -1.5f, 1.6f } };
+#define OUT_AT 2.f
+#define OUT_TIME 3.3f
+#define POINT_AT 5.7f
+#define POINT_TIME 1.6f
+#define LEAP_AT 7.9f
+#define LEAP_TIME 1.58f
+#define LAND_TIME .5f
+#define UP_TO 21.2f
+#define LEAP_UP 5.6f
+#define BALCONY 3.4f
+typedef struct { float x, z, yaw, high, since; int act, waits; } Comes;
+
+/// So far along a way. Returns how long all of it is.
+static float along(const float (*p)[2], int n, float far, Comes *c)
+{
+    float all = 0;
+    c->x = p[0][0]; c->z = p[0][1]; c->yaw = 0;
+    for (int i = 1; i < n; i++) {
+        float x = p[i][0] - p[i - 1][0], z = p[i][1] - p[i - 1][1], l = hypotf(x, z);
+        if (l < .01f) continue;
+        if (far >= all) { float k = fminf(1, (far - all) / l); c->x = p[i - 1][0] + x * k; c->z = p[i - 1][1] + z * k; c->yaw = yaw_of((V3){ x, 0, z }); }
+        all += l;
+    }
+    return all;
+}
+/// Where this one is so many seconds after the bell began, and what it does there.
+static Comes comes(int id, float t)
+{
+    Comes c = { .act = STAND, .since = t };
+    if (id) {
+        int k = (id - 1) % 48, size = (leads ? layout : seen_layout) != 1;
+        float way[5][2], leaves = LATE + GAP * (turn_of[size][k] - 'a');
+        memcpy(way, doors[size][door_of[size][k] - '0'], sizeof doors[0][0]);
+        way[4][0] = -8.75f + 3.5f * (k % 6); way[4][1] = 9 + 3 * (k / 6);
+        float all = along(way, 5, 0, &c), pace = fmaxf(SLOW, all / (THERE - leaves)), far = (t - leaves) * pace;
+        c.waits = far < 0;                                   // still in the house
+        along(way, 5, fmaxf(0, far), &c);
+        if (far < hypotf(way[1][0] - way[0][0], way[1][1] - way[0][1]) + .3f) c.high = .12f;      // the floor of the house
+        if (far >= all) c.yaw = 180; else c.act = pace > RUNS_FROM ? RUN : WALK;
+    } else if (t < LEAP_AT) {
+        along(upstairs, 2, (t - OUT_AT) / OUT_TIME * 5.5f, &c);
+        c.yaw = 0; c.high = BALCONY;
+        if (t > OUT_AT && t < OUT_AT + OUT_TIME) c.act = WALK;
+        else if (t > POINT_AT && t < POINT_AT + POINT_TIME) { c.act = POINT; c.since = t - POINT_AT; }
+        else if (t > LEAP_AT - .3f) c.act = LAND;            // down on her knees, and up
+    } else if (t < LEAP_AT + LEAP_TIME) {                    // over the rail, 1.1 metres high
+        c.since = t - LEAP_AT; c.act = LEAP;
+        c.z = lerpf(upstairs[1][1], to_platform[0][1], c.since / LEAP_TIME);
+        c.high = fmaxf(0, BALCONY + LEAP_UP * c.since - 4.9f * c.since * c.since);
+    } else {
+        float walks = LEAP_AT + LEAP_TIME + LAND_TIME, all = along(to_platform, 5, 0, &c);
+        along(to_platform, 5, fmaxf(0, t - walks) / (UP_TO - walks) * all, &c);
+        c.act = t < walks ? LAND : t < UP_TO ? WALK : STAND;
+        c.since = t < walks ? t - LEAP_AT - LEAP_TIME : t - walks;
+        c.high = DECK * clamp01((c.z + 4.6f) / 2);
+    }
+    return c;
+}
+/// All of them. Who would walk through another one goes past at his side: that also follows from the clock alone.
+static void all_come(float t)
+{
+    double now = now_s();
+    V3 mid = middle();
+    Comes c[MOST + 1];
+    float shift[MOST + 1][2] = { { 0 } };
+    for (int i = 0; i <= MOST; i++) if (view[i].id >= 0) c[i] = comes(view[i].id, t);
+    for (int one = 0; one <= MOST && t < GATHER; one++) for (int two = one + 1; two <= MOST; two++) {
+        int i = view[one].id < view[two].id ? one : two, k = one + two - i;        // the list has another order on every headset: the lower number first
+        if (view[i].id <= 0 || view[k].id <= 0 || c[i].waits || c[k].waits || (c[i].act == STAND && c[k].act == STAND)) continue;
+        float dx = c[i].x - c[k].x, dz = c[i].z - c[k].z;
+        if (dx * dx + dz * dz > .72f) continue;
+        V3 way = ahead(c[i].act == STAND ? c[k].yaw : c[i].yaw);
+        float on = dx * way.x + dz * way.z, side = dx * way.z - dz * way.x, more = sqrtf(fmaxf(0, .72f - on * on)) - fabsf(side), mine = c[i].act == STAND ? 0 : c[k].act == STAND ? 1 : .5f;
+        if (more <= 0) continue;
+        if (side < 0) more = -more;
+        shift[i][0] += way.z * more * mine; shift[i][1] -= way.x * more * mine;
+        shift[k][0] -= way.z * more * (1 - mine); shift[k][1] += way.x * more * (1 - mine);
+    }
+    for (int i = 0; i <= MOST; i++) {
+        View *v = &view[i];
+        if (v->id < 0 || v->dead > 0 || (!v->id && t >= GATHER)) continue;
+        if (v->act != c[i].act) { v->act = c[i].act; v->struck = 0; }
+        v->act_at = now - c[i].since;
+        v->x = mid.x + c[i].x + clampf(shift[i][0], -1, 1); v->z = mid.z + c[i].z + clampf(shift[i][1], -1, 1); v->yaw = c[i].yaw; v->high = c[i].high; v->waits = c[i].waits;
+        if (v->waits) { v->sx = v->x; v->sz = v->z; v->syaw = v->yaw; v->sy = v->high; }
+    }
+}
+/// The bell: everyone hears it by the same clock.
+static void bell(float t)
+{
+    V3 p = middle();
+    if (t < bell_at[0]) rung = 0;
+    for (int i = rung; i < 4; i++) if (t >= bell_at[i]) { rung = i + 1; if (t < bell_at[i] + .8f) sfx("townbell", (V3){ p.x, 10.8f, p.z - 38 }, 1, 70, 1); }
+}
+
 // ---- the host ----
 
 static void act(Man *m, int what) { m->act = what; m->at = now_s(); }
@@ -339,14 +475,14 @@ static void send(int all)
         for (; tried <= MOST && n < EACH * 25; tried++, from = (from + 1) % (MOST + 1)) {
             Man *m = &man[from];
             if (m->id < 0 || (from && !m->id)) continue;
-            f[n++] = m->id; f[n++] = m->x; f[n++] = m->z; f[n++] = m->yaw; f[n++] = m->act; f[n++] = (float)(now - m->at);
+            f[n++] = m->id; f[n++] = m->x; f[n++] = m->z; f[n++] = m->yaw; f[n++] = (m->act >= ACTS ? RUN : m->act) + .9f * m->lost; f[n++] = (float)(now - m->at);      // behind the point: what is missing of its health
         }
         net_msg(all, 0, "rebel", "iifF", OP_STATE, phase, (float)(now - phase_at), f, n);
         seen_phase = phase; seen_at = phase_at; heard = now;
         take(f, n);
         n = EACH;
     } while (all && tried <= MOST);
-    next_send = now + .125;
+    next_send = now + (phase == SPEECH && now < phase_at ? .4 : .125);      // while they gather the clock says where they are
 }
 static void say_start(void) { next_start = now_s() + 4; net_msg(1, 0, "rebel", "iiii", OP_START, layout, seed, players); }
 static void go_on(int p) { phase = p; phase_at = now_s(); send(1); }
@@ -370,19 +506,20 @@ static void begin(void)
     seen_layout = layout;
     V3 p = middle();
     man[0] = (Man){ .id = 0, .x = p.x - 1.5f, .z = p.z + 1.6f, .target = -1 };
-    act(&man[0], SPEAK);
+    act(&man[0], STAND);
     int all = 24 + 8 * (n - 1);
     for (int k = 0; k < all && k < 48; k++) add(k + 1, p.x - 8.75f + 3.5f * (k % 6), p.z + 9 + 3 * (k / 6), 180);
     next_id = (all < 48 ? all : 48) + 1;
-    said = 0;
+    said = 0; rung = 0;
     say_start();
-    go_on(SPEECH);
+    phase = SPEECH; phase_at = now_s() + GATHER;             // the speech is still to come
+    send(1);
     for (int k = 0; k < people_n; k++) {
         if (people[k].mine) me = i;
         i += people[k].mine || people[k].has_mod;
     }
     teleport((V3){ p.x + (me - (n - 1) * .5f) * 1.4f, 0, p.z + 5.6f }, 1);
-    frost_announce("Captain Rusk wants to say something. Everyone to the parade ground!");
+    frost_announce("The bell rings! Everyone to the parade ground. Captain Rusk comes out on the balcony");
 }
 
 void rebels_summon(void)
@@ -422,10 +559,11 @@ static void over(int won)
 }
 void rebels_dismiss(void) { if (!am_host) return; if (wait_from) { wait_from = 0; note("She stays away"); return; } if (rebels_here()) over(0); }
 static void damage(int id, int part, float amount, V3 way);
+static void fallen(int id, V3 way);
 void rebels_weaken(int percent)
 {
     if (!is_leading()) return;
-    if (phase == SOLDIERS) { int left = soldiers() * (100 - percent) / 100; for (int i = MOST; i > 0 && soldiers() > left; i--) if (man[i].id) damage(man[i].id, 0, 1, (V3){ 0, 0, 1 }); }
+    if (phase == SOLDIERS) { int left = soldiers() * (100 - percent) / 100; for (int i = MOST; i > 0 && soldiers() > left; i--) if (man[i].id) fallen(man[i].id, (V3){ 0, 0, 1 }); }
     if (phase == RUSK) { health = (int)(health * (100ll - percent) / 100); if (health < 1) health = 1; send(1); }
 }
 
@@ -435,11 +573,41 @@ static void fallen(int id, V3 way)                           // host: this one i
 }
 static void stagger(double time) { act(&man[0], STAGGER); man[0].until = now_s() + time; shots_left = 0; }
 
-/// Somebody hit one of them. Who it was says so; one hit is enough for a soldier.
+static void hurt(View *v, float left)                        // a soldier was hit and still stands
+{
+    v->left = clamp01(left);
+    v->hit_at = now_s();
+    sfx("soldhurt", (V3){ v->sx, v->sy + 1.5f, v->sz }, .55f, 4, 1.1f + v->id % 5 * .05f);
+}
+/// What the host says about the health of this one. For a moment what I have done myself counts more: the host has not heard of it yet. 1 = it is less than I thought.
+static int heard_left(View *v, float left)
+{
+    left = clamp01(left);
+    if (left > v->left && now_s() < v->hit_at + .6) return 0;
+    if (left < v->left - .02f) return 1;
+    v->left = left;
+    return 0;
+}
+
+/// Somebody hit one of them. Who it was says so.
 static void damage(int id, int part, float amount, V3 way)
 {
     if (!is_leading() || (phase != SOLDIERS && phase != RUSK)) return;
-    if (id > 0) { fallen(id, way); return; }
+    if (id > 0) {
+        for (int i = 1; i <= MOST && amount > 0; i++) {
+            Man *m = &man[i];
+            if (m->id != id) continue;
+            float left = 1 - m->lost - amount / SOLDIER_HEALTH;
+            if (left < .005f) { fallen(id, way); return; }
+            m->lost = 1 - left;
+            net_msg(1, 0, "rebel", "iifv", OP_HURT, id, left, way);
+            for (int k = 0; k <= MOST; k++) if (view[k].id == id) hurt(&view[k], left);
+            act(m, STAGGER); m->until = now_s() + FLINCH;    // his strike is off
+            next_send = 0;
+            return;
+        }
+        return;
+    }
     if (phase != RUSK || man[0].act == FALL) return;
     if (part == -1) { missed = 0; return; }                  // her lunge got someone
     if (part >= 1 && part <= 3) {
@@ -483,7 +651,7 @@ static void apart(void)                                      // not through each
     }
 }
 
-/// Everyone picks the player who is closest. For each player the six closest go for them, the rest circle.
+/// Everyone picks the player who is closest. For each player the four closest go for them, the rest circle.
 static void choose(void)
 {
     double now = now_s();
@@ -502,7 +670,7 @@ static void choose(void)
         }
         m->near_ = 0;
     }
-    for (int j = 0; j < people_n; j++) for (int c = 0; c < 6; c++) {
+    for (int j = 0; j < people_n; j++) for (int c = 0; c < AT_ONCE; c++) {
         int best = 0;
         float least = 1e9f;
         for (int i = 1; i <= MOST; i++) {
@@ -525,6 +693,7 @@ static void lead_soldiers(float dt)
         Man *m = &man[i];
         int k = m->id && m->target >= 0 ? person_of(m->target) : -1;
         if (!m->id) continue;
+        if (m->act == STAGGER) { if (now >= m->until) { act(m, STAND); m->next = now + rnd(.9f, 1.5f); } continue; }
         if (k < 0) { if (m->act != STAND) act(m, STAND); continue; }
         V3 h = people[k].head;
         float dx = h.x - m->x, dz = h.z - m->z, d = hypotf(dx, dz), yaw = yaw_of((V3){ dx, 0, dz }), high = h.y - 1.6f - floor_of(m->x, m->z);
@@ -650,6 +819,13 @@ static void lead(float dt)
     if (now > next_start) say_start();
     if (phase == SPEECH) {
         Man *m = &man[0];
+        V3 mid = middle();
+        for (int i = 0; i <= MOST; i++) {                    // the same as everyone sees
+            if ((i && !man[i].id) || (!i && t >= 0)) continue;
+            Comes c = comes(man[i].id, t + GATHER);
+            man[i].x = mid.x + c.x; man[i].z = mid.z + c.z; man[i].yaw = c.yaw; man[i].at = now - c.since; man[i].act = c.act;
+        }
+        if (t >= 0 && t < 10.8f && m->act != SPEAK) { m->x = mid.x - 1.5f; m->z = mid.z + 1.6f; m->yaw = 0; act(m, SPEAK); next_send = 0; }
         if (t > 10.8f && m->act == SPEAK) {                  // she has seen something: one of the players
             int all[24], n = 0;
             for (int i = 0; i < people_n; i++) if (wanted(i) && vdist(people[i].head, rebels_at()) < 40) all[n++] = i;
@@ -695,7 +871,7 @@ static void inherit(void)
         View *v = &view[i];
         if (v->id < 0 || v->dead > 0) continue;
         Man *m = v->id ? &man[k++] : &man[0];
-        *m = (Man){ .id = v->id, .x = v->x, .z = v->z, .yaw = v->yaw, .target = -1, .next = now_s() + 1 };
+        *m = (Man){ .id = v->id, .x = v->x, .z = v->z, .yaw = v->yaw, .target = -1, .next = now_s() + 1, .lost = v->id ? 1 - v->left : 0 };
         act(m, phase == SPEECH && !v->id ? SPEAK : STAND);
         if (v->id >= next_id) next_id = v->id + 1;
     }
@@ -718,11 +894,14 @@ static void take(const float *f, int n)
         int what = (int)f[k + 4];
         if (id < 0 || id > 500 || what < 0 || what >= ACTS || fabsf(f[k + 1]) > 900 || fabsf(f[k + 2]) > 900) continue;
         View *v = of(id);
-        for (int i = 0; i <= MOST && !v; i++) if (view[i].id < 0) { v = &view[i]; memset(v, 0, sizeof *v); v->id = id; v->sx = f[k + 1]; v->sz = f[k + 2]; v->sy = floor_of(v->sx, v->sz); v->syaw = f[k + 3]; v->legs = id * 1.7f; v->act = -1; v->frame = -1; }
+        for (int i = 0; i <= MOST && !v; i++) if (view[i].id < 0) { v = &view[i]; memset(v, 0, sizeof *v); v->id = id; v->sx = f[k + 1]; v->sz = f[k + 2]; v->sy = floor_of(v->sx, v->sz); v->syaw = f[k + 3]; v->legs = id * 1.7f; v->act = -1; v->frame = -1; v->left = v->pale = 1; }
         if (!v) continue;
         if (v->dead > 0) { if (now - v->told < 1.2 || !v->told) continue; v->dead = v->told = 0; }        // I saw it fall, but the host still has it: up it comes
+        if (id > 0) { float left = 1 - (f[k + 4] - what) / .9f; if (heard_left(v, left)) v->left = clamp01(left); }
+        v->seen = now;
+        if (gathering()) continue;                           // the clock says where they are
         if (hypotf(f[k + 1] - v->sx, f[k + 2] - v->sz) > 12) { v->sx = f[k + 1]; v->sz = f[k + 2]; }
-        v->x = f[k + 1]; v->z = f[k + 2]; v->yaw = f[k + 3]; v->seen = now;
+        v->x = f[k + 1]; v->z = f[k + 2]; v->yaw = f[k + 3];
         double at = now - clampf(f[k + 5], 0, 3600);
         if (v->act != what || at > v->act_at + .3) { v->act = what; v->act_at = at; v->struck = 0; }
     }
@@ -769,7 +948,7 @@ int rebels_message(int from, int host, void **d, int n)
             int new_ = INT(3) != seen_seed;
             if (new_) nothing();
             seen_layout = INT(2) == 1 ? 1 : 2; seen_seed = INT(3); seen_buckles = 7; seen_health = 1; heard = now;
-            if (new_) { said = 0; brought = 0; }
+            if (new_) { said = 0; brought = 0; rung = 0; }
         }
         return 1;
     }
@@ -778,7 +957,7 @@ int rebels_message(int from, int host, void **d, int n)
         int p = INT(2), c = il2_count(d[4]);
         float t = UNBOX(d[3], float);
         if (p < SPEECH || p > RUSK || !isfinite(t) || c % EACH || c > EACH * 25) return 1;
-        if (p != seen_phase || seen_at < now - t - .5) { seen_phase = p; seen_at = now - clampf(t, 0, 3600); }
+        if (p != seen_phase || seen_at < now - t - .5) { seen_phase = p; seen_at = now - clampf(t, -GATHER, 3600); }
         heard = now;
         take((const float *)il2_items(d[4]), c);
         if (p == SPEECH && !brought) {                       // to the front, side by side with the others
@@ -791,6 +970,11 @@ int rebels_message(int from, int host, void **d, int n)
         return 1;
     }
     if (op == OP_DEAD) { if (IS(2, "Int32") && IS(3, "Vector3") && vfine(UNBOX(d[3], V3))) show_dead(INT(2), UNBOX(d[3], V3)); return 1; }
+    if (op == OP_HURT) {
+        View *v = IS(2, "Int32") && IS(3, "Single") && isfinite(UNBOX(d[3], float)) && INT(2) > 0 ? of(INT(2)) : 0;
+        if (v && !v->dead && heard_left(v, UNBOX(d[3], float))) hurt(v, UNBOX(d[3], float));
+        return 1;
+    }
     if (op == OP_LINE) {
         if (!IS(2, "Int32") || !IS(3, "Vector3") || !IS(4, "Single") || !vfine(UNBOX(d[3], V3))) return 1;
         line_.actor = INT(2); line_.to = UNBOX(d[3], V3); line_.from = now; line_.ends = now + clampf(UNBOX(d[4], float), 0, 3);
@@ -814,9 +998,9 @@ static void i_hit(View *v, int part, float amount, V3 way)
         if (v->dead > 0) return;
         int id = v->id;
         if (am_host) { damage(id, 0, amount, way); return; }
-        show_dead(id, way);                                  // for me at once
-        v->told = now;
         net_msg(1, 0, "rebel", "iiifv", OP_HIT, id, part, amount, way);
+        float left = v->left - amount / SOLDIER_HEALTH;      // I see it at once
+        if (left < .005f) { show_dead(id, way); v->told = now; } else hurt(v, left);
         return;
     }
     if (seen_phase != RUSK) return;
@@ -866,6 +1050,7 @@ static void cut(void)
             View *v = &view[i];
             if (!can_be_hit(v) || (!v->id && now < next_cut[h]) || close_to(v, hand, p, &k) > (v->id ? .62f : .72f)) continue;
             if (!v->id) next_cut[h] = now + .5;
+            else { int fresh = now > v->cut_at[h] + .15; v->cut_at[h] = now; if (!fresh) continue; }      // a cut counts when the blade goes in, not while it stays there
             if (v->id || v->act == STAGGER) blade_done(h, force, v->id ? 1 : WEAR_WEAK);
             i_hit(v, 0, force, vlen(way) > .05f ? way : ahead(v->syaw + 180));
             sfx("tink", p, .7f, 4, rnd(.9f, 1.2f));
@@ -879,8 +1064,8 @@ void rebels_thrown(V3 p, float reach, int amount)
     if (!rebels_here()) return;
     for (int i = 0; i <= MOST; i++) {
         View *v = &view[i];
-        if (!can_be_hit(v) || (!v->id && now_s() < next_thrown) || close_to(v, p, p, &k) > reach + .3f) continue;
-        if (!v->id) next_thrown = now_s() + .4;
+        if (!can_be_hit(v) || (!v->id && now_s() < next_thrown) || (v->id && amount < SOLDIER_HEALTH && now_s() < v->thrown_at) || close_to(v, p, p, &k) > reach + .3f) continue;
+        if (!v->id) next_thrown = now_s() + .4; else v->thrown_at = now_s() + .4;
         i_hit(v, 0, amount, vsub((V3){ v->sx, v->sy, v->sz }, p));
     }
 }
@@ -932,7 +1117,7 @@ static int fly(Bullet *b, float dt, V3 me)
                     if (seen_buckles >> i & 1 && off < near_) { near_ = off; part = i + 1; }
                 }
             }
-            if (b->who == MINE) i_hit(hit, part, 450, dir);
+            if (b->who == MINE) i_hit(hit, part, hit->id ? 500 : 450, dir);
             beast_bit(M_BSPARK, p, vup(rball(), 1), .3f, .15f, .02f, 1);
             return 0;
         }
@@ -964,6 +1149,83 @@ static void swords(View *v, V3 me, float ox, float oz)
         if (am_host) damage(0, -1, 0, way); else net_msg(1, 0, "rebel", "iiifv", OP_HIT, 0, -1, 0., way);
         got("Captain Rusk got you");
     }
+}
+
+// ---- the bars over the soldiers: all of them in one shape, so they are one thing to draw ----
+
+#define BARS 40
+#define BAR_FAR 24.f
+static void *m_bv, *m_bc;
+static int bars_were, bars_shown;
+static int make_bars(void)
+{
+    void *k_mesh = il2_class("UnityEngine", "Mesh"), *v = il2_array(il2_class("UnityEngine", "Vector3"), BARS * 12), *hv, *c, *mat;
+    if (!v || !k_mesh) return 0;
+    if (!m_bv) { m_bv = il2_method(k_mesh, "set_vertices", 1, 0); m_bc = il2_method(k_mesh, "set_colors32", 1, 0); }
+    if (!m_bv || !m_bc) return 0;
+    il2_drop(bars_v); bars_v = il2_hold(v);
+    c = il2_array(il2_class("UnityEngine", "Color32"), BARS * 12);
+    if (!c) return 0;
+    il2_drop(bars_c); bars_c = il2_hold(c);
+    static V3 at[BARS * 12], up[BARS * 12];
+    static float uv[BARS * 24];
+    static int t[BARS * 18];
+    for (int i = 0; i < BARS * 3; i++) { int f[6] = { i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3 }; memcpy(t + i * 6, f, sizeof f); }
+    for (int i = 0; i < BARS * 12; i++) { at[i] = (V3){ i & 1 ? 9000 : -9000, i & 2 ? 9000 : -9000, i & 4 ? 9000 : -9000 }; up[i] = (V3){ 0, 1, 0 }; }      // so wide for the box around it: always in sight
+    drop(&bars_go); drop(&bars_mesh); drop(&bars_mat);
+    hv = mesh_raw(at, up, uv, BARS * 12, t, BARS * 18);
+    if (!hv) return 0;
+    bars_mesh = il2_hold(hv);
+    mat = shader_material("Sprites/Default");
+    if (!mat) return 0;
+    bars_mat = il2_hold(mat);
+    material_queue(mat, 3001);
+    void *o = thing("DoggoLeveling_RebelBars", 0, (V3){ 0, 0, 0 }, il2_held(bars_mesh), mat);
+    bars_go = o ? il2_hold(o) : 0;
+    bars_were = BARS; bars_shown = 1;
+    return o != 0;
+}
+static void box(int k, V3 at, V3 x, V3 y, float from, float to, float h, unsigned colour, float seen)
+{
+    V3 *v = (V3 *)il2_items(il2_held(bars_v)) + k * 4, a = vadd(at, vmul(x, from)), b = vadd(at, vmul(x, to)), up = vmul(y, h);
+    unsigned char *c = (unsigned char *)il2_items(il2_held(bars_c)) + k * 16, col[4] = { colour >> 24, colour >> 16, colour >> 8, (unsigned char)((colour & 255) * seen) };
+    v[0] = vsub(a, up); v[1] = vadd(a, up); v[2] = vadd(b, up); v[3] = vsub(b, up);
+    for (int i = 0; i < 4; i++) memcpy(c + i * 4, col, 4);
+}
+static void bars(V3 eye, float dt)
+{
+    static View *of_[MOST + 1];
+    static float far[MOST + 1];
+    static double tried;
+    int n = 0;
+    for (int i = 0; i <= MOST && (seen_phase == SOLDIERS || seen_phase == RUSK); i++) {
+        View *v = &view[i];
+        if (v->id <= 0 || v->dead > 0 || !v->go) continue;
+        if (now_s() > v->hit_at + .3) v->pale += clampf(v->left - v->pale, -1.2f * dt, 1.2f * dt);      // the pale piece waits a moment, then it follows
+        float d = vdist(eye, (V3){ v->sx, v->sy + 2.05f, v->sz });
+        if (d > BAR_FAR) continue;
+        int k = n++;                                         // the nearest first
+        for (; k > 0 && far[k - 1] > d; k--) { far[k] = far[k - 1]; of_[k] = of_[k - 1]; }
+        far[k] = d; of_[k] = v;
+    }
+    int there = bars_go && il2_alive(il2_held(bars_go)) && il2_alive(il2_held(bars_mesh));
+    if (!n) { if (there && bars_shown) { go_show(il2_held(bars_go), 0); bars_shown = 0; } return; }
+    if (!there) { if (now_s() < tried) return; tried = now_s() + 1; if (!models_ready() || !make_bars()) return; }
+    if (!bars_shown) { go_show(il2_held(bars_go), 1); bars_shown = 1; }
+    if (n > BARS) n = BARS;
+    for (int i = 0; i < n; i++) {                            // the farthest first: the near ones are drawn over them
+        View *v = of_[n - 1 - i];
+        float d = far[n - 1 - i], big = clampf(d / 10, 1, 1.5f), w = .28f * big, h = .032f * big, edge = .012f * big, seen = clamp01((BAR_FAR - d) / 5);
+        V3 at = { v->sx, v->sy + 2.05f + .05f * big, v->sz }, z = vunit(vsub(eye, at)), x = vunit(vcross(z, (V3){ 0, 1, 0 })), y = vcross(x, z);      // x goes to my right: the bar gets shorter towards the left
+        box(i * 3, at, x, y, -w - edge, w + edge, h + edge, 0x121620D7u, seen);
+        box(i * 3 + 1, at, x, y, -w, -w + 2 * w * v->pale, h, 0xFFF0D0EBu, seen);
+        box(i * 3 + 2, at, x, y, -w, -w + 2 * w * v->left, h, v->left > .66f ? 0x6FC24AFFu : v->left > .33f ? 0xE8A838FFu : 0xDC462EFFu, seen);
+    }
+    V3 *all = (V3 *)il2_items(il2_held(bars_v));
+    for (int i = n * 12; i < bars_were * 12; i++) all[i] = (V3){ 0, -50, 0 };
+    bars_were = n;
+    void *m = il2_held(bars_mesh), *a[] = { il2_held(bars_v) }, *b[] = { il2_held(bars_c) };
+    il2_call(m_bv, m, a); il2_call(m_bc, m, b);
 }
 
 // ---- every frame ----
@@ -1110,7 +1372,8 @@ void rebels_tick(float dt)
     if (!my_head(&me, 0)) return;
     pistols(seen_phase == SOLDIERS || seen_phase == RUSK);
     speech(me);
-    if (seen_phase == SPEECH) { bake(); warned = 0; }
+    if (seen_phase == SPEECH) { bake(); warned = 0; all_come((float)(now - seen_at) + GATHER); bell((float)(now - seen_at) + GATHER); }
+    if (seen_phase == SOLDIERS) walked();
     if (!warned && (seen_phase == SOLDIERS || (seen_phase == SPEECH && now - seen_at > 13.2))) { warned = 1; V3 p = rebels_at(); sfx("crowdyell", vup((V3){ p.x, 0, p.z + 8 }, 1.6f), 1, 22, 1); }
     // who is close enough for all joints
     static const int all_joints[] = { 3, 4, 6, 8, 10, 12 };
@@ -1126,17 +1389,22 @@ void rebels_tick(float dt)
         View *v = &view[i];
         if (v->id < 0) continue;
         if (v->dead > 0 ? now - v->dead > 3 && !(v->told > 0 && now - v->told < 1.2) : now - v->seen > 4) { gone(v); continue; }
+        if (v->waits) { if (seen_phase == SPEECH) continue; v->waits = 0; }      // still in the house
         float ox = v->sx, oz = v->sz, k = 1 - expf(-(v->act == LUNGE ? 25 : 11) * dt);
         if (!v->dead) {
             v->sx += (v->x - v->sx) * k; v->sz += (v->z - v->sz) * k; v->syaw += angle_to(v->syaw, v->yaw) * k;
-            v->legs += hypotf(v->sx - ox, v->sz - oz) * (v->id ? 2.9f : 2.5f);
+            v->legs += hypotf(v->sx - ox, v->sz - oz) * (v->act == WALK ? v->id ? 3.9f : 3.7f : v->id ? 2.9f : 2.5f);
         }
-        v->sy += (floor_of(v->sx, v->sz) - v->sy) * (1 - expf(-12 * dt));
+        int coming = gathering();
+        v->sy += ((coming ? v->high : floor_of(v->sx, v->sz)) - v->sy) * (1 - expf(-(coming && !v->id ? 30 : 12) * dt));
+        if (v->act == LEAP && !v->struck) { v->struck = 1; sfx("swordswing", (V3){ v->sx, v->sy + 1, v->sz }, .7f, 14, .6f); }
+        if (v->act == LAND && !v->struck && v->high < 1) { v->struck = 1; sfx("thud", (V3){ v->sx, v->sy, v->sz }, .9f, 16, 1.1f); for (int q = 0; q < 4; q++) beast_bit(M_BDUST, vadd((V3){ v->sx, v->sy, v->sz }, vmul(ahead(q * 90), .5f)), vup(vmul(ahead(q * 90), 1.2f), .5f), .9f, .4f, 1.2f, 0); }
         draw(v, close_[i], dt);
         swords(v, me, ox, oz);
         if (!seen_phase) return;
     }
     if (rebels_here()) cut();
+    bars(me, dt);
     for (int i = 0; i < 24; i++) if (bullets[i].who && !fly(&bullets[i], dt, me)) { drop(&bullets[i].go); bullets[i].who = 0; }
     for (int i = 0; i < 4; i++) if (flash[i].go && now > flash[i].ends) drop(&flash[i].go);
     her_line(me);

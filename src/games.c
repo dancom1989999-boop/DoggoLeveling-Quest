@@ -174,6 +174,61 @@ void *spawn_titan_at(const char *kind, float size, V3 at)
     return go;
 }
 
+// ---- titans that leave together with the boss who made them ----
+
+static struct { int id, told; double at; } leaving[24];
+static void *titan_by(int id, void **view)
+{
+    static void *t_titan, *m_get;
+    if (!t_titan) { t_titan = il2_held(il2_hold(il2_type(il2_class("", "TitanAI_Multi")))); m_get = il2_method(il2_class("UnityEngine", "GameObject"), "GetComponent", 1, "Type"); }
+    void *a[] = { &id }, *b[] = { t_titan }, *v = id > 0 && m_find ? il2_call(m_find, 0, a) : 0, *go = il2_alive(v) ? il2_call(m_go, v, 0) : 0, *t = il2_alive(go) && m_get ? il2_call(m_get, go, b) : 0;
+    if (view) *view = v;
+    return il2_alive(t) ? t : 0;
+}
+static int titan_fell(void *t) { static void *f; if (!f) f = il2_field(il2_class("", "TitanAI_Multi"), "titanKilled"); return f ? il2_bool(t, f) : 0; }
+int titan_id(void *go) { return il2_alive(go) ? photon_id(go_transform(go)) : 0; }
+int titan_up(int id) { void *t = titan_by(id, 0); return t && !titan_fell(t); }
+
+/// The way the game's bosses kill titans: everyone sees it, with or without this mod. The host lets them fall, and the one who made a titan takes it away: Photon lets nobody else do that.
+void titans_leave(const int *ids, int n)
+{
+    double at = now_s() + .5;
+    for (int i = 0; i < n; i++) {
+        int k = 0;
+        if (ids[i] <= 0) continue;
+        while (k < 24 && leaving[k].id != ids[i]) k++;
+        if (k < 24) continue;
+        for (k = 0; k < 24 && leaving[k].id; k++) { }
+        if (k == 24) return;
+        leaving[k].id = ids[i]; leaving[k].told = 0; leaving[k].at = at;
+        at += .4;
+    }
+}
+
+/// At most one titan is told in one frame.
+void titans_leave_tick(void)
+{
+    static void *m_fall, *m_mine;
+    for (int i = 0; i < 24; i++) {
+        if (!leaving[i].id) continue;
+        double t = now_s();
+        void *v, *o;
+        if (!in_room || !game_player()) { leaving[i].id = 0; continue; }
+        if (t < leaving[i].at) continue;
+        o = titan_by(leaving[i].id, &v);
+        if (!o || t > leaving[i].at + 20) { leaving[i].id = 0; continue; }
+        if (!m_fall) { m_fall = il2_method(il2_class("", "TitanAI_Multi"), "KilledByBoss", 0, 0); m_mine = il2_method(il2_class("Photon.Pun", "PhotonView"), "get_IsMine", 0, 0); }
+        if (am_host && !titan_fell(o)) { if (!leaving[i].told) { leaving[i].told = 1; if (m_fall) il2_call(m_fall, o, 0); return; } }      // also when I am the host only since now
+        else if (t > leaving[i].at + 9.5) {                  // the game does it after ten seconds, but only when the host has made it
+            void *is = m_mine ? il2_call(m_mine, v, 0) : 0, *a[] = { il2_call(m_go, o, 0) };
+            if (!is || !UNBOX(is, unsigned char)) continue;
+            leaving[i].id = 0;
+            if (il2_alive(a[0]) && m_destroy) il2_call(m_destroy, 0, a);
+            return;
+        }
+    }
+}
+
 static void place_tick(void)
 {
     static void *t_titan, *f_agent, *m_child, *m_enable, *m_enabled;

@@ -1215,7 +1215,7 @@ static void blades(void)
 void eren_speared(V3 p, int amount)
 {
     if (!(eren_here() && fights()) || vdist(p, nape()) > 3.4f) return;
-    if (counts(2)) hurt(2, amount, p, 0); else past_(p);
+    if (counts(2)) hurt(2, amount, p, 0); else if (counts(3)) hurt(3, amount, p, 0); else past_(p);      // too hot: his back is right below it
 }
 float eren_bone(V3 p, int *bone)
 {

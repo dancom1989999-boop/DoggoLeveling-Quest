@@ -38,4 +38,8 @@ const char *games_teams_text(void);                          // what is on, and 
 int   games_titans_wanted(void);                             // a game with the game's own titans is on
 int   photon_id(void *component);                            // its number in the room, 0 = none
 void *photon_find(int id);                                   // its GameObject
+int   titan_id(void *go);                                    // the number of a titan that was made here: everybody knows it by that one. 0 = none
+int   titan_up(int id);
+void  titans_leave(const int *ids, int n);                   // they fall over, one after the other, and are gone ten seconds later. Everyone with the mod calls this
+void  titans_leave_tick(void);                               // every frame
 void  photon_rpc(void *component, const char *what, int target, void **args, int n);

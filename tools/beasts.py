@@ -876,6 +876,8 @@ print(sum(1 for l in OUT if l.startswith('pet')), 'models,', sum(1 for l in OUT 
 
 # ---- the tables for the code: Quest reads beasthits.inc, the PC mod reads art/beasthits.txt ----
 def local(m, g, p): q = PIV[m].get(g, (0, 0, 0)); return tuple(round(a - b, 3) for a, b in zip(p, q))
+import json, os
+BOXES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'beastboxes.json')))      # found by boxes.py: they fit the body better than the hit(..) above, which they replace. Seen from the part's turning point. After a change of a shape: boxes.py fit <model>
 if len(sys.argv) > 3:
     txt = ['# Made by tools/beasts.py. parent <model> <pairs: part, the part it hangs on>; hit <model> <part> <from> <to> <how thick>; spot <model> <which> <part> <where> <how far a blade reaches it>']
     inc = ['// Made by tools/beasts.py: which part hangs on which, where hooks and blades can touch, and the weak spots. In the model\'s own size, seen from the part\'s turning point.',
@@ -884,8 +886,7 @@ if len(sys.argv) > 3:
         if m in PARENTS: txt.append(f'parent {m} {PARENTS[m]}')
         inc.append(f'static const char parents_{m}[] = "{PARENTS.get(m, "")}";')
         inc.append(f'static const Hit hits_{m}[] = {{')
-        for g, a, b, r in HITS[m]:
-            a, b = local(m, g, a), local(m, g, b)
+        for g, a, b, r in BOXES.get(m) or [(g, local(m, g, a), local(m, g, b), r) for g, a, b, r in HITS[m]]:
             txt.append(f'hit {m} {g} ' + ' '.join('%g' % v for v in (*a, *b, round(r, 3))))
             inc.append("    { '%s', { %s }, { %s }, %s }," % (g, ', '.join(cf(v) for v in a), ', '.join(cf(v) for v in b), cf(round(r, 3))))
         inc.append("    { 0, { 0, 0, 0 }, { 0, 0, 0 }, 0 } };")

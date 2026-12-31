@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.93.0 - test version
+# DoggoLeveling for Quest (standalone) 1.94.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 222 awards for your titan kills
@@ -24,9 +24,21 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.93.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.94.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.94.0
+**Captain Rusk's fight begins in a new way.** The town bell rings, the soldiers come out of their houses, and she comes out on the balcony of the second floor and jumps down.
+* Every soldier has a health bar and needs two or three cuts, or two bullets. One strong cut of 1,000 is enough.
+* Only four at once go for the same player.
+
+**The Beast Titan** takes the titans he made with him when he goes.
+
+**Better hit boxes** for the Beast and the Jaw Titan and most of the bosses that you call in the menu: your blades hit what you see.
+* The Frost Titan, the Stone Golem and the Ghost Samurai go around walls when they walk.
+* A thunder spear also works on the glowing back of the Attack Titan when he is too hot.
+* **Everyone in the fight needs 1.94 or newer.**
 
 ## New in 1.93.0
 **The Colossal Titan** is 107 metres tall now. When he stands at the wall, his chin is at its top.

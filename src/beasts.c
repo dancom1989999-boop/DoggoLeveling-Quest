@@ -536,9 +536,12 @@ static void walk_to(V3 to, float speed, float dt)
     float d = vlen(way);
     if (d < .5f) return;
     way = vmul(way, 1 / d);
+    int walls = kind == B_GOLEM || kind == B_SAMURAI;        // they go around walls. The Monkey King and the Widow Queen break what stands in their way, and the Lumberjack lives in the forest
+    if (walls && d > 3) way = ahead(ways_steer_for(1, pos, to));
     yaw = yaw_of(way);
     if (!(kind == B_JACK && act == A_3)) speed *= clampf(1.25f - fabsf(angle_to(facing, yaw)) / 80, .12f, 1);      // first it has to turn around
-    pos = vadd(pos, vmul(way, fminf(speed * dt, d)));
+    V3 then = vadd(pos, vmul(way, fminf(speed * dt, d)));
+    pos = walls ? ways_step_for(1, pos, then) : then;
     flat = way;
 }
 
@@ -1016,7 +1019,14 @@ int beasts_touches(V3 p)
 {
     if (!alive()) return 0;
     if (kind == B_WYRM) for (int i = 0; i < SEGS; i++) { void *tr = go_transform(il2_held(seg[i])); if (tr && vdist(p, game_pos(tr)) < 4.5f) return 1; }
-    return vdist(p, vup(shown, K->middle)) < K->wide;
+    if (vdist(p, vup(shown, K->middle)) > K->top + 2 * K->wide) return 0;
+    for (const Hit *h = K->hits; h->g; h++) {                // the same shapes that the hooks hold on to
+        void *tr = P(h->g);
+        if (!tr || (LEGS && strchr("1A2B3C4D", h->g) && !shown_legs[(strchr("1A2B3C4D", h->g) - "1A2B3C4D") / 2])) continue;
+        V3 a = tr_point(tr, (V3){ h->a[0], h->a[1], h->a[2] }), l = vsub(tr_point(tr, (V3){ h->b[0], h->b[1], h->b[2] }), a);
+        if (vdist(p, vadd(a, vmul(l, clamp01(vdot(vsub(p, a), l) / fmaxf(1e-6f, vdot(l, l)))))) < h->r * K->scale + .5f) return 1;
+    }
+    return 0;
 }
 
 #include "beasts2.inc"

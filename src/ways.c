@@ -142,3 +142,5 @@ V3 ways_step(V3 from, V3 to)
     }
     return (V3){ from.x, to.y, from.z };
 }
+float ways_steer_for(int who, V3 p, V3 to) { int was = ways_who, around; ways_who = who; float a = ways_steer(p, to, &around); ways_who = was; return a; }
+V3 ways_step_for(int who, V3 from, V3 to) { int was = ways_who; ways_who = who; V3 p = ways_step(from, to); ways_who = was; return p; }

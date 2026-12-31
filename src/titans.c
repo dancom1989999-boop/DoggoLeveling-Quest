@@ -179,7 +179,7 @@ int titans_solid(V3 from, V3 to, V3 *at, V3 *n)
         void *a[] = { &from, &way, hit, &left, &layers, &no_triggers };
         if (!yes(il2_call(m_ray, 0, a))) return 0;
         V3 p = { hit[0], hit[1], hit[2] }, head;
-        int no = hit[4] > .55f || ape_touches(p) || eren_touches(p) || jaw_touches(p) || colossal_touches(p);
+        int no = hit[4] > .55f || frost_touches(p);      // whichever boss is here
         for (int k = 0; k < MANY && !no; k++) no = all[k].o && all[k].tall > 0 && to_line(p, all[k].feet, vup(all[k].nape, .15f * all[k].tall)) < .22f * all[k].tall;
         for (int k = 0; k < people_n && !no; k++) if ((no = people[k].seen && (head = people[k].head, 1))) no = hypotf(head.x - p.x, head.z - p.z) < 1.2f && fabsf(head.y - 1 - p.y) < 2;
         if (!no) return 1;
