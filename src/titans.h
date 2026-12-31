@@ -14,6 +14,7 @@ void titans_next_come(void);
 void titans_next_mad(void);
 float boss_turn(void);                                       // how fast bosses turn: like a normal titan
 int  titans_message(int from, void **d, int n);
+void *titan_nape_of(void *titan);                            // the place itself, 0 = it has none
 V3   titan_nape(void *titan, float *tall);                   // weapons.c: where its nape is, and how high over its feet
 int  titans_solid(V3 from, V3 to, V3 *at, V3 *n);            // the same, and where and which way it looks
 int  titans_wall(V3 from, V3 to);                             // something solid and steep between these two places, that is no titan and no player

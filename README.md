@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.92.0 - test version
+# DoggoLeveling for Quest (standalone) 1.93.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 222 awards for your titan kills
@@ -24,9 +24,37 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.92.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.93.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.93.0
+**The Colossal Titan** is 107 metres tall now. When he stands at the wall, his chin is at its top.
+* When he comes, a huge blast breaks the houses near him.
+* His steps make waves on the ground, rocks rain down, and steam comes much more often. He has new blows.
+* **His last attack:** a wave of smoke, 10 seconds later an orange glow in it, and 10 seconds after that the biggest explosion of all. Get more than 130 metres away.
+
+**The Attack Titan**
+* Berserk he has glowing lines on his body instead of lava. He is much faster, strings his blows together and has five new ones.
+* The crystal looks like real ice, and it is only on his calves, ankles and nape.
+* A cut leg makes him wilder, he does not limp. He walks better, and his mouth moves with his scream.
+
+**The Jaw Titan** bites just as he lands. He finds a free way around trees and houses or jumps to another one, and Porco runs like a big cat.
+
+**Thunder spears** work in a new way:
+* Press a thumbstick in and hold the grip for 2 seconds: the spears take the place of your blades. The same again puts them away.
+* Jolt your arm forward and press B or Y: it flies, and it sticks. **Pull that hand back, and it explodes.**
+* It only does damage close to the nape.
+
+**Menu**
+* Press a boss, and his settings are beside him.
+* New page **Tutorial**: how everything works. The tips on the screen are off, and you can switch them on there.
+* New in the settings: the size of the damage numbers, **Stick drift** (the joysticks do nothing in the menu) and **Die from flares** (a flare of another player kills you, only if you want).
+* **The window with the updates** opens by itself and stays until you choose.
+
+* **Fixed: messages in the chat** from other players did not always show.
+* **Foxwood Camp:** the small one is gone. The camp is on or off.
+* **Everyone in the fight needs 1.93 or newer.**
 
 ## New in 1.92.0
 **The bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan) are much better.**
@@ -843,13 +871,15 @@ Once you have used any of them, kill streaks and clear times are not sent anymor
 ## Use
 - press **both sticks** in: open or close the menu. Holding **X** does the same
 - **point** at something with a hand: it lights up, and the right side says what it is. Pull the **trigger** of that hand to press it
-- The groups are on the left: Home, Play, Bosses, Maps, Shop, Me, Settings and Chat. The pages of a group are at the top
-- **Left stick**: move from one thing to the next, and left and right turn the pages. You stand still while the menu is open. **Right stick**: scroll
+- The groups are on the left: Home, Play, Bosses, Maps, Shop, Me, Settings, Chat and Tutorial. The pages of a group are at the top
+- **Left stick**: move from one thing to the next, and left and right turn the pages. You stand still while the menu is open. **Right stick**: scroll. Or pull the trigger on an arrow of the bar beside the page, and hold it to go on
 - Tap **X**: press what you are on. **Y**: to the groups on the left, and back
+- **Does a joystick drift?** Settings, **Stick drift**: then the joysticks do nothing in the menu, and **Y** goes to the next page
 - What can't be undone asks a second time
 - Or in the loader's own menu: *Mods*, *Configure Mods*, *DoggoLeveling*, switch on **OpenMenu**. There you can also choose another button for the menu,
   and how loud the sounds are
-- Boomerang: hold **left stick click** and press **Y**. Thunder spears: hold **left stick click** and press **X**. You can change both in Settings
+- Boomerang: hold **left stick click** and press **Y**. You can change that in Settings
+- Thunder spears: press a **stick** in and hold the **grip** of the same hand for 2 seconds to put them on or away. Throw your arm forward and press **B** or **Y** to fire. The spear sticks: pull that hand back and it explodes. It only hurts near the nape
 
 - Gym: hold a **grip** button near a ball, let go to throw it. Paintball: **right trigger** shoots, **right grip** reloads
 

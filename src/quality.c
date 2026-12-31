@@ -1,6 +1,7 @@
 // What a level changes is in models.c (rounder shapes, small parts, fur), beasts.c (dust) and arena.c (things that lie around). Here: which
 // level it is, and the game's own smooth edges and sharpness, which go along.
 #include "quality.h"
+#include "spears.h"
 #include "arena.h"
 #include "beasts.h"
 #include "dungeon.h"
@@ -86,6 +87,7 @@ void quality_set(int q)
     beasts_again();
     frost_again();
     dungeon_again();
+    spears_rebuild();
     rebels_again();
     looks_again();
     ape_again();

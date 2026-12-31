@@ -82,6 +82,7 @@ const char *map_name(void)
 
 void *game_part(void *go, void *type) { return comp(go, type); }
 int on_ground(void) { void *cc = comp(me(), t_cc); return cc && yes(il2_call(m_ground, cc, 0)); }
+int im_dead(void) { return il2_sbool(s_killed); }
 int dead_or_grabbed(void) { return il2_sbool(s_killed) || il2_sbool(s_grabbed); }
 int my_place(V3 *at) { void *tr = go_transform(me()); if (!tr) return 0; *at = game_pos(tr); return 1; }
 
@@ -225,6 +226,35 @@ void blade_done(int right, int force, int wear)
     buzz(right, .8f, .08f);
     void *go = il2_ref(game_player(), f_scorepopup), *c = comp(go, t_score), *a[] = { &force };
     if (c && m_score) il2_call(m_score, c, a); else tell("%d", force);
+}
+
+/// How big the number of a hit is, in percent.
+static const short damage_sizes[] = { 100, 50, 75, 125, 150, 200, 300 }, damage_order[] = { 50, 75, 100, 125, 150, 200, 300 };
+int damage_size(void) { int k = pr_get("set_damagesize"); return damage_sizes[k < 0 || k > 6 ? 0 : k]; }
+void damage_next(void)
+{
+    int now = 0, k = 0;
+    while (now < 6 && damage_order[now] != damage_size()) now++;
+    int want = damage_order[(now + 1) % 7];
+    while (damage_sizes[k] != want) k++;
+    pr_put("set_damagesize", k);
+    damage_tick(1);
+}
+/// Twice a second is enough: every level has a new one.
+void damage_tick(int at_once)
+{
+    static double next;
+    static void *f_text;
+    static float was;
+    static void *who;
+    if (!at_once && now_s() < next) return;
+    next = now_s() + .5;
+    if (!f_text) f_text = il2_field(il2_class("", "ScorePopup"), "popupText");
+    void *c = f_text && game_player() ? comp(il2_ref(game_player(), f_scorepopup), t_score) : 0, *text = c ? il2_ref(c, f_text) : 0;
+    float want = damage_size() / 100.f;
+    if (!il2_alive(text) || (who == text && was == want)) return;
+    if (want != 1 || who == text) game_scale(game_transform(text), (V3){ want, want, want });
+    who = text; was = want;
 }
 
 uint32_t sign(const char *name, V3 at, float yaw, float size)

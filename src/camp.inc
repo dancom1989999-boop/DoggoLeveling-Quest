@@ -105,23 +105,22 @@ static int camp_light(const Shape *s, const V3 *v, const V3 *n, float *rgb)
 static int camp_map(void) { return strstr(map_name(), "Training") != 0; }
 /// 0 off, 1 the whole one, 2 the small one.
 static int camp_size(int v) { return v == 1 || v == 2 ? v : 0; }
-int camp_wanted(void) { return !maps_in() ? 0 : camp_size(in_room ? camp_says : (int)pr_get("set_camp")); }
+int camp_wanted(void) { return !maps_in() ? 0 : camp_size(in_room ? camp_says : pr_get("set_camp") != 0); }          // the small one is gone from the menu: only a host with an older version can still have it
 int camp_shown(void) { return camp_up; }
 const char *camp_status(void)
 {
     int w = camp_wanted();
-    return !maps_in() ? "Needs Doggo Maps" : !w ? forest_mine() ? "Off" : "Off (the host decides)" : camp_up == w ? w == 2 ? "Small" : "Whole" : *camp_why ? camp_why : w == 2 ? "Small, go to Training" : "Whole, go to Training";
+    return !maps_in() ? "Needs Doggo Maps" : !w ? forest_mine() ? "Off" : "Off (the host decides)" : camp_up == w ? "On" : *camp_why ? camp_why : "On, go to Training";
 }
-void camp_switch(void)                                      // off, small, whole
+void camp_switch(void)
 {
     if (maps_need()) return;
     if (!forest_mine()) { note("Only the host can switch Foxwood Camp. You can use the better look"); return; }
-    static const int after[] = { 2, 0, 1 };
-    int to = after[camp_wanted()];
+    int to = !camp_wanted();
     pr_put("set_camp", to);
     if (in_room) { room_put("dgCamp", net_int(to), 0, 0); camp_says = to; }
     camp_next = 0; camp_tried = 0;
-    note("Foxwood Camp: %s%s", !to ? "off" : to == 2 ? "the small one" : "the whole one", to && !camp_map() ? ". Go to the Training map to see it" : "");
+    note("Foxwood Camp: %s%s", to ? "on" : "off", to && !camp_map() ? ". Go to the Training map to see it" : "");
 }
 int camp_looks(void) { return maps_in() && pr_get("set_camp_look") == 1; }
 const char *camp_look_status(void) { return !camp_looks() ? "Off" : camp_up ? "Not needed now" : look_up ? "ON" : camp_map() && *look_why ? look_why : "ON, on that map"; }
@@ -140,7 +139,7 @@ static void camp_ask(void)
     next = now_s() + .5;
     void *v = in_room ? room_prop("dgCamp") : 0;
     camp_says = il2_is(v, "Int32") ? camp_size(UNBOX(v, int32_t)) : -1;
-    int mine = camp_size((int)pr_get("set_camp"));
+    int mine = pr_get("set_camp") != 0;
     if (camp_says < 0 && am_host && in_room && mine) { room_put("dgCamp", net_int(mine), 0, 0); camp_says = mine; }      // a new server, and the host has it on
 }
 

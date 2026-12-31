@@ -535,13 +535,15 @@ void frost_ring(V3 p)
 static const char *got_by;
 static int by_whom = -1, got_me;
 int frost_hurt_by(const char *s, int boss) { got_by = s; by_whom = boss; got_me = 0; hurt_me(); got_by = 0; by_whom = -1; return got_me; }      // another boss, with its own words
+static int any_time;
+int frost_got(const char *s) { any_time = 1; int r = frost_hurt_by(s, -1); any_time = 0; return r; }      // not a boss: a flare
 void hurt_me(void)
 {
     void *pm = game_player(), *scene = il2_ref(pm, f_scene);
-    if (now_s() < safe_until || !frost_here() || !il2_alive(scene) || il2_sbool(s_killed) || il2_sbool(s_grabbed)) return;
+    if (now_s() < safe_until || !(any_time || frost_here()) || !il2_alive(scene) || il2_sbool(s_killed) || il2_sbool(s_grabbed)) return;
     safe_until = now_s() + 8;
     tell("%s", got_by ? got_by : S->got);
-    records_by_boss(by_whom);
+    if (!any_time) records_by_boss(by_whom);
     got_me = 1;
     il2_call(m_reset, scene, 0);
 }
@@ -861,6 +863,28 @@ static void cut(void)
         blade_done(h, force, spot == NAPE ? WEAR_WEAK : WEAR_ARMOUR);
         hurt(spot, force, 1);
     }
+}
+
+/// A thunder spear went off here. Those with a nape are only hurt close to it, the others close to what counts just now.
+void frost_speared(V3 p, int amount)
+{
+    if (rebels_here() || !kit_many()) { frost_thrown(p, rebels_here() ? 5 : 3.5f, amount); return; }
+    ape_speared(p, amount); eren_speared(p, amount); jaw_speared(p, amount); colossal_speared(p, amount);
+}
+/// The bone of a flare boss that is closest to this place. Returns which boss, or -1.
+int frost_bone(V3 p, int *bone)
+{
+    float best = 1e9f, d;
+    int found = -1, b;
+    if (ape_here() && (d = ape_bone(p, &b)) < best) { best = d; found = 0; *bone = b; }
+    if (eren_here() && (d = eren_bone(p, &b)) < best) { best = d; found = 1; *bone = b; }
+    if (jaw_here() && (d = jaw_bone(p, &b)) < best) { best = d; found = 2; *bone = b; }
+    if (colossal_here() && (d = colossal_bone(p, &b) * .3f) < best) { best = d; found = 3; *bone = b; }
+    return best < 8 ? found : -1;
+}
+int frost_bone_at(int boss, int bone, V3 *at, Q4 *turn)
+{
+    return boss == 0 ? ape_here() && ape_bone_at(bone, at, turn) : boss == 1 ? eren_here() && eren_bone_at(bone, at, turn) : boss == 2 ? jaw_here() && jaw_bone_at(bone, at, turn) : colossal_here() && colossal_bone_at(bone, at, turn);
 }
 
 void frost_thrown(V3 p, float reach, int amount)

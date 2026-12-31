@@ -1407,6 +1407,20 @@ static void blades(void)
         hurt(limb, force, at, 1);
     }
 }
+/// A thunder spear went off here: only close to his nape it does something.
+void ape_speared(V3 p, int amount)
+{
+    if (!(ape_here() && hurts()) || vdist(p, nape()) > 3.4f) return;
+    if (lying() && counts(5)) hurt(5, amount, p, 0); else past(p);
+}
+float ape_bone(V3 p, int *bone)
+{
+    float best = 1e9f;
+    for (int i = 0; i < bones; i++) { float d = vdist(p, w_[i].at); if (d < best) { best = d; *bone = i; } }
+    return best;
+}
+int ape_bone_at(int b, V3 *at, Q4 *turn) { if (b < 0 || b >= bones) return 0; *at = w_[b].at; *turn = w_[b].q; return 1; }
+
 void ape_thrown(V3 p, float reach, int amount)
 {
     float away;

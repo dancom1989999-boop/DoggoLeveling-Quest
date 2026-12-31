@@ -1,4 +1,4 @@
-# The crystal the Attack Titan grows on his legs and his nape: a hard shell that follows his muscles. It is made of plates, so it can grow and break
+# The ice the Attack Titan grows: only on his calves, his ankles and his nape. Thick pieces with flat faces that follow his muscles, so it can grow and break
 # away part by part. Made for this mod. The picture on it: erenhard.py.
 #   python3 erencrystal.py <eren.pak> <out.pak> [plates on a leg] [seed]
 # The file: "ERC1", corners (like the skin's: place, normal, picture, tangent, 4 bones, 4 weights), triangles, pieces (where: 0 left leg 1 right leg 2 nape, bone, its middle in the
@@ -54,17 +54,44 @@ def cells(use,N,axis,stretch=.62,tight=None):
     for _ in range(4):
         lab=dijkstra(M,indices=seeds)[:,use].argmin(0); seeds=[use[lab==k][np.linalg.norm(pv[use[lab==k]]-pv[use[lab==k]].mean(0),axis=1).argmin()] if (lab==k).any() else seeds[k] for k in range(N)]
     lab=dijkstra(M,indices=seeds)[:,use].argmin(0); return [(use[lab==k],seeds[k]) for k in range(N) if (lab==k).sum()>5]
+from scipy.spatial import ConvexHull
+cr=lambda a,b:a[0]*b[1]-a[1]*b[0]
+def chunks(where,use,N,grow,hit,high,axis,tight=None,seed=1):
+    """Ice: thin frost right on his skin, and on it thick pieces with flat faces and sharp edges, set close to each other like stones in a wall. None of them sticks out like a spike."""
+    parts=cells(use,N,axis,.72,tight); rr=np.random.RandomState(seed)
+    shell(where,parts,[grow(pv[k]) for _,k in parts],[hit(pv[k]) for _,k in parts],[.055,.05,.045])
+    for ids,mid in parts:
+        n=pn[ids].mean(0); n/=np.linalg.norm(n); c=pv[ids].mean(0); a=axis-n*(axis@n); a/=max(1e-6,np.linalg.norm(a)); b=np.cross(n,a); q=np.stack([(pv[ids]-c)@a,(pv[ids]-c)@b],1)
+        if len(ids)<6: continue
+        try: hull=ConvexHull(q).vertices
+        except Exception: continue
+        # five to seven corners: the ones that keep the most of the outline
+        k=list(hull)
+        while len(k)>rr.randint(5,8):
+            ar=[abs(cr(q[k[i]]-q[k[i-1]],q[k[(i+1)%len(k)]]-q[k[i]])) for i in range(len(k))]; k.pop(int(np.argmin(ar)))
+        size=np.sqrt(abs(ConvexHull(q[k]).volume)); h=high*np.clip(size/1.5,.55,1.25)*rr.uniform(.8,1.2); src=ids[k]; start=len(I); grow_=(1.07,1.0)
+        low=np.array([c+(pv[s_]-c)*1.05-pn[s_]*.06 for s_ in src]); tilt=rr.uniform(-.16,.16,2)*h; top=[]; ring=[]
+        for s_ in src:
+            d=pv[s_]-c; e=d*rr.uniform(.90,1.0); ring.append(c+e+pn[s_]*h*rr.uniform(.45,.62)); t_=d*rr.uniform(.56,.72); u_=np.array([t_@a,t_@b]); top.append(c+t_+n*(h*1.02+u_@tilt)+pn[s_]*.03)
+        peak=c+n*(h*rr.uniform(1.04,1.16))+(a*rr.uniform(-.14,.14)+b*rr.uniform(-.14,.14))*size; f=rr.randint(8); m=len(k); U=lambda x,y: face_uv(f,x,y)
+        for i in range(m):
+            i2=(i+1)%m; w=(low[i]+low[i2])/2-c; f2=rr.randint(8); V_=lambda x,y,f2=f2: face_uv(f2,x,y); s0,s1=src[i],src[i2]
+            for p0,p1,p2,p3,y0,y1 in((low[i],low[i2],ring[i2],ring[i],.05,.45),(ring[i],ring[i2],top[i2],top[i],.45,.8)): tri(p0,p1,p2,V_(0,y0),V_(1,y0),V_(1,y1),w+n*.3,s0); tri(p0,p2,p3,V_(0,y0),V_(1,y1),V_(0,y1),w+n*.3,s0)
+            tri(top[i],top[i2],peak,U(.1+.8*i/m,.75),U(.1+.8*i2/m,.75),U(.5,.98),n,s0)
+        piece(where,min(1,grow(pv[mid])+.12),hit(pv[mid]),c,mid,start)
 def leg(where,s):
-    toes=[i for i in range(p.nb) if up(i)==K[s+'Foot']]; bones=under(K[s+'Up'])-set(toes); hip,foot=home(K[s+'Up']),home(K[s+'Foot']); axis=np.array([0,1.,0]); out=np.sign(hip[0]); x=pv[:,0]*out; use=np.nonzero(np.isin(lead,list(bones))&(pv[:,1]>.12)&(pv[:,1]<11.15+.55*np.clip(x-1.0,-1.6,1)+.16*np.sin(np.arctan2(pv[:,2],x-1.1)*7))&((pv[:,1]<10.4)|(x>.35)))[0]
-    # which hit breaks what: six zones, two for each hit, so that a big part comes off at once
-    zone=[np.array(q)*[1,1,fz] for q in((hip[0]*1.6,9.6,.2),(hip[0],7.4,1.2),(hip[0],3.6,-.9),(hip[0]*.6,9.2,-.9),(hip[0],4.6,.9),(hip[0],1.0,.4))]; hits=[0,1,0,2,2,1]; which=lambda q:hits[int(np.argmin([np.linalg.norm((q-z)*[1,.55,1]) for z in zone]))]
-    thin=lambda q:np.interp(q[:,1],[.3,1.6,3,5.5,7.5,11],[1,1.15,1.6,1.5,1.05,.95])      # closer together where his leg is thin
-    parts=cells(use,PLATES,axis,.7,thin); shell(where,parts,[pv[k][1]/12.5+r.uniform(-.05,.05) for _,k in parts],[which(pv[k]) for _,k in parts],HIGH)
-HIGH=[.15,.115,.085]
+    toes=[i for i in range(p.nb) if up(i)==K[s+'Foot']]; knee,foot=home(K[s+'Leg']),home(K[s+'Foot']); bones=under(K[s+'Up'])-set(toes); y=pv[:,1]; top=foot[1]+(knee[1]-foot[1])*.80
+    edge=.35*np.sin(np.arctan2(pv[:,0]-knee[0],pv[:,2]-knee[2])*3+where)                       # its upper end goes up and down
+    use=np.nonzero(np.isin(lead,list(bones))&(y<top+edge)&(y>foot[1]-.95)&~((y<foot[1]+.1)&((pv[:,2]-foot[2])*fz>.75)))[0]; print(s,'ice from %.1f to %.1f m'%(pv[use][:,1].min(),pv[use][:,1].max()),len(use),'corners')
+    grow=lambda q:float(np.clip((q[1]-foot[1]+.9)/(top-foot[1]+1.2)*.86+r.uniform(-.05,.05),0,1)); mid=(foot[1]+top)/2
+    def hit(q):                                              # a third with every hit: his shin, his calf, his ankle
+        if q[1]<foot[1]+1.1: return 2
+        return 0 if (q[2]-knee[2])*fz>-.1 else 1
+    chunks(where,use,PLATES,grow,hit,.40,np.array([0,1.,0]),lambda q:np.interp(q[:,1],[foot[1]-.9,foot[1]+.8,mid,top],[1.5,1.6,1.05,1.0]),SEED+where)
 leg(0,'L'); leg(1,'R')
-# his nape: the back of his neck and the muscles beside it
-near=np.nonzero((np.linalg.norm((pv-nape)*[.70,1,1],axis=1)<1.70+.12*np.sin(np.arctan2(pv[:,1]-nape[1],pv[:,0])*9))&(pn[:,2]*fz<.25)&(pv[:,2]*fz<.45)&(pv[:,1]<nape[1]+.8)&~np.isin(lead,list(under(K['LArm'])|under(K['RArm']))))[0]; ax_=np.array([0,1.,0]); print('corners at the nape',len(near))
-parts=cells(near,8,ax_,.9); shell(2,parts,[r.uniform(0,.45) for _ in parts],[0]*len(parts),[.14])
+# his nape: only the back of his neck
+near=np.nonzero((np.linalg.norm((pv-nape)*[.80,1,1],axis=1)<1.32+.10*np.sin(np.arctan2(pv[:,1]-nape[1],pv[:,0])*7))&(pn[:,2]*fz<.15)&(pv[:,2]*fz<.45)&(pv[:,1]<nape[1]+.75)&~np.isin(lead,list(under(K['LArm'])|under(K['RArm']))))[0]; print('nape',len(near),'corners')
+chunks(2,near,7,lambda q:float(r.uniform(0,.45)),lambda q:0,.36,np.array([0,1.,0]),None,SEED+9)
 # ---- write ----
 n=len(C); at=np.array([c[0] for c in C]); no=np.array([c[1] for c in C]); uv=np.array([c[2] for c in C]); src=first[[c[3] for c in C]]; tan=np.zeros((n,4)); tan[:,3]=1
 for t in range(0,len(I),3):

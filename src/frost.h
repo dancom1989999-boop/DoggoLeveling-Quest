@@ -26,6 +26,9 @@ const char *frost_status(void);
 float frost_slow(void);                                      // its cold breath: my running speed
 int  frost_aim(V3 from, V3 dir, float far, V3 *out);
 int   frost_touches(V3 p);                                   // a spear explodes on it
+void  frost_speared(V3 p, int amount);                       // a thunder spear went off here
+int   frost_bone(V3 p, int *bone);                           // the bone of a flare boss closest to it: which boss, or -1
+int   frost_bone_at(int boss, int bone, V3 *at, Q4 *turn);
 void  frost_thrown(V3 p, float reach, int amount);           // my boomerang or spear came by here
 int   frost_message(int from, int host, void **d, int n);    // 1 if it was one of its messages
 // for mountain.c
@@ -45,5 +48,6 @@ void  frost_arrives(int i, V3 p);
 int   frost_taken(int which);
 void  frost_dismiss_one(int which);                          // one of those who come with a flare. The others stay
 int   frost_hurt_by(const char *what, int boss);
+int   frost_got(const char *words);                        // something that is not a boss: a flare
 uint32_t frost_bar(uint32_t *fill);
 void frost_again(void);                                    // other graphics: it is built again

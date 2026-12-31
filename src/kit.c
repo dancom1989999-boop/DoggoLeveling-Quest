@@ -139,7 +139,7 @@ void kit_life(Life *l, KitBone *w, const void *rest, int bones, V3 root, float s
 
 // ---- several at once ----
 
-static const float wide[KITS] = { 9, 8, 5, 24 };
+static const float wide[KITS] = { 9, 8, 5, 30 };
 static float flat(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 int kit_is(int i) { return i == KIT_APE ? ape_here() : i == KIT_EREN ? eren_here() : i == KIT_JAW ? jaw_here() : i == KIT_COLOSSAL && colossal_here(); }
 V3  kit_at(int i) { return i == KIT_APE ? ape_at() : i == KIT_EREN ? eren_at() : i == KIT_JAW ? jaw_at() : colossal_at(); }
@@ -177,7 +177,7 @@ V3 kit_apart(int me, V3 p, float dt)
 #define LEAVES 1.9f
 #define FADES 4.5f
 #define FLASH 1.2f                                           // so long after he has begun to go
-static const float tall[KITS] = { 22, 22, 10, 84 };
+static const float tall[KITS] = { 22, 22, 10, 107 };
 static const unsigned light[KITS] = { 0xFFC87800u, 0xFFE89A00u, 0x9ACCFF00u, 0xFF9A5000u };
 static struct { int on, mine; V3 at; double from, next, bolt; } omens[KITS];
 static unsigned faint(int i, float a) { return light[i] | (unsigned)(clamp01(a) * 255); }

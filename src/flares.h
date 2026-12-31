@@ -8,4 +8,6 @@ void  flares_came(int from, void *event);                    // somebody else ma
 void  flares_told(int actor, int gold);                      // versions before 1.88 say in a message that their flare is brown or golden
 int   flare_ticked(int k);                                   // is this one of ours in my gun: 0 brown, 1 golden, 2 blue, 3 pink
 void  flare_flip(int k);
+int   flares_kill(void);                                    // the flares of the others can kill me: my own switch
+void  flares_kill_flip(void);
 const char *flare_calls(int k);

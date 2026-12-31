@@ -19,7 +19,37 @@ static int notice_small(const char *s)
     for (unsigned i = 0; i < sizeof small / sizeof *small; i++) if (strstr(s, small[i])) return 1;
     return 0;
 }
-int notice_wanted(const char *s) { return pr_get("set_small") == 1 || !notice_small(s); }
+static int only_digits(const char *s);
+/// Without the tips only results come: levels, rewards, who won, that something is locked, and in a game what its players have to know.
+static int notice_result(const char *s)
+{
+    static const char *const results[] = { "Level ", "level ", "beaten", " won", "won ", "cleared", "Your best", "New best", "best time", "award", "STRIKE", "gave you", "coins", "You are out", "You got ", "got you", "locked", "don't count", "admin", "Welcome back", "The time is over", "has left", "are off until", "work again", "quest done", "brought you here", "could not" };
+    if (only_digits(s) || ((games_on() || games_unfair() || inside() || race_on()) && !frost_here())) return 1;
+    for (unsigned i = 0; i < sizeof results / sizeof *results; i++) if (strstr(s, results[i])) return 1;
+    return 0;
+}
+int notice_wanted(const char *s) { return (pr_get("set_tips") == 1 || notice_result(s)) && (pr_get("set_small") == 1 || !notice_small(s)); }
+/// And a sentence that says which button to press or where to go is left out of those too, also in a game: "Your turn! Take the ball with a grip button" is only "Your turn!" then.
+/// 0: nothing is left of it.
+int notice_rest(char *s)
+{
+    static const char *const how[] = { "rigger", " grip", "thumbstick", " flare", "Menu: ", "menu, Play", "Stand at", "Stand on", "Cut ", "Buy ", "Bring ", "Jump from", "Gold = ", "Don't fall", "run into the ball", "hit the ball", "Touch it", "pistol" };
+    char left[200], one[200];
+    int from = 0, o = 0;
+    if (pr_get("set_tips") == 1) return 1;
+    *left = 0;
+    for (int i = 0; s[i]; i++) {
+        if (s[i + 1] && !(s[i + 1] == ' ' && (s[i] == '.' || s[i] == '!' || s[i] == '?'))) continue;
+        while (s[from] == ' ') from++;
+        snprintf(one, sizeof one, "%.*s", i + 1 - from, s + from);
+        from = i + 1;
+        int bad = 0;
+        for (unsigned k = 0; k < sizeof how / sizeof *how; k++) if (strstr(one, how[k])) bad = 1;
+        if (!bad) o += snprintf(left + o, sizeof left - o, "%s%s", o ? " " : "", one);
+    }
+    strcpy(s, left);                                         // it only gets shorter
+    return *s != 0;
+}
 
 // ---- the cards ----
 
@@ -134,30 +164,70 @@ static void chat_plain(const char *s, char *o, int size)
     o[n] = 0;
 }
 
+// Every message has a number, and "hi", which everybody says every few seconds, tells how many I have written. Whoever is missing one asks for it:
+// so nobody misses a message, also not somebody who came in later, or whose game was still loading the level.
+#define CHAT_KEPT 8
+static char my_said[CHAT_KEPT][CHAT_LONG + 1];               // number k is in place k % 8
+static int my_count;
+static struct { int actor, last; unsigned have; } chat_got[32];      // have: bit 0 is the last one, bit 1 the one before it
+int chat_sent(void) { return my_count; }
+int chat_tail(void) { return my_count > CHAT_KEPT ? my_count - CHAT_KEPT + 1 : my_count > 0; }
+static int got_of(int from)
+{
+    static int next;
+    for (int i = 0; i < 32; i++) if (chat_got[i].actor == from) return i;
+    int i = next++ % 32;
+    chat_got[i].actor = from; chat_got[i].last = 0; chat_got[i].have = 0;
+    return i;
+}
+static int chat_have(int i, int k) { int d = chat_got[i].last - k; return d >= 0 && (d > 31 || chat_got[i].have >> d & 1); }
+void chat_hi(int from, int count, int tail)
+{
+    if (!chat_on() || count <= 0 || tail <= 0 || is_muted(from) || !net_allowed(from, NET_CHATHI, 2)) return;
+    int i = got_of(from);
+    for (int k = tail > count - CHAT_KEPT + 1 ? tail : count - CHAT_KEPT + 1; k <= count; k++) if (!chat_have(i, k)) { net_msg(1, from, "chatmiss", "i", k); return; }
+}
+void chat_asked(int from, int first)
+{
+    if (!chat_on() || !net_allowed(from, NET_CHATMISS, 3)) return;
+    for (int k = chat_tail(); k > 0 && k <= my_count; k++) if (k >= first) net_msg(1, from, "chat", "si", my_said[k % CHAT_KEPT], k);
+}
+
 static int chat_write(const char *raw)
 {
     char s[CHAT_LONG + 1];
     chat_plain(raw, s, sizeof s);
     if (!*s) { note("Write something first"); return 0; }
     if (!chat_on()) { note("The chat is off"); return 0; }
-    if (!in_room || !chat_readers()) { note("Nobody here has DoggoLeveling, so nobody can read it"); return 0; }
+    if (!in_room) { note("You are in no server, so nobody can read it"); return 0; }
     if (now_s() < next_chat) { note("Not so fast"); return 0; }
     next_chat = now_s() + 1.5;
-    net_msg(1, 0, "chat", "s", s);
+    my_count++;
+    snprintf(my_said[my_count % CHAT_KEPT], sizeof my_said[0], "%s", s);
+    net_msg(1, 0, "chat", "si", s, my_count);
     chat_keep("You", s, 1);
+    if (!chat_readers()) note("Nobody here has DoggoLeveling yet. Who joins with it still gets your message");
     return 1;
 }
 
-void chat_heard(int from, void *text)
+void chat_heard(int from, void *text, int number)
 {
     char raw[202], s[CHAT_LONG + 1], who[24];
-    if (!chat_on() || is_muted(from) || !net_allowed(from, NET_CHAT, 1)) return;
+    if (!chat_on() || is_muted(from)) return;
+    if (number > 0) {
+        int i = got_of(from);
+        if (chat_have(i, number)) return;                    // I have that one
+        if (number > chat_got[i].last) { int d = number - chat_got[i].last; chat_got[i].have = (d > 31 ? 0 : chat_got[i].have << d) | 1; chat_got[i].last = number; }
+        else chat_got[i].have |= 1u << (chat_got[i].last - number);
+    }
+    if (!net_few(from, NET_CHAT, 10, 8)) return;
     text_plain(text, raw, sizeof raw);
     chat_plain(raw, s, sizeof s);
-    if (!*s) return;
+    if (!*s) snprintf(s, sizeof s, "(letters that can't be shown here)");
     chat_plain(person_name(from), who, 21);
-    chat_keep(*who ? who : "Player", s, 0);
-    if (open && page != CHAT) note("%s: %s", *who ? who : "Player", s);
+    if (!*who) snprintf(who, sizeof who, "Player %d", from);
+    chat_keep(who, s, 0);
+    if (open && page != CHAT) note("%s: %s", who, s);
 }
 
 static void key_press(int k)
@@ -213,7 +283,8 @@ void notice_tick(void)
     static int cards_were, lines_were;
     double now = now_s();
     if (!ready) return;
-    if (was_room && !in_room) { chat_n = muted_n = 0; }
+    damage_tick(0);
+    if (was_room && !in_room) { chat_n = muted_n = my_count = 0; memset(chat_got, 0, sizeof chat_got); }
     was_room = in_room;
     for (int i = 0; i < card_n;) if (cards[i].until <= now) { memmove(cards + i, cards + i + 1, sizeof *cards * (card_n - i - 1)); card_n--; } else i++;
     int hidden = open || news_on || !game_player(), lines = 0;
@@ -229,6 +300,7 @@ void notice_tick(void)
         cards_new = 0;
     }
     left = 0;
+    if (hidden) for (int i = chat_n > 4 ? chat_n - 4 : 0; i < chat_n; i++) if (chat_all[i].at + 9 > now) chat_all[i].at = now;      // what came while a menu was open is still there when it closes
     if (!hidden && chat_on()) for (int i = chat_n > 4 ? chat_n - 4 : 0; i < chat_n; i++) { double l = chat_all[i].at + 9 - now; if (l > 0) { lines++; left = fmax(left, l); } }
     if (!lines) { if (lines_were) panel_gone(&panel_chat); lines_were = 0; return; }
     if (lines == lines_were && left > .6 && !chat_new && board_there(&panel_chat.b)) return;

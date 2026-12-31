@@ -401,6 +401,21 @@ static void part(char shape, int light, int coarse)
             }
         return;
     }
+    if (shape == 'y') {                                      // a tube with flat ends, along its y
+        int around = quality() < Q_GOOD || coarse ? 7 : quality() > Q_GOOD ? 16 : 10;
+        for (int i = 0; i < 6; i++)
+            for (int j = 0; j <= around; j++) {
+                float a = PI * 2 * j / around, x = cosf(a), z = sinf(a), r = i == 0 || i == 5 ? 0 : 1, side = i == 2 || i == 3 ? 1 : 0;
+                corner((V3){ r * x, i < 3 ? -1 : 1, r * z }, (V3){ side * x, i < 2 ? -1 : i > 3 ? 1 : 0, side * z }, j / (float)around, i < 3 ? 0 : 1);
+            }
+        for (int i = 0; i < 6; i += 2)
+            for (int j = 0; j < around; j++) {
+                int a = first + i * (around + 1) + j, b = a + around + 1;
+                if (i > 0) triangle(a, b, a + 1);
+                if (i < 4) triangle(a + 1, b, b + 1);
+            }
+        return;
+    }
     int cone = shape == 'c', around = cone ? light ? 6 : 10 : light ? 8 : 12, rings = cone ? 4 : light ? 6 : 8;
     static const int balls[] = { 5, 6, 8, 0, 16, 22 }, cones[] = { 4, 5, 7, 0, 14, 18 }, high[] = { 4, 5, 6, 0, 11, 15 };
     int q = quality();

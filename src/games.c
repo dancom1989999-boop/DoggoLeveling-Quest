@@ -3,6 +3,7 @@
 #include "games.h"
 #include "arena.h"
 #include "dungeon.h"
+#include "spears.h"
 #include "weapons.h"
 #include "fair.h"
 #include "flares.h"
@@ -788,7 +789,7 @@ static void potato_tick(void)
     if (now_s() > fuse) {
         char old[40];
         snprintf(old, sizeof old, "%s", person_name(it));
-        if (head_of(it, &me)) { net_spear_hit(me, 7); spear_seen_hit(it, me, 7); }
+        if (head_of(it, &me)) { net_msg(1, 0, "spearhit", "vfi", me, 7., -1); spear_seen_hit(it, me, 7, -1); }
         out_of(it);
         if (alive_n < 2) { all("BOOM! %s is out", old); last_one(); return; }
         it = alive[rand() % alive_n];

@@ -6,6 +6,7 @@
 #include "update.h"
 #include "il2.h"
 #include "maps.h"
+#include "players.h"
 #include "progress.h"
 #include "vec.h"
 #include "world.h"
@@ -281,13 +282,16 @@ void update_tick(void)
     if (!from) from = now_s();
     if (asks) return;                                        // the window is open, or waits until you have left the server
     if (go_) { go_ = 0; if (look(0) || look(1)) return; }
+    static int was_in;
+    int came_in = in_room && !was_in;                        // into a server: it looks again, if the last time was a while ago
+    was_in = in_room;
     if (state == OVER) {
-        if (!m_get || !update_on() || now_s() - from < 900) return;
+        if (!m_get || !update_on() || now_s() - from < (came_in ? 120 : 900)) return;
         state = WAITING;
         from = now_s() - 12;
     }
     if (state == WAITING) {
-        if (now_s() - from < 12 || !update_on()) return;
+        if (now_s() - from < 4 || !update_on()) return;
         state = OVER;
         from = now_s();
         k_web = il2_class("UnityEngine.Networking", "UnityWebRequest");

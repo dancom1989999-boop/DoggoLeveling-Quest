@@ -396,7 +396,7 @@ void rebels_summon(void)
     stood = 0;
     if (camp_wanted()) { if (!camp_shown()) note("Captain Rusk comes as soon as the camp stands"); return; }
     room_put("dgCamp", net_int(2), 0, 0);
-    note("The small camp is built first, then Captain Rusk comes");
+    note("The camp is built first, then Captain Rusk comes");
 }
 /// The camp has to stand still for a moment before she comes.
 static void waiting(void)

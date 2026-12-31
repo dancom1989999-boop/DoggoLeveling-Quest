@@ -116,6 +116,7 @@ static void look(void)
         q->plays = q->mine || (il2_is(v = prop(props, "dgxPlay"), "Boolean") && UNBOX(v, unsigned char));
         q->left = il2_is(v = prop(props, "dgLeft"), "Boolean") && UNBOX(v, unsigned char);
         q->arm = il2_is(v = prop(props, "dgArm"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 18 ? UNBOX(v, int32_t) : 0;
+        q->spears = il2_is(v = prop(props, "dgSpear"), "Int32") && UNBOX(v, int32_t) == 1;
         q->gun = il2_is(v = prop(props, "dgGun"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 5 ? UNBOX(v, int32_t) : 0;
         q->look = il2_is(v = prop(props, "dgLook"), "Int32") ? UNBOX(v, int32_t) & 0x1fffff : 0;
         q->hands = il2_is(v = prop(props, "dgHands"), "Int32") ? UNBOX(v, int32_t) : -1;
@@ -332,8 +333,9 @@ int person_hand(int i, int right, V3 *at, Q4 *turn)
         if (!hold[k] || who[k] != people[i].actor) continue;
         void *h = il2_ref(il2_held(hold[k]), f_handle[right]), *tr = il2_alive(h) ? game_transform(h) : 0, *r = tr ? il2_call(m_rot, tr, 0) : 0;
         if (!r) return 0;
-        *at = game_pos(tr);
-        *turn = qmul(UNBOX(r, Q4), qturn(0, 180, 0));
+        Q4 blade = qmul(UNBOX(r, Q4), qturn(0, 180, 0));     // it points along -z. The handle's own place is far beside what you see of it
+        *at = vadd(game_pos(tr), qrot(blade, (V3){ .129f, -.003f, -.341f }));
+        *turn = qmul(blade, qturn(40, 0, 0));                // as my own hand is: the game puts the handle in it 40 degrees up
         return 1;
     }
     return 0;

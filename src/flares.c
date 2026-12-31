@@ -22,7 +22,11 @@
 #include "players.h"
 #include "progress.h"
 #include "rebels.h"
+#include "vec.h"
+#include "world.h"
+#include "arena.h"
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -73,6 +77,8 @@ static int colour, comes;
 
 // which of ours are in my gun: the ticks in the settings. One bit for each colour that is not ticked, so a new one is always there
 const char *flare_calls(int k) { return comer[k + 1]; }
+int  flares_kill(void) { return pr_get("set_flaredie") == 1; }
+void flares_kill_flip(void) { pr_put("set_flaredie", !flares_kill()); }
 int  flare_ticked(int k) { return !(pr_get("set_noflares") >> k & 1); }
 void flare_flip(int k) { pr_put("set_noflares", pr_get("set_noflares") ^ 1 << k); }
 /// The place in the gun, and which colour is there.
@@ -156,6 +162,38 @@ void flares_made(void *name, void *data, void *go)
 
 static struct { int actor, gold; double until; } expected[16];
 static int expected_n;
+// those that fly just now, for who wants to die from them
+static struct { uint32_t o; int from; double born; V3 at; } flying[12];
+static int flying_n;
+static void flies(void *go, int from)
+{
+    if (!flares_kill() || flying_n >= 12) return;
+    void *tr = go_transform(go);
+    if (!tr) return;
+    flying[flying_n].o = il2_hold(tr); flying[flying_n].from = from; flying[flying_n].born = now_s(); flying[flying_n++].at = game_pos(tr);
+}
+static void hits_me(void)
+{
+    V3 head;
+    int have = flying_n && flares_kill() && my_head(&head, 0) && !inside() && !dead_or_grabbed();
+    for (int i = flying_n - 1; i >= 0; i--) {
+        void *tr = il2_held(flying[i].o);
+        int over = !il2_alive(tr) || now_s() - flying[i].born > 12;
+        if (!over) {
+            V3 was = flying[i].at, at = game_pos(tr);
+            flying[i].at = at;
+            if (have && vdist(was, at) > .02f && vdist(was, at) < 25) for (int k = 0; k <= 8 && !over; k++) {      // still on its way, and the way is looked at in short steps
+                V3 p = vlerp(was, at, k / 8.f);
+                float y = clampf(p.y, head.y - 1.5f, head.y + .15f);
+                if (hypotf(hypotf(p.x - head.x, p.z - head.z), p.y - y) > .55f) continue;
+                char s[80];
+                snprintf(s, sizeof s, "A flare from %s got you", person_name(flying[i].from));
+                frost_got(s); have = 0; over = 1;
+            }
+        }
+        if (over) { il2_drop(flying[i].o); flying[i] = flying[--flying_n]; }
+    }
+}
 
 /// Photon's own words for something that was made: 0 its name, 5 the data that went along, 7 its number.
 void flares_came(int from, void *event)
@@ -172,6 +210,7 @@ void flares_came(int from, void *event)
     else if (name_has(name, "WhiteFlare")) for (int i = 0; i < expected_n; i++) if (expected[i].actor == from) { trails(go, expected[i].gold ? 2 : 1); expected[i] = expected[--expected_n]; break; }
     unsigned char yes = 1;
     void *t[] = { t_body }, *body = t_body ? il2_call(m_comp, go, t) : 0, *y[] = { &yes };
+    flies(go, from);
     if (il2_alive(body)) il2_call(m_still, body, y);         // it goes where its owner's one goes, and nowhere else
 }
 
@@ -275,8 +314,9 @@ static void hands(void)
 
 void flares_tick(void)
 {
-    if (!in_room) { comes_at = 0; expected_n = 0; return; }
+    if (!in_room) { comes_at = 0; expected_n = 0; while (flying_n) il2_drop(flying[--flying_n].o); return; }
     my_gun();
+    if (flying_n) hits_me();
     for (int i = expected_n - 1; i >= 0; i--) if (now_s() > expected[i].until) expected[i] = expected[--expected_n];
     hands();
 }

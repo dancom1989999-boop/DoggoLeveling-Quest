@@ -96,13 +96,13 @@
 
 // The pages, in groups. Left and right walk through all of them.
 enum { HOME, PLAY, JOIN, GAME_SET, DUNGEON, ARENAS, RACES, BOSS, BOSS_MORE, TROPHIES, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CLOAKS, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
-    QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, UPDATES, CHAT, QUICK, PAGES };
+    QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, UPDATES, CHAT, QUICK, TUTORIAL, BOSS_HOW, GAME_HOW, PAGES };
 static const char *const titles[PAGES] = { "Home", "All games", "Join a game", "Rules", "Dungeon", "Places", "Races", "All bosses", "Options", "Trophies", "Better bosses", "All maps", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
-    "Pets", "Blades", "Cloak shapes", "Cloak designs", "Handles", "Grips", "Style", "Paint guns", "Dungeon gear", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings", "Updates", "Chat", "Quick messages" };
-#define GROUPS 8
-static const char *const group_names[GROUPS] = { "Home", "Play", "Bosses", "Maps", "Shop", "Me", "Settings", "Chat" };
-static const short group_pics[GROUPS] = { P_I_HOME, P_I_PLAY, P_I_BOSS, P_I_MAPS, P_I_SHOP, P_I_ME, P_I_SETTINGS, P_I_CHAT };
-static const int first_of[GROUPS + 1] = { HOME, PLAY, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, CHAT, PAGES };
+    "Pets", "Blades", "Cloak shapes", "Cloak designs", "Handles", "Grips", "Style", "Paint guns", "Dungeon gear", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings", "Updates", "Chat", "Quick messages", "Tutorial", "Beat the bosses", "Play the games" };
+#define GROUPS 9
+static const char *const group_names[GROUPS] = { "Home", "Play", "Bosses", "Maps", "Shop", "Me", "Settings", "Chat", "Tutorial" };
+static const short group_pics[GROUPS] = { P_I_HOME, P_I_PLAY, P_I_BOSS, P_I_MAPS, P_I_SHOP, P_I_ME, P_I_SETTINGS, P_I_CHAT, P_I_BOOK };
+static const int first_of[GROUPS + 1] = { HOME, PLAY, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, CHAT, TUTORIAL, PAGES };
 static int group_of(int p) { int g = 0; while (g < GROUPS - 1 && p >= first_of[g + 1]) g++; return g; }
 static int last_in[GROUPS], last_row[PAGES];                 // the page you had open in each group, and the thing you were on: going back is one press
 /// To another group: the page you had there. To the group you are in: its first page.
@@ -110,15 +110,17 @@ static int group_page(int g, int now) { int p = last_in[g]; return g == group_of
 void menu_forget(void) { memset(last_in, 0, sizeof last_in); memset(last_row, 0, sizeof last_row); }
 static int on_bar;                                           // the stick is on the groups on the left
 
-static void *m_set_parent, *m_parent, *m_set_rot, *m_get_rot, *m_cam, *t_pc, *f_linear, *m_find, *f_eye, *t_cam, *m_ray, *f_game_menu, *f_toggle, *m_toggle, *m_on, *s_lhook, *s_rhook;
+static void *m_set_parent, *m_parent, *m_set_rot, *m_get_rot, *m_cam, *t_pc, *f_linear, *f_turn, *m_find, *f_eye, *t_cam, *m_ray, *f_game_menu, *f_toggle, *m_toggle, *m_on, *s_lhook, *s_rhook;
 static uint32_t h_pc, h_beam;
 static Board board, cursor;
-static int open, page, row, ready, was_linear, sure = -1, pointing;
+static int open, page, row, ready, was_linear, was_turn, sure = -1, pointing;
 static double held_since[6], next_draw, note_until;
 static char note_text[200];
 static float scroll, scroll_to, scale_ = 1;
 
 int menu_open(void) { return open; }
+/// The switch "Stick drift" in the settings: pushing a stick does nothing while the menu is open.
+static int drift(void) { return pr_get("set_drift") == 1; }
 
 void note(const char *fmt, ...)
 {
@@ -145,6 +147,7 @@ void menu_init(void)
     m_ray = il2_method(il2_class("UnityEngine", "Physics"), "Raycast", 6, "Vector3,Vector3,,Single,Int32");
     t_pc = il2_held(il2_hold(il2_type(pc)));
     f_linear = il2_field(pc, "EnableLinearMovement");
+    f_turn = il2_field(pc, "EnableRotation");
     f_game_menu = il2_field(pc, "nonInteractMenu");
     f_toggle = il2_field(pc, "menuToggle");
     m_toggle = il2_method(pc, "MenuToggle", 0, 0);
@@ -178,6 +181,15 @@ static void hold_still(int on)
     if (on) { was_linear = il2_bool(pc, f_linear); il2_set_bool(pc, f_linear, 0); }
     else if (was_linear) il2_set_bool(pc, f_linear, 1);
 }
+/// With "Stick drift" on the right stick does not turn you either. Every frame, because the game switches it on again when a roll is over.
+static void no_turning(int yes)
+{
+    void *pc = il2_held(h_pc);
+    if (!f_turn || !il2_alive(pc)) { was_turn = 0; return; }
+    if (yes ? !il2_bool(pc, f_turn) : !was_turn) return;
+    was_turn = yes;
+    il2_set_bool(pc, f_turn, !yes);
+}
 /// The menu of the game is open.
 static int game_menu(void)
 {
@@ -199,6 +211,7 @@ static void close_menu(void)
     board_gone(&board);
     board_gone(&cursor);
     hold_still(0);
+    no_turning(0);
     quality_sharp(0);
     open = 0;
     pr_save(1);
@@ -282,7 +295,7 @@ static void open_menu(void)
 enum { K_ROW, K_TILE, K_KEY, K_HEAD, K_TEXT, K_FACT, K_BAR };
 enum { S_NONE, S_PRICE, S_MINE, S_ON, S_NOT };               // what you have of it: a price, it is yours, it is in use, not yet
 typedef struct {
-    unsigned char kind, sw, state, loud, across, still;       // sw: 1 off, 2 on. loud: a button that does something big. still: nothing happens when you press it
+    unsigned char kind, sw, state, loud, across, still, right;      // right: it stands on the right side, where otherwise the explanation is. sw: 1 off, 2 on. loud: a button that does something big. still: nothing happens when you press it
     short pic, line;
     int name, value, sub, tip, does, again, title, cost, arg;     // the words: places in the pool, 0 = none. title: on the right side, if it is not the name
     uint32_t tint;
@@ -306,12 +319,14 @@ static int keep(const char *fmt, va_list a)
     return at;
 }
 #define KEEP(to) do { va_list a_; va_start(a_, fmt); to = keep(fmt, a_); va_end(a_); } while (0)
+static int beside_, list_row;                                // from here on things stand on the right side; where you were on the left, when you are on the right
+#define RIGHT_LINE 10000
 static Thing *add(int kind)
 {
     static Thing spare;
     Thing *t = item_n < MANY ? &things[item_n++] : &spare;
     memset(t, 0, sizeof *t);
-    t->kind = (unsigned char)kind; t->pic = -1; t->part = -1; t->across = 1;
+    t->kind = (unsigned char)kind; t->pic = -1; t->part = -1; t->across = 1; t->right = (unsigned char)beside_;
     return t;
 }
 static Thing *last(void) { return item_n ? &things[item_n - 1] : &things[0]; }
@@ -360,6 +375,7 @@ static void fact(const char *name, const char *fmt, ...) { Thing *t = add(K_FACT
 static void about(int pic, const char *title, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void about(int pic, const char *title, const char *fmt, ...) { about_pic = pic; about_title = pool_n; snprintf(pool + pool_n, sizeof pool - pool_n, "%s", title); pool_n += (int)strlen(title) + 1; KEEP(about_text); }
 
+static void beside(void) { beside_ = 1; tiles(1, 0); }
 static void to_page(int p) { page = p; row = 0; on_bar = 0; scroll = scroll_to = 0; sure = -1; next_draw = 0; }
 static void news_open(int asked);
 static int news_on;                                          // the update window is open
@@ -389,12 +405,38 @@ static void lay_tabs(void)
     tabs_low = y + 56 + 18;
 }
 
+#define SIDE_PIC 190.f
+static void lay_right(void)
+{
+    float wide = RW - 28, off = RX + 14 - LX, high = 0;
+    float y = tabs_low + 14 + SIDE_PIC + 82 + board_words(0, 0, RW - 52, 26, 34, F_TEXT, 0, about_text ? pool + about_text : "", 0) + 14;
+    int col = 0, line = RIGHT_LINE - 1, across = 0;
+    for (int i = 0; i < item_n; i++) {
+        Thing *t = &things[i];
+        if (!t->right) continue;
+        int free_ = t->kind <= K_KEY;
+        if (!free_ || t->across != across || col >= across) { if (col) y += high + 7; col = 0; high = 0; across = free_ ? t->across : 0; if (free_) line++; }
+        if (free_) {
+            float w = (wide - 7 * (t->across - 1)) / t->across;
+            t->x = off + (w + 7) * col; t->y = y; t->w = w; t->line = (short)line;
+            if (t->h < 1) t->h = 62;
+            if (t->h > high) high = t->h;
+            col++;
+            continue;
+        }
+        t->x = off; t->y = y; t->w = wide; t->line = -1;
+        t->h = t->kind == K_HEAD ? 44 : t->kind == K_TEXT ? board_words(0, 0, wide - 20, 27, 36, F_TEXT, 0, pool + t->name, 0) + 4 : 40;
+        y += t->h + 4;
+    }
+}
 static void lay_out(void)
 {
+    if (beside_) lay_right();
     float y = 0, wide = list_wide(), high = 0;
     int col = 0, line = -1, across = 0;
     for (int i = 0; i < item_n; i++) {
         Thing *t = &things[i];
+        if (t->right) continue;
         int free_ = t->kind <= K_KEY;
         if (!free_ || t->across != across || col >= across) { if (col) y += high + GAP; col = 0; high = 0; across = free_ ? t->across : 0; if (free_) line++; }
         if (free_) {
@@ -420,7 +462,7 @@ static void keep_in(void) { float most = all_high - see_high(); if (most < 0) mo
 /// The thing you are on is in sight, with what stands above it.
 static void show_row(void)
 {
-    if (row < 0 || row >= focus_n) return;
+    if (row < 0 || row >= focus_n || things[focus[row]].right) return;
     const Thing *t = &things[focus[row]];
     float top = t->y, low = t->y + t->h;
     int i = focus[row];
@@ -526,6 +568,25 @@ static void draw_item(int i, float y0)
     board_plain(0);
 }
 
+/// The right side when there is something to press on it: the picture and the name of what it is about, and its things below.
+static void draw_right(void)
+{
+    float x = RX, w = RW, y = tabs_low;
+    board_box(x, y, w, LOW - y, 20, DEEP);
+    y += 14;
+    board_box(x + 14, y, w - 28, SIDE_PIC, 14, 0x3A564AFF);
+    board_glow(x + w / 2 - 270, y + 6, 540, SIDE_PIC - 12, 0x8FB39BA0);
+    if (about_pic >= 0) board_pic(about_pic, x + 14, y + 6, w - 28, SIDE_PIC - 6, 0xFFFFFFFF);
+    y += SIDE_PIC;
+    board_plain(1);
+    board_text(x + 26, y + 62, board_fit(word(about_title), 54, F_HEAD, w - 52), F_HEAD, PAPER, word(about_title));
+    board_plain(0);
+    board_clip(tabs_low, LOW);
+    board_words(x + 26, y + 82, w - 52, 26, 34, F_TEXT, 0xD5DCCBFF, word(about_text), 1);
+    for (int i = 0; i < item_n; i++) if (things[i].right) draw_item(i, 0);
+    board_clip(-1e9f, 1e9f);
+}
+
 /// The right side: what the thing you are on is, what it costs, and what a press does.
 static void draw_side(void)
 {
@@ -540,6 +601,7 @@ static void draw_side(void)
     if (big) {
         int cape = pic >= P_CAPE_FIRST && pic <= P_CAPE_LAST;
         float ph = wide_ ? (w - 28) * 9 / 16 : cape ? 360 : low - y > 800 ? 320 : 290;
+        if (!wide_) ph = fmaxf(150, fminf(ph, low - (t && !t->still ? 76 : 14) - y - 92 - board_words(0, 0, iw, 28, 37, F_TEXT, 0, text, 0)));      // a long text gets the room of the picture
         if (wide_) board_fill(pic, x + 14, y, w - 28, ph, 0xFFFFFFFF);
         else {
             board_box(x + 14, y, w - 28, ph, 14, 0x3A564AFF);
@@ -571,7 +633,9 @@ static void draw_side(void)
     }
     if (page == HOME && !own) y = home_side(in, y, iw);
     board_clip(tabs_low, low - (t && !t->still ? 76 : 14));
-    board_words(in, y, iw, 28, 37, F_TEXT, 0xD5DCCBFF, text, 1);
+    float room = low - (t && !t->still ? 76 : 14) - y, letters = 28;      // and if that is not enough, smaller letters
+    while (letters > 23 && board_words(0, 0, iw, letters, letters * 37 / 28, F_TEXT, 0, text, 0) > room) letters--;
+    board_words(in, y, iw, letters, letters * 37 / 28, F_TEXT, 0xD5DCCBFF, text, 1);
     board_clip(tabs_low, low);
     if (t && !t->still) {
         const char *d = t->does ? word(t->does) : t->again ? "Press twice" : t->sw ? t->sw == 2 ? "Press to switch it off" : "Press to switch it on" : t->state == S_PRICE ? "Press to buy it" : t->state == S_ON ? "Press to take it off" : t->state == S_MINE ? "Press to use it" : "Press to do it";
@@ -588,7 +652,7 @@ static void draw(void)
     char s[200];
     int g = group_of(page);
     // what is on the page
-    item_n = focus_n = tile_across = tile_kind = plain_page = about_title = about_text = 0;
+    item_n = focus_n = tile_across = tile_kind = plain_page = beside_ = about_title = about_text = 0;
     tile_high = 0;
     about_pic = -1;
     pool_n = 1;
@@ -643,7 +707,7 @@ static void draw(void)
     }
     // the page
     board_clip(tabs_low, LOW);
-    for (int i = 0; i < item_n; i++) draw_item(i, tabs_low - scroll);
+    for (int i = 0; i < item_n; i++) if (!things[i].right) draw_item(i, tabs_low - scroll);
     board_clip(-1e9f, 1e9f);
     if (all_high > see_high() + 1) {                         // more than fits: how far down you are, and two arrows
         float bx = LX + list_wide() + 11, by = tabs_low + 40, bh = see_high() - 80, k = see_high() / all_high;
@@ -653,14 +717,16 @@ static void draw(void)
         board_pic(P_I_UP, bx - 9, tabs_low + 4, 27, 27, over_arrow == 1 ? SHEET : scroll > 1 ? BRASS : 0x4A5F54FF);
         board_pic(P_I_DOWN, bx - 9, LOW - 31, 27, 27, over_arrow == 2 ? SHEET : scroll < all_high - see_high() - 1 ? BRASS : 0x4A5F54FF);
     }
-    if (!plain_page) draw_side();
+    if (beside_) draw_right(); else if (!plain_page) draw_side();
     // the line at the bottom: a message, or what the buttons do
     float fy = HIGH - 30;
     if (now_s() < note_until) { board_pic(P_I_BELL, LX, fy - 27, 32, 32, BRASS); board_text(LX + 46, fy, board_fit(note_text, 32, F_BOLD, WIDE - LX - 80), F_BOLD, BRASS, note_text); }
     else {
         int how = config_buttons();
-        const char *close_ = how == 2 ? "Hold Y" : how == 3 ? "Both sticks in" : "Hold X", *const k[][2] = { { "Trigger", "press" }, { "Left stick", "move, turn pages" }, { "X", "press" }, { "Right stick", "scroll" }, { how == 2 ? 0 : "Y", "the groups on the left" }, { close_, "close" } };
+        const char *close_ = how == 2 ? "Hold Y" : how == 3 ? "Both sticks in" : "Hold X", *k[][2] = { { "Trigger", "press" }, { "Left stick", "move, turn pages" }, { "X", "press" }, { "Right stick", "scroll" }, { how == 2 ? 0 : "Y", "the groups on the left" }, { close_, "close" } },
+            *const d[][2] = { { "Point and pull the trigger", "press" }, { "Hold it on an arrow", "scroll" }, { "X", "press" }, { 0, 0 }, { how == 2 ? 0 : "Y", "next page" }, { close_, "close" } };      // the sticks do nothing
         float hx = LX;
+        if (drift()) memcpy(k, d, sizeof k);
         for (unsigned i = 0; i < sizeof k / sizeof *k; i++) { if (!k[i][0]) continue; hx = board_text(hx, fy, 26, F_BOLD, 0xC9D2C4FF, k[i][0]) + 9; hx = board_text(hx, fy, 26, F_TEXT, 0x8FA294FF, k[i][1]) + 30; }
     }
     board_show(&board, "DoggoLeveling", WIDE, HIGH, 500, 0);
@@ -693,10 +759,12 @@ static int step_line(int way)
 {
     if (!focus_n) return 0;
     const Thing *me = &things[focus[row]];
+    if (!me->right) list_row = row;
     int want = me->line + way, best = -1;
     float mid = me->x + me->w / 2, far = 1e9f;
     if (want < 0) return 0;
     for (int i = 0; i < focus_n; i++) { const Thing *t = &things[focus[i]]; float d = fabsf(t->x + t->w / 2 - mid); if (t->line == want && d < far) { far = d; best = i; } }
+    if (best < 0 && me->right) return 1;                     // the right side ends here
     if (best < 0) best = way > 0 ? 0 : focus_n - 1;          // down from the last line: the first
     row = best;
     return 1;
@@ -704,6 +772,12 @@ static int step_line(int way)
 static int step_side(int way)
 {
     int to = row + way;
+    if (beside_ && focus_n) {                                // from the list to the right side and back
+        int there = things[focus[row]].right, first = 0, same = to >= 0 && to < focus_n && things[focus[to]].line == things[focus[row]].line;
+        while (first < focus_n && !things[focus[first]].right) first++;
+        if (!same && !there && way > 0 && first < focus_n) { list_row = row; row = first; return 1; }
+        if (!same && there && way < 0) { row = list_row < first ? list_row : first ? first - 1 : 0; return 1; }
+    }
     if (!focus_n || to < 0 || to >= focus_n || things[focus[to]].line != things[focus[row]].line) return 0;
     row = to;
     return 1;
@@ -750,6 +824,7 @@ static uint32_t beam(void)
     return mat ? il2_hold(thing("DoggoLeveling_Pointer", 0, (V3){ 0, 0, 0 }, il2_held(h_mesh), mat)) : 0;
 }
 
+static int aim_pull;                                          // the trigger of the hand that points is pulled
 static int inside_(float x, float y, float bx, float by, float w, float h) { return x >= bx && x < bx + w && y >= by && y < by + h; }
 /// A beam from your hand to a board, and a dot where it meets it. x, y: there, in millimetres. 0 = the hand points somewhere else.
 static int aim(Board *to, float scale, float *x, float *y, int *click)
@@ -758,6 +833,7 @@ static int aim(Board *to, float scale, float *x, float *y, int *click)
     int pull[2] = { button(0x2000), button(0x200000) };
     *click = 0;
     for (int i = 0; i < 2; i++) { if (pull[i] && !was[i]) { *click = hand == i; hand = i; } was[i] = pull[i]; }      // the other hand: first it takes the beam
+    aim_pull = pull[hand];
     void *tr = go_transform(il2_held(to->go)), *r = tr ? il2_call(m_get_rot, tr, 0) : 0;
     V3 at;
     Q4 turn;
@@ -783,24 +859,27 @@ static int aim(Board *to, float scale, float *x, float *y, int *click)
     return 1;
 }
 
-/// What the beam is on lights up, and the trigger presses it.
-static void pointer(void)
+/// What the beam is on lights up, and the trigger presses it. An arrow scrolls on as long as the trigger is held. Without the sticks X does the same as the trigger: tap goes to 0 when it was for something besides the page.
+static void pointer(double now, float dt, int *tap)
 {
     static float last_x, last_y;
+    static double roll_from;
     float x, y;
     int click;
     if (!aim(&board, scale_, &x, &y, &click)) return;
-    int moved = click || fabsf(x - last_x) + fabsf(y - last_y) > 12, og = -1, ot = -1, oc, oa = 0;      // the hand rests: then the stick decides
+    int moved = click || drift() || fabsf(x - last_x) + fabsf(y - last_y) > 12, og = -1, ot = -1, oc, oa = 0;      // the hand rests: then the stick decides
     if (moved) { last_x = x; last_y = y; }
     oc = inside_(x, y, WIDE - 112, 14, 100, 92);
     if (x < SIDE && y > TOP + 10) { int i = (int)((y - TOP - 16) / 106); if (i >= 0 && i < GROUPS) og = i; }
     for (int i = 0; i < tab_n; i++) if (inside_(x, y, tabs[i].x - 4, tabs[i].y - 3, tabs[i].w + 8, tabs[i].h + 6)) ot = i;
     if (all_high > see_high() + 1) { float bx = plain_page ? RX + RW + 4 : LX + list_wide() + 11; if (x > bx - 22 && x < bx + 34) oa = inside_(x, y, bx - 22, tabs_low - 10, 56, 90) ? 1 : inside_(x, y, bx - 22, LOW - 80, 56, 96) ? 2 : 0; }
     if (og != over_group || ot != over_tab || oc != over_close || oa != over_arrow) { if (next_draw > 0) next_draw = 0; over_group = og; over_tab = ot; over_close = oc; over_arrow = oa; }
+    if (!aim_pull || !oa) roll_from = 0; else if (roll_from && now > roll_from) { scroll_to += (oa == 1 ? -1 : 1) * dt * 1900; keep_in(); }
+    if (*tap && drift() && (oc || og >= 0 || ot >= 0 || oa)) click = 1, *tap = 0;
     if (click && (oc || og >= 0 || ot >= 0 || oa)) {
         sfx_me("beep", .2f);
         if (oc) { close_menu(); return; }
-        if (oa) { scroll_to += (oa == 1 ? -1 : 1) * see_high() * .75f; keep_in(); return; }
+        if (oa) { scroll_to += (oa == 1 ? -1 : 1) * see_high() * .75f; keep_in(); roll_from = now + .4; return; }
         on_bar = 0;
         turn_to(og >= 0 ? group_page(og, page) : tabs[ot].page);
         return;
@@ -808,7 +887,7 @@ static void pointer(void)
     if (!moved || oc || og >= 0 || ot >= 0 || oa || y < tabs_low || y > LOW) return;
     for (int i = 0; i < focus_n; i++) {
         const Thing *it = &things[focus[i]];
-        if (!inside_(x, y + scroll - tabs_low, LX + it->x - 4, it->y - 4, it->w + 8, it->h + 8)) continue;
+        if (!inside_(x, it->right ? y : y + scroll - tabs_low, LX + it->x - 4, it->y - 4, it->w + 8, it->h + 8)) continue;
         if (i != row || on_bar) { row = i; on_bar = 0; next_draw = 0; }
         if (click) { sfx_me("beep", .2f); press(); }
         return;
@@ -821,36 +900,36 @@ void menu_tick(void)
 {
     if (!ready) return;
     double now = now_s();
-    static int with_stick, x_was, seen;                          // left stick click + X fires a spear, so that is not for the menu
+    static int x_was, seen;
     static double held, was;
     float dt = (float)(now - was);
     was = now;
     int how = config_buttons(), x = button(X_BUTTON), tap = 0, sticks = how != 1 && how != 2 && button(STICK) && button(RSTICK);
     int want = sticks || (how == 2 ? button(Y_BUTTON) : how != 3 && x);
     if (x && !seen) { seen = 1; say("the X button works"); }
-    if (x && !open && button(STICK) && !sticks) with_stick = 1;
-    if (!x) with_stick = 0;
-    if (with_stick) held = -1;
-    else if (!want) { if (x_was && !x && held >= 0 && held < 1e17) tap = 1; held = 0; }
+    if (!want) { if (x_was && !x && held >= 0 && held < 1e17) tap = 1; held = 0; }
     else if (held == 0) held = now;
     else if (held > 0 && held < 1e17 && now - held >= HOLD) {
         held = 1e18;                                             // done with this press
-        if (open) close_menu(); else { news_away(); open_menu(); }
+        if (open) close_menu(); else if (news_must()) sfx_me("pop", .3f); else { news_away(); open_menu(); }
     }
     if ((how == 2 || how == 3) && x_was && !x) tap = 1;
     x_was = x;
     news_tick(now, tap);
     menu_pulled();                                               // it has to see when the trigger is let go
-    if (config_open) { config_open = 0; if (!open) open_menu(); }   // from the loader's own menu
+    if (config_open) { config_open = 0; if (!open && !news_must()) open_menu(); }   // from the loader's own menu
     if (!open) return;
     if (!board_there(&board) || game_menu()) { close_menu(); return; }      // another level was loaded, or the menu of the game was opened
 
-    int go = pushed(1, RIGHT, now) - pushed(0, LEFT, now), step = pushed(3, DOWN, now) - pushed(2, UP, now), roll = pushed(5, RDOWN, now) - pushed(4, RUP, now);
+    int off = drift(), go = 0, step = 0, roll = 0;
+    no_turning(off);
+    if (off) on_bar = 0; else { go = pushed(1, RIGHT, now) - pushed(0, LEFT, now); step = pushed(3, DOWN, now) - pushed(2, UP, now); roll = pushed(5, RDOWN, now) - pushed(4, RUP, now); }
     static int y_was;
     int y = how != 2 && button(Y_BUTTON), top = y && !y_was;
     y_was = y;
     if (go || step || top) { sure = -1; next_draw = next_draw < 0 ? -1 : 0; sfx_me("pop", .12f); }
-    if (top) on_bar = !on_bar;                                   // Y: to the groups and back
+    if (top && off) turn_to((page + 1) % PAGES);                 // Y without the sticks: the next page
+    else if (top) on_bar = !on_bar;                              // Y: to the groups and back
     else if (on_bar) {                                           // there up and down go to the next group, left and right back to the page
         if (step) turn_to(group_page((group_of(page) + step + GROUPS) % GROUPS, page));
         else if (go) on_bar = 0;
@@ -859,7 +938,7 @@ void menu_tick(void)
     else if (go && !step_side(go)) turn_to((page + go + PAGES) % PAGES);
     if (roll) { scroll_to += roll * 230; keep_in(); }
     if (next_draw < 0) { draw(); next_draw = now + .5; if (row) show_row(); scroll = scroll_to; }      // another page: at once, so that the pointer knows where things are
-    pointer();
+    pointer(now, dt, &tap);
     if (!open) return;
     if (tap && !on_bar) { sfx_me("beep", .2f); press(); if (!open) return; }
     last_in[group_of(page)] = page;

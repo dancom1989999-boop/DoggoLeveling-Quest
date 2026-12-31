@@ -34,6 +34,7 @@
 #include "sfx.h"
 #include "titans.h"
 #include "skins.h"
+#include "spears.h"
 #include "weapons.h"
 #include "wear.h"
 #include "ways.h"
@@ -163,7 +164,7 @@ void tell(const char *fmt, ...)
 #ifdef NOTICE_SEEN
     void notice_seen(const char *s); notice_seen(s);         // for the tests
 #endif
-    if (!notice_wanted(s)) return;
+    if (!notice_wanted(s) || !notice_rest(s)) return;
     if (menu_open()) note("%s", s); else notice_add(s);
 }
 
@@ -308,6 +309,7 @@ static void on_frame(void *self, void *m)
             help_tick(dt);
             weapons_tick(dt);
         }
+        spears_tick(dt);
         records_tick();
         female_tick();
         looks_tick();
@@ -426,7 +428,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     n += hook(scene, "ResetPlayer", 0, on_reset, &old_reset);
     n += hook(scene, "LoadCurrent", 0, on_load, &old_load);
     n += hook(il2_class("", "OVRManager"), "Update", 0, on_frame, &old_frame);
-    n += help_start() + net_start() + mountain_start() + titans_start() + games_hook();
+    n += spears_start() + help_start() + net_start() + mountain_start() + titans_start() + games_hook();
     say("%d of 25 hooks are in", n);
     say("menu: %s, or Mods, Configure Mods, DoggoLeveling, OpenMenu in the loader's menu", config_buttons() == 2 ? "hold Y" : config_buttons() == 3 ? "press both sticks" : "hold X or press both sticks");
 }

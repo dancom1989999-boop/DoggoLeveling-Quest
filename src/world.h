@@ -7,6 +7,9 @@ void map_frame(int begins);                                   // around my own f
 int   teleport(V3 to, int feet);                             // feet: that is the floor there. 0 = not now
 int   my_place(V3 *at);                                      // where my body is
 void  push_me(V3 by);                                        // a bit to the side, not through walls
+int   damage_size(void);                                     // how big the number of a hit is, in percent
+void  damage_next(void);
+void  damage_tick(int at_once);
 void  hooks_drop(void);                                      // both of my hooks let go
 void  hooks_allowed(int yes);                                // the gas and the hooks; without them this also makes me fall
 void  fall_tick(float dt);
@@ -15,6 +18,7 @@ int   trigger(int right);
 int   grip(int right);
 void  buzz(int right, float strength, float seconds);
 void  buzz_tick(void);
+int   im_dead(void);
 int   dead_or_grabbed(void);
 int   on_ground(void);                                      // my feet are on something
 float blade_force(int right);

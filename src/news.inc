@@ -1,9 +1,9 @@
-// The window about a new version. Part of menu.c. It opens by itself as soon as there is one, when you stand still and no fight is on: what is new, what you can
-// take, what happens then. While it is loaded it shows how far it is, and at the end that the game must be started again. The same as News.cs of the PC mod.
+// The window about a new version. Part of menu.c. It opens by itself the moment there is one, whatever you are doing, and stays until you have pressed Update now or
+// Not now: what is new, what you can take, what happens then. While it is loaded it shows how far it is, and at the end that the game must be started again. The same as News.cs of the PC mod.
 
 #define NW 1260.f
 static Board news;
-static int news_at, news_n, news_seen_ready, news_back;       // news_back: a fight or another level took it away, so it comes again
+static int news_at, news_n, news_seen_ready;
 static float news_scale = 1, news_high;
 static double news_draw, news_calm;
 static struct { float x, y, w, h; void (*press)(void); int part; } news_hot[6];
@@ -145,12 +145,11 @@ static void news_open(int asked)
 {
     if (!news_kind() || !eyes()) return;
     if (open) close_menu();
-    if (asked) update_window();
+    if (asked || update_asks()) { update_window(); shut_game_menu(); }
     news_at = -1;
     news_draw_all();
     if (!place_board(&news, AWAY, .02f, &news_scale)) { board_gone(&news); return; }
     news_on = 1;
-    news_back = 0;
     news_draw = 0;
     sfx_me("beep", .3f);
 }
@@ -166,18 +165,38 @@ static int own_game_menu(void)
     return was_shut;
 }
 
+/// It waits for an answer: nothing else closes it, and no menu opens over it.
+static int news_must(void) { return news_on && update_asks(); }
+/// In front of you again, when you have turned away from it or it is far off.
+static void news_follow(double now)
+{
+    static double lost;
+    void *eye = eyes(), *tr = go_transform(il2_held(news.go));
+    if (!eye || !tr) return;
+    V3 e = game_pos(eye), f = game_forward(eye), b = game_pos(tr);
+    V3 to = vsub(b, e);
+    float far = vlen(to);
+    f.y = to.y = 0;
+    int gone = far > 3 || vdot(vunit(f), vunit(to)) < .42f;
+    if (!gone) { lost = 0; return; }
+    if (!lost) lost = now;
+    if (now - lost < .7) return;
+    lost = 0;
+    place_board(&news, AWAY, .02f, &news_scale);
+}
+
 static void news_tick(double now, int tap)
 {
     static int was_ready;
-    int busy = dead_or_grabbed() || games_on() || frost_here() || ape_here() || bosses_rushing() || race_on();
     static V3 stood;
-    int kind = news_kind(), done = kind == N_READY || kind == N_TROUBLE;
+    int kind = news_kind(), done = kind == N_READY || kind == N_TROUBLE, must = update_asks(), dead = dead_or_grabbed();
+    int busy = !must && (dead || games_on() || frost_here() || ape_here() || bosses_rushing() || race_on());
     if (!done) was_ready = news_seen_ready = 0;
-    if (!update_asks()) news_back = 0;
-    int wants = update_waits() || news_back ? 1 : done && !was_ready && !news_seen_ready ? 2 : 0;
-    if (news_on || wants) busy = busy || own_game_menu();
+    int wants = must || (done && !was_ready && !news_seen_ready);
+    if (!must && (news_on || wants)) busy = busy || own_game_menu();
     if (news_on) {
-        if (!board_there(&news) || busy || open || !news_kind()) { news_back = update_asks() && !open; news_away(); return; }      // another level, or a fight
+        if (!board_there(&news) || busy || open || !news_kind()) { news_away(); return; }      // another level, or a fight. As long as it needs an answer it comes again at once
+        if (must) news_follow(now);
         float x, y;
         int click, at = -1;
         if (aim(&news, news_scale, &x, &y, &click)) {
@@ -194,11 +213,14 @@ static void news_tick(double now, int tap)
         if (now >= news_draw) { news_draw_all(); news_draw = now + .5; }
         return;
     }
-    if (!wants || open || busy || !game_player()) { news_calm = 0; return; }
+    static double next_try;
+    if (!wants || busy || dead || !game_player()) { news_calm = 0; return; }
+    if (must) { if (now >= next_try) { next_try = now + 1; news_open(0); } return; }      // at once, whatever you are doing
+    if (open) { news_calm = 0; return; }
     V3 at;                                                   // not while you fly or run. Whether you are on the ground can't be asked: in the levels for one player the game does not know it
     if (!my_place(&at)) return;
     if (!news_calm || vdist(at, stood) > 1.2f) { news_calm = now; stood = at; }
     if (now - news_calm < 2) return;
-    if (wants == 1) update_window(); else was_ready = news_seen_ready = 1;
+    was_ready = news_seen_ready = 1;
     news_open(0);
 }

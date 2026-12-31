@@ -14,8 +14,10 @@
 #include "pets.h"
 #include "races.h"
 #include "progress.h"
+#include "spears.h"
 #include "weapons.h"
 #include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 
 #define EVENT 164
@@ -109,12 +111,15 @@ void net_extras(const char *what, int to) { void *d[] = { il2_str(what), net_int
 void net_extras_to(const char *what, int to) { void *d[] = { il2_str(what) }; raise_event(163, d, 1, 1, to); }
 
 /// The host's line of text, also for players with Doggo Extras.
-void net_say(const char *s) { void *d[] = { il2_str("say"), il2_str(s) }; raise_event(163, d, 2, 1, 0); }
+void net_say(const char *s)
+{
+    char b[220];
+    snprintf(b, sizeof b, "%s  ", s);                        // two spaces: the mod says it, not the host himself
+    void *d[] = { il2_str("say"), il2_str(b) };
+    raise_event(163, d, 2, 1, 0);
+}
 
 void net_throw(V3 from, V3 dir, float far) { void *d[] = { net_v3(from), net_v3(dir), net_float(far) }; net_send(d, 3, 1, 0); }
-void net_spear(V3 at, V3 speed) { void *d[] = { il2_str("spear"), net_v3(at), net_v3(speed) }; net_send(d, 3, 1, 0); }
-void net_spear_stuck(V3 at) { void *d[] = { il2_str("spearstuck"), net_v3(at) }; net_send(d, 2, 1, 0); }
-void net_spear_hit(V3 at, float size) { void *d[] = { il2_str("spearhit"), net_v3(at), net_float(size) }; net_send(d, 3, 1, 0); }
 
 // ---- what comes in ----
 
@@ -140,7 +145,8 @@ static void say_text(void *str)
     const uint16_t *c = (const uint16_t *)((char *)str + 2 * sizeof(void *) + 4);
     for (int i = 0; i < UNBOX(str, int32_t) && n < 80; i++) if (c[i] >= 32 && c[i] < 127 && c[i] != '<' && c[i] != '>') s[n++] = (char)c[i];
     s[n] = 0;
-    if (n) tell("%s", s);
+    int all = UNBOX(str, int32_t), typed = all < 2 || c[all - 1] != ' ' || c[all - 2] != ' ';      // what the host writes himself always shows
+    if (n && typed && !menu_open()) notice_add(s); else if (n) tell("%s", s);
 }
 
 void net_show(void *text) { say_text(text); }
@@ -156,7 +162,7 @@ void net_hi(void)
     for (int i = 0; i < 32; i++) if (spoke[i] && person_of(spoke[i]) < 0) spoke[i] = 0;      // he has left
     if (now_s() < next) return;
     next = now_s() + 6;
-    net_msg(1, 0, "hi", "s", MOD_VERSION);
+    net_msg(1, 0, "hi", "sii", MOD_VERSION, chat_sent(), chat_tail());
 }
 
 static void (*old_event)(void *, void *, void *);
@@ -178,19 +184,21 @@ static void on_event(void *self, void *ev, void *m)
 #define IS_V3(i) (n > (i) && il2_is(d[i], "Vector3"))
     if (code == EVENT && IS_V3(0) && IS_V3(1)) { if (net_allowed(from, NET_THROW, 1)) boom_seen(from, UNBOX(d[0], V3), UNBOX(d[1], V3), n > 2 && il2_is(d[2], "Single") ? UNBOX(d[2], float) : 45); return; }
     if (n < 1 || !il2_is(d[0], "String")) return;
-    if (il2_text_is(d[0], "hi")) return;
+    if (il2_text_is(d[0], "hi")) { if (n > 3 && il2_is(d[2], "Int32") && il2_is(d[3], "Int32")) chat_hi(from, UNBOX(d[2], int32_t), UNBOX(d[3], int32_t)); return; }
+    if (il2_text_is(d[0], "chatmiss")) { if (n > 1 && il2_is(d[1], "Int32")) chat_asked(from, UNBOX(d[1], int32_t)); return; }
     int k = person_of(from), host = k >= 0 && people[k].master;
     if (code == 163) {                                       // Doggo Extras: only the host's text
         if (host && n > 1 && il2_text_is(d[0], "say") && il2_is(d[1], "String") && net_allowed(from, NET_SAY, .3)) say_text(d[1]);
         else fight_message(from, d, n);
         return;
     }
-    if (il2_text_is(d[0], "chat")) { if (n > 1 && il2_is(d[1], "String")) chat_heard(from, d[1]); return; }
+    if (il2_text_is(d[0], "chat")) { if (n > 1 && il2_is(d[1], "String")) chat_heard(from, d[1], n > 2 && il2_is(d[2], "Int32") ? UNBOX(d[2], int32_t) : 0); return; }
     if (pets_message(from, d, n) || frost_message(from, host, d, n) || arena_message(from, host, d, n) || games_message(from, host, d, n) || races_message(from, host, d, n) || admin_message(from, host, d, n) || titans_message(from, d, n) || extra_message(from, d, n) || !IS_V3(1)) return;
     V3 at = UNBOX(d[1], V3);
-    if (il2_text_is(d[0], "spear") && IS_V3(2)) { if (net_allowed(from, NET_SPEAR, .5)) spear_seen(from, at, UNBOX(d[2], V3)); }
-    else if (il2_text_is(d[0], "spearstuck")) spear_seen_stuck(from, at);
-    else if (il2_text_is(d[0], "spearhit") && n > 2 && il2_is(d[2], "Single")) { if (net_allowed(from, NET_BLAST, .5)) spear_seen_hit(from, at, UNBOX(d[2], float)); }
+#define HAND(i) (n > (i) && il2_is(d[i], "Int32") ? UNBOX(d[i], int32_t) : 1)
+    if (il2_text_is(d[0], "spear") && IS_V3(2)) { if (net_allowed(from, NET_SPEAR, .12)) spear_seen(from, at, UNBOX(d[2], V3), HAND(3) != 0); }
+    else if (il2_text_is(d[0], "spearstuck")) spear_seen_stuck(from, at, HAND(2) != 0, n > 2, n > 3 && il2_is(d[3], "Boolean") && UNBOX(d[3], unsigned char));
+    else if (il2_text_is(d[0], "spearhit") && n > 2 && il2_is(d[2], "Single")) { float r = UNBOX(d[2], float); spear_seen_hit(from, at, r > 0 && net_allowed(from, NET_BLAST, .12) ? r : 0, HAND(3) < 0 ? -1 : HAND(3) != 0); }
 }
 
 int net_start(void)
