@@ -284,6 +284,7 @@ static void boss_page(void)
         eren[] = { { 100 + EREN_COME, "Come" }, { 100 + EREN_HOOK, "Punch" }, { 100 + EREN_COMBO, "Punch x3" }, { 100 + EREN_CHARGE, "Charge" }, { 100 + EREN_HAMMER, "Hammer" }, { 100 + EREN_KICK, "Spin kick" }, { 100 + EREN_JUMP, "Fly kick" }, { 100 + EREN_STOMP, "Stomp" }, { 100 + EREN_POUND, "Six fists" }, { 100 + EREN_LEAP, "Leap" }, { 100 + EREN_BITE, "Bite" }, { 100 + EREN_BACKFIST, "Backfist" }, { 100 + EREN_HURL, "Rock" }, { 100 + EREN_ROAR, "Scream" } };
     int any = frost_here() || ape_here() || bosses_rushing(), c = boss_pick = quick_boss(), won = pr_get(boss_stats[c]);
     boss_there();
+    if (c >= B_APE && !bosspak_in()) words("Doggo Bosses is not here yet, and the %s needs it. You can get it in Settings, Updates.", boss_name(c));
     if (kit_many() && i_decide()) words("Those who come with a flare can be here together. Choose one more and call it.");
     if (!any && !am_host && !solo_can()) words("%s", !in_room ? "Go to a map first." : "Only the host can call a boss.");
     tiles(5, 226);
@@ -714,6 +715,7 @@ static void settings(void)
     thing_to(quality_next, "Graphics"); face(P_I_SCREEN); value("%s", quality_names[quality()]); tip("%s", quality_texts[quality()]); does("Press for the next choice");
     thing_to(sharp_switch, "Sharper while the menu is open"); face(P_I_EYE); turned(!pr_get("set_softmenu")); tip("The picture in the headset has a quarter more dots while you read. Off: if the menu makes the game slow, or it flickers when it opens.");
     head("Flares in your flare gun");
+    if (!bosspak_in()) words("They call the bosses of Doggo Bosses, which is not here yet: until then they are not in your gun. You can get it in Settings, Updates.");
     static const char *const flares_[] = { "Brown flare", "Golden flare", "Blue flare", "Pink flare", "Orange flare" };
     tiles(2, 74);
     for (int i = 0; i < 5; i++) { thing_n(flare_flip, i, "%s", flares_[i]); face(P_I_FIRE); turned(flare_ticked(i)); tip("Calls the %s.\n\nOff: B leaves it out when you go through the colours of your flare gun.", flare_calls(i)); }
@@ -737,20 +739,23 @@ static void get_it(void) { update_get(); if (!update_asks()) note("It is loaded 
 static void show_news(void) { news_open(1); }
 static void updates_page(void)
 {
-    static const char *const name[2] = { "DoggoLeveling", "Doggo Maps" };
+    static const char *const name[3] = { "DoggoLeveling", "Doggo Maps", "Doggo Bosses" };
+    static const int pic[3] = { P_I_PAW, P_I_MAPS, P_I_BOSS };
     head("What you have");
     fact(name[0], "%s", update_status());
     if (update_percent(0) >= 0) part(update_percent(0) / 100.f);
     fact(name[1], "%s", update_maps_status());
     if (update_percent(1) >= 0) part(update_percent(1) / 100.f);
+    fact(name[2], "%s", update_bosses_status());
+    if (update_percent(2) >= 0) part(update_percent(2) / 100.f);
     if (update_asks()) {
         head("Something new is out");
-        for (int i = 0; i < 2; i++) if (update_offered(i)) { thing_n(flip_part, i, "%s %s", name[i], update_new(i)); face(i ? P_I_MAPS : P_I_PAW); turned(update_ticked(i)); sub("%d MB", update_mb(i)); does("Press to take or leave it"); }
+        for (int i = 0; i < 3; i++) if (update_offered(i)) { thing_n(flip_part, i, "%s %s", name[i], update_new(i)); face(pic[i]); turned(update_ticked(i)); sub("%d MB", update_mb(i)); does("Press to take or leave it"); }
         thing_to(get_it, "Update now"); face(P_I_GET); loud(); does("Press to load what is on");
         thing_to(show_news, "What is new"); face(P_I_BOOK); does("Press to read it");
         thing_to(update_not_now, "Not now"); face(P_I_CLOSE);
     } else { thing_to(update_look, "Look for something new"); face(P_I_AGAIN); does("Press to look now"); }
-    about(P_I_GET, "Updates", "The mod looks by itself, and a window opens when something new is out. It is loaded while you play, and you get it the next time you start the game.\n\nDoggo Maps are the better Titan Forest, Foxwood Camp, Utgard, Greywatch, the new and the old Shiganshina and Crystal Caverns. The rest of the mod works without them.");
+    about(P_I_GET, "Updates", "The mod looks by itself, and a window opens when something new is out. It is loaded while you play, and you get it the next time you start the game.\n\nDoggo Maps are the better Titan Forest, Foxwood Camp, Utgard, Greywatch, the new and the old Shiganshina and Crystal Caverns. The rest of the mod works without them.\n\nDoggo Bosses are the bosses that come with a flare: the Beast, Attack, Jaw and Colossal Titans, Rod Reiss, Ymir and the Founding Titan. Without it their flares are not in your gun.");
 }
 
 // ---- Tutorial ----

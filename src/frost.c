@@ -1,3 +1,4 @@
+#include "bosspak.h"
 #include "frost.h"
 #include "rip.h"
 #include "forest.h"
@@ -375,6 +376,7 @@ static void arrive(V3 where, float turn, float age)
 void frost_summon(int which)
 {
     V3 head;
+    if (which >= B_APE && bosspak_need()) return;
     if (!in_room && solo_can()) { solo_call(which); return; }
     if (!am_host) { not_host("summon it"); return; }
     if (which >= B_APE && !frost_alone() && frost_taken(which)) { note(which >= B_GIANTS ? "One of the three giants is here already" : "He is here already"); return; }
@@ -1171,6 +1173,7 @@ int frost_message(int from, int host, void **d, int n)
 {
     if (il2_text_is(d[0], "rushwin")) { if (host && !am_host && n > 1 && il2_is(d[1], "Int32") && net_allowed(from, NET_RUSH, 30)) bosses_over(UNBOX(d[1], int32_t)); return 1; }
     if (ruins_message(from, host, d, n) || beasts_message(from, host, d, n)) return 1;
+    if (bosspak_message(host, d, n)) return 1;                  // Doggo Bosses is not here: nothing of the seven is listened to
     if (kit_message(from, host, d, n) || mountain_message(from, host, d, n) || rebels_message(from, host, d, n) || ape_message(from, host, d, n) || eren_message(from, host, d, n) || jaw_message(from, host, d, n) || colossal_message(from, host, d, n) || rod_message(from, host, d, n) || ymir_message(from, host, d, n) || founder_message(from, host, d, n)) return 1;
     if (il2_text_is(d[0], "frost")) {
         if (!host || am_host || now_s() < quiet || n < 6 || !il2_is(d[1], "Vector3") || !il2_is(d[2], "Single") || !il2_is(d[3], "Boolean") || !il2_is(d[4], "Int32[]") || !il2_is(d[5], "Single")) return 1;

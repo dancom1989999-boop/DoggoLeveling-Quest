@@ -3,7 +3,7 @@
 // How he fights, the numbers and the messages: the same as RodTitan.cs of the PC mod, change them only in both. The host moves him and counts. Every player's own game says
 // whether he got that player, and what that player's blades hit.
 #include "records.h"
-#include "ahead.h"
+#include "bosspak.h"
 #include "air.h"
 #include "ape.h"
 #include "arena.h"
@@ -30,9 +30,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.global " #name "_end\n.hidden " #name "_end\n" #name "_end:\n.balign 4\n.previous\n"); extern const unsigned char name[], name##_end[]
-DATA(rod_pak, "rod.pak");
-DATA(rodtex_bin, "rodtex.bin");                              // skin, the open front, head, and the bumps of skin and front
+// out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
+static const unsigned char *rod_pak, *rod_pak_end, *rodtex_bin, *rodtex_bin_end;
+static int files(void) { rod_pak = bosspak_file("rod.pak", &rod_pak_end); rodtex_bin = bosspak_file("rodtex.bin", &rodtex_bin_end); return rod_pak && rodtex_bin; }
 
 enum { IDLE, WALK, TURN, SWEEPL, SWEEPR, SLAML, SLAMR, ROLL, STEAM, ROAR, RISE, UP, FALLS, DOWN, KILLED, ARISE, MOVES, ACTS = MOVES };
 enum { OFF, COMING, BATTLE, ENDED };
@@ -100,6 +100,7 @@ static struct { int n; const uint16_t *t; } tris[PARTS];
 static int kind, had = -1;
 static int unpack(void)
 {
+    if (!rod_pak) return 0;                                   // Doggo Bosses is not here
     if (had == kind) return 1;
     const unsigned char *b = rod_pak, *p = b + 4, *end = rod_pak_end;
 #define INT4() (p += 4, *(const int *)(p - 4))
@@ -1003,9 +1004,10 @@ static void stones_tick(V3 me, int have, float dt)
     }
 }
 
+void rod_files(void) { if (!ok) rod_init(); }     // Doggo Bosses came while the game runs
 void rod_init(void)
 {
-    ahead_file(rod_pak, rod_pak_end - rod_pak); ahead_file(rodtex_bin, rodtex_bin_end - rodtex_bin);
+    if (!files()) return;
     ok = unpack();
     if (!ok) { say("the Rod Reiss Titan's packs are broken"); return; }
     if (!(ok = skin_init())) say("the Rod Reiss Titan: this game has no skin on bones");

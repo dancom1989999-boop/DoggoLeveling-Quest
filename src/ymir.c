@@ -3,7 +3,7 @@
 // How she fights, the numbers and the messages: the same as YmirTitan.cs of the PC mod, change them only in both. The host moves her and counts. Every player's own game says whether
 // she got that player, and what that player's blades hit.
 #include "records.h"
-#include "ahead.h"
+#include "bosspak.h"
 #include "air.h"
 #include "ape.h"
 #include "arena.h"
@@ -30,9 +30,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.global " #name "_end\n.hidden " #name "_end\n" #name "_end:\n.balign 4\n.previous\n"); extern const unsigned char name[], name##_end[]
-DATA(ymir_pak, "ymir.pak");
-DATA(ymirtex_bin, "ymirtex.bin");                            // flesh, bone, hair, and the bumps of flesh and bone
+// out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
+static const unsigned char *ymir_pak, *ymir_pak_end, *ymirtex_bin, *ymirtex_bin_end;
+static int files(void) { ymir_pak = bosspak_file("ymir.pak", &ymir_pak_end); ymirtex_bin = bosspak_file("ymirtex.bin", &ymirtex_bin_end); return ymir_pak && ymirtex_bin; }
 
 enum { IDLE, WALK, TURN, REACHL, REACHR, SWEEPL, SWEEPR, STOMP, PALM, SPIKES, SPEARS, HARDEN, SCREAM, DOWN, KILLED, ARISE, MOVES };
 enum { OFF, COMING, BATTLE, ENDED };
@@ -96,6 +96,7 @@ static struct { int n; const uint16_t *t; } tris[PARTS];
 static int had;
 static int unpack(void)
 {
+    if (!ymir_pak) return 0;                                   // Doggo Bosses is not here
     if (had) return 1;
     const unsigned char *b = ymir_pak, *p = b + 4, *end = ymir_pak_end;
 #define INT4() (p += 4, *(const int *)(p - 4))
@@ -1057,9 +1058,10 @@ static void waves_tick(V3 me, int have)
         if (now > shove_) { shove_ = now + .6; throw_back(me, waves[i].at, mixf(30, 14, r / waves[i].far)); shoved.y += 9; buzz(0, .9f, .2f); buzz(1, .9f, .2f); }
     }
 }
+void ymir_files(void) { if (!ok) ymir_init(); }     // Doggo Bosses came while the game runs
 void ymir_init(void)
 {
-    ahead_file(ymir_pak, ymir_pak_end - ymir_pak); ahead_file(ymirtex_bin, ymirtex_bin_end - ymirtex_bin);
+    if (!files()) return;
     ok = unpack();
     if (!ok) { say("the Ymir Founding Titan's packs are broken"); return; }
     if (!(ok = skin_init())) say("the Ymir Founding Titan: this game has no skin on bones");

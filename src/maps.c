@@ -51,6 +51,8 @@ const unsigned char *maps_file(const char *name)
     return 0;
 }
 
+#include "bosspak.inc"
+
 const char *maps_missing(void) { return update_maps_status(); }
 int maps_need(void) { if (pack) return 0; note("This needs Doggo Maps. %s", maps_missing()); return 1; }
 

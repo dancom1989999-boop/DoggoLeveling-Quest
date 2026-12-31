@@ -75,7 +75,7 @@ def pak(p):
 A=pak(PC+'/menu.pak'); A.update(pak(PC+'/wear.pak'))
 for n,b in A.items():
     if n.startswith('pet_'): items[n]=bleed(pre(Image.open(io.BytesIO(b)),104,104))
-    elif n.startswith('c_'): im=Image.open(io.BytesIO(b)).convert('RGBA'); w,h=im.size; items['cape_'+n[2:]]=pre(im.crop((int(w*.06),int(h*.02),int(w*.94),int(h*.90))),88,88)
+    elif n.startswith('c_'): im=Image.open(io.BytesIO(b)).convert('RGBA'); w,h=im.size; items['cape_'+n[2:]]=pre(im.crop([int(w*q) for q in((.15,.15,.85,.85) if n in('c_tm','c_scout','c_abb') else (.227,.227,.773,.773))]),88,88)
 if os.path.exists(B+'/swatches.txt'):
     for l in open(B+'/swatches.txt'):
         t=l.split(' '); 

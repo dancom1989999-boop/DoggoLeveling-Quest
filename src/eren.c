@@ -8,7 +8,7 @@
 // The same numbers and messages as AttackTitan.cs of the PC mod: change them only in both. The host moves him and counts. Every player's own game says whether he got
 // that player, and what that player's blades hit.
 #include "records.h"
-#include "ahead.h"
+#include "bosspak.h"
 #include "ape.h"
 #include "arena.h"
 #include "beasts.h"
@@ -35,10 +35,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.global " #name "_end\n.hidden " #name "_end\n" #name "_end:\n.balign 4\n.previous\n"); extern const unsigned char name[], name##_end[]
-DATA(eren_pak, "eren.pak");
-DATA(erentex_bin, "erentex.bin");
-DATA(erencrystal_pak, "erencrystal.pak");
+// out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
+static const unsigned char *eren_pak, *eren_pak_end, *erentex_bin, *erentex_bin_end, *erencrystal_pak, *erencrystal_pak_end;
+static int files(void) { eren_pak = bosspak_file("eren.pak", &eren_pak_end); erentex_bin = bosspak_file("erentex.bin", &erentex_bin_end); erencrystal_pak = bosspak_file("erencrystal.pak", &erencrystal_pak_end); return eren_pak && erentex_bin && erencrystal_pak; }
 
 enum { REST, GUARD, WALK, RUN, LIMP, HOOK, HEEL, SPIN, JUMP, STOMP, SWEEP, ROAR, DOWNED, KILLED, COMBO, UPPER, CHARGE, HAMMER, OVERHEAT, RAPID, BACK, SIDEL, SIDER, POUND, LEAP, BITE, BACKFIST, HURL, MOVES };
 enum { OFF, COMING, ONE, HARDENS, FIRM, ANGRY, TWO, OVER };
@@ -122,6 +121,7 @@ static struct { int n; const uint16_t *t; } tris[PARTS];
 
 static int unpack(void)
 {
+    if (!eren_pak) return 0;                                   // Doggo Bosses is not here
     const unsigned char *p = eren_pak + 4;
 #define INT4() (p += 4, *(const int *)(p - 4))
     if (memcmp(eren_pak, "ERN1", 4)) return 0;
@@ -879,6 +879,7 @@ static void stone_again(void)
 }
 static int stone_unpack(void)
 {
+    if (!erencrystal_pak) return 0;                                   // Doggo Bosses is not here
     const unsigned char *p = erencrystal_pak + 4;
     if (memcmp(erencrystal_pak, "ERC1", 4)) return 0;
     stone_vn = INT4(); stone_v = (const Vert *)p; p += stone_vn * sizeof(Vert);
@@ -1299,11 +1300,10 @@ int eren_aim(V3 from, V3 dir, float far, V3 *out)
     return found;
 }
 
+void eren_files(void) { if (!ok) eren_init(); }     // Doggo Bosses came while the game runs
 void eren_init(void)
 {
-    ahead_file(eren_pak, eren_pak_end - eren_pak);
-    ahead_file(erencrystal_pak, erencrystal_pak_end - erencrystal_pak);
-    ahead_file(erentex_bin, erentex_bin_end - erentex_bin);
+    if (!files()) return;
     ok = unpack();
     if (!ok) { say("the Attack Titan's pack is broken"); return; }
     if (!(ok = skin_init())) say("the Attack Titan: this game has no skin on bones");

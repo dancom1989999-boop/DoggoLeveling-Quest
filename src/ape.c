@@ -5,7 +5,7 @@
 // The host moves him and counts. Every player's own game says whether he got that player, and what that player's blades hit.
 // He has the same materials, moves, lightning, blood, dust and sounds as the original. A build without the functions for skin on bones gets it laid over them here.
 #include "records.h"
-#include "ahead.h"
+#include "bosspak.h"
 #include "ape.h"
 #include "arena.h"
 #include "beasts.h"
@@ -32,9 +32,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.global " #name "_end\n.hidden " #name "_end\n" #name "_end:\n.balign 4\n.previous\n"); extern const unsigned char name[], name##_end[]
-DATA(ape_pak, "ape.pak");
-DATA(apetex_bin, "apetex.bin");
+// out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
+static const unsigned char *ape_pak, *ape_pak_end, *apetex_bin, *apetex_bin_end;
+static int files(void) { ape_pak = bosspak_file("ape.pak", &ape_pak_end); apetex_bin = bosspak_file("apetex.bin", &apetex_bin_end); return ape_pak && apetex_bin; }
 
 enum { IDLE, STAND, WALK, LEGR, LEGL, ARMR, ARML, SLAM, GRAB, PICK, PICKL, PITCH, PITCHL, FALL, GETUP, EYES, KILLED, SWEEP, SWEEPL, GRABL, HOLD, COVERR, COVERL, MOVES };
 enum { OFF, COMING, ONE, DOWN, TWO, OVER };
@@ -108,6 +108,7 @@ static struct { int vn, tn; const float (*v)[8]; const uint16_t *t; } stone[STON
 
 static int unpack(void)
 {
+    if (!ape_pak) return 0;                                   // Doggo Bosses is not here
     const unsigned char *p = ape_pak + 4;
 #define INT4() (p += 4, *(const int *)(p - 4))
     if (memcmp(ape_pak, "APE2", 4)) return 0;
@@ -1452,14 +1453,19 @@ int ape_aim(V3 from, V3 dir, float far, V3 *out)
     return found;
 }
 
-void ape_init(void)
+static void skin_init(void);
+static void load(void)
 {
-    void *go = il2_class("UnityEngine", "GameObject");
-    ahead_file(ape_pak, ape_pak_end - ape_pak);
-    ahead_file(apetex_bin, apetex_bin_end - apetex_bin);
+    if (!files()) return;
     ok = unpack();
     if (!ok) say("the Beast Titan's pack is broken");
     if (ok) skin_init();
+}
+void ape_files(void) { if (!ok) load(); }     // Doggo Bosses came while the game runs
+void ape_init(void)
+{
+    void *go = il2_class("UnityEngine", "GameObject");
+    load();
     void *ob = il2_class("UnityEngine", "Object"), *part = il2_class("UnityEngine", "ParticleSystem"), *src = il2_class("UnityEngine", "AudioSource"), *war = il2_class("Prefabs.WarhammerTitan.Scripts", "WarhammerController"), *st = il2_class("Prefabs.WarhammerTitan.Scripts", "Footstep"), *bo = il2_class("DigitalRuby.LightningBolt", "LightningBoltScript"), *box = il2_class("UnityEngine", "CapsuleCollider"), *res = il2_class("UnityEngine", "Resources"), *trf = il2_class("UnityEngine", "Transform"), *co = il2_class("UnityEngine", "Component");
     m_load = il2_method(res, "Load", 2, "String");               // the one with only a name is a generic one there: it can not be called
      m_trfind = il2_method(trf, "Find", 1, 0); m_goof = il2_method(co, "get_gameObject", 0, 0); m_clone = il2_method(ob, "Instantiate", 1, "Object"); m_die = il2_method(ob, "Destroy", 2, "Object");

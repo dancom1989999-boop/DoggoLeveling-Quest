@@ -1,11 +1,14 @@
-// Keeps the mod up to date. When the game starts it reads one small file from this mod's own GitHub page: the newest version of the mod and of Doggo Maps (maps.c), what these files must look
+// Keeps the mod up to date. When the game starts it reads one small file from this mod's own GitHub page: the newest version of the mod, of Doggo Maps (maps.c) and of Doggo Bosses (bosspak.inc), what these files must look
 // like (SHA-256), and a few lines about what is new. While you play it looks again every quarter of an hour. If there is something new, the page Updates of the menu opens: you tick what you want, or
 // press Not now. Nothing is loaded before that. Then it comes in the background, in small pieces right to the disk, so that it needs no memory, and it goes on where it stopped when you leave the
-// game before it is there. The game goes on with what it has, and the next time it starts it takes the new one. Only Doggo Maps, if they were not there at all, are used at once.
+// game before it is there. The game goes on with what it has, and the next time it starts it takes the new one. Only Doggo Maps and Doggo Bosses, if they were not there at all, are used at once.
+// The list, update.txt: the first line is the mod (version, name of the file, SHA-256, size). Then a line "maps" and such a line for doggomaps.pak, a line "bosses" and such a line for
+// doggobosses.pak, a line "news" and what is new. Every part is found by its word, so a version that does not know a part skips it: new parts go before "news".
 // Nothing about you is sent, and a file that does not look exactly as it must is thrown away. The looking can be switched off in the menu. The same as Updater.cs of the PC version.
 #include "update.h"
 #include "il2.h"
 #include "maps.h"
+#include "bosspak.h"
 #include "players.h"
 #include "progress.h"
 #include "vec.h"
@@ -21,8 +24,10 @@
 #ifndef PLACE
 #define PLACE "/sdcard/DCIM/AoQMods/mods/libdoggoleveling.so"
 #endif
-static int job;                                               // what is being fetched: 0 the mod, 1 the maps
-static const char *const job_place[2] = { PLACE, MAPS_PLACE }, *const job_file[2] = { "libdoggoleveling.so", "doggomaps.pak" };
+#define PARTS 3
+static int job;                                               // what is being fetched: 0 the mod, 1 the maps, 2 the bosses
+static const char *const job_place[PARTS] = { PLACE, MAPS_PLACE, BOSSPAK_PLACE }, *const job_file[PARTS] = { "libdoggoleveling.so", "doggomaps.pak", "doggobosses.pak" };
+static const char *const key[PARTS] = { "", "\nmaps\n", "\nbosses\n" }, *const called[PARTS] = { "Version", "Doggo Maps", "Doggo Bosses" }, *const whole[PARTS] = { "DoggoLeveling", "Doggo Maps", "Doggo Bosses" };
 static const char *with(const char *end) { static char s[3][160]; static int k; k = (k + 1) % 3; snprintf(s[k], sizeof s[k], "%s%s", job_place[job], end); return s[k]; }
 #define FRESH "https://api.github.com/repos/dancom1989999-boop/doggoleveling-quest/contents/"      // the page above shows an old list for up to five minutes, this one does not
 #define PIECE (1 << 20)
@@ -32,8 +37,13 @@ static double from;
 static uint32_t request, bytes;
 static unsigned have;                                        // so much of the new version is on the disk already
 static int old_list, tries;
-static char said[2][120], ver[16], sha[65], ready[2][16];     // ready: this one is there for the next start
-static char list[2400];                                      // what is on the page: the mod, and after it the maps
+static char said[PARTS][120], ver[16], sha[65], ready[PARTS][16];     // ready: this one is there for the next start
+static char list[2400];                                      // what is on the page: the mod, after it the maps, then the bosses
+/// Where the line of this part is in the list, 0 = it is not there.
+static const char *line_of(int i) { const char *t = i ? strstr(list, key[i]) : list; return t ? t + strlen(key[i]) : 0; }
+static int here(int i) { return i == 1 ? maps_in() : i == 2 ? bosspak_in() : 1; }
+static const char *mine(int i) { return !i ? MOD_VERSION : !here(i) ? "0.0.0" : i == 1 ? maps_version() : bosspak_version(); }
+static int wanted(int i) { return !i || pr_get(i == 1 ? "off_maps" : "off_bosses") != 1; }
 #define status said[job]
 #define done_ ready[job]
 static unsigned size;
@@ -41,11 +51,11 @@ static volatile int written;                                 // 1 well, -1 not
 static void *k_web, *m_get, *m_send, *m_done, *m_bad, *m_bad2, *m_hand, *m_data, *m_free, *m_header;
 
 int  update_on(void) { return pr_get("off_update") != 1; }
-static struct { int on, tick; char ver[16]; unsigned size; } offer[2];      // what is new: the mod, the maps
+static struct { int on, tick; char ver[16]; unsigned size; } offer[PARTS];      // what is new: the mod, the maps, the bosses
 static int asks, shown_it, go_;                              // the window waits for an answer; it has opened by itself; the answer was yes
 static char trouble[200];                                     // why the last one could not be loaded, for the window
-static int came;                                              // the maps were fetched for the first time and are used already
-static char refused[40];                                     // Not now: these two are not asked for again before the next start
+static int came;                                              // fetched for the first time and used already: 1 the maps, 2 the bosses, 3 both
+static char refused[60];                                     // Not now: these are not asked for again before the next start
 static void again(void) { if (state == OVER) { state = WAITING; from = now_s(); } }
 void update_switch(void) { pr_put("off_update", update_on()); if (update_on()) again(); }
 void update_look(void) { *refused = 0; if (state == OVER) { state = WAITING; from = now_s() - 12; snprintf(said[0], sizeof said[0], "Looking.."); } }
@@ -58,6 +68,15 @@ const char *update_maps_status(void)
     if (maps_in()) { snprintf(s, sizeof s, "You have Doggo Maps %s", maps_version()); return s; }
     return "You can get it in the menu: Settings, Updates";
 }
+int  update_bosses_on(void) { return wanted(2); }
+const char *update_bosses_status(void)
+{
+    static char s[60];
+    if (*said[2]) return said[2];
+    if (bosspak_in()) { snprintf(s, sizeof s, "You have Doggo Bosses %s", bosspak_version()); return s; }
+    return "You can get it in the menu: Settings, Updates";
+}
+static const char *all_new(void) { static char s[60]; snprintf(s, sizeof s, "%s %s %s", offer[0].on ? offer[0].ver : "-", offer[1].on ? offer[1].ver : "-", offer[2].on ? offer[2].ver : "-"); return s; }
 int  update_asks(void) { return asks; }
 int  update_offered(int i) { return asks && offer[i].on; }
 int  update_ticked(int i) { return offer[i].tick; }
@@ -67,9 +86,10 @@ void update_flip(int i)
 {
     if (!update_offered(i)) return;
     offer[i].tick = !offer[i].tick;
-    if (offer[0].on && offer[1].tick && !offer[0].tick) {     // the maps are made for the mod they came out with
-        if (i) offer[0].tick = 1; else offer[1].tick = 0;
-        note("The new Doggo Maps needs the new DoggoLeveling too");
+    if (offer[0].on && (offer[1].tick || offer[2].tick) && !offer[0].tick) {     // the maps and the bosses are made for the mod they came out with
+        int which = i ? i : offer[1].tick ? 1 : 2;
+        if (i) offer[0].tick = 1; else offer[1].tick = offer[2].tick = 0;
+        note("The new %s needs the new DoggoLeveling too", whole[which]);
     }
 }
 /// The lines about what is new, or "".
@@ -81,15 +101,16 @@ void update_not_now(void)
 {
     if (!asks) return;
     asks = 0;
-    snprintf(refused, sizeof refused, "%s %s", offer[0].on ? offer[0].ver : "-", offer[1].on ? offer[1].ver : "-");
+    snprintf(refused, sizeof refused, "%s", all_new());
     state = OVER;
     from = now_s();
 }
 void update_get(void)
 {
     if (!asks) return;
-    if (!offer[0].tick && !offer[1].tick) { note("Tick something first, or press Not now"); return; }
+    if (!offer[0].tick && !offer[1].tick && !offer[2].tick) { note("Tick something first, or press Not now"); return; }
     if (offer[1].on) pr_put("off_maps", !offer[1].tick);     // without the maps: then it does not ask for them alone again
+    if (offer[2].on) pr_put("off_bosses", !offer[2].tick);   // and the same for the bosses
     asks = 0;
     go_ = 1;
     *trouble = 0;
@@ -211,27 +232,27 @@ static int ask(const char *home, const char *file, const char *header, const cha
 static int offers(void)
 {
     int parts = 0;
-    for (int i = 0; i < 2; i++) {
-        char file[60] = "", *t = i ? strstr(list, "\nmaps\n") : list;
-        int k = t ? sscanf(i ? t + 6 : t, "%15s %59s %64s %u", ver, file, sha, &size) : 0;
+    for (int i = 0; i < PARTS; i++) {
+        char file[60] = "";
+        const char *t = line_of(i);
+        int k = t ? sscanf(t, "%15s %59s %64s %u", ver, file, sha, &size) : 0;
         offer[i].on = offer[i].tick = 0;
         if (k != 4 || strlen(sha) != 64 || strcmp(file, job_file[i]) || size < 1000) { if (!i) return 0; continue; }
-        if (!update_newer(ver, *ready[i] ? ready[i] : !i ? MOD_VERSION : maps_in() ? maps_version() : "0.0.0")) continue;
-        offer[i].on = 1; offer[i].tick = !i || maps_in() || update_maps_on(); offer[i].size = size;
+        if (!update_newer(ver, *ready[i] ? ready[i] : mine(i))) continue;
+        offer[i].on = 1; offer[i].tick = here(i) || wanted(i); offer[i].size = size;
         snprintf(offer[i].ver, sizeof offer[i].ver, "%s", ver);
         job = i;
         parts += offer[i].tick && found_part() > 0;
         job = 0;
     }
     if (!*ready[0] && !offer[0].on) snprintf(said[0], sizeof said[0], "You have the newest version, " MOD_VERSION);
-    if (!offer[0].on && !offer[1].tick) offer[1].on = 0;     // only the maps, and you did not want them
-    char both[40];
-    snprintf(both, sizeof both, "%s %s", offer[0].on ? offer[0].ver : "-", offer[1].on ? offer[1].ver : "-");
-    if ((!offer[0].on && !offer[1].on) || !strcmp(both, refused)) { if (offer[0].on) snprintf(said[0], sizeof said[0], "Version %s is out", offer[0].ver); return 1; }
+    for (int i = 1; i < PARTS; i++) if (!offer[0].on && !offer[i].tick) offer[i].on = 0;     // only the maps or the bosses, and you did not want them
+    const char *both = all_new();
+    if ((!offer[0].on && !offer[1].on && !offer[2].on) || !strcmp(both, refused)) { if (offer[0].on) snprintf(said[0], sizeof said[0], "Version %s is out", offer[0].ver); return 1; }
     if (parts) { go_ = 1; return 1; }      // you said yes in an earlier game: it goes on
     asks = 1; shown_it = 0;
     if (offer[0].on) snprintf(said[0], sizeof said[0], "Version %s is out", offer[0].ver);
-    if (offer[1].on) snprintf(said[1], sizeof said[1], maps_in() ? "Doggo Maps %s is out" : "You can get it in the menu: Settings, Updates", offer[1].ver);
+    for (int i = 1; i < PARTS; i++) if (offer[i].on) { if (here(i)) snprintf(said[i], sizeof said[i], "%s %s is out", whole[i], offer[i].ver); else snprintf(said[i], sizeof said[i], "You can get it in the menu: Settings, Updates"); }
     say("update: something new, %s", both);
     return 1;
 }
@@ -251,10 +272,10 @@ static int look(int which);
 static int offers(void);
 static void over(const char *why)                            // this part is done, for now: in a while it looks again
 {
-    if (why && state != ASKING) snprintf(trouble, sizeof trouble, "%s %s: %s.", job ? "Doggo Maps" : "DoggoLeveling", ver, why);
+    if (why && state != ASKING) snprintf(trouble, sizeof trouble, "%s %s: %s.", whole[job], ver, why);
     end(why);
-    say("update: %s", job ? update_maps_status() : update_status());
-    if (!job && offer[1].tick && look(1)) return;            // now the maps
+    say("update: %s", job == 2 ? update_bosses_status() : job ? update_maps_status() : update_status());
+    for (int next = job + 1; next < PARTS; next++) if (offer[next].tick && look(next)) return;      // now the maps, then the bosses
     job = 0;
     state = OVER;
     from = now_s();
@@ -263,15 +284,16 @@ static void over(const char *why)                            // this part is don
 /// One of the parts in the list: is there something to fetch? 1: it goes on by itself, 0: this part is not in the list, or there is nothing to do.
 static int look(int which)
 {
-    char file[60] = "", *t = which ? strstr(list, "\nmaps\n") : list;
+    char file[60] = "";
+    const char *t = line_of(which);
     if (!t || !offer[which].tick) return 0;
-    int k = sscanf(which ? t + 6 : t, "%15s %59s %64s %u", ver, file, sha, &size);
+    int k = sscanf(t, "%15s %59s %64s %u", ver, file, sha, &size);
     if (k != 4 || strlen(sha) != 64 || strcmp(file, job_file[which]) || size < 1000) return 0;
     job = which;
     have = found_part();
     tries = 0;
-    snprintf(status, sizeof status, "%s %s is being loaded..", which ? "Doggo Maps" : "Version", ver);
-    say("update: %s %s, %u of %u bytes are here already", which ? "Doggo Maps" : "the mod", ver, have, size);
+    snprintf(status, sizeof status, "%s %s is being loaded..", called[which], ver);
+    say("update: %s %s, %u of %u bytes are here already", which ? whole[which] : "the mod", ver, have, size);
     if (have == size) { beside(check_it); state = CHECKING; return 1; }
     if (next_piece()) { state = LOADING; from = now_s(); } else { state = LOADING; over("it could not be loaded"); }
     return 1;
@@ -281,7 +303,7 @@ void update_tick(void)
 {
     if (!from) from = now_s();
     if (asks) return;                                        // the window is open, or waits until you have left the server
-    if (go_) { go_ = 0; if (look(0) || look(1)) return; }
+    if (go_) { go_ = 0; if (look(0) || look(1) || look(2)) return; }
     static int was_in;
     int came_in = in_room && !was_in;                        // into a server: it looks again, if the last time was a while ago
     was_in = in_room;
@@ -310,7 +332,7 @@ void update_tick(void)
         end(0);
         if (written < 0) { over("it could not be written on the headset"); return; }
         have += count_;
-        snprintf(status, sizeof status, "%s %s is being loaded.. %d%%", job ? "Doggo Maps" : "Version", ver, (int)((uint64_t)have * 100 / size));
+        snprintf(status, sizeof status, "%s %s is being loaded.. %d%%", called[job], ver, (int)((uint64_t)have * 100 / size));
         if (have < size) { if (next_piece()) { state = LOADING; from = now_s(); } else over("it could not be loaded"); return; }
         beside(check_it);
         state = CHECKING;
@@ -320,9 +342,10 @@ void update_tick(void)
         if (!written) return;
         if (written < 0) { over("it did not arrive as it should"); return; }
         snprintf(done_, sizeof done_, "%s", ver);
-        snprintf(status, sizeof status, "%s %s is ready. Start the game again", job ? "Doggo Maps" : "Version", ver);
+        snprintf(status, sizeof status, "%s %s is ready. Start the game again", called[job], ver);
         if (!job) note("DoggoLeveling %s is ready. You get it the next time you start the game", ver);
-        else if (!maps_in() && !*ready[0] && maps_open()) { *status = 0; came = 1; note("Doggo Maps is ready"); }      // the first time: they are there at once
+        else if (job == 1 && !maps_in() && !*ready[0] && maps_open()) { *status = 0; came |= 1; note("Doggo Maps is ready"); }      // the first time: they are there at once
+        else if (job == 2 && !bosspak_in() && !*ready[0] && bosspak_open()) { bosspak_use(); *status = 0; came |= 2; note("Doggo Bosses is ready"); }
         over(0);
         return;
     }

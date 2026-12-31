@@ -3,7 +3,7 @@
 // How he fights, the numbers and the messages: the same as FounderTitan.cs of the PC mod, change them only in both. The host moves him and counts. Every player's own game says whether he got
 // that player, and what that player's blades hit.
 #include "records.h"
-#include "ahead.h"
+#include "bosspak.h"
 #include "air.h"
 #include "ape.h"
 #include "arena.h"
@@ -30,9 +30,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.global " #name "_end\n.hidden " #name "_end\n" #name "_end:\n.balign 4\n.previous\n"); extern const unsigned char name[], name##_end[]
-DATA(founder_pak, "founder.pak");
-DATA(foundertex_bin, "foundertex.bin");                      // bone, head, hair with sinews and spine, and the bumps of bone and head
+// out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
+static const unsigned char *founder_pak, *founder_pak_end, *foundertex_bin, *foundertex_bin_end;
+static int files(void) { founder_pak = bosspak_file("founder.pak", &founder_pak_end); foundertex_bin = bosspak_file("foundertex.bin", &foundertex_bin_end); return founder_pak && foundertex_bin; }
 
 enum { IDLE, WALK, TURN, STABL, STABR, SWEEPL, SWEEPR, SPIKES, SWING, RAIN, STEAM, SCREAM, DOWNL, DOWNR, KILLED, ARISE, MOVES, ACTS = MOVES };
 enum { OFF, COMING, BATTLE, ENDED };
@@ -95,6 +95,7 @@ static int low_(int i) { return (i < GROUPS ? 21 : 35 - 2 * GROUPS) + 2 * i; }  
 
 static int unpack(void)
 {
+    if (!founder_pak) return 0;                                   // Doggo Bosses is not here
     if (had) return 1;
     const unsigned char *b = founder_pak, *p = b + 4, *end = founder_pak_end;
 #define INT4() (p += 4, *(const int *)(p - 4))
@@ -1025,9 +1026,10 @@ static void stones_tick(V3 me, int have, float dt)
     }
 }
 
+void founder_files(void) { if (!ok) founder_init(); }     // Doggo Bosses came while the game runs
 void founder_init(void)
 {
-    ahead_file(founder_pak, founder_pak_end - founder_pak); ahead_file(foundertex_bin, foundertex_bin_end - foundertex_bin);
+    if (!files()) return;
     ok = unpack();
     if (!ok) { say("the Eren Founding Titan's packs are broken"); return; }
     if (!(ok = skin_init())) say("the Eren Founding Titan: this game has no skin on bones");

@@ -5,6 +5,7 @@
 //   - The copy of somebody else's flare does not fall on its own any more. The game lets it fall while it also pulls it to its real place, metres beside it.
 //   - Which gun or blade somebody holds and the ring of his gun are only told once by the game, so who joined later saw them wrong until the end. Here they are put right.
 // The same as Flares.cs of the PC mod.
+#include "bosspak.h"
 #include "flares.h"
 #include "ape.h"
 #include "beasts.h"
@@ -80,12 +81,13 @@ const char *flare_calls(int k) { return k == 4 ? "Rod Reiss Titan, Ymir or Eren:
 int  flares_kill(void) { return pr_get("set_flaredie") == 1; }
 void flares_kill_flip(void) { pr_put("set_flaredie", !flares_kill()); }
 int  flare_ticked(int k) { return !(pr_get("set_noflares") >> k & 1); }
+static int in_gun(int k) { return flare_ticked(k) && bosspak_in(); }      // all five call a boss of Doggo Bosses: without it they are not offered
 void flare_flip(int k) { pr_put("set_noflares", pr_get("set_noflares") ^ 1 << k); }
 /// The place in the gun, and which colour is there.
 static int real(int place)
 {
     if (place <= WHITE) return place;
-    for (int k = 0, at = WHITE; k < OURS; k++) if (flare_ticked(k) && ++at == place) return BROWN + k;
+    for (int k = 0, at = WHITE; k < OURS; k++) if (in_gun(k) && ++at == place) return BROWN + k;
     return WHITE;
 }
 
@@ -107,7 +109,7 @@ static void my_gun(void)
     }
     void *all = il2_ref(g, f_colours);
     int n = WHITE + 1;                                       // the game's five, and those of ours that are ticked
-    for (int k = 0; k < OURS; k++) n += flare_ticked(k);
+    for (int k = 0; k < OURS; k++) n += in_gun(k);
     if (all && il2_count(all) > WHITE && il2_count(all) <= LAST + 1 && il2_count(all) != n) {
         void *more = il2_array(k_go, n);
         if (more) {

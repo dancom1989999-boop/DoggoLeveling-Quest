@@ -11,6 +11,7 @@
 #include "founder.h"
 #include "flares.h"
 #include "maps.h"
+#include "bosspak.h"
 #include "menu.h"
 #include "admin.h"
 #include "arena.h"

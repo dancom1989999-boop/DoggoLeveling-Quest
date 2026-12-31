@@ -3,7 +3,7 @@
 // How he fights, the numbers and the messages: the same as ColossalTitan.cs of the PC mod, change them only in both. The host moves him and counts. Every player's own game says
 // whether he got that player, and what that player's blades hit.
 #include "records.h"
-#include "ahead.h"
+#include "bosspak.h"
 #include "air.h"
 #include "ape.h"
 #include "arena.h"
@@ -30,9 +30,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.global " #name "_end\n.hidden " #name "_end\n" #name "_end:\n.balign 4\n.previous\n"); extern const unsigned char name[], name##_end[]
-DATA(bert_pak, "bert.pak");
-DATA(colotex_bin, "colotex.bin");                            // body, head, hands and feet, and the bumps of body and head
+// out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
+static const unsigned char *bert_pak, *bert_pak_end, *colotex_bin, *colotex_bin_end;
+static int files(void) { bert_pak = bosspak_file("bert.pak", &bert_pak_end); colotex_bin = bosspak_file("colotex.bin", &colotex_bin_end); return bert_pak && colotex_bin; }
 
 enum { IDLE, WALK, TURN, SLAML, SLAMR, SWEEPL, SWEEPR, KICK, STOMP, SWAT, STEAMIN, STEAM, STEAMOUT, ROAR, THROW, DOWN, KILLED, ARISE, SPECIAL, REACH, DOUBLE, STOMPS, CLAP, MOVES, BLAST = MOVES, FINAL, GUST, ACTS };       // BLAST: he explodes; FINAL: his last explosion; GUST: a short gust of steam. The moves of the steam
 enum { OFF, COMING, BATTLE, ENDED };
@@ -103,6 +103,7 @@ static struct { int n; const uint16_t *t; } tris[PARTS];
 static int kind, had = -1;
 static int unpack(void)
 {
+    if (!bert_pak) return 0;                                   // Doggo Bosses is not here
     if (had == kind) return 1;
     const unsigned char *b = bert_pak, *p = b + 4, *end = bert_pak_end;
 #define INT4() (p += 4, *(const int *)(p - 4))
@@ -1017,9 +1018,10 @@ static void stones_tick(V3 me, int have, float dt)
     }
 }
 
+void colossal_files(void) { if (!ok) colossal_init(); }     // Doggo Bosses came while the game runs
 void colossal_init(void)
 {
-    ahead_file(bert_pak, bert_pak_end - bert_pak); ahead_file(colotex_bin, colotex_bin_end - colotex_bin);
+    if (!files()) return;
     ok = unpack();
     if (!ok) { say("the Colossal Titan's packs are broken"); return; }
     if (!(ok = skin_init())) say("the Colossal Titan: this game has no skin on bones");

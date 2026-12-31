@@ -1,6 +1,7 @@
 // DoggoLeveling for the standalone Quest version of Attack on Quest 0.5.0, for Treyo's AoQ-Modloader (v1.4.0 or newer).
 // Levels, XP, coins, perks, challenges and awards for your titan kills, with its own menu: hold X on the left controller.
 // A shop with the boomerang and the thunder spears. Kills with help are kept off the leaderboards (fair.c).
+#include "bosspak.h"
 #include "admin.h"
 #include "arena.h"
 #include "config.h"
@@ -314,6 +315,7 @@ static void on_frame(void *self, void *m)
     menu_tick();
     popup_tick();
     update_tick();
+    bosspak_tick();
     if (player()) {
         players_tick();
         fair_tick();
@@ -410,6 +412,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     players_init();
     skins_init();
     world_init();
+    bosspak_open();
     sfx_init();
     wear_init();
     arena_init();

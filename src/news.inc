@@ -8,7 +8,8 @@ static float news_scale = 1, news_high;
 static double news_draw, news_calm;
 static struct { float x, y, w, h; void (*press)(void); int part; } news_hot[6];
 enum { N_NONE, N_ASK, N_LOAD, N_READY, N_TROUBLE };
-static int news_kind(void) { return update_asks() ? N_ASK : update_percent(0) >= 0 || update_percent(1) >= 0 ? N_LOAD : *update_trouble() ? N_TROUBLE : update_is_ready(0) || update_is_ready(1) ? N_READY : N_NONE; }
+static int news_kind(void) { return update_asks() ? N_ASK : update_percent(0) >= 0 || update_percent(1) >= 0 || update_percent(2) >= 0 ? N_LOAD : *update_trouble() ? N_TROUBLE : update_is_ready(0) || update_is_ready(1) || update_is_ready(2) ? N_READY : N_NONE; }
+static int news_has(int i) { return i == 1 ? maps_in() : i == 2 ? bosspak_in() : 1; }      // is this part on the headset already
 
 static void news_away(void)
 {
@@ -43,9 +44,12 @@ static float news_step(float x, float y, float w, int n, const char *text)
 
 static void news_draw_all(void)
 {
-    static const char *const part_[2] = { "DoggoLeveling", "Doggo Maps" };
+    static const char *const part_[3] = { "DoggoLeveling", "Doggo Maps", "Doggo Bosses" };
+    static const int part_pic[3] = { P_I_PAW, P_I_MAPS, P_I_BOSS };
     char s[200];
-    int kind = news_kind(), both = update_offered(0) && update_offered(1);
+    int kind = news_kind(), parts = update_offered(0) + update_offered(1) + update_offered(2), only = update_offered(0) ? 0 : update_offered(1) ? update_offered(2) ? 3 : 1 : 2;      // only: what is offered without the mod. 1 the maps, 2 the bosses, 3 both
+    int choose = parts > 1, fresh = !update_offered(0), was = update_is_ready(1) && update_is_ready(2) ? 3 : update_is_ready(1) ? 1 : 2;
+    for (int i = 1; i < 3; i++) if (update_offered(i)) { if (!news_has(i)) choose = 1; else fresh = 0; }      // fresh: only parts that were not here at all, they start by themselves
     for (int pass = 0; pass < 2; pass++) {                   // first how high it is, then for real
         float x = 56, w = NW - 112, y = 46, h = news_high;
         news_n = 0;
@@ -58,7 +62,7 @@ static void news_draw_all(void)
             board_box(6, 80, NW - 12, 58, 0, DEEP);
         }
         board_pic(kind == N_READY ? P_I_CHECK : kind == N_TROUBLE ? P_I_WARN : P_I_GET, x, y, 58, 58, kind == N_READY ? GREEN_ : kind == N_TROUBLE ? RED_ : BRASS);
-        board_text(x + 80, y + 48, 64, F_HEAD, PAPER, kind == N_READY ? update_is_ready(0) ? "The new version is here" : "The new maps are here" : kind == N_LOAD ? "It is on its way" : kind == N_TROUBLE ? "It could not be loaded" : update_offered(0) ? "A new version is out" : maps_in() ? "New maps are out" : "The better maps are ready for you");
+        board_text(x + 80, y + 48, 64, F_HEAD, PAPER, kind == N_READY ? update_is_ready(0) ? "The new version is here" : was == 1 ? "The new maps are here" : was == 2 ? "Doggo Bosses is here" : "Doggo Maps and Bosses are here" : kind == N_LOAD ? "It is on its way" : kind == N_TROUBLE ? "It could not be loaded" : !only ? "A new version is out" : only == 1 ? maps_in() ? "New maps are out" : "The better maps are ready for you" : only == 2 ? bosspak_in() ? "New Doggo Bosses is out" : "Doggo Bosses is ready for you" : "Something new is out");
         y = 172;
         if (kind == N_ASK) {
             if (update_offered(0)) {
@@ -82,19 +86,19 @@ static void news_draw_all(void)
                 }
                 y += 10;
             }
-            if (both || (update_offered(1) && !maps_in())) {
+            if (choose) {
                 board_text(x, y + 36, 46, F_HEAD, PAPER, "What you want");
                 y += 54;
-                for (int i = 0; i < 2; i++) {
+                for (int i = 0; i < 3; i++) {
                     if (!update_offered(i)) continue;
                     int k = news_n, lit = news_at == k;
                     news_hot[k].x = x; news_hot[k].y = y; news_hot[k].w = w; news_hot[k].h = 84; news_hot[k].press = 0; news_hot[k].part = i;
                     news_n++;
                     board_box(x, y, w, 84, 14, lit ? SHEET : CARD);
-                    board_pic(i ? P_I_MAPS : P_I_PAW, x + 22, y + 22, 40, 40, lit ? INK : BRASS);
+                    board_pic(part_pic[i], x + 22, y + 22, 40, 40, lit ? INK : BRASS);
                     snprintf(s, sizeof s, "%s %s", part_[i], update_new(i));
                     float e = board_text(x + 84, y + 54, 35, F_TEXT, lit ? INK : PAPER, s);
-                    snprintf(s, sizeof s, i && !maps_in() ? "%d MB, five better maps" : "%d MB", update_mb(i));
+                    snprintf(s, sizeof s, i == 1 && !maps_in() ? "%d MB, five better maps" : i == 2 && !bosspak_in() ? "%d MB, the bosses that come with a flare" : "%d MB", update_mb(i));
                     board_text(e + 22, y + 53, 28, F_TEXT, lit ? INK2 : QUIET, s);
                     toggle(x + w - 22, y + 42, update_ticked(i), lit);
                     y += 94;
@@ -103,12 +107,12 @@ static void news_draw_all(void)
             }
             board_text(x, y + 36, 46, F_HEAD, PAPER, "What happens then");
             y += 58;
-            int mb = (update_offered(0) && update_ticked(0) ? update_mb(0) : 0) + (update_offered(1) && update_ticked(1) ? update_mb(1) : 0);
+            int mb = 0;
+            for (int i = 0; i < 3; i++) if (update_offered(i) && update_ticked(i)) mb += update_mb(i);
             snprintf(s, sizeof s, "It loads %d MB while you go on playing.", mb);
             y = news_step(x, y, w, 1, s);
             y = news_step(x, y, w, 2, "A window like this one tells you when it is ready.");
-            int at_once = !update_offered(0) && !maps_in();  // only the maps, for the first time: they start by themselves
-            y = news_step(x, y, w, 3, at_once ? "The maps start by themselves. You switch them on in the menu, under Maps." : "Close the game and start it again: that is all. Your level, coins and settings stay.");
+            y = news_step(x, y, w, 3, !fresh ? "Close the game and start it again: that is all. Your level, coins and settings stay." : only == 1 ? "The maps start by themselves. You switch them on in the menu, under Maps." : only == 2 ? "The bosses are there by themselves. The host calls them with a flare, or in the menu, under Bosses." : "Both are there by themselves: the maps in the menu under Maps, the bosses under Bosses.");
             y += 16;
             news_button(x, y, w * .58f, 100, "Update now", P_I_GET, 1, news_take);
             news_button(x + w * .58f + 16, y, w * .42f - 16, 100, "Not now", P_I_CLOSE, 0, news_later);
@@ -116,9 +120,9 @@ static void news_draw_all(void)
             board_text(x, y + 26, 26, F_TEXT, QUIET, "Not now: it asks again the next time you start the game. You find it in Settings, Updates.");
             y += 50;
         } else if (kind == N_LOAD) {
-            for (int i = 0; i < 2; i++) {
+            for (int i = 0; i < 3; i++) {
                 int p = update_percent(i), done = update_is_ready(i);
-                if (p < 0 && !done && !(i && update_ticked(1))) continue;
+                if (p < 0 && !done && !(i && update_ticked(i))) continue;
                 board_text(x, y + 36, 36, F_TEXT, PAPER, part_[i]);
                 if (done) snprintf(s, sizeof s, "ready"); else if (p < 0) snprintf(s, sizeof s, "comes after it"); else snprintf(s, sizeof s, "%d%%", p);
                 board_right(x + w, y + 36, 36, F_BOLD, done ? GREEN_ : BRASS, s);
@@ -131,7 +135,7 @@ static void news_draw_all(void)
         } else {
             char why[420];
             snprintf(why, sizeof why, "%s\n\nLook if your internet works. It tries again by itself in a quarter of an hour, and goes on where it stopped.", update_trouble());
-            y += board_words(x, y, w, 34, 44, F_TEXT, PAPER, kind == N_TROUBLE ? why : update_is_ready(0) ? "Close the game and start it again, and you have it. Until then everything goes on as it was." : update_came() ? "You can use them right now: switch them on in the menu, under Maps." : "The new maps are there the next time you start the game.", 1) + 26;
+            y += board_words(x, y, w, 34, 44, F_TEXT, PAPER, kind == N_TROUBLE ? why : update_is_ready(0) ? "Close the game and start it again, and you have it. Until then everything goes on as it was." : update_came() == 1 ? "You can use them right now: switch them on in the menu, under Maps." : update_came() == 2 ? "You can call them right now: with a flare, or in the menu, under Bosses." : update_came() ? "You can use them right now: the maps in the menu under Maps, the bosses under Bosses." : was == 1 ? "The new maps are there the next time you start the game." : "It is there the next time you start the game.", 1) + 26;
             news_button(x, y, w, 96, "All right", P_I_CHECK, 1, news_done);
             y += 116;
         }

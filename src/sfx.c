@@ -1,3 +1,4 @@
+#include "bosspak.h"
 #include "ahead.h"
 #include "sfx.h"
 #include "config.h"
@@ -10,7 +11,7 @@
 #define RATE 22050
 #define VOICES 22
 #define SOUNDS 176
-__asm__(".section .rodata\n.global sounds_pak\n.hidden sounds_pak\nsounds_pak:\n.incbin \"" SRC "/sounds.pak\"\n.global sounds_pak_end\n.hidden sounds_pak_end\nsounds_pak_end:\n.previous\n");
+__asm__(".section .rodata\n.global sounds_pak\n.hidden sounds_pak\nsounds_pak:\n.incbin \"" SRC "/sounds_core.pak\"\n.global sounds_pak_end\n.hidden sounds_pak_end\nsounds_pak_end:\n.previous\n");
 extern const unsigned char sounds_pak[], sounds_pak_end[];
 
 static struct { const char *name; const unsigned char *raw; int n; uint32_t clip; } sounds[SOUNDS];
@@ -18,6 +19,33 @@ static struct { uint32_t go, source; double since; int sound; } voices[VOICES];
 static int count, ready;
 static void *k_single, *t_source, *m_create, *m_data, *m_play, *m_stop, *m_playing, *m_clip, *m_volume, *m_pitch, *m_space, *m_near, *m_far, *m_doppler, *m_awake, *m_keep;
 
+/// The sounds of one pack come to the list. Those that are there keep their place: something may be playing.
+static void more(const unsigned char *p, const unsigned char *end)
+{
+    int n;
+    if (!p || end - p < 4) return;
+    memcpy(&n, p, 4);
+    p += 4;
+    for (int i = 0; i < n && count < SOUNDS && end - p >= 16; i++) {
+        int k;
+        memcpy(&k, p + 12, 4);
+        if (k < 0 || k > end - p - 16 || p[11]) return;
+        sounds[count].name = (const char *)p;
+        sounds[count].n = k;
+        sounds[count].raw = p + 16;
+        p += 16 + k;
+        count++;
+    }
+}
+/// The voices of the bosses that come with a flare lie in Doggo Bosses (bosspak.inc). Without it they are silent, and they are not here anyway.
+void sfx_bosses(void)
+{
+    static int have;
+    const unsigned char *end, *p = have ? 0 : bosspak_file("bosssounds.pak", &end);
+    if (!p) return;
+    have = 1;
+    more(p, end);
+}
 void sfx_init(void)
 {
     ahead_file(sounds_pak, sounds_pak_end - sounds_pak);
@@ -38,17 +66,8 @@ void sfx_init(void)
     m_doppler = il2_method(src, "set_dopplerLevel", 1, 0);
     m_awake = il2_method(src, "set_playOnAwake", 1, 0);
     m_keep = il2_method(il2_class("UnityEngine", "Object"), "DontDestroyOnLoad", 1, 0);
-    int n;
-    const unsigned char *p = sounds_pak;
-    memcpy(&n, p, 4);
-    p += 4;
-    for (int i = 0; i < n && i < SOUNDS; i++) {
-        sounds[i].name = (const char *)p;
-        memcpy(&sounds[i].n, p + 12, 4);
-        sounds[i].raw = p + 16;
-        p += 16 + sounds[i].n;
-        count = i + 1;
-    }
+    more(sounds_pak, sounds_pak_end);
+    sfx_bosses();
     ready = k_single && t_source && m_create && m_data && m_play && m_clip && m_volume;
     if (!ready) say("there will be no sounds");
 }

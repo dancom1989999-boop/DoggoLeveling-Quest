@@ -3,7 +3,7 @@
 // How they fight, the numbers and the messages: the same as JawTitan.cs of the PC mod, change them only in both. The host moves him and counts. Every player's own game says
 // whether he got that player, and what that player's blades hit.
 #include "records.h"
-#include "ahead.h"
+#include "bosspak.h"
 #include "ape.h"
 #include "arena.h"
 #include "beasts.h"
@@ -28,10 +28,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#define DATA(name, file) __asm__(".section .rodata\n.balign 4\n.global " #name "\n.hidden " #name "\n" #name ":\n.incbin \"" SRC "/" file "\"\n.global " #name "_end\n.hidden " #name "_end\n" #name "_end:\n.balign 4\n.previous\n"); extern const unsigned char name[], name##_end[]
-DATA(porco_pak, "porco.pak");
-DATA(falco_pak, "falco.pak");
-DATA(jawtex_bin, "jawtex.bin");                              // for each of the two: body, face, hair, and the bumps of body and face
+// out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
+static const unsigned char *porco_pak, *porco_pak_end, *falco_pak, *falco_pak_end, *jawtex_bin, *jawtex_bin_end;
+static int files(void) { porco_pak = bosspak_file("porco.pak", &porco_pak_end); falco_pak = bosspak_file("falco.pak", &falco_pak_end); jawtex_bin = bosspak_file("jawtex.bin", &jawtex_bin_end); return porco_pak && falco_pak && jawtex_bin; }
 
 enum { PORCO, FALCO };
 enum { REST, GUARD, WALK, RUN, CLING, CLIMB, LEAP, AIR, LAND, BITE, CLAWL, CLAWR, FLURRY, POUNCE, ROAR, DOWN, KILLED, SHIELD, SWINGL, SWINGR /* that hand holds on to what he goes around */, AIRBITE, MOVES };
@@ -89,6 +88,7 @@ static struct { int n; const uint16_t *t; } tris[PARTS];
 static int kind, had = -1;
 static int unpack(void)
 {
+    if (!porco_pak) return 0;                                   // Doggo Bosses is not here
     if (had == kind) return 1;
     const unsigned char *b = kind ? falco_pak : porco_pak, *p = b + 4, *end = kind ? falco_pak_end : porco_pak_end;
 #define INT4() (p += 4, *(const int *)(p - 4))
@@ -968,9 +968,10 @@ int jaw_aim(V3 from, V3 dir, float far, V3 *out)
     return found;
 }
 
+void jaw_files(void) { if (!ok) jaw_init(); }     // Doggo Bosses came while the game runs
 void jaw_init(void)
 {
-    ahead_file(porco_pak, porco_pak_end - porco_pak); ahead_file(falco_pak, falco_pak_end - falco_pak); ahead_file(jawtex_bin, jawtex_bin_end - jawtex_bin);
+    if (!files()) return;
     kind = 1; ok = unpack(); kind = 0; ok &= unpack();
     if (!ok) { say("the Jaw Titan's packs are broken"); return; }
     if (!(ok = skin_init())) say("the Jaw Titan: this game has no skin on bones");

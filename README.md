@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.97.0 - test version
+# DoggoLeveling for Quest (standalone) 1.98.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,9 +24,24 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.97.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.98.0, test version)
 
-The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+The mod is three files. Only the `.so` is required:
+* `libdoggoleveling.so`: the mod itself.
+* `doggomaps.pak`: the better maps. **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+* `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
+
+The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 1.98.0
+**The flare bosses are a file of their own**
+* The data of the seven bosses that come with a flare has moved out of the `.so` into `doggobosses.pak`, like the maps in `doggomaps.pak`.
+* **It comes by itself.** The mod asks you when the game starts, and fetches the file.
+* Everything else stays in the one `.so`: the games, the dungeon and the other bosses.
+* **On PC** the mod is five parts now: DoggoLeveling, Doggo Maps, Doggo Bosses, Doggo Games and Doggo Dungeon.
+
+**Capes**
+* The 26 shop capes are repainted: sharper pictures, and they keep their patterns. The reward capes are as they were.
 
 ## New in 1.97.0
 **Three giants, on one orange flare**
@@ -949,7 +964,7 @@ Once you have used any of them, kill streaks and clear times are not sent anymor
 1. Install Attack on Quest with [AoQ-Modloader](https://github.com/TreyoDev/AoQ-Modloader/releases/tag/v1.4.0) 1.4.0 or newer. Follow its own steps, and back up your game data first.
 2. Start the game once and allow storage access. Close it.
 3. Copy `libdoggoleveling.so` to `DCIM/AoQMods/mods/` on the headset, with SideQuest or a USB cable.
-4. Start the game.
+4. Start the game. It asks if you want `doggomaps.pak` (the better maps) and `doggobosses.pak` (the flare bosses), and fetches them into the same folder. Or copy them there yourself.
 
 ## Use
 - press **both sticks** in: open or close the menu. Holding **X** does the same
