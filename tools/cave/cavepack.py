@@ -5,6 +5,17 @@ import struct,zlib
 from scipy import ndimage as nd
 FREE=np.load(OUT+'/FREE.npy').astype(np.float32); D=pickle.load(open(OUT+'/caves.pkl','rb')); P=D['pieces']; rg=np.random.default_rng(3)
 MATS=['rock','floor','gem','water','brick','planks','air']; SIZE=dict(rock=14.,floor=11.,brick=5.,planks=5.)
+# every crystal longer than 1.8 metres is something to bump into and to hook on: those go into pieces of their own, and only those are solid
+def crystals(p):
+    v,t=p['v'],p['t']; _,w=np.unique(np.round(v*100).astype(int),axis=0,return_inverse=True); w=w.ravel()[t]; n=w.max()+1
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    _,c=connected_components(coo_matrix((np.ones(len(w)*2),(np.r_[w[:,0],w[:,1]],np.r_[w[:,1],w[:,2]])),(n,n)),directed=False); c=c[w[:,0]]; lo=np.full((n,3),1e9); hi=-lo
+    for i in range(3): np.minimum.at(lo,c,v[t[:,i]]); np.maximum.at(hi,c,v[t[:,i]])
+    big=((hi-lo).max(1)>1.8)[c]; o=[]
+    for k,h in((big,1),(~big,0)):
+        if k.any(): a,b,s=trisel(v,t[k]); o.append(dict(p,v=a,t=b,c=p['c'][s],uv=p['uv'][s],hard=h))
+    return o
+P[:]=[q for p in P for q in (crystals(p) if p['mat']=='gem' and not p['hard'] else [p])]
 P.sort(key=lambda p:(p['which'],MATS.index(p['mat']))); C=32.; OX=V(-640,-32,-384); DIM=(40,9,42)
 cells=lambda q: np.floor((q-OX)/C).astype(int)
 # ---- from each room of 32 metres: lines in all directions, and every room they pass is seen from it ----

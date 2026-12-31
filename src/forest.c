@@ -1468,7 +1468,7 @@ static void maps_ahead(void)
     ahead_runs();
     const char *map = map_name();
     int shig = strstr(map, "Shiganshina") != 0, cave = strstr(map, "CrystalCaves") != 0, camp_ = camp_map(), ut = utgard_map(), wood = forest_map(), none = !(shig || cave || camp_ || ut || wood);
-    int want = tm_wants() | town_looks() << 2 | (forest_wanted() || forest_looks()) << 3 | (camp_wanted() || camp_looks()) << 4 | utgard_wanted() << 5 | utgard_looks() << 7 | cave_looks() << 8 | cave_deep() << 9;
+    int want = tm_wants() | town_looks() << 2 | (forest_wanted() || forest_looks()) << 3 | (camp_wanted() || camp_looks()) << 4 | utgard_wanted() << 5 | utgard_looks() << 7 | cave_looks() << 8 | cave_deep() << 9 | cave_ember() << 10 | cave_blue() << 11;
     if (!strcmp(at, map) && want == was) return;
     snprintf(at, sizeof at, "%s", map);
     was = want;
@@ -1485,7 +1485,7 @@ static void maps_ahead(void)
     if ((wood || none) && (forest_wanted() || forest_looks())) for (int i = 0; i < OWN; i++) forest_picture_ahead(i);
     if ((camp_ || none) && (camp_wanted() || camp_looks())) { static const int p[] = { 0, 1, 5, 2, 4 }; for (int i = 0; i < 5; i++) forest_picture_ahead(p[i]); }
     if ((ut || none) && (utgard_wanted() || utgard_looks())) { forest_picture_ahead(0); forest_picture_ahead(1); forest_picture_ahead(4); for (int i = 0; i < UT_PICTURES; i++) ut_ahead(i); }
-    if ((cave || none) && cave_pak && (cave_looks() || cave_deep())) { for (int i = 0; i < CV_MATS; i++) town_ahead(cv_pics[i]); if (none) cv_ready(); }
+    if ((cave || none) && cave_pak && (cave_looks() || cave_deep() || cave_ember() || cave_blue())) { int bl = cave_blue() && !cv_which(); for (int i = 0; i < CV_MATS; i++) town_ahead(bl && i == CV_GEM ? "cave_blue" : cv_pics[i]); if (none) { if (!cv_src) cv_src = cave_ember() ? cave3_pak : bl ? cave4_pak : cave_pak; cv_ready(); } }
     else if ((cave || none) && cave_looks()) {
         for (int i = 0; i < CAVE_SWAPS; i++) town_ahead(cave_swaps[i].pic);
         town_ahead("cave_crystal"); town_ahead("cave_glow");
@@ -1501,7 +1501,7 @@ void forest_files(void)
 {
     forest_pak = maps_file("forest.pak"); foresttex_bin = maps_file("foresttex.bin"); camp_pak = maps_file("camp.pak"); camp_shade = maps_file("campshade.bin");
     utgard_pak = maps_file("utgard.pak"); utgardtex_bin = maps_file("utgardtex.bin"); utgard_shade = maps_file("utgardshade.bin");
-    towntex_bin = maps_file("towntex.bin"); townwall_pak = maps_file("townwall.pak"); crystals_pak = maps_file("crystals.pak"); townmap_pak = maps_file("townmap.pak"); oldmap_pak = maps_file("old_map.pak"); cave_pak = maps_file("cave.pak");
+    towntex_bin = maps_file("towntex.bin"); townwall_pak = maps_file("townwall.pak"); crystals_pak = maps_file("crystals.pak"); townmap_pak = maps_file("townmap.pak"); oldmap_pak = maps_file("old_map.pak"); cave_pak = maps_file("cave.pak"); cave3_pak = maps_file("cave3.pak"); cave4_pak = maps_file("cave4.pak");
 }
 
 void forest_tick(float dt)

@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.95.1 - test version
+# DoggoLeveling for Quest (standalone) 1.96.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 222 awards for your titan kills
@@ -24,9 +24,21 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.95.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.96.0, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.96.0
+**Crystal Caverns: the invisible barriers are gone**
+* **No more bumping into nothing.** On Quest the hitboxes of the caves were more than a thousand times too big and cut through the whole map.
+* **You hit what you see.** The big crystals are solid now, and the pillars are solid up to the top.
+* **New: Ember Caverns.** A third cave, as big as the original, with warm light. The host switches it on, on the page of the map.
+* **New: Blue crystals.** The original cave with the same pillars and walls, in clear blue crystal with new rock. It is a setting, only for you, and works on every server.
+
+**Other maps and bosses**
+* **Shiganshina: the wall is fixed.** No more smeared stripes in the stone, and the river tunnels run through stone gatehouses.
+* **Colossal Titan:** his arms reach down to his knees, his explosions are bigger and they make much more smoke. Everyone in the fight needs 1.96.0.
+* For the maps you need Doggo Maps 1.86.0 on PC. The mod offers it in its update window.
 
 ## New in 1.95.1
 * **The hills around Utgard and in Foxwood Camp are solid.** You can't fall into them any more. Around Utgard they are green like the grass now.

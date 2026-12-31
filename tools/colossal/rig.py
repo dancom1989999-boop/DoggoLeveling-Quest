@@ -19,7 +19,7 @@ FG='Thumb Index Middle Ring Pinky'.split()
 for k in FG: two(k+'1','Hand',F(k.lower()+'_01_l'));two(k+'2',k+'1',F(k.lower()+'_02_l'))
 J=np.array(J);PAR=np.array(PAR);B={n:k for k,n in enumerate(NAME)};N=len(NAME)
 # longer arms: the upper arm and the forearm grow along themselves, the hands keep their size (shape.pkl grows the same way, longer.py)
-LONG=1.24;J0=J.copy()
+LONG=1.72;J0=J.copy()
 def longer(p,share=None):
     """Where a point of him goes. share: how much of it hangs on that arm."""
     p=np.array(p,float);o=np.zeros_like(p)

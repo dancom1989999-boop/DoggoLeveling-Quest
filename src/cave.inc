@@ -23,30 +23,47 @@ static CvJob cv_job[CV_JOBS];
 static pthread_mutex_t cv_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv_wake = PTHREAD_COND_INITIALIZER;
 static volatile int cv_ask_read, cv_was_read;                    // 0 not yet, 1 there, -1 broken
-static uint32_t cv_mat[CV_MATS], cv_tex[CV_MATS], cv_gone[3], cv_wall, cv_drops, cv_drops_mesh, cv_fills[CV_FILLS];
+static uint32_t cv_mat[CV_MATS], cv_tex[CV_MATS], cv_gone[3], cv_wall, cv_off[300], cv_drops, cv_drops_mesh, cv_fills[CV_FILLS];
+static int cv_off_n;                                             // what the game would let you bump into where there is nothing to see now
 static int cv_up, cv_shown, cv_says = -1, cv_bad, cv_room = -1, cv_mat_n, cv_lit;      // cv_up: 0 nothing, 1 the look, 2 Deep Caverns
 static double cv_next, cv_began, cv_look, cv_lost;
 static V3 cv_good;
 static float cv_was[9];                                          // the mist and the light of the map
 static char cv_where[60];
 
-int  cave_deep(void) { return !cave_pak || !maps_in() ? 0 : in_room ? cv_says == 1 : pr_get("set_deep_cave") == 1; }
+static int cv_which(void) { int w = !cave_pak || !maps_in() ? 0 : in_room ? cv_says : pr_get("set_deep_cave"); return w == 2 && !cave3_pak ? 0 : w < 0 || w > 2 ? 0 : w; }      // 0 off, 1 Deep Caverns, 2 Ember Caverns
+int  cave_deep(void) { return cv_which() == 1; }
+int  cave_ember(void) { return cv_which() == 2; }
+int  cave_blue(void) { return cave4_pak && maps_in() && pr_get("set_cave_blue") == 1; }      // the old map in blue crystal, for me alone
 int  cave_deep_can(void) { return cave_pak != 0; }
-int  cave_deep_here(void) { return cv_up == 2 && cv_shown; }
+int  cave_deep_here(void) { return (cv_up == 2 || cv_up == 3) && cv_shown; }
 static int cv_map(void) { return strstr(map_name(), "CrystalCaves") != 0; }
-static int cv_want(void) { return !cave_pak || !cv_map() ? 0 : cave_deep() ? 2 : cave_looks() ? 1 : 0; }
+static int cv_want(void) { return !cave_pak || !cv_map() ? 0 : cave_ember() ? 3 : cave_deep() ? 2 : cave_blue() ? 4 : cave_looks() ? 1 : 0; }
 const char *cave_deep_status(void) { return !maps_in() ? "Needs Doggo Maps" : !cave_pak ? "Needs a newer Doggo Maps" : !cave_deep() ? "Off" : cv_bad ? "It could not be built" : cave_deep_here() || !cv_map() ? "ON" : "Being built"; }
-void cave_deep_switch(void)
+const char *cave_ember_status(void) { return !maps_in() ? "Needs Doggo Maps" : !cave3_pak ? "Needs a newer Doggo Maps" : !cave_ember() ? "Off" : cv_bad ? "It could not be built" : cave_deep_here() || !cv_map() ? "ON" : "Being built"; }
+static void cv_choose(int which)
 {
     if (maps_need()) return;
-    if (!cave_pak) { note("Deep Caverns need a newer Doggo Maps"); return; }
+    if (which == 2 ? !cave3_pak : !cave_pak) { note("%s Caverns need a newer Doggo Maps", which == 2 ? "Ember" : "Deep"); return; }
     if (!forest_mine()) { note("Only the host can switch the map. You can use the new look"); return; }
-    int to = !cave_deep();
+    int to = cv_which() == which ? 0 : which;
     pr_put("set_deep_cave", to);
     if (in_room) { room_put("dgCave", net_int(to), 0, 0); cv_says = to; }
     cv_next = 0; cv_bad = 0;
-    note("Deep Caverns: %s%s", to ? "ON" : "off", to && !cv_map() ? ". Go to the map Crystal Caverns to see them" : "");
+    note("%s Caverns: %s%s", which == 2 ? "Ember" : "Deep", to ? "ON" : "off", to && !cv_map() ? ". Go to the map Crystal Caverns to see them" : "");
 }
+const char *cave_blue_status(void) { return !maps_in() ? "Needs Doggo Maps" : !cave4_pak ? "Needs a newer Doggo Maps" : !cave_blue() ? "Off" : cv_which() ? "ON, when the other caves are off" : cv_bad ? "It could not be painted" : "ON"; }
+void cave_blue_switch(void)
+{
+    if (maps_need()) return;
+    if (!cave4_pak) { note("Blue crystals need a newer Doggo Maps"); return; }
+    pr_put("set_cave_blue", !cave_blue());
+    cv_next = 0; cv_bad = 0;
+    note("Blue crystals: %s%s", cave_blue() ? "ON" : "off", cave_blue() && !cv_map() ? ". You see them on the map Crystal Caverns" : "");
+}
+static const char *cv_pic(int i) { return i == CV_GEM && cv_up == 4 ? "cave_blue" : cv_pics[i]; }
+void cave_deep_switch(void) { cv_choose(1); }
+void cave_ember_switch(void) { cv_choose(2); }
 static void cv_ask(void)
 {
     static double next;
@@ -54,17 +71,18 @@ static void cv_ask(void)
     next = now_s() + .5;
     void *v = in_room ? room_prop("dgCave") : 0;
     cv_says = il2_is(v, "Int32") ? UNBOX(v, int32_t) : -1;
-    if (cv_says < 0 && am_host && in_room && cave_pak && pr_get("set_deep_cave") == 1) { cv_says = 1; room_put("dgCave", net_int(1), 0, 0); }      // a new server, and the host has it on
+    if (cv_says < 0 && am_host && in_room && cave_pak && (pr_get("set_deep_cave") == 1 || (pr_get("set_deep_cave") == 2 && cave3_pak))) { cv_says = pr_get("set_deep_cave"); room_put("dgCave", net_int(cv_says), 0, 0); }      // a new server, and the host has it on
 }
 
 // ---- the file ----
+static const unsigned char *cv_src;                              // the file that is read: cave.pak, or cave3.pak for Ember Caverns
 static int cv_read(void)
 {
     if (cv_raw) return 1;
     int32_t raw;
-    memcpy(&raw, cave_pak, 4);
+    memcpy(&raw, cv_src, 4);
     unsigned char *d = malloc(raw);
-    if (!d || !unpack(cave_pak + 4, 1 << 24, d, raw)) { free(d); return 0; }
+    if (!d || !unpack(cv_src + 4, 1 << 24, d, raw)) { free(d); return 0; }
     const CvHead *h = (const CvHead *)d;
     if (memcmp(h->what, "CAV1", 4) || h->n > CV_PIECES || h->n < 1 || h->fills > CV_FILLS) { free(d); return 0; }
     cv_piece = (const CvPiece *)(h + 1);
@@ -182,9 +200,9 @@ static int cv_build(CvJob *j)                                    // the numbers 
 static int cv_coat(int i)
 {
     int k = town_tn;                                             // the picture is mine, not the look's: it must stay when the look goes
-    void *t = town_pic(cv_pics[i]), *m;
+    void *t = town_pic(cv_pic(i)), *m;
     if (town_tn > k) { town_tn = k; il2_drop(town_tex[k]); town_tex[k] = 0; }
-    if (!t) { say("the caverns: no picture %s", cv_pics[i]); return 0; }
+    if (!t) { say("the caverns: no picture %s", cv_pic(i)); return 0; }
     cv_tex[i] = il2_hold(t);
     m = shaded() ? corner_material(t, 1, 1, 1, i == CV_AIR) : 0;
     if (i != CV_AIR) cv_lit = m != 0;
@@ -200,6 +218,7 @@ static void cv_air(int ours)
 {
     void *gd = cv_eng("get_fogDensity"), *sd = cv_eng("set_fogDensity"), *gf = cv_eng("get_fogColor_Injected"), *sf = cv_eng("set_fogColor_Injected"), *gl = cv_eng("get_ambientLight_Injected"), *sl = cv_eng("set_ambientLight_Injected");
     float fog[4] = { .030f, .062f, .095f, 1 }, light[4] = { .46f, .55f, .70f, 1 };
+    if (cv_up == 3) { fog[0] = .105f; fog[1] = .060f; fog[2] = .045f; light[0] = .72f; light[1] = .56f; light[2] = .48f; }
     if (!gd || !sd || !gf || !sf || !gl || !sl) return;
     if (ours) { cv_was[0] = ((float (*)(void))gd)(); ((void (*)(float *))gf)(cv_was + 1); ((void (*)(float *))gl)(cv_was + 5); }
     ((void (*)(float))sd)(ours ? .0026f : cv_was[0]);
@@ -258,6 +277,14 @@ static void cv_rain(void)
 }
 
 static void *cv_col_on(void) { static void *m; if (!m) m = il2_method(il2_class("UnityEngine", "Collider"), "set_enabled", 1, 0); return m; }
+static void cv_take_off(void *c)
+{
+    unsigned char no = 0;
+    void *a[] = { &no };
+    if (!il2_alive(c) || !cv_col_on() || cv_off_n >= 300) return;
+    cv_off[cv_off_n++] = il2_hold(c);
+    il2_call(cv_col_on(), c, a);
+}
 static void cv_show(void)
 {
     static const char *const old[] = { "Walls", "Columns1", "Columns2" };
@@ -266,6 +293,17 @@ static void cv_show(void)
     cv_shown = 1;
     for (int i = 0; i < 3; i++) { void *r = comp(find(old[i]), t_rend); if (r) { cv_gone[i] = il2_hold(r); il2_call(m_rend_on, r, a); } }
     tm_field(0);                                                 // still there to stand on
+    for (int i = 1; i < 3 && cv_up != 4; i++) cv_take_off(comp(find(old[i]), t_meshcol));      // our pillars are solid themselves, up to the last branch
+    if (cv_up == 3 && m_objects) {                               // the middle of its pillars
+        static void *cap;
+        if (!cap) cap = il2_held(il2_hold(il2_type(il2_class("UnityEngine", "CapsuleCollider"))));
+        void *a2[] = { cap }, *all = cap ? il2_call(m_objects, 0, a2) : 0;
+        for (int i = 0, n = all ? (int)il2_count(all) : 0; i < n; i++) {
+            void *c = il2_items(all)[i], *go = il2_alive(c) ? il2_call(m_go, c, 0) : 0;
+            void *sc = go && m_scale ? il2_call(m_scale, go_transform(go), 0) : 0;
+            if (sc && UNBOX(sc, V3).y > 50) cv_take_off(c);      // nothing else on this map is so tall
+        }
+    }
     if (cv_up == 2) {
         void *w = comp(find("Walls"), t_meshcol);
         if (w && cv_col_on()) { cv_wall = il2_hold(w); il2_call(cv_col_on(), w, a); }      // now the openings are open
@@ -285,6 +323,8 @@ static void cv_down(void)
     for (int i = 0; i < 3; i++) { void *r = il2_held(cv_gone[i]); if (il2_alive(r)) { here = 1; il2_call(m_rend_on, r, a); } forget(&cv_gone[i]); }
     if (il2_alive(w) && cv_col_on()) il2_call(cv_col_on(), w, a);
     forget(&cv_wall);
+    for (int i = 0; i < cv_off_n; i++) { void *c = il2_held(cv_off[i]); if (il2_alive(c) && cv_col_on()) il2_call(cv_col_on(), c, a); forget(&cv_off[i]); }
+    cv_off_n = 0;
     if (here) {
         V3 me;
         void *s = find("PlayerSpawn");
@@ -361,6 +401,15 @@ static void cave_tick(void)
     if (cv_shown) { cv_next = now + .4; return; }
     cv_next = 0;
     if (!cv_up) { town_ready(); cv_up = want; }
+    const unsigned char *src = cv_up == 3 ? cave3_pak : cv_up == 4 ? cave4_pak : cave_pak;
+    if (cv_src != src) {                                         // the other file: first the other core must be done with the old one
+        pthread_mutex_lock(&cv_lock);
+        int still = cv_ask_read && !cv_was_read;
+        for (int i = 0; i < CV_JOBS; i++) still |= cv_job[i].state == 1;
+        if (!still) { for (int i = 0; i < CV_JOBS; i++) cv_free(&cv_job[i]); free(cv_raw); cv_raw = 0; cv_h = 0; cv_ask_read = cv_was_read = 0; cv_src = src; }
+        pthread_mutex_unlock(&cv_lock);
+        if (still) return;
+    }
     int there = cv_ready();
     if (there < 0) { cv_down(); cv_bad = 1; say("the caverns: the file could not be read"); return; }
     if (cv_mat_n < CV_MATS) { if (cv_coat(cv_mat_n)) cv_mat_n++; else { cv_down(); cv_bad = 1; } return; }

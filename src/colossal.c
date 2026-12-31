@@ -477,12 +477,13 @@ static void boom(V3 p, float how)
     for (int k = 0; k < 2; k++) wave(p, k * .35f, 95 * how, 1);
     glow(vup(p, 25), .9f, 90 * how, 220 * how, 0xFFE8B8FFu);
     glow(vup(p, 20), 2.4f, 60 * how, 120 * how, 0xFF8A30C0u);
-    int n = quality_much(26);
+    float puff = fminf(how, 7);                              // the clouds go further, but no single one fills the whole sky
+    int n = quality_much(how > 6 ? 40 : 26);
     for (int i = 0; i < n; i++) {
         V3 d = ahead(i * 360.f / n + rnd(-8, 8));
-        air_smoke(vup(vadd(p, vmul(d, 12)), 3), vup(vmul(d, 46 * how), 3), 22 * how, 3, i % 2 ? DARK_ : WARM_);
-        air_smoke(vup(vadd(p, vmul(d, 8)), rnd(15, 60)), vup(vmul(d, 14), 13), 26 * how, 4.2f, i % 2 ? WARM_ : WHITE_);
-        if (i % 2 == 0) air_flame(vup(vadd(p, vmul(d, rnd(6, 24))), rnd(2, 30)), vup(vmul(d, 24), 9), 9 * how, 1.3f);
+        air_smoke(vup(vadd(p, vmul(d, 12)), 3), vup(vmul(d, 46 * how), 3), 22 * puff, 3 + how * .12f, i % 2 ? DARK_ : WARM_);
+        air_smoke(vup(vadd(p, vmul(d, 8)), rnd(15, 60)), vup(vmul(d, 6 + 8 * how), 10 + 3 * how), 26 * puff, 4.2f + how * .12f, i % 2 ? WARM_ : WHITE_);
+        if (i % 2 == 0) air_flame(vup(vadd(p, vmul(d, rnd(6, 24))), rnd(2, 30)), vup(vmul(d, 24 * fmaxf(1, how * .5f)), 9 + how * 3), 9 * puff, 1.3f + how * .07f);
     }
     debris(vup(p, 3), 22, 26);
     sfx("blast", p, 1, 400, .42f); sfx("rumble", p, 1, 400, .6f);
@@ -1038,16 +1039,16 @@ static void smokes(void)
     double now = now_s();
     if (cue(0, .9)) {
         sfx("coloswing", body(.5f), 1, 320, .45f); sfx("rumble", shown, 1, 320, .8f);
-        wave(shown, 0, SMOKE * pick(2, 1), 1);
-        int n = quality_much(26);
-        for (int i = 0; i < n; i++) { V3 d = ahead(i * 360.f / n); air_smoke(vup(vadd(shown, vmul(d, 14)), rnd(4, 34)), vup(vmul(d, rnd(70, 118) * pick(2, 1)), 2), rnd(44, 66) * pick(1.6f, 1), 6.5f, i % 3 ? SMOKE_GREY : SMOKE_DARK); }
+        wave(shown, 0, SMOKE * pick(4, 2), 1);
+        int n = quality_much((int)pick(56, 38));
+        for (int i = 0; i < n; i++) { V3 d = ahead(i * 360.f / n); air_smoke(vup(vadd(shown, vmul(d, 14)), rnd(4, 34)), vup(vmul(d, rnd(40, 118) * pick(4, 2)), 2), rnd(44, 66) * pick(2.6f, 1.6f), 7.5f, i % 3 ? SMOKE_GREY : SMOKE_DARK); }
     }
     if (t > .9f && t < FINAL_AT - .1f && now > next_puff) {
         static int turn_;
         int near = turn_++ & 1;                              // by turns one around him, so high that he is gone in it, and one further out. Few and big ones: many would be too much for the headset
-        next_puff = now + .4 / fmaxf(2, quality_much(4));
-        V3 d = vmul(ahead(rnd(0, 360)), near ? rnd(14, 38) : sqrtf(rnd(0, 1)) * SMOKE * pick(2, 1));
-        air_smoke(vup(vadd(shown, d), near ? rnd(6, 104) : rnd(4, 40)), vup(vmul(vunit(d), 2.5f), 1.5f), rnd(58, 88) * pick(1.6f, 1), 4.8f, rolls(3) ? SMOKE_GREY : SMOKE_DARK);
+        next_puff = now + pick(.26f, .34f) / fmaxf(2, quality_much(4));
+        V3 d = vmul(ahead(rnd(0, 360)), near ? rnd(14, 38) : sqrtf(rnd(0, 1)) * SMOKE * pick(4, 2));
+        air_smoke(vup(vadd(shown, d), near ? rnd(6, 104) : rnd(4, 40)), vup(vmul(vunit(d), 2.5f), 1.5f), rnd(58, 88) * pick(2.6f, 1.6f), 6.5f, rolls(3) ? SMOKE_GREY : SMOKE_DARK);
         if (!rolls(3)) cloud(2);
     }
     if (now > hiss_at && t < FINAL_AT - .5f) { hiss_at = now + 1.1; sfx("flame", body(.7f), 1, 260, .45f); }
@@ -1060,20 +1061,20 @@ static void smokes(void)
         glow(body(rnd(0, 1)), .35f, 14 + 70 * k, 10 + 60 * k, 0xFFC06000u | (unsigned)(60 + 170 * k));
         if (t > 16.5f) { buzz(0, .6f * k, .09f); buzz(1, .6f * k, .09f); }
     }
-    if (cue(3, FINAL_AT)) { bolt(); boom(shown, pick(9, 4.2f)); if (hard_()) boom(vup(shown, 60), 5); razes(pick(300, 135)); rain(vup(shown, 20), shown, 170, 16, 11); sfx("blast", vup(shown, 40), 1, 600, .3f); }
+    if (cue(3, FINAL_AT)) { bolt(); boom(shown, pick(16.8f, 8.4f)); boom(vup(shown, 60), pick(9, 4.5f)); razes(pick(420, 200)); rain(vup(shown, 20), shown, 170, 16, 11); sfx("blast", vup(shown, 40), 1, 600, .3f); }
 }
 static void looks(void)
 {
     double t = now_s();
     float at = act_time();
-    if (act == ARISE && cue(0, 0)) { boom(shown, phase == COMING ? pick(3.6f, 2.4f) : 1); if (phase == COMING) { bolt(); razes(pick(128, 85)); } }
+    if (act == ARISE && cue(0, 0)) { boom(shown, phase == COMING ? pick(4.8f, 3.6f) : 1); if (phase == COMING) { bolt(); razes(pick(128, 85)); } }
     if (act == ARISE && phase == COMING && cue(2, .35)) rain(vup(shown, 12), shown, 105, 14, 9);
     if (act == ARISE && cue(1, 2.2)) speaks(V_ROAR);
     if (act == BLAST) {
         if (cue(0, .1)) sfx("ignite", body(.6f), 1, 260, .5f);
         if (at < BLAST_AT) {                                 // he glows more and more
             if (t > next_puff) { next_puff = t + .12; float k = at / BLAST_AT; glow(body(rnd(0, 1)), .5f, 12 + 34 * k, 8 + 26 * k, 0xFF8C3800u | (unsigned)(60 + 150 * k)); }
-        } else if (cue(1, BLAST_AT)) { bolt(); boom(shown, pick(3, 1.5f)); razes(pick(140, 70)); }
+        } else if (cue(1, BLAST_AT)) { bolt(); boom(shown, pick(4.5f, 3)); razes(pick(180, 120)); }
     }
     if (act == FINAL) smokes();
     if (act == GUST && cue(0, GUST_AT)) { cloud(22); sfx("flame", body(.7f), 1, 240, .9f); sfx("coloswing", body(.7f), 1, 240, .6f); }

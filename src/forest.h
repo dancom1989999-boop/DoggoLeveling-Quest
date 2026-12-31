@@ -23,6 +23,12 @@ int  cave_deep(void);                                        // Deep Caverns, fo
 int  cave_deep_can(void);                                    // is the file for it there
 int  cave_deep_here(void);                                   // does it stand now
 void cave_deep_switch(void);
+int  cave_ember(void);                                       // Ember Caverns: another cave, as big as the old one
+void cave_ember_switch(void);
+int  cave_blue(void);                                        // the old map in blue crystal, for me alone
+void cave_blue_switch(void);
+const char *cave_blue_status(void);
+const char *cave_ember_status(void);
 const char *cave_deep_status(void);
 int  town_map_wanted(void);                                  // the new Shiganshina, for everyone with the mod
 void town_map_switch(void);

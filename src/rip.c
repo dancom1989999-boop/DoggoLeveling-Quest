@@ -283,6 +283,7 @@ void *rip_solid(void *mesh, V3 at)
     unsigned char no = 0, yes = 1;
     void *r = comp(go, t_rend), *b[] = { &no }, *d[] = { &yes };
     if (r) il2_call(m_rend_on, r, b);
+    game_scale(go_transform(go), (V3){ 1, 1, 1 });           // the wall of the Crystal Caverns is 1536 times as big as its shape: ours must not be
     il2_call(m_set_col_mesh, c, m);
     il2_call(m_on, c, d);
     game_place(go_transform(go), at, qturn(0, 0, 0));

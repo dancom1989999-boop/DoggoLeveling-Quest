@@ -374,7 +374,7 @@ static void level_page(void)
     if (!maps_in()) words("Doggo Maps is not here yet. You can get it in Settings, Updates.");
     tiles(2, 250);
     for (int i = 0; i < 5; i++) {
-        const char *s = i == 0 ? forest_here() == 2 ? "on" : forest_here() == 1 ? "better look" : forest_wanted() ? "on, go to that map" : "off" : i == 1 ? camp_status() : i == 2 ? utgard_wanted() ? utgard_status() : utgard_looks() ? "better look" : "off" : i == 3 ? town_map_wanted() ? town_map_status() : town_looks() ? "better look" : "off" : cave_deep() ? "Deep Caverns" : cave_status();
+        const char *s = i == 0 ? forest_here() == 2 ? "on" : forest_here() == 1 ? "better look" : forest_wanted() ? "on, go to that map" : "off" : i == 1 ? camp_status() : i == 2 ? utgard_wanted() ? utgard_status() : utgard_looks() ? "better look" : "off" : i == 3 ? town_map_wanted() ? town_map_status() : town_looks() ? "better look" : "off" : cave_deep() ? "Deep Caverns" : cave_ember() ? "Ember Caverns" : cave_blue() ? "Blue crystals" : cave_status();
         thing_n(to_page, m[i].page, "%s", m[i].name); face(m[i].pic); value("%s", nice(s)); tip("%s", m[i].text); does("Press to open its page");
     }
     tiles(1, 0);
@@ -421,8 +421,10 @@ static void cavern_page(void)
 {
     int mine = forest_mine();
     thing_to(cave_deep_switch, "Deep Caverns"); face(P_MAP_CAVE); value("%s", nice(cave_deep_status())); tip("The same map with many more caves: five halls, a shaft of 220 m with ledges and bridges, a rift, and tunnels that join them all. Look for the big crystals beside the openings.\n\nPlayers without the mod don't have these caves: they see you inside the rock, and they can't follow you.\n\nTitans come into them only when a PC is the host.\n\n%s", who_decides(mine)); does("Press for the next choice");
-    thing_to(cave_next_look, "Only the new look, for me"); face(P_I_GEM); value("%s", nice(cave_status())); tip("The two halls you know, with new rock, moss, water, and 236 glowing crystals in many colours.\n\n" ONLY_LOOK); does("Press for the next choice");
-    about(P_MAP_CAVE, "Crystal Caverns", "You hook and hit the same pillars as always. The small crystals are only there to look at.");
+    thing_to(cave_ember_switch, "Ember Caverns"); face(P_I_FIRE); value("%s", nice(cave_ember_status())); tip("Another cave, as big as the two halls you know. Thick columns of rock instead of the crystal forest, a ring of stone hanging in the middle of each hall, bridges high up, ledges along the walls, and amber and rose crystals.\n\nPlayers without the mod still see and hit the old map, so play it with people who have the mod.\n\n%s", who_decides(mine)); does("Press for the next choice");
+    thing_to(cave_blue_switch, "Blue crystals, for me"); face(P_I_GEM); value("%s", nice(cave_blue_status())); tip("The map exactly as the game has it, every pillar, wall and floor, with new rock and clear blue crystal that has cracks and light inside. You hook and hit what you see, because the shapes are the game's own.\n\n" ONLY_LOOK); does("Press for the next choice");
+    thing_to(cave_next_look, "Many colours, for me"); face(P_I_GEM); value("%s", nice(cave_status())); tip("The two halls you know, with new rock, moss, water, and 236 glowing crystals in many colours.\n\n" ONLY_LOOK); does("Press for the next choice");
+    about(P_MAP_CAVE, "Crystal Caverns", "You can hook and hit every crystal that is longer than your arm.");
 }
 static void utgard_page(void)
 {

@@ -69,7 +69,7 @@ def reach(g,sg):
     """The moves were written for shorter arms: a hand in the air goes further from his shoulder, one that works on the ground or before his chest stays where it is."""
     from rig import LONG
     g=np.array(g,float);o=np.array([sg*8.,49.,0.]);k=(LONG-1)*sst(g[1],5,20);d=(g-o)*k
-    if g[0]*sg<8: d[0]=0
+    d[0]*=.35 if g[0]*sg>8 else 0
     if g[1]>44: d*=.6
     return g+d
 def local(G):
