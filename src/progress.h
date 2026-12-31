@@ -4,7 +4,7 @@ enum { V_STAT, V_LEVEL, V_PERKLEVELS, V_PERKSAT1, V_PERKSAT5, V_GOT, V_PETS, V_S
 typedef struct { const char *id; int group, goal, coins, what; const char *stat, *name, *how; } Award;
 typedef struct { const char *id, *name, *text; } PerkInfo;
 
-#define MOD_VERSION "1.95.0"           // the same number as the PC mod with the same games, because players check it
+#define MOD_VERSION "1.95.1"           // the same number as the PC mod with the same games, because players check it
 #define PERKS 20
 #define FIGHT 13                         // the first 13 help you fight
 #include "worth.h"

@@ -1,15 +1,15 @@
-1.95.0
+1.95.1
 libdoggoleveling.so
-39a592aa25b077c8f36bbf0104ab8e6a5c15c47cb64e59a8546c465f1ed243c9
+6b6ab2be9943e474db41906f801032495e1fca8556819415e9dcffca1adb386a
 76212996
 maps
-1.85.0
+1.85.1
 doggomaps.pak
-0e1aa392272863830a0da0b25c39954dcdd22f4aa76e764ea058ab57a20ff6dd
-55879716
+fc3c846052ec27b6fe5b4284f9f1582bf2f102afc99141c366cd4a1fba785d95
+55910064
 news
-Every boss has its own normal and hard mode, and works in single player
-Attack, Colossal and Jaw Titan changed. Beat a boss 5 times on hard for a small pet of it
-Thunder spears: new look, they aim with the reticle, 600 on the Attack Titan
-New Deep Caverns. All boss times and trophies start again. Waves in the games get harder
-Everyone in the fight needs this version
+Fixed: the hills of Utgard and of the camp are solid, you can't fall into them any more
+The old keep looks whole: no more tables without legs and fences without posts
+The Colossal Titan has longer arms
+New in 1.95: hard mode for each boss, bosses in single player, Deep Caverns, new spears
+Everyone in the fight needs 1.95 or newer

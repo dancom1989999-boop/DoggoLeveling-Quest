@@ -18,6 +18,17 @@ two('ArmTwist','Arm',lp('upperarm_l','lowerarm_l',.55));two('ForeTwist','Fore',l
 FG='Thumb Index Middle Ring Pinky'.split()
 for k in FG: two(k+'1','Hand',F(k.lower()+'_01_l'));two(k+'2',k+'1',F(k.lower()+'_02_l'))
 J=np.array(J);PAR=np.array(PAR);B={n:k for k,n in enumerate(NAME)};N=len(NAME)
+# longer arms: the upper arm and the forearm grow along themselves, the hands keep their size (shape.pkl grows the same way, longer.py)
+LONG=1.24;J0=J.copy()
+def longer(p,share=None):
+    """Where a point of him goes. share: how much of it hangs on that arm."""
+    p=np.array(p,float);o=np.zeros_like(p)
+    for i,S in enumerate('LR'):
+        a,b,c=(J0[B[S+x]] for x in('Arm','Fore','Hand'))
+        for q,r in((a,b),(b,c)): d=r-q;t=np.clip((p-q)@d/(d@d),0,1);o+=((LONG-1)*t*(1 if share is None else share[:,i]))[:,None]*d
+    return p+o
+for S in 'LR':
+    I=[B[S+x] for x in('Fore','Hand','ArmTwist','ForeTwist')]+[B[S+k+n] for k in FG for n in '12'];J[I]=longer(J0[I],np.array([[S=='L',S=='R']]*len(I),float))
 KEYN='Hips Head LArm RArm LFore RFore LHand RHand LUpLeg RUpLeg LLeg RLeg LFoot RFoot Chest Neck'.split()
 MAP=dict(pelvis='Hips',spine_01='Spine',spine_02='Spine1',spine_03='Chest',neck='Neck',head='Head',clavicle='Clav',upperarm='Arm',lowerarm='Fore',hand='Hand',thigh='UpLeg',calf='Leg',foot='Foot',ball='Toe')
 def ours(n):

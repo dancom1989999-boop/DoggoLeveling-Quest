@@ -1,6 +1,6 @@
 # Our way to pose him: hips, back and look as turns, hands and feet by where they go (IK). All bones lie along the world's axes in the T-pose.
 import numpy as np
-from rig import J,PAR,NAME,B,FG
+from rig import J,PAR,NAME,B,FG,sst
 # how a hand lies in the A-pose: fingers along F0, palm looks along N0, fingers close about X0 (side 0 left, 1 right)
 def _h(S):
     f=J[B[S+'Middle1']]-J[B[S+'Hand']];f/=np.linalg.norm(f);a=J[B[S+'Index1']]-J[B[S+'Pinky1']];a-=f*a.dot(f);a/=np.linalg.norm(a);n=np.cross(f,a)*(-1 if S=='L' else 1);return f,n,np.cross(f,n)
@@ -41,7 +41,7 @@ def solve(c):
     ch=G[B['Chest']]
     for s,S in((0,'L'),(1,'R')):
         sg=1 if s else -1;X=np.array([sg,0,0.])
-        g=np.asarray(c['hand'][s],float);sh=P[B['Chest']]+rot(ch,J[B[S+'Arm']]-J[B['Chest']])
+        g=reach(c['hand'][s],sg);sh=P[B['Chest']]+rot(ch,J[B[S+'Arm']]-J[B['Chest']])
         f=fro(rot(ch,X),g-sh);an=2*np.degrees(np.arccos(np.clip(f[3],-1,1)));cl=qm(ax(f[:3],np.radians(34*(1-np.exp(-an*.42/34)))),ch) if an>.5 else ch;put(S+'Clav',cl)
         put(S+'Arm',cl);A=P[B[S+'Arm']].copy();l1,l2=LEN(S+'Arm',S+'Fore'),LEN(S+'Fore',S+'Hand')
         def two(A,goal,pole,l1,l2,most,w=.92):
@@ -65,6 +65,13 @@ def solve(c):
         p,y,r=c['foot'][s];put(S+'Toe',eul(p*(1-c['flat'][s]),y,r*(1-c['flat'][s])))
         c.setdefault('miss',{})[S]=(np.linalg.norm(P[B[S+'Hand']]-g),np.linalg.norm(end-ankle))
     return G,P
+def reach(g,sg):
+    """The moves were written for shorter arms: a hand in the air goes further from his shoulder, one that works on the ground or before his chest stays where it is."""
+    from rig import LONG
+    g=np.array(g,float);o=np.array([sg*8.,49.,0.]);k=(LONG-1)*sst(g[1],5,20);d=(g-o)*k
+    if g[0]*sg<8: d[0]=0
+    if g[1]>44: d*=.6
+    return g+d
 def local(G):
     q=G.copy()
     for i in range(1,N): q[i]=qm(con(G[PAR[i]]),G[i])

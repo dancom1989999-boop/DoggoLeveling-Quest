@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.95.0 - test version
+# DoggoLeveling for Quest (standalone) 1.95.1 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 222 awards for your titan kills
@@ -24,9 +24,15 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.95.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.95.1, test version)
 
 The better maps are a file of their own now. The mod asks you when the game starts, and fetches it. Or put it beside the `.so` in `DCIM/AoQMods/mods` by hand: **[Download doggomaps.pak](../../raw/main/doggomaps.pak)**
+
+## New in 1.95.1
+* **The hills around Utgard and in Foxwood Camp are solid.** You can't fall into them any more. Around Utgard they are green like the grass now.
+* **The old keep looks whole.** From further away its tables had no legs, its fences no posts and its roofs no pillars. They are always there now.
+* **The Colossal Titan has longer arms.**
+* For the maps you need Doggo Maps 1.85.1 on PC. The mod offers it in its update window.
 
 ## New in 1.95.0
 **Every boss has its own normal and hard mode.** Choose it beside the boss, on the page Bosses. Before, hard did not work on all of them.
