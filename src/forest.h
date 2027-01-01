@@ -43,6 +43,7 @@ int  town_wall(void);                                        // is our wall ther
 void town_lay(V3 p, V3 n, float *uv);
 void town_show(int on);                                      // our wall, while breach.c has a hole in a copy of the wall
 void town_gate(int stands);                                  // the gatehouse of the better map, where breach.c opens the gate
+void town_keep(V3 at, int away);                            // our building at this place is away while something else stands there
 void town_dress(void *piece);
 void town_light(void *mesh, const V3 *v, const V3 *n, V3 at, int vn);
 void town_watch(void);

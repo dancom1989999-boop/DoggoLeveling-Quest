@@ -7,6 +7,8 @@ void  frost_tick(float dt);
 void  frost_summon(int which);                               // host only
 int   hard_of(int which);                                    // this one is the hard version here
 void  hard_set(int which, int on);
+#define HARD_ARMOURED 24                                     // the game's own Armoured Titan has a bit there too: hard = he wears his plates when the host's black flare calls him. See plates.inc
+void  hard_set_armoured(int on);
 void  bosses_pair(int which);                                // this one and the Frost Titan at once
 void  bosses_rush(void);                                     // all of them, one after the other, with a clock
 void  bosses_won(void);

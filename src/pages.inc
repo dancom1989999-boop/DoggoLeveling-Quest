@@ -38,8 +38,10 @@ static void now_there(void)
     if (inside()) { thing_to(arena_leave, "Go back to the map"); face(P_I_LEAVE); does("Press to go back"); }
     else if (arena_kind()) { thing_to(arena_enter, "Go to the place that is open"); face(P_I_ENTER); does("Press to go there"); }
 }
+#include "shigan.h"
 static void boss_there(void)
 {
+    if (shigan_hard()) words("<color=" GREEN "><b>Here now</b></color>  Armoured Titan, hard. %s", shigan_hard_status());
     if (!frost_here() && !ape_here() && !bosses_rushing()) return;
     words("<color=" GREEN "><b>Here now</b></color>  %s", frost_status());
     tiles(2, 74);
@@ -322,8 +324,11 @@ static void timer_colour(void) { records_next_colour(0); }
 static void kills_colour(void) { records_next_colour(1); }
 static void place_here(void) { frost_set_place(1); }
 static void place_back(void) { frost_set_place(0); }
+#define HARD_ARMOURED_TEXT "The game's own Armoured Titan, called by the host's black flare. Hard: he wears his armour, as in Fight for Shiganshina. Break the plates of a leg with thunder spears, cut behind his knee until he goes down, put 3 spears in his nape, then cut it. Everyone with the mod gets thunder spears while he is here."
+static void armoured_flip(void) { hard_set_armoured(!hard_of(HARD_ARMOURED)); }
 static void boss_more_page(void)
 {
+    int armoured = pr_get("hard_armoured");
     int best = pr_get("rush_best");
     head("More than one");
     thing_to(boss_two, "The Frost Titan and one more"); face(P_I_PEOPLE); tip("Two at once: the Frost Titan, and the one you chose on the page All bosses (%s). Both have a bit less health, and each gives half of its reward.", boss_name(boss_pick)); does("Press to call them");
@@ -331,6 +336,9 @@ static void boss_more_page(void)
     face(P_I_WATCH); tip("Nine bosses against the clock, with less than half of their health.\n\nEach gives half of its reward, and at the end %s more.", num(W_RUSH));
     if (best) value("best %d:%02d", best / 60, best % 60);
     does(bosses_rushing() ? "Press to stop it" : "Press to start it");
+    head("The game's Armoured Titan");
+    thing_to(armoured_flip, "Hard: with his armour"); face(P_I_SHIELD); turned(hard_of(HARD_ARMOURED)); tip("%s%s", HARD_ARMOURED_TEXT, i_decide() ? "" : "\n\nThe host decides about this one."); does("Press to switch it");
+    if (armoured) value("<color=#C39BEE>%d x beaten</color>", armoured);
     head("Where they come");
     tiles(2, 74);
     thing_to(place_here, "Here, where I stand"); face(P_I_HERE);
@@ -355,6 +363,12 @@ static void trophy_page(void)
         if (!n) value("not yet"); else value(h ? "<color=#C39BEE>%d x, %d hard</color>" : "<color=" GOLD ">%d x</color>", n, h);
         tip(n ? "Beaten %d times, %d of them on hard.\n\n<color=" GOLD ">Best times</color>\n\n%s" : "Not beaten yet.", n, h, *boss_time(i) ? boss_time(i) : "none yet");
     }
+    int armoured = pr_get("hard_armoured");
+    thing_to(0, "Armoured Titan");
+    last()->still = 1;
+    face(P_I_SHIELD);
+    if (!armoured) value("not on hard yet"); else value("<color=#C39BEE>%d x hard</color>", armoured);
+    if (armoured) tip("The game's own, with his armour: beaten %d times.", armoured); else tip("The game's own, with his armour: not beaten yet.\n\nSwitch him to hard on the page Options.");
     about(P_TROPHY, "Trophies", "Your best time for each boss.\n\nA gold star: without dying. Purple: on hard.\n\nThere is no time in the boss rush, with two at once, or if you came later.");
 }
 static void looks_page(void)
@@ -706,7 +720,7 @@ static void friend_page(void)
 static void messages_switch(void) { pr_set_messages(!pr_messages()); }
 static void fight_switch(void) { if (!fair_ready()) note("Not possible: %s", fair_why()); else pr_set_fight(!pr_fight_wanted()); }
 static void quality_next(void) { quality_set((quality() + 1) % QUALITIES); }
-static void sharp_switch(void) { pr_put("set_softmenu", !pr_get("set_softmenu")); quality_sharp(!pr_get("set_softmenu")); }
+static void sharp_switch(void) { pr_put("set_sharpmenu", pr_get("set_sharpmenu") == 1 ? 0 : 1); quality_sharp(pr_get("set_sharpmenu") == 1); }
 static void tips_switch(void) { pr_put("set_tips", pr_get("set_tips") != 1); }
 static void drift_switch(void) { pr_put("set_drift", !drift()); }
 static void settings(void)
@@ -721,7 +735,7 @@ static void settings(void)
     if (!fair_ready()) sub("Not possible: %s", fair_why()); else if (pr_fight_wanted() && mods_locked()) sub("On, but locked now");
     tip("Off: you play as if you had none, and your kills count for the leaderboard.");
     thing_to(quality_next, "Graphics"); face(P_I_SCREEN); value("%s", quality_names[quality()]); tip("%s", quality_texts[quality()]); does("Press for the next choice");
-    thing_to(sharp_switch, "Sharper while the menu is open"); face(P_I_EYE); turned(!pr_get("set_softmenu")); tip("The picture in the headset has a quarter more dots while you read. Off: if the menu makes the game slow, or it flickers when it opens.");
+    thing_to(sharp_switch, "Sharper while the menu is open"); face(P_I_EYE); turned(pr_get("set_sharpmenu") == 1); tip("The picture in the headset has a quarter more dots while you read. The screen can go black for a moment each time the menu opens and closes, and the game can crash from it: leave it off if that happens.");
     head("Flares in your flare gun");
     if (!bosspak_in()) words("They call the bosses of Doggo Bosses, which is not here yet: until then they are not in your gun. You can get it in Settings, Updates.");
     static const char *const flares_[] = { "Brown flare", "Golden flare", "Blue flare", "Pink flare", "Orange flare" };

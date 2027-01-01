@@ -833,7 +833,7 @@ static void hurt(int limb, float amount, V3 at, int blade)
     if (limb == 2 && plate01 > 0) { kit_dull(at); debris(at, 2, 6); tell("The bone over her nape: %.0f%% left", 100 * plate01); buzz(0, .7f, .1f); buzz(1, .7f, .1f); if (am_host) damage(limb, amount, my_actor); else net_msg(1, 0, "ymir", "iifv", OP_HIT, limb, (double)amount, at); return; }
     kit_cut(at, amount);
     if (limb == 2) { kit_struck(&life, syaw, shown, at, 5); tell("Her nape! %.0f", down() ? amount : amount * STANDING); buzz(0, 1, .2f); buzz(1, 1, .2f); }
-    else if (!blade) tell("%.0f", amount);
+    else if (!blade && !kit_spear_now) tell("%.0f", amount);
     if (am_host) damage(limb, amount, my_actor); else net_msg(1, 0, "ymir", "iifv", OP_HIT, limb, (double)amount, at);
 }
 /// What of her this line cuts, of all that can be hurt just now. -1: nothing. past: it goes into another part of her, and that does nothing.

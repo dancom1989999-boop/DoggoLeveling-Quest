@@ -68,7 +68,7 @@ void quality_sharp(int on)
     static int asked, is, was_edge, was_gpu;
     static float was;
     if (!asked) { asked = 1; get = (float (*)(void))il2_engine("UnityEngine.XR.XRSettings::get_eyeTextureResolutionScale"); set = (void (*)(float))il2_engine("UnityEngine.XR.XRSettings::set_eyeTextureResolutionScale"); }
-    if (on == is || (on && (pr_get("set_softmenu") || quality() < 2))) return;
+    if (on == is || (on && (pr_get("set_sharpmenu") != 1 || quality() < 2))) return;
     is = on;
     if (on) {
         was_edge = get_i(m_edge, 0); was_gpu = get_i(m_gpu, 2); was = get && set ? get() : 0;

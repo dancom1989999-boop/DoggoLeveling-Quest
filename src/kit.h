@@ -10,6 +10,7 @@ int  giant_now(void);                                        // his place in the
 void giant_pick(int i);
 int  giant_here(void);                                       // one of them is here or on his way
 void kit_kills(const char *words, int boss);                 // he got me: like one of the game's own bosses
+extern int kit_spear_now, kit_spear_hit;                     // a thunder spear goes off just now: what it hurts shows the game's own number. hit: it has hurt something
 void kit_cut(V3 at, float amount);                           // blood, and never the same sound twice in a row
 void kit_dull(V3 at);                                        // a place where nothing can hurt him
 // Voices: for everything he says there are up to three sounds, and he doesn't take the last one again.

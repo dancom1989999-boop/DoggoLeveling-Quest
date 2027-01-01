@@ -17,6 +17,7 @@ extern int test_ripper_anywhere;
 #include "founder.h"
 #include "rebels.h"
 #include "solo.h"
+#include "shigan.h"
 #include "ruins.h"
 #include "breach.h"
 #include "models.h"
@@ -210,6 +211,19 @@ void hard_set(int which, int on)
     n = on ? n | 1 << which : n & ~(1 << which);
     pr_put("set_hardb", n); next_hard = 0; hard_tick();
     note("%s: %s", boss_name(which), on ? "hard. More health, new attacks or faster, and twice the reward" : "normal");
+}
+/// The game's own Armoured Titan: he is no boss of ours, but the host's choice goes the same way.
+void hard_set_armoured(int on)
+{
+    static void *f_his;
+    if (in_room && !may_change()) return;
+    if (!f_his) f_his = il2_field(il2_class("", "PlayerManager"), "armouredTitan");
+    void *pm = game_player(), *go = pm && f_his && in_room ? il2_ref(pm, f_his) : 0;
+    if (shigan_hard() || il2_alive(go)) { note("Not while he is here. Send him away first"); return; }
+    int n = pr_get("set_hardb");
+    n = on ? n | 1 << HARD_ARMOURED : n & ~(1 << HARD_ARMOURED);
+    pr_put("set_hardb", n); next_hard = 0; hard_tick();
+    note("%s", on ? "Armoured Titan: hard. The host's black flare calls him with his armour" : "Armoured Titan: normal");
 }
 static void stop_rush(const char *why) { if (rush < 0) return; rush = -1; if (why) frost_announce(why); }
 void bosses_pair(int which)
@@ -915,8 +929,13 @@ static void cut(void)
 /// A thunder spear went off here. Those with a nape are only hurt close to it, the others close to what counts just now.
 void frost_speared(V3 p, int amount)
 {
-    if (rebels_here() || !kit_many()) { frost_thrown(p, rebels_here() ? 5 : 3.5f, amount); return; }
-    ape_speared(p, amount); eren_speared(p, amount); jaw_speared(p, amount); colossal_speared(p, amount); rod_speared(p, amount); ymir_speared(p, amount); founder_speared(p, amount);
+    kit_spear_now = 1; kit_spear_hit = 0;                    // what it hurts shows the game's number, like a cut of that strength
+    if (rebels_here() || !kit_many()) frost_thrown(p, rebels_here() ? 5 : 3.5f, amount);
+    else {
+        ape_speared(p, amount); eren_speared(p, amount); jaw_speared(p, amount); colossal_speared(p, amount); rod_speared(p, amount); ymir_speared(p, amount); founder_speared(p, amount);
+        if (!kit_spear_hit) frost_thrown(p, 4, amount);      // not at a nape: then at whatever of him can be hurt just now
+    }
+    kit_spear_now = 0;
 }
 /// The bone of a flare boss that is closest to this place. Returns which boss, or -1.
 int frost_bone(V3 p, int *bone)

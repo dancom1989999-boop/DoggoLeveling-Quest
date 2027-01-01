@@ -3,6 +3,8 @@
 // flies to where the game's own reticle of that hand is and sticks where it hits, with a cord to your hand. It explodes when you pull that hand
 // back, also while it still flies, and only what is close to a nape is hurt. At the end of its cord (110 metres, more with the upgrades) it
 // explodes by itself. For the next one you reach to your hip again. A refill station of the game gives three on each side again.
+#include "kit.h"
+#include "games.h"
 #include "spears.h"
 #include "air.h"
 #include "arms.h"
@@ -59,9 +61,12 @@ typedef struct { uint32_t go[MOST], holder; void *in[MOST], *holder_in; } Hip;  
 static struct { int actor; Rack r[2]; Hip hip[2]; } theirs[24];
 static Hip hips[2];
 static double pressed[2] = { -9, -9 }, next_tell;
+static void *f_leg[2], *m_leg_hit;
+#define DAMAGE 1000                                          // what a spear does to what it hurts, shown like a cut of that strength
 static float shift[2] = { -1, -1 };
 static V3 last[2], speed[2], hip_at[2], hip_base[2];
 static Q4 hip_turn[2] = { { 0, 0, 0, 1 }, { 0, 0, 0, 1 } };
+static int dbg_why;
 static int count[2] = { MOST, MOST }, on[2], wears;      // count: what hangs at the hips. on: a spear hangs under the handle of this hand. wears: a hand has one, or one of mine is on its way
 static void *f_sword, *f_eye, *f_handle[2], *f_holder[2], *f_nholder[2], *t_filter, *t_collider, *t_refill[2], *m_mesh, *m_bounds, *m_part, *m_rend_is, *m_col_bounds, *m_on, *m_active, *m_hier, *m_rot, *m_rays, *m_find_id, *m_trigger, *m_tag, *m_enabled, *m_name, *m_root, *m_in_parent, *m_radius, *m_go, *m_up, *t_titan[8], *f_dead[4], *f_hands[2], *f_body, *t_gh, *f_reticle, *f_menu, *t_boss[2], *f_nape, *m_nape_hit, *m_damage, *t_rend, *m_kids;
 
@@ -120,7 +125,7 @@ int spears_start(void)
     t_gh = il2_held(il2_hold(il2_type(gh))); f_reticle = il2_field(gh, "leftReticle");
     void *arm = il2_class("", "NetworkArmouredTitanController"), *war = il2_class("Prefabs.WarhammerTitan.Scripts", "WarhammerController"), *nc = il2_class("", "NetworkCosmetics");
     t_boss[0] = il2_held(il2_hold(il2_type(arm))); t_boss[1] = il2_held(il2_hold(il2_type(war)));
-    f_nape = il2_field(arm, "nape"); m_nape_hit = il2_method(arm, "NapeHit", 1, 0); m_damage = il2_method(war, "DamageTaken", 3, 0);
+    f_nape = il2_field(arm, "nape"); f_leg[0] = il2_field(arm, "leftLeg"); f_leg[1] = il2_field(arm, "rightLeg"); m_leg_hit = il2_method(arm, "LegStrike", 2, 0); m_nape_hit = il2_method(arm, "NapeHit", 1, 0); m_damage = il2_method(war, "DamageTaken", 3, 0);
     t_rend = il2_held(il2_hold(il2_type(il2_class("UnityEngine", "MeshRenderer")))); m_kids = il2_method(go, "GetComponentsInChildren", 2, "Type");
     (void)nc;
     void *na = il2_class("", "NetworkAssign");
@@ -305,13 +310,36 @@ static int hits(V3 from, V3 way, float back, V3 *at, int *titan, void **what)
 }
 
 /// Only what has its nape close to it is hurt.
+/// The Female Titan: the part of her it went off at, like a cut there.
+static void female(V3 at, int damage)
+{
+    static void *t_part, *f_her, *f_where;
+    static int looked;
+    if (!looked++) { void *k = il2_class("", "FemaleBodyStrikeMulti"); if (k) { t_part = il2_held(il2_hold(il2_type(k))); f_her = il2_field(k, "femaleControllerMulti"); f_where = il2_field(k, "location"); } }
+    if (!t_part || !f_her || !f_where) return;
+    void *arr = all_of(t_part, 1), *best = 0;
+    float near = 3.5f;
+    for (int i = 0; i < il2_count(arr); i++) {
+        void *p = il2_items(arr)[i], *tr = il2_alive(p) ? game_transform(p) : 0;
+        if (!tr) continue;
+        float d = vdist(game_pos(tr), at);
+        if (d < near) { near = d; best = p; }
+    }
+    void *her = best ? il2_ref(best, f_her) : 0;
+    if (!il2_alive(her)) return;
+    int where = il2_int(best, f_where);
+    void *a[] = { net_int(where) }, *b[] = { net_int(damage), net_int(where) };
+    photon_rpc(her, "BloodSpray_RPC", 0, a, 1);
+    blade_number(damage);
+    photon_rpc(her, "SwordStrike_RPC", 2, b, 2);
+}
 static void blast(V3 at)
 {
-    if (dungeon_fight()) { dungeon_thrown(at, 3.5f, 800, 2); return; }
-    frost_speared(at, 600);
+    if (dungeon_fight()) { dungeon_thrown(at, 3.5f, DAMAGE, 2); return; }
+    frost_speared(at, DAMAGE);
     int shigan = shigan_blast(at);                           // there the Armoured Titan has plates, and rules of his own
     void *all[TARGETS];
-    int n = game_titans(all, TARGETS), damage = 600, one = -1;
+    int n = game_titans(all, TARGETS), damage = DAMAGE, one = -1;
     float best = 1e9f;                                       // no blast that kills all around: only the one whose nape it is closest to, and it has to be right at it
     for (int i = 0; i < n; i++) {
         float tall;
@@ -319,9 +347,16 @@ static void blast(V3 at)
         float d = vdist(nape, at);
         if (d < .85f + .1f * fabsf(tall) && d < best) { best = d; one = i; }
     }
-    if (one >= 0 && game_cut(all[one], "spear")) pr_most_hits("best_spear", 1);
+    if (one >= 0 && game_cut(all[one], "spear")) { pr_most_hits("best_spear", 1); blade_number(DAMAGE); }
     n = shigan ? 0 : bosses(0, all, 8);
-    for (int i = 0; i < n; i++) if (il2_alive(il2_ref(all[i], f_nape)) && vdist(boss_middle(0, all[i]), at) < 4) { void *a[] = { &damage }; il2_call(m_nape_hit, all[i], a); }
+    for (int i = 0; i < n; i++) {
+        if (il2_alive(il2_ref(all[i], f_nape)) && vdist(boss_middle(0, all[i]), at) < 4) { void *a[] = { &damage }; il2_call(m_nape_hit, all[i], a); continue; }
+        int leg = -1;                                        // else the leg it went off at: the game shows the number itself
+        float near = 4;
+        for (int k = 0; k < 2; k++) { void *l = f_leg[k] ? il2_ref(all[i], f_leg[k]) : 0; if (!il2_alive(l)) continue; float d = vdist(game_pos(go_transform(l)), at); if (d < near) { near = d; leg = k; } }
+        if (leg >= 0 && m_leg_hit) { void *a[] = { &leg, &damage }; il2_call(m_leg_hit, all[i], a); }
+    }
+    female(at, damage);
     n = bosses(1, all, 8);                                   // she has no nape: anywhere on her
     for (int i = 0; i < n; i++) if (vdist(boss_middle(1, all[i]), at) < 6.8f) { void *a[] = { &at, &damage, game_transform(all[i]) }; il2_call(m_damage, all[i], a); }
 }
@@ -468,7 +503,7 @@ static void take(int k, int hip)
     if (on[k]) {
         if (count[hip] >= MOST) hip = 1 - hip;
         if (count[hip] >= MOST) return;
-        on[k] = 0; count[hip]++;
+        on[k] = 0; count[hip]++; dbg_why = 1;
         sfx_me("reload", .5f);
     }
     else if (mine[k].on) { if (now_s() > next_tell) { next_tell = now_s() + 5; tell("This hand still has a spear on its cord. Pull it back first"); } return; }
@@ -787,8 +822,13 @@ void spears_tick(float dt)
     V3 hand[2], eye;
     Q4 q[2];
     static double told, next_fill;
-    static void *seen;
-    if (pm != seen) { seen = pm; for (int k = 0; k < 2; k++) { count[k] = MOST; on[k] = 0; shift[k] = -1; pressed[k] = -9; } }      // another map: all of them again
+    static uint32_t seen;                                    // the player these spears belong to
+    void *old = seen ? il2_held(seen) : 0;
+    if (pm && pm != old && !il2_alive(old)) {                // another map: all of them again. Only when the old player is gone: 2.0.0 also did it when the game named another one for a moment, and that took the spear out of the hand
+        if (seen) il2_drop(seen);
+        seen = il2_hold(pm); dbg_why = 2;
+        for (int k = 0; k < 2; k++) { count[k] = MOST; on[k] = 0; shift[k] = -1; pressed[k] = -9; }
+    }
     if (now_s() > told) { told = now_s() + .5; tell_counts(); }
     their_spears(dt);
     if (!pm || !hand_at(0, &hand[0], &q[0]) || !hand_at(1, &hand[1], &q[1]) || !my_head(&eye, 0)) return;
@@ -801,14 +841,14 @@ void spears_tick(float dt)
         speed[k] = vlerp(speed[k], vlen(v) > 14 ? (V3){ 0, 0, 0 } : v, .5f);       // that fast: I was turned or put somewhere else
     }
     int can = have_them() && !im_dead() && (!inside() || (dungeon_fight() && arms_mine() == 0)), worn_ = wears;
-    if (!can) for (int k = 0; k < 2; k++) if (on[k]) { on[k] = 0; if (count[k] < MOST) count[k]++; }       // back to the hip
+    if (!can) for (int k = 0; k < 2; k++) if (on[k]) { dbg_why = 3; on[k] = 0; if (count[k] < MOST) count[k]++; }       // back to the hip
     wears = on[0] || on[1] || mine[0].on || mine[1].on;
     if (worn_ != wears) tell_counts();
     void *sword = il2_ref(pm, f_sword), *menu_ = f_menu ? il2_ref(pm, f_menu) : 0, *eyes = f_eye ? go_transform(il2_ref(pm, f_eye)) : 0;
     reticles(wears && !dead && !menu && !yes(m_active, menu_));
     my_hips(pm, eye, eyes ? game_forward(eyes) : (V3){ 0, 0, 1 }, can);
     static int was_dead;
-    if (im_dead() && !was_dead) { count[0] = count[1] = MOST; on[0] = on[1] = 0; tell_counts(); }      // dead: all six are there again
+    if (im_dead() && !was_dead) { dbg_why = 4; count[0] = count[1] = MOST; on[0] = on[1] = 0; tell_counts(); }      // dead: all six are there again
     was_dead = im_dead();
     for (int k = 0; k < 2; k++) {
         int here = !k || !il2_alive(sword) || yes(m_hier, sword);       // the right one is away while the flare gun is out

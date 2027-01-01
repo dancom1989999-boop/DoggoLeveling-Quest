@@ -1192,7 +1192,7 @@ static void hurt(int limb, float amount, V3 at, int blade)
     else if (limb == 2) { tell(amount >= NAPE_BREAKS ? "%.0f! The crystal on his nape breaks!" : "%.0f is not enough. It takes one hit of 1,100 or more", amount); buzz(0, 1, .2f); buzz(1, 1, .2f); }
     else if (hard && amount < STRONG) { if (now_s() > again) { again = now_s() + 2; tell("%.0f is too weak. His crystal needs 1,100 or more", amount); } }
     else if (limb == 3) { tell("His back! %.0f", amount); for (int i = 0; i < 5; i++) flame(at, vup(vmul(rball(), 5), 5), 1.6f, rnd(0, 1)); }
-    else if (!blade) tell("%.0f", amount);
+    else if (!blade && !kit_spear_now) tell("%.0f", amount);
     if (am_host) damage(limb, amount, my_actor); else net_msg(1, 0, "eren2", "iifv", OP_HIT, limb, (double)amount, at);
 }
 /// What of him this line cuts, of all that can be hurt just now. -1: nothing. past: it goes into another part of him, and that does nothing.
@@ -1233,27 +1233,26 @@ static void blades(void)
 static void speared_crystal(int limb, V3 at)
 {
     static double nape_cracked;
-    blade_done(1, 600, 0);                                   // the game's own number
+    blade_done(1, 1000, 0);                                  // the game's own number
     sfx("swordclang", at, 1, 20, .7f);
     for (int i = 0; i < 8; i++) beast_bit(M_BSPARK, at, vup(vmul(rball(), 8), 3), .6f, .3f, .02f, 1);
     kit_struck(&life, syaw, shown, at, limb < 2 ? 12 : 22);
     int n = 1;
     if (limb < 2) n = (int)clampf(CRACKS - legs[limb].count, 1, (CRACKS + 1) / 2);
-    else if (phase == FIRM && down() && !mends()) { nape_cracked = 0; tell("600! He is down: one spear breaks the crystal on his nape!"); }
-    else if (now_s() > nape_cracked) { nape_cracked = now_s() + 15; tell("600! The crystal on his nape cracks. One more spear!"); return; }
-    else { nape_cracked = 0; tell("600! The crystal on his nape breaks!"); }
+    else if (phase == FIRM && down() && !mends()) { nape_cracked = 0; tell("1000! He is down: one spear breaks the crystal on his nape!"); }
+    else if (now_s() > nape_cracked) { nape_cracked = now_s() + 15; tell("1000! The crystal on his nape cracks. One more spear!"); return; }
+    else { nape_cracked = 0; tell("1000! The crystal on his nape breaks!"); }
     for (int i = 0; i < n; i++) if (am_host) damage(limb, limb < 2 ? STRONG : NAPE_BREAKS, my_actor); else net_msg(1, 0, "eren2", "iifv", OP_HIT, limb, (double)(limb < 2 ? STRONG : NAPE_BREAKS), at);
 }
-/// A thunder spear went off here: close to his nape it does something, and close to a leg with crystal on it. 600 each time.
+/// A thunder spear went off here: close to his nape it does something, and close to a leg with crystal on it. 1,000 each time.
 void eren_speared(V3 p, int amount)
 {
     float best = 3.4f;
     int leg = -1;
-    (void)amount;
     if (!(eren_here() && fights()) || playing < 0) return;
     if (vdist(p, nape()) <= best) {
         if (counts(2)) speared_crystal(2, p);
-        else if (counts(3)) { blade_done(1, 600, 0); hurt(3, 600, p, 0); }       // too hot: his back is right below it
+        else if (counts(3)) { blade_done(1, amount, 0); hurt(3, amount, p, 1); }       // too hot: his back is right below it
         else past_(p);
         return;
     }

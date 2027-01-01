@@ -893,7 +893,7 @@ static void hurt(int limb, float amount, V3 at, int blade)
     kit_cut(at, amount);
     kit_struck(&life, syaw, shown, at, limb == 2 ? 26 : 16);
     if (limb == 2) { tell("His nape! %.0f", amount); buzz(0, 1, .2f); buzz(1, 1, .2f); }
-    else if (!blade) tell("%.0f", amount);
+    else if (!blade && !kit_spear_now) tell("%.0f", amount);
     if (am_host) damage(limb, amount, my_actor); else net_msg(1, 0, "jaw", "iifv", OP_HIT, limb, (double)amount, at);
 }
 /// What of him this line cuts, of all that can be hurt just now. -1: nothing. past: it goes into another part of him, and that does nothing.

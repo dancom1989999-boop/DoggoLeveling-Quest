@@ -1,3 +1,4 @@
+#include "kit.h"
 #include "world.h"
 #include "game.h"
 #include "menu.h"
@@ -220,8 +221,15 @@ int blade_in(int boss, int right)
     touched[boss][right] = now;
     return fresh;
 }
+/// The game's own number for a hit, as for a cut with a blade: for what a thunder spear does.
+void blade_number(int force)
+{
+    void *go = il2_ref(game_player(), f_scorepopup), *c = comp(go, t_score), *a[] = { &force };
+    if (c && m_score) il2_call(m_score, c, a); else tell("%d", force);
+}
 void blade_done(int right, int force, int wear)
 {
+    if (kit_spear_now) kit_spear_hit = 1;
     if (s_worn[right]) { int left = il2_sint(s_worn[right]) - wear; il2_sset(s_worn[right], &left); }
     buzz(right, .8f, .08f);
     void *go = il2_ref(game_player(), f_scorepopup), *c = comp(go, t_score), *a[] = { &force };

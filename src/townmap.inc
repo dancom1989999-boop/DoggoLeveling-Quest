@@ -107,7 +107,10 @@ static int tm_read(void)
 }
 
 static void tm_free(TmJob *j) { free(j->v); free(j->nn); free(j->s); free(j->uv); free(j->c); free(j->t); memset(j, 0, sizeof *j); }
-static int tm_seen(int i) { return tm_low < 130 && !tm_over[i]; }
+static V3 tm_keep;                                           // here something of another part of the mod stands for a while: our building on this ground is away
+static int tm_keeps;
+static int tm_kept(int i) { return tm_keeps && tm_piece && fabsf(tm_piece[i].at[0] - tm_keep.x) < 5 && fabsf(tm_piece[i].at[2] - tm_keep.z) < 5; }
+static int tm_seen(int i) { return tm_low < 130 && !tm_over[i] && !tm_kept(i); }
 static void tm_under(int i, int over)                        // the simpler one of this thing goes, or comes back
 {
     int u = tm_n[2] > i && tm_piece ? tm_piece[i].under - 1 : -1;
@@ -213,7 +216,7 @@ static void tm_build(TmJob *j)                               // the numbers beco
     for (int i = 0; i < sn; i++) { j->nn[i] = (V3){ 0, 1, 0 }; j->t[i] = i; }
     void *sm = mesh_raw(j->s, j->nn, j->uv, sn, j->t, sn), *so = sm ? rip_solid(sm, at) : 0;
     if (sm) tm_p[g].solid_mesh = il2_hold(sm);
-    if (so) tm_p[g].solid = il2_hold(so);
+    if (so) { tm_p[g].solid = il2_hold(so); if (tm_kept(g)) go_show(so, 0); }
 }
 void town_gate(int stands)
 {
@@ -225,7 +228,23 @@ void town_gate(int stands)
         if (fabsf(q->at[0]) > 20 || fabsf(q->at[2] - 455) > 20) continue;
         void *o = il2_held(tm_p[g].go), *s = il2_held(tm_p[g].solid);
         if (il2_alive(o)) go_show(o, stands && tm_seen(g));
-        if (il2_alive(s)) go_show(s, stands);
+        if (il2_alive(s)) go_show(s, stands && !tm_kept(g));
+    }
+}
+/// Our building here goes while something else stands on its ground, with all its finer copies, and comes back afterwards.
+void town_keep(V3 at, int away)
+{
+    if (tm_keeps == (away != 0) && (!away || (tm_keep.x == at.x && tm_keep.z == at.z))) return;
+    int was = tm_keeps;
+    V3 old = tm_keep;
+    tm_keep = at; tm_keeps = away != 0;
+    for (int g = 0; tm_up && tm_piece && g < tm_n[2]; g++) {
+        const TmPiece *q = &tm_piece[g];
+        int here = fabsf(q->at[0] - at.x) < 5 && fabsf(q->at[2] - at.z) < 5, there = was && fabsf(q->at[0] - old.x) < 5 && fabsf(q->at[2] - old.z) < 5;
+        if (!here && !there) continue;
+        void *o = il2_held(tm_p[g].go), *so = il2_held(tm_p[g].solid);
+        if (il2_alive(o)) go_show(o, tm_seen(g));
+        if (il2_alive(so)) go_show(so, tm_low < 130 && !tm_kept(g));
     }
 }
 static int tm_wanted(int g) { for (int i = 0; i < TM_JOBS; i++) if (tm_job[i].state && tm_job[i].piece == g) return 1; return 0; }
@@ -437,7 +456,7 @@ static void tm_place(int i)
     V3 p = { tm_piece[i].at[0], tm_piece[i].at[1] - tm_low, tm_piece[i].at[2] };
     void *a = il2_held(tm_p[i].go), *b = il2_held(tm_p[i].solid);
     if (il2_alive(a)) { game_place(go_transform(a), p, qturn(0, 0, 0)); go_show(a, tm_seen(i)); }
-    if (il2_alive(b)) { game_place(go_transform(b), p, qturn(0, 0, 0)); go_show(b, tm_low < 130); }
+    if (il2_alive(b)) { game_place(go_transform(b), p, qturn(0, 0, 0)); go_show(b, tm_low < 130 && !tm_kept(i)); }
 }
 
 static void town_map_tick(void)

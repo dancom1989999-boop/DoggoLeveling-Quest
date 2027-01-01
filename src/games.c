@@ -666,7 +666,7 @@ static double last_look, over_at = -100;
 static int in_it(int g)
 {
     int l[24], n = 0, me = 0;
-    if (g == G_TOWN) return shigan_on();                     // alone too
+    if (g == G_TOWN) return shigan_game();                     // alone too
     if (!sided(g) && !arena_game(g)) return players(l, 0) > 1;                                   // these are for everyone in the server
     if (am_host) { for (int i = 0; i < team.n; i++) { n++; me |= team.actor[i] == my_actor; } return n > 1 && me; }
     for (const char *p = on_sides; *p;) { n++; me |= atoi(p) == my_actor; while (*p && *p != ',') p++; if (*p) p++; }

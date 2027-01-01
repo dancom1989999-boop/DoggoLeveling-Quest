@@ -168,6 +168,10 @@ void flares_made(void *name, void *data, void *go)
 static struct { int actor, gold; double until; } expected[16];
 static int expected_n;
 // those that fly just now, for who wants to die from them
+#define LIVES 30
+#define OWN_AFTER .25
+#define OWN_WIDE .9f
+#define OWN_LIES 6                                           // the same as in Flares.cs
 static struct { uint32_t o; int from, away; double born; V3 at; } flying[12];                // from 0: my own
 static int flying_n;
 static void flies(void *go, int from)
@@ -183,20 +187,22 @@ static void hits_me(void)
     int have = flying_n && flares_kill() && my_head(&head, 0) && !inside() && !dead_or_grabbed();
     for (int i = flying_n - 1; i >= 0; i--) {
         void *tr = il2_held(flying[i].o);
-        int over = !il2_alive(tr) || now_s() - flying[i].born > 12;
+        int over = !il2_alive(tr) || now_s() - flying[i].born > LIVES;
         if (!over) {
             V3 was = flying[i].at, at = game_pos(tr);
             flying[i].at = at;
             float wide = .55f;
-            int counts = 1;
-            if (!flying[i].from && !flying[i].away) {            // mine starts in my hand: until it has been away from me, only one that I shoot at my own head counts
-                if (now_s() - flying[i].born > .4 && vdist(at, head) > 3) flying[i].away = 1;
-                V3 a = vsub(at, was), b = vsub(head, was);
-                float l = sqrtf(vdot(a, a) * vdot(b, b));
-                counts = l > 1e-6f && vdot(a, b) / l > .906f;
-                wide = .25f;
+            int counts = 1, still = 0;
+            if (!flying[i].from) {                               // mine starts in my hand: while it leaves the barrel, only one that I shoot at my own head counts
+                double age = now_s() - flying[i].born;
+                if (age < OWN_AFTER) {
+                    V3 a = vsub(at, was), b = vsub(head, was);
+                    float l = sqrtf(vdot(a, a) * vdot(b, b));
+                    counts = l > 1e-6f && vdot(a, b) / l > .906f;
+                    wide = .25f;
+                } else { wide = OWN_WIDE; still = age < OWN_LIES; }      // after that it gets me wherever it is at my body: at my feet, back off a wall, coming down again
             }
-            if (have && counts && vdist(was, at) > .02f && vdist(was, at) < 25) for (int k = 0; k <= 8 && !over; k++) {      // still on its way, and the way is looked at in short steps
+            if (have && counts && (still || vdist(was, at) > .02f) && vdist(was, at) < 25) for (int k = 0; k <= 8 && !over; k++) {      // still on its way, and the way is looked at in short steps
                 V3 p = vlerp(was, at, k / 8.f);
                 float y = clampf(p.y, head.y - 1.5f, head.y + .15f);
                 if (hypotf(hypotf(p.x - head.x, p.z - head.z), p.y - y) > wide) continue;
@@ -208,6 +214,26 @@ static void hits_me(void)
         }
         if (over) { il2_drop(flying[i].o); flying[i] = flying[--flying_n]; }
     }
+}
+
+/// Alone the game makes its flares without the server: those are found here, ten times a second, while the switch is on.
+static void alone(void)
+{
+    static double next;
+    static void *t_flare;
+    static int looked;
+    if (!looked++) { void *k = il2_class("", "DestroyFlare"); t_flare = k ? il2_held(il2_hold(il2_type(k))) : 0; }
+    if (flares_kill() && t_flare && m_objects && now_s() > next) {
+        next = now_s() + .1;
+        void *a[] = { t_flare }, *arr = il2_call(m_objects, 0, a);
+        for (int i = 0; i < il2_count(arr) && flying_n < 12; i++) {
+            void *d = il2_items(arr)[i], *tr = il2_alive(d) ? game_transform(d) : 0;
+            int known = 0;
+            for (int k = 0; k < flying_n; k++) known |= il2_held(flying[k].o) == tr;
+            if (tr && !known) { flying[flying_n].o = il2_hold(tr); flying[flying_n].from = 0; flying[flying_n].away = 0; flying[flying_n].born = now_s(); flying[flying_n++].at = game_pos(tr); }
+        }
+    }
+    if (flying_n) hits_me();
 }
 
 /// Photon's own words for something that was made: 0 its name, 5 the data that went along, 7 its number.
@@ -329,7 +355,7 @@ static void hands(void)
 
 void flares_tick(void)
 {
-    if (!in_room) { comes_at = 0; expected_n = 0; while (flying_n) il2_drop(flying[--flying_n].o); return; }
+    if (!in_room) { comes_at = 0; expected_n = 0; alone(); return; }
     my_gun();
     if (flying_n) hits_me();
     for (int i = expected_n - 1; i >= 0; i--) if (now_s() > expected[i].until) expected[i] = expected[--expected_n];

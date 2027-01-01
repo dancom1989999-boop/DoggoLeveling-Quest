@@ -49,8 +49,10 @@ void kit_kills(const char *words, int boss)
 
 // ---- a cut ----
 
+int kit_spear_now, kit_spear_hit;
 void kit_cut(V3 at, float amount)
 {
+    if (kit_spear_now && !kit_spear_hit) { kit_spear_hit = 1; blade_number((int)(amount + .5f)); }
     static const char *const cuts[] = { "cut1", "cut2", "cut3", "cut4", "cut5" };
     static double was;
     static int last;

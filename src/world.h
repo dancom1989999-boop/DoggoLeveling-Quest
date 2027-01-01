@@ -29,6 +29,7 @@ enum { CUT_FROST, CUT_BEAST, CUT_MOUNTAIN, CUT_RUSK, CUT_APE, CUT_EREN, CUT_JAW,
 int   blade_edge(int right, V3 at[5]);                       // five points from the handle to the tip; 0 = there is no blade that can cut
 int   blade_power(int right);                                // how fast it is: that is the damage, there is no least speed
 int   blade_in(int boss, int right);                         // it is in it now. 1 only when it has just gone in
+void  blade_number(int force);                               // only the game's number for a hit
 void  blade_done(int right, int force, int wear);            // the cut counts: it wears off, and the game shows its number
 int   hooks_at(V3 *left, V3 *right);                       // both of my hooks hold on to something: where
 /// A line of text in the level, on a new object.
