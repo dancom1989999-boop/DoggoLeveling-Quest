@@ -18,7 +18,8 @@ static const float *cv_fill;
 static const unsigned char *cv_see, *cv_table, *cv_can;
 static int cv_at[CV_PIECES];
 static struct { uint32_t go, mesh, rend, solid; signed char ready, seen; } cv_p[CV_PIECES];
-typedef struct { int piece, state; V3 *v; float *uv, *c; int *t; } CvJob;      // state: 0 free, 1 wanted, 2 ready
+typedef struct { int piece, state; V3 *v; float *uv, *c; int *t; V3 lo, hi; } CvJob;      // state: 0 free, 1 wanted, 2 ready. lo, hi: the box it lies in
+static V3 cv_lo[CV_PIECES], cv_hi[CV_PIECES];
 static CvJob cv_job[CV_JOBS];
 static pthread_mutex_t cv_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv_wake = PTHREAD_COND_INITIALIZER;
@@ -112,6 +113,11 @@ static void cv_make(CvJob *j)
     for (int i = 0; i < n; i++) {
         x = (short)(x + CV_NUM(n, 3, 0)); y = (short)(y + CV_NUM(n, 3, 1)); z = (short)(z + CV_NUM(n, 3, 2));
         v[i] = (V3){ x / q->fine, y / q->fine, z / q->fine };
+        if (!i) j->lo = j->hi = v[0];
+        else {
+            if (v[i].x < j->lo.x) j->lo.x = v[i].x; if (v[i].y < j->lo.y) j->lo.y = v[i].y; if (v[i].z < j->lo.z) j->lo.z = v[i].z;
+            if (v[i].x > j->hi.x) j->hi.x = v[i].x; if (v[i].y > j->hi.y) j->hi.y = v[i].y; if (v[i].z > j->hi.z) j->hi.z = v[i].z;
+        }
     }
     d += 6 * n;
     if (q->sides) {
@@ -184,6 +190,7 @@ static int cv_build(CvJob *j)                                    // the numbers 
     void *m = j->v ? mesh_raw(j->v, 0, j->uv, q->vn, j->t, q->tn * 3) : 0;
     if (!m) return 0;
     cv_p[g].mesh = il2_hold(m);
+    cv_lo[g] = (V3){ j->lo.x + at.x, j->lo.y + at.y, j->lo.z + at.z }; cv_hi[g] = (V3){ j->hi.x + at.x, j->hi.y + at.y, j->hi.z + at.z };
     if (cv_lit) corner_light(m, j->c, q->vn);
     void *o = thing("DoggoLeveling_Cave", 0, at, m, il2_held(cv_mat[q->mat])), *r = o ? comp(o, t_rend) : 0;
     if (!r) return 0;
@@ -354,6 +361,44 @@ static int cv_can_be(V3 p)                                       // is there any
     int i = (x * cv_h->ny + y) * cv_h->nz + z;
     return cv_can[i / 8] >> (i & 7) & 1;
 }
+// ---- the way between the two halls: the game's own, a straight tunnel along z, 18 metres wide and 30 high. The file knows what is seen from each room of 32 metres,
+// but through this tunnel you look 600 metres far into the other hall, on a line that few of its rooms have (and in two of the three files none: there the tunnel was
+// rock). So that is worked out here, for where the eye is right now: a piece of the other side is drawn when a straight line from the eye to its box fits through the
+// tunnel. Nothing else of the other hall is: away from that line it costs what it did. (Pieces are wide and lie through each other, so a finer test than the box draws
+// no less.) The same numbers as Cave.cs. ----
+#define CV_TUN_A 237.f
+#define CV_TUN_B 326.f
+#define CV_TUN_L -13.f                                           // a little more than the walls: -9.6..9, 6..36.5
+#define CV_TUN_R 13.f
+#define CV_TUN_LOW 2.5f
+#define CV_TUN_HIGH 41.f
+typedef struct { int any, far; float z, x, y, xa, xb, ya, yb, fxa, fxb, fya, fyb; } CvSight;      // looking one way: how steep a line may be to the side and upwards, into the tunnel and out of its far end
+static CvSight cv_ahead, cv_back;
+static CvSight cv_aim(float z, float x, float y, float near, float far)
+{
+    CvSight s = { 0, 0, z, x, y, -1e6f, 1e6f, -1e6f, 1e6f, 0, 0, 0, 0 };
+    if (z >= far) return s;                                      // behind it: the file knows this side
+    if (z > near) { if (x < CV_TUN_L || x > CV_TUN_R || y < CV_TUN_LOW || y > CV_TUN_HIGH) return s; }      // beside the tunnel, in rock or in another cave
+    else { float d = fmaxf(near - z, .01f); s.xa = (CV_TUN_L - x) / d; s.xb = (CV_TUN_R - x) / d; s.ya = (CV_TUN_LOW - y) / d; s.yb = (CV_TUN_HIGH - y) / d; }
+    float e = fmaxf(far - z, .01f);
+    s.fxa = fmaxf(s.xa, (CV_TUN_L - x) / e); s.fxb = fminf(s.xb, (CV_TUN_R - x) / e); s.fya = fmaxf(s.ya, (CV_TUN_LOW - y) / e); s.fyb = fminf(s.yb, (CV_TUN_HIGH - y) / e);
+    s.any = 1; s.far = s.fxa <= s.fxb && s.fya <= s.fyb;
+    return s;
+}
+static void cv_cut(float a, float b, float *lo, float *hi) { if (a > 1e-7f) *hi = fminf(*hi, b / a); else if (a < -1e-7f) *lo = fmaxf(*lo, b / a); else if (b < 0) *hi = *lo - 1; }      // leaves of lo..hi only where a * d is at most b
+static int cv_reach(const CvSight *s, float xa, float xb, float ya, float yb, float d0, float d1, float x0, float x1, float y0, float y1)      // is there a line from the eye, no steeper than allowed, that ends in this box at a depth of d0..d1
+{
+    if (d0 > d1 || x0 > x1 || y0 > y1) return 0;
+    cv_cut(xa, x1 - s->x, &d0, &d1); cv_cut(-xb, s->x - x0, &d0, &d1); cv_cut(ya, y1 - s->y, &d0, &d1); cv_cut(-yb, s->y - y0, &d0, &d1);
+    return d0 <= d1;
+}
+static int cv_through(const CvSight *s, float z0, float z1, V3 lo, V3 hi, float near, float far)
+{
+    if (!s->any) return 0;
+    if (cv_reach(s, s->xa, s->xb, s->ya, s->yb, fmaxf(z0, fmaxf(near, s->z)) - s->z, fminf(z1, far) - s->z, fmaxf(lo.x, CV_TUN_L), fminf(hi.x, CV_TUN_R), fmaxf(lo.y, CV_TUN_LOW), fminf(hi.y, CV_TUN_HIGH))) return 1;      // what lies in the tunnel itself
+    return s->far && cv_reach(s, s->fxa, s->fxb, s->fya, s->fyb, fmaxf(z0, far) - s->z, z1 - s->z, lo.x, hi.x, lo.y, hi.y);      // and behind its far end
+}
+static int cv_sees(int i) { return cv_through(&cv_ahead, cv_lo[i].z, cv_hi[i].z, cv_lo[i], cv_hi[i], CV_TUN_A, CV_TUN_B) || cv_through(&cv_back, -cv_hi[i].z, -cv_lo[i].z, cv_lo[i], cv_hi[i], -CV_TUN_B, -CV_TUN_A); }
 /// What is seen from here, the water, the drops, and a way back for whoever is where nobody can be.
 static void cv_stay(V3 me)
 {
@@ -370,10 +415,14 @@ static void cv_stay(V3 me)
     Q4 turn;
     if (!my_eyes(&eye, &turn)) eye = me;
     int r = cv_room_at(eye);
-    if (r != cv_room && (r >= 0 || cv_room < 0)) {
-        const unsigned char *see = r >= 0 ? cv_see + r * cv_h->words * 4 : 0;
-        for (int i = 0; i < cv_h->n; i++) if (cv_p[i].ready) cv_draw(i, see ? see[i / 8] >> (i & 7) & 1 : 1);
-        cv_room = r;
+    if (r < 0) r = cv_room;                                      // between two rooms: what the last one saw
+    cv_room = r;
+    cv_ahead = cv_aim(eye.z, eye.x, eye.y, CV_TUN_A, CV_TUN_B); cv_back = cv_aim(-eye.z, eye.x, eye.y, -CV_TUN_B, -CV_TUN_A);
+    const unsigned char *see = r >= 0 ? cv_see + r * cv_h->words * 4 : 0;
+    for (int i = 0; i < cv_h->n; i++) {
+        if (!cv_p[i].ready) continue;
+        int on = !see || (see[i / 8] >> (i & 7) & 1) || cv_sees(i);
+        if (cv_p[i].seen != on) cv_draw(i, on);
     }
     if (cv_up != 2) return;
     if (inside() || me.y > 250) { cv_lost = 0; return; }

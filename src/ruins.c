@@ -1,4 +1,6 @@
 #include "ruins.h"
+#include "rip.h"
+#include "rod.h"
 #include "beasts.h"
 #include "frost.h"
 #include "colossal.h"
@@ -119,6 +121,8 @@ int ruins_trees(V3 p, float far, float least, V3 *feet, float *high, int most)
 }
 
 int ruins_last(void) { return last_kind; }
+/// The homes of this map: how many stand, and how many there are.
+void ruins_homes(int *left, int *all) { look(); *left = *all = 0; for (int i = 0; i < n_; i++) if (things[i].kind == R_HOUSE) { ++*all; if (things[i].back <= 0) ++*left; } }
 
 static void fall(int i)
 {
@@ -129,7 +133,7 @@ static void fall(int i)
     for (int k = 0; k < n_; k++) if (things[k].back > 0) { down++; if (old < 0 || things[k].back < things[old].back) old = k; }
     if (down >= DOWN && old >= 0) things[old].back = now_s();
     go_show(go, 0);
-    t->back = now_s() + (colossal_here() ? 100000 : 75);     // what he breaks stays broken while he is here
+    t->back = now_s() + (colossal_here() || (rod_here() && rip_map()) ? 100000 : 75);     // what he breaks stays broken while he is here. So do the homes of Shiganshina that Rod Reiss is after
     last_kind = t->kind;
     V3 low = { t->at.x, t->at.y - t->half.y + 2, t->at.z };
     float size = clampf(fmaxf(t->half.x, t->half.z), 2, 9);
@@ -145,6 +149,34 @@ static int same(V3 p)                                        // which one stands
     float far = 3;
     for (int i = 0; i < n_; i++) if (vdist(things[i].at, p) < far) { far = vdist(things[i].at, p); best = i; }
     return best;
+}
+
+void *ruins_copy(V3 at, Ruin *out, V3 *place, Q4 *turn)
+{
+    static void *t_col, *t_rend, *m_get, *m_mesh, *m_mat, *m_rot, *m_scale;
+    if (!m_get) {
+        void *mc = il2_class("UnityEngine", "MeshCollider"), *tr = il2_class("UnityEngine", "Transform");
+        t_col = il2_held(il2_hold(il2_type(mc)));
+        t_rend = il2_held(il2_hold(il2_type(il2_class("UnityEngine", "MeshRenderer"))));
+        m_mesh = il2_method(mc, "get_sharedMesh", 0, 0);
+        m_mat = il2_method(il2_class("UnityEngine", "Renderer"), "get_sharedMaterial", 0, 0);
+        m_rot = il2_method(tr, "get_rotation", 0, 0);
+        m_scale = il2_method(tr, "get_lossyScale", 0, 0);
+        m_get = il2_method(il2_class("UnityEngine", "GameObject"), "GetComponent", 1, "Type");
+    }
+    look();
+    int i = same(at);
+    void *go = i >= 0 && things[i].kind == R_HOUSE ? il2_held(things[i].go) : 0;
+    if (!il2_alive(go) || !m_get || !m_mesh || !m_mat || !m_rot || !m_scale || !t_col || !t_rend) return 0;
+    void *a[] = { t_col }, *b[] = { t_rend }, *c = il2_call(m_get, go, a), *r = il2_call(m_get, go, b), *tr = go_transform(go);
+    void *mesh = il2_alive(c) ? il2_call(m_mesh, c, 0) : 0, *mat = il2_alive(r) ? il2_call(m_mat, r, 0) : 0, *q = tr ? il2_call(m_rot, tr, 0) : 0, *s = tr ? il2_call(m_scale, tr, 0) : 0;
+    if (!il2_alive(mesh) || !il2_alive(mat) || !q || !s) return 0;
+    *out = (Ruin){ things[i].at, things[i].half, things[i].kind };
+    *place = game_pos(tr); *turn = UNBOX(q, Q4);
+    void *copy = thing("DoggoLeveling_ColossalHouse", 0, *place, mesh, mat), *ct = go_transform(copy);
+    if (!ct) return 0;
+    game_place(ct, *place, *turn); game_scale(ct, UNBOX(s, V3));
+    return copy;
 }
 
 void ruins_smash(V3 p, float r, int most)

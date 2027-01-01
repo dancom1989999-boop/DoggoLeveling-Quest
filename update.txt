@@ -1,7 +1,7 @@
-1.99.0
+1.99.1
 libdoggoleveling.so
-b11b50e88f0507cb2591b1e5984b1dcb22895eebdf8373fe829347bb92658e17
-52183840
+e18cecac94c65b87aa1905e6db2c676411d0ac278affacd93372d6635c066431
+52223208
 maps
 1.86.1
 doggomaps.pak
@@ -13,8 +13,8 @@ doggobosses.pak
 011ab6254a4f606fe872e24a6efcc79ba410bdbb054697ee4b02311d3c88be41
 38419344
 news
-Thunder spears hang at your hips: press the grip with a hand at them to take them
-Press the grip twice to fire. Pull your hand back: it explodes, also while it flies
-3 spears on each side, refill at a refill station. Your swords stay out
-The cord is 110 m, then it explodes. Longer cord: 5 levels in the shop
-600 damage, a smaller spot at the nape, one spear breaks Eren's nape crystal when he is down
+Thunder spears: take one from your hip with the grip, grip twice to fire. One titan per spear
+Spears refill with your gas and blades at a station, and when you die. They aim at your crosshair
+Colossal Titan grabs houses in Shiganshina and throws them
+Rod Reiss holds on to the wall and smashes homes. Throw the barrels on the wall at him
+Fixes: menus not small in your face, pets on Quest, Crystal Caverns seen through the tunnel

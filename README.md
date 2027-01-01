@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.99.0 - test version
+# DoggoLeveling for Quest (standalone) 1.99.1 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.99.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.99.1, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,23 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 1.99.1
+**Thunder spears**
+* **One at a time:** press the grip with a hand at the spears on your hip and that hand takes one. After a shot you reach to your hip again. 3 on each side, and your swords stay out.
+* The loaded spear points at where your crosshair is.
+* **Refill:** when a refill station fills your gas and blades, the spears of that side come with them. When you die you have all six again.
+* **No blast that kills all around:** one spear kills one titan at most, and it has to be right at the nape.
+
+**Bosses**
+* **Colossal Titan:** in Shiganshina he grabs houses and throws them at you. An orange ring shows where one lands.
+* **Rod Reiss Titan:** in Shiganshina he crawls to the wall, holds on to its top and bashes it, then goes for the homes. The menu counts the houses that are left. Barrels stand on the wall: take one with the grip and throw it at him. A hit weakens him for 12 seconds: he takes half as much damage again, and a hit on an arm makes him fall off the wall. He moves wilder on every map.
+* Quest: the status text of Rod Reiss, Ymir and Eren was missing. Hooks and spears find the bosses' limbs more reliably.
+
+**Fixes**
+* The menu no longer opens small and right in your face, and its pointer stays with you while you move.
+* Quest: every round part of the pets had a hole. Closed.
+* Crystal Caverns: looking through the tunnel you see the other hall now, in all looks.
 
 ## New in 1.99.0
 **Thunder spears, made new**

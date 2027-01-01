@@ -73,7 +73,7 @@ static const char *voice_name;
 static double act_at, born;
 static double next_attack, next_send, next_full, next_target, heard, dying, quiet, attack_at, next_floor, next_bump, safe_until, slow_until, next_thrown, next_fog, next_drop;
 static void *f_lblade, *f_rblade, *f_scene, *m_reset, *m_active, *m_child, *t_renderer, *m_bounds, *s_lforce, *s_rforce, *s_killed, *s_grabbed;
-static void *t_capsule, *m_layer, *t_body, *m_kinematic, *t_hooks, *f_hookable, *m_find;
+static void *t_capsule, *m_layer, *t_body, *m_kinematic, *t_hooks, *f_hookable, *m_find, *m_cap_high, *m_cap_was;
 static void *f_bossplace, *f_otherplace;
 
 void frost_init(void)
@@ -89,6 +89,7 @@ void frost_init(void)
     m_bounds = il2_method(il2_class("UnityEngine", "Renderer"), "get_bounds", 0, 0);
     s_lforce = il2_field(v, "leftForce"); s_rforce = il2_field(v, "rightForce"); s_killed = il2_field(v, "killed"); s_grabbed = il2_field(v, "grabbed");
     t_capsule = il2_held(il2_hold(il2_type(cap)));
+    m_cap_high = il2_method(cap, "set_height", 1, 0); m_cap_was = il2_method(cap, "get_height", 0, 0);
     f_bossplace = il2_field(pm, "bossSpawn"); f_otherplace = il2_field(pm, "armouredSpawn");
     moves_init();
     t_body = il2_held(il2_hold(il2_type(rb)));
@@ -153,10 +154,10 @@ const char *frost_status(void)
     if (mountain_here()) return mountain_status();
     if (rebels_here()) return rebels_status();
     if (kit_many()) {
-        static char all[700];
+        static char all[1500];
         const char *one[] = { ape_here() ? ape_status() : 0, eren_here() ? eren_status() : 0, jaw_here() ? jaw_status() : 0, colossal_here() ? colossal_status() : 0, rod_here() ? rod_status() : 0, ymir_here() ? ymir_status() : 0, founder_here() ? founder_status() : 0 };
         int k = 0;
-        for (int i = 0; i < 4; i++) if (one[i]) k += snprintf(all + k, sizeof all - k, "%s%s", k ? "\n" : "", one[i]);
+        for (int i = 0; i < 7; i++) if (one[i] && k < (int)sizeof all - 1) k += snprintf(all + k, sizeof all - k, "%s%s", k ? "\n" : "", one[i]);      // all seven: the three giants were left out
         return all;
     }
     if (!on) return "It is not here.";
@@ -458,11 +459,23 @@ int hook_layer(void)
     if (il2_count(arr)) { int mask = il2_int(il2_items(arr)[0], f_hookable); if (mask && !(mask & 1)) while (!(mask >> layer & 1)) layer++; }
     return layer;
 }
-/// A capsule. The Quest game has no function to set how wide one is, so the object itself is stretched: normally it is 1 wide and 2 high.
+/// A capsule. The Quest game has no function to set how wide one is, so the object itself is stretched. For that it has to be 1 wide and 2 high first.
+/// It is 1 wide. That a new one is 2 high is what Unity's manual says, and it could not be tried on a headset. If this engine makes it 1 high, every capsule
+/// here was only half as long as the part it is for: hooks and thunder spears went through both ends of every arm and leg, while blades, which are counted
+/// without the engine, cut there. The game has set_height, so it is set, and the log says once how high it was.
+static void capsule_whole(void *c)
+{
+    static int told;
+    float two = 2;
+    void *h[] = { &two }, *was = !told && m_cap_was ? il2_call(m_cap_was, c, 0) : 0;
+    if (was) { told = 1; say("a new capsule is %.2f high in this game%s", UNBOX(was, float), m_cap_high ? "" : ", and it can not be set"); }
+    if (m_cap_high) il2_call(m_cap_high, c, h);
+}
 void boss_capsule(void *parent, V3 at, float wide, float high, int layer)
 {
     void *go = parent ? thing("body", parent, at, 0, 0) : 0, *c = go ? game_add(go, t_capsule) : 0, *a[] = { &layer };
     if (!il2_alive(c)) return;
+    capsule_whole(c);
     il2_call(m_layer, go, a);
     game_scale(go_transform(go), (V3){ wide * 2, high / 2, wide * 2 });
 }
@@ -477,6 +490,7 @@ void boss_bar(void *parent, V3 a, V3 b, float r, int layer)
     float len = vlen(way);
     void *go = parent ? thing("body", parent, vmul(vadd(a, b), .5f), 0, 0) : 0, *c = go ? game_add(go, t_capsule) : 0, *l[] = { &layer };
     if (!il2_alive(c)) return;
+    capsule_whole(c);
     il2_call(m_layer, go, l);
     if (len > .001f) tr_turn(go_transform(go), qmul(qlook(way), qturn(90, 0, 0)));
     game_scale(go_transform(go), (V3){ r * 2, len / 2 + r, r * 2 });

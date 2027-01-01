@@ -10,5 +10,8 @@ int  ruins_tallest(V3 p, float far, Ruin *out);
 int  ruins_trees(V3 p, float far, float least_high, V3 *feet, float *high, int most);
 void ruins_smash(V3 p, float r, int most);                   // host: these are broken, for everyone
 void ruins_fell(V3 at);                                      // host: exactly this one
+/// The house that stands, or stood, exactly here, as something of its own that can be moved: the game draws all of them as one piece. 0: not to be had.
+void *ruins_copy(V3 at, Ruin *out, V3 *place, Q4 *turn);
+void ruins_homes(int *left, int *all);                       // the homes of this map: how many stand, how many there are
 int  ruins_last(void);                                       // the kind of the last one that broke
 int  ruins_message(int from, int host, void **d, int n);

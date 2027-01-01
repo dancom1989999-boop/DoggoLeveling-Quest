@@ -118,7 +118,7 @@ static void look(void)
         q->left = il2_is(v = prop(props, "dgLeft"), "Boolean") && UNBOX(v, unsigned char);
         q->arm = il2_is(v = prop(props, "dgArm"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 18 ? UNBOX(v, int32_t) : 0;
         q->spears = il2_is(v = prop(props, "dgSpear"), "Int32") && UNBOX(v, int32_t) == 1;
-        q->spear_n = il2_is(v = prop(props, "dgSpearN"), "Int32") ? UNBOX(v, int32_t) : -1;       // left + right * 4, -1: a version without that
+        q->spear_n = il2_is(v = prop(props, "dgSpearN"), "Int32") ? UNBOX(v, int32_t) : -1;       // left + right * 4, and from 1.99.1 on 16, 32: one under that handle, 64, 128: one of that hand flies, 256: told so. -1: a version without that
         q->gun = il2_is(v = prop(props, "dgGun"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 5 ? UNBOX(v, int32_t) : 0;
         q->look = il2_is(v = prop(props, "dgLook"), "Int32") ? UNBOX(v, int32_t) & 0x1fffff : 0;
         q->hands = il2_is(v = prop(props, "dgHands"), "Int32") ? UNBOX(v, int32_t) : -1;

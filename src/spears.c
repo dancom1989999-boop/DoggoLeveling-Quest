@@ -1,8 +1,8 @@
 // The thunder spears, the same as in the PC mod (Spears.cs). They hang beside the boxes of your blades, three on each side. Press the grip with
-// a hand at them: under each handle hangs a frame with a spear, and the blades stay. Press the grip of a hand twice: its spear flies to where
-// the game's own reticle of that hand is and sticks where it hits, with a cord to your hand. It explodes when you pull that hand back, also
-// while it still flies, and only what is close to a nape is hurt. At the end of its cord (110 metres, more with the upgrades) it explodes by
-// itself. A refill station of the game gives three on each side again.
+// a hand at them: that hand takes one, and it hangs in a frame under its handle. The blades stay. Press the grip of that hand twice: its spear
+// flies to where the game's own reticle of that hand is and sticks where it hits, with a cord to your hand. It explodes when you pull that hand
+// back, also while it still flies, and only what is close to a nape is hurt. At the end of its cord (110 metres, more with the upgrades) it
+// explodes by itself. For the next one you reach to your hip again. A refill station of the game gives three on each side again.
 #include "spears.h"
 #include "air.h"
 #include "arms.h"
@@ -28,7 +28,6 @@
 
 #define SPEED 90.f
 #define SHOWN 8.f
-#define RELOAD 2.5
 #define TWICE .35                                            // two presses of the grip
 #define REACH .22f                                           // a hand at the spears on the hip
 #define MOST 3
@@ -57,12 +56,36 @@ static Rack racks[2];
 typedef struct { uint32_t go[MOST]; void *in[MOST]; } Hip;        // the spears beside the box of the blades
 static struct { int actor; Rack r[2]; Hip hip[2]; } theirs[24];
 static Hip hips[2];
-static double next[2], pressed[2] = { -9, -9 };
+static double pressed[2] = { -9, -9 }, next_tell;
 static float shift[2] = { -1, -1 };
 static V3 last[2], speed[2], hip_at[2], hip_way[2];
-static int full[2] = { 1, 1 }, count[2] = { MOST, MOST }, loaded[2], out, wears;
+static int count[2] = { MOST, MOST }, on[2], wears;      // count: what hangs at the hips. on: a spear hangs under the handle of this hand. wears: a hand has one, or one of mine is on its way
 static void *f_sword, *f_eye, *f_handle[2], *f_holder[2], *f_nholder[2], *t_filter, *t_collider, *t_refill[2], *m_mesh, *m_bounds, *m_part, *m_rend_is, *m_col_bounds, *m_on, *m_active, *m_hier, *m_rot, *m_rays, *m_find_id, *m_trigger, *m_tag, *m_enabled, *m_name, *m_root, *m_in_parent, *m_radius, *m_go, *m_up, *t_titan[8], *f_dead[4], *f_hands[2], *f_body, *t_gh, *f_reticle, *f_menu, *t_boss[2], *f_nape, *m_nape_hit, *m_damage, *t_rend, *m_kids;
 
+static void tell_counts(void);
+static void refill_side(int k)
+{
+    if (count[k] >= MOST) return;
+    count[k] = MOST;
+    sfx_me("reload", .6f);
+    buzz(k, .6f, .12f);
+    tell(count[0] == MOST && count[1] == MOST ? "Thunder spears: 3 on each side again" : "Thunder spears: 3 on this side again");
+    tell_counts();
+}
+static void refill(void) { refill_side(0); refill_side(1); }
+/// The game has just filled the gas and the blades of a hand at a refill station: the spears of that side come with them. Only for my own swords: they are in my hands.
+static void restocked(void *sword, int k)
+{
+    V3 hand; Q4 q;
+    void *tr = il2_alive(sword) ? game_transform(sword) : 0;
+    if (pr_get("own_spear") != 1 || !tr || !hand_at(k, &hand, &q) || vdist(game_pos(tr), hand) > 1.5f) return;
+    refill_side(k);
+}
+static void (*old_restock[4])(void *, void *);
+static void on_restock0(void *t, void *m) { old_restock[0](t, m); restocked(t, 0); }
+static void on_restock1(void *t, void *m) { old_restock[1](t, m); restocked(t, 1); }
+static void on_restock2(void *t, void *m) { old_restock[2](t, m); restocked(t, 0); }
+static void on_restock3(void *t, void *m) { old_restock[3](t, m); restocked(t, 1); }
 /// The game takes the newest place of the hands just before the picture. After that nothing moves any more: the last moment for the cords.
 static double pictured;
 static void (*old_picture)(void *, void *);
@@ -101,6 +124,9 @@ int spears_start(void)
     m_mesh = il2_method(il2_class("UnityEngine", "MeshFilter"), "get_sharedMesh", 0, 0); m_bounds = il2_method(il2_class("UnityEngine", "Mesh"), "get_bounds", 0, 0);
     m_part = il2_method(co, "GetComponent", 1, "Type"); m_rend_is = il2_method(re, "get_enabled", 0, 0);
     m_col_bounds = il2_method(col, "get_bounds", 0, 0);
+    static const char *const swords[4] = { "LeftSword", "RightSword", "NetworkLeftSword", "NetworkRightSword" };
+    static void *const mine_[4] = { on_restock0, on_restock1, on_restock2, on_restock3 };
+    for (int i = 0; i < 4; i++) { void *k = il2_class("", swords[i]); if (k && il2_method(k, "GasRestocked", 0, 0)) hook(k, "GasRestocked", 0, mine_[i], &old_restock[i]); }      // a refill station fills the spears with the gas and the blades
     return hook(il2_class("", "OVRCameraRig"), "OnBeforeRenderCallback", 0, on_picture, &old_picture);       // the blades stay, and so do the game's own buttons for them
 }
 
@@ -142,11 +168,12 @@ static void worn(uint32_t *h, void **in, int model, V3 at, Q4 q, void *on)
     tr_under(tr, on);
     *in = on;
 }
-static void rack(Rack *r, int here, int loaded, V3 hand, Q4 q, void *on)
+static void rack_(Rack *r, int here, int loaded, V3 hand, Q4 q, void *on, const Q4 *points)       // points: where the loaded spear looks, when not along the handle
 {
     if (here) worn(&r->frame, &r->in[0], M_TRACK, hand, q, on); else drop(&r->frame);
-    if (here && loaded) worn(&r->full, &r->in[1], M_TSPEAR, seat(hand, q), q, on); else drop(&r->full);
+    if (here && loaded) worn(&r->full, &r->in[1], M_TSPEAR, seat(hand, q), points ? *points : q, on); else drop(&r->full);
 }
+static void rack(Rack *r, int here, int loaded, V3 hand, Q4 q, void *on) { rack_(r, here, loaded, hand, q, on, 0); }
 static void leaves(V3 at, V3 vel)
 {
     sfx("launch", at, .7f, 14, 1.3f);
@@ -265,13 +292,15 @@ static void blast(V3 at)
     if (dungeon_fight()) { dungeon_thrown(at, 3.5f, 800, 2); return; }
     frost_speared(at, 600);
     void *all[TARGETS];
-    int n = game_titans(all, TARGETS), kills = 0, damage = 600;
+    int n = game_titans(all, TARGETS), damage = 600, one = -1;
+    float best = 1e9f;                                       // no blast that kills all around: only the one whose nape it is closest to, and it has to be right at it
     for (int i = 0; i < n; i++) {
         float tall;
         V3 nape = titan_nape(all[i], &tall);
-        if (vdist(nape, at) < .8f + .10f * fabsf(tall) && game_cut(all[i], "spear")) kills++;
+        float d = vdist(nape, at);
+        if (d < .5f + .06f * fabsf(tall) && d < best) { best = d; one = i; }
     }
-    if (kills) pr_most_hits("best_spear", kills);
+    if (one >= 0 && game_cut(all[one], "spear")) pr_most_hits("best_spear", 1);
     n = bosses(0, all, 8);
     for (int i = 0; i < n; i++) if (il2_alive(il2_ref(all[i], f_nape)) && vdist(boss_middle(0, all[i]), at) < 2.5f) { void *a[] = { &damage }; il2_call(m_nape_hit, all[i], a); }
     n = bosses(1, all, 8);                                   // she has no nape: anywhere on her
@@ -331,7 +360,8 @@ static int fly(Spear *s, float dt, V3 *at, int *titan, void **what)
 
 // ---- mine ----
 
-static void lose(int k) { end(&mine[k]); next[k] = now_s() + RELOAD; }
+static void tell_counts(void);
+static void lose(int k) { end(&mine[k]); tell_counts(); }      // nothing comes by itself: for the next one you reach to your hip
 
 /// Which way it has to fly from its frame to come to where the reticle of this hand is: the reticle lies on a straight line out of the hand, on the first thing there.
 static V3 aim(int k, V3 tube)
@@ -346,14 +376,13 @@ static V3 aim(int k, V3 tube)
     return vdot(to, way) > 1.5f ? vunit(to) : way;
 }
 
-static void tell_counts(void);
 static void fire(int k, V3 hand, Q4 q)
 {
     fair_shot("a thunder spear");
-    if (fair_counts()) return;                               // it only flies when its kills don't count
+    if (fair_counts() || !fair_ready()) return;              // it only flies when its kills don't count
     Spear *s = &mine[k];
+    on[k] = 0;                                               // what hangs at the hips stays as it is
     s->on = 1; s->at = seat(hand, q); s->vel = vmul(aim(k, s->at), SPEED); s->turn = qlook(s->vel); s->until = s->since = now_s(); s->until += FLIES; s->boss = -1;
-    full[k] = 0; if (count[k] > 0) count[k]--;
     if (!show(&s->go, M_TSPEAR, s->at, s->turn)) { end(s); return; }
     leaves(s->at, s->vel);
     buzz(k, 1, .12f);
@@ -402,15 +431,27 @@ static void my_spear(int k, V3 hand, Q4 q, float dt)
     show(&s->go, M_TSPEAR, s->at, s->turn);
 }
 
-static void tell_counts(void) { if (!in_room) return; publish_int("dgSpear", wears); if (pr_get("own_spear") == 1) publish_int("dgSpearN", count[0] + count[1] * 4); }
-
-static void change(void)
+/// 256: the hands are told one by one.
+static void tell_counts(void)
 {
-    if (!out && mods_locked()) { mods_say_locked(); return; }
-    if (!out && !fair_ready()) return;
-    out = !out;
-    sfx_me("reload", .6f);
-    buzz(0, .8f, .15f); buzz(1, .8f, .15f);
+    if (!in_room) return;
+    publish_int("dgSpear", wears);
+    if (pr_get("own_spear") == 1) publish_int("dgSpearN", count[0] + count[1] * 4 + (on[0] ? 16 : 0) + (on[1] ? 32 : 0) + (mine[0].on ? 64 : 0) + (mine[1].on ? 128 : 0) + 256);
+}
+
+/// A hand at a hip: it takes a spear from there, or hangs the one it has back.
+static void take(int k, int hip)
+{
+    if (on[k]) {
+        if (count[hip] >= MOST) hip = 1 - hip;
+        if (count[hip] >= MOST) return;
+        on[k] = 0; count[hip]++;
+        sfx_me("reload", .5f);
+    }
+    else if (mine[k].on) { if (now_s() > next_tell) { next_tell = now_s() + 5; tell("This hand still has a spear on its cord. Pull it back first"); } return; }
+    else if (count[hip] <= 0) { if (now_s() > next_tell) { next_tell = now_s() + 5; tell("No spears left on this side. Go to a refill station"); } return; }
+    else { on[k] = 1; count[hip]--; sfx_me("reload", .5f); }
+    buzz(k, .7f, .12f);
     tell_counts();
 }
 
@@ -489,17 +530,19 @@ static void my_hips(void *pm, V3 eye, V3 looks, int can)
         V3 at; Q4 turn; void *on;
         hip_place(f_holder[k] ? il2_ref(pm, f_holder[k]) : 0, f_holder[!k] ? il2_ref(pm, f_holder[!k]) : 0, eye, looks, k, &at, &turn, &on);
         hip_at[k] = at; hip_way[k] = ahead(turn);
-        hip(&hips[k], can ? count[k] - (loaded[k] ? 1 : 0) : 0, at, turn, on);
+        hip(&hips[k], can ? count[k] : 0, at, turn, on);
     }
 }
-/// A hand is at the spears of one of the hips.
+/// At the spears of which hip a hand is: 0 the left one, -1 at none.
 static int at_hip(V3 hand)
 {
+    int best = -1;
+    float near = REACH;
     for (int k = 0; k < 2; k++) {
-        float along = clampf(vdot(vsub(hand, hip_at[k]), hip_way[k]), -.55f, .6f);
-        if (vdist(hand, vadd(hip_at[k], vmul(hip_way[k], along))) < REACH) return 1;
+        float along = clampf(vdot(vsub(hand, hip_at[k]), hip_way[k]), -.55f, .6f), d = vdist(hand, vadd(hip_at[k], vmul(hip_way[k], along)));
+        if (d < near) { near = d; best = k; }
     }
-    return 0;
+    return best;
 }
 /// A hand is in one of the game's refill stations, or 30 cm from it.
 static int in_station(void *st, V3 hand)
@@ -526,14 +569,6 @@ static int at_station(V3 hand)
         for (int i = 0; i < il2_count(arr); i++) if (in_station(il2_items(arr)[i], hand)) return 1;
     }
     return 0;
-}
-static void refill(void)
-{
-    count[0] = count[1] = MOST;
-    sfx_me("reload", .6f);
-    buzz(0, .6f, .12f); buzz(1, .6f, .12f);
-    tell("Thunder spears: 3 on each side again");
-    tell_counts();
 }
 
 // ---- the others' ----
@@ -588,11 +623,13 @@ static void their_spears(float dt)
         if (body) for (int h = 0; h < 2; h++) holder[h] = f_nholder[h] ? il2_ref(as, f_nholder[h]) : 0;
         for (int h = 0; h < 2; h++) {
             V3 at = { 0, 0, 0 }; Q4 q = { 0, 0, 0, 1 };
-            int left = n < 0 ? 0 : (n >> (h * 2)) & 3, here = people[i].spears && person_hand(i, h, &at, &q), full_ = !slot(people[i].actor, h) && (n < 0 || left > 0);
+            int each = n >= 0 && (n & 256), away = slot(people[i].actor, h) != 0;       // each: from 1.99.1 on every hand is told by itself
+            int left = n < 0 ? 0 : (n >> (h * 2)) & 3, full_ = each ? (n >> (4 + h)) & 1 : !away && (n < 0 || left > 0);
+            int here = (each ? full_ || away || ((n >> (6 + h)) & 1) : people[i].spears) && person_hand(i, h, &at, &q);
             grip_at(h, &at, &q, 0);
             rack(&theirs[k].r[h], here, full_, at, q, here ? person_holds(i, h) : 0);
-            void *on;                                        // what hangs at his hip: what he has left, without the one on his handle
-            int shown = (left > MOST ? MOST : left) - (here && full_);
+            void *on;                                        // what hangs at his hip. 1.99.0 counted the one on his handle with them
+            int shown = (left > MOST ? MOST : left) - (!each && here && full_);
             if (shown > 0 && body && people[i].seen && vfine(people[i].head)) { hip_place(holder[h], holder[!h], people[i].head, game_forward(body), h, &at, &q, &on); hip(&theirs[k].hip[h], shown, at, q, 0); }
             else no_hip(&theirs[k].hip[h]);
         }
@@ -649,9 +686,9 @@ void spears_tick(float dt)
     void *pm = game_player();
     V3 hand[2], eye;
     Q4 q[2];
-    static double told, next_fill, next_tell;
+    static double told, next_fill;
     static void *seen;
-    if (pm != seen) { seen = pm; for (int k = 0; k < 2; k++) { count[k] = MOST; shift[k] = -1; pressed[k] = -9; } }      // another map: all of them again
+    if (pm != seen) { seen = pm; for (int k = 0; k < 2; k++) { count[k] = MOST; on[k] = 0; shift[k] = -1; pressed[k] = -9; } }      // another map: all of them again
     if (now_s() > told) { told = now_s() + .5; tell_counts(); }
     their_spears(dt);
     if (!pm || !hand_at(0, &hand[0], &q[0]) || !hand_at(1, &hand[1], &q[1]) || !my_head(&eye, 0)) return;
@@ -663,31 +700,31 @@ void spears_tick(float dt)
         last[k] = from;
         speed[k] = vlerp(speed[k], vlen(v) > 14 ? (V3){ 0, 0, 0 } : v, .5f);       // that fast: I was turned or put somewhere else
     }
-    if (out && mods_locked()) { mods_say_locked(); out = 0; }
-    if (out && pr_get("own_spear") != 1) out = 0;
-    wears = out && !im_dead() && (!inside() || (dungeon_fight() && arms_mine() == 0));
+    int can = pr_get("own_spear") == 1 && !mods_locked() && !im_dead() && (!inside() || (dungeon_fight() && arms_mine() == 0)), worn_ = wears;
+    if (!can) for (int k = 0; k < 2; k++) if (on[k]) { on[k] = 0; if (count[k] < MOST) count[k]++; }       // back to the hip
+    wears = on[0] || on[1] || mine[0].on || mine[1].on;
+    if (worn_ != wears) tell_counts();
     void *sword = il2_ref(pm, f_sword), *menu_ = f_menu ? il2_ref(pm, f_menu) : 0, *eyes = f_eye ? go_transform(il2_ref(pm, f_eye)) : 0;
     reticles(wears && !dead && !menu && !yes(m_active, menu_));
-    int can = pr_get("own_spear") == 1 && !mods_locked() && !im_dead() && !inside();
     my_hips(pm, eye, eyes ? game_forward(eyes) : (V3){ 0, 0, 1 }, can);
-    if (can && (count[0] < MOST || count[1] < MOST) && now_s() > next_fill) { next_fill = now_s() + .4; if (at_station(hand[0]) || at_station(hand[1])) refill(); }
+    static int was_dead;
+    if (im_dead() && !was_dead) { count[0] = count[1] = MOST; on[0] = on[1] = 0; tell_counts(); }      // dead: all six are there again
+    was_dead = im_dead();
     for (int k = 0; k < 2; k++) {
-        int here = wears && (!k || !il2_alive(sword) || yes(m_hier, sword));       // the right one is away while the flare gun is out
+        int here = !k || !il2_alive(sword) || yes(m_hier, sword);       // the right one is away while the flare gun is out
         V3 at = hand[k];
         Q4 turn = q[k];
         grip_at(k, &at, &turn, 1);                           // where the handle is and where its blade points: the frame hangs at its lower end
-        int ready = !mine[k].on && now_s() > next[k] && count[k] > 0, down = game_button(grip_[k]), press = down && !was_down[k];
+        int down = game_button(grip_[k]), press = down && !was_down[k];
         was_down[k] = down;
-        if (ready && !full[k]) { full[k] = 1; if (here) { sfx_me("reload", .25f); buzz(k, .25f, .05f); } }
-        loaded[k] = here && ready;
-        rack(&racks[k], here, ready, at, turn, il2_ref(pm, f_hands[k]));
-        if (!dead && !menu && press) {
-            if (can && at_hip(hand[k])) { pressed[k] = -9; change(); }       // at the spears on the hip: take them, or hang them back
-            else if (here && now_s() - pressed[k] < TWICE) {
-                pressed[k] = -9;
-                if (ready) fire(k, at, turn);
-                else if (!count[k] && now_s() > next_tell) { next_tell = now_s() + 5; tell("No spears left on this side. Go to a refill station"); }
-            } else pressed[k] = now_s();
+        Q4 points = turn;
+        if (here && on[k]) points = qlook(aim(k, seat(at, turn)));       // it points at where the reticle of this hand is: there it will fly
+        rack_(&racks[k], here && (on[k] || mine[k].on), on[k], at, turn, il2_ref(pm, f_hands[k]), &points);       // the frame stays while its spear is on the cord: the drum
+        if (can && !dead && !menu && press) {
+            int hip_ = at_hip(hand[k]);
+            if (hip_ >= 0) { pressed[k] = -9; take(k, hip_); }       // at the spears on a hip: take one, or hang it back
+            else if (on[k] && here && now_s() - pressed[k] < TWICE) { pressed[k] = -9; fire(k, at, turn); }
+            else pressed[k] = now_s();
         }
         if (mine[k].on) my_spear(k, at, turn, dt);
     }

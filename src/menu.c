@@ -248,7 +248,7 @@ static float room_ahead(V3 from, Q4 turn)
         void *a[] = { &from, &way, hit, &far, &layers, &no_triggers }, *r = il2_call(m_ray, 0, a);
         if (r && UNBOX(r, unsigned char) && hit[7] > .25f) near = fminf(near, AWAY * hit[7] / far);
     }
-    return near;
+    return fmaxf(near, AWAY * .7f);                          // never small and right in your face: rather a bit into the wall
 }
 
 /// In front of your eyes, upright, and it moves along with you. down: so much lower than your eyes.
@@ -852,14 +852,18 @@ static int aim(Board *to, float scale, float *x, float *y, int *click)
     *y = to->h / 2 - (o.y + d.y * t) / scale * 1000;
     if (t < 0 || t > 6 || *x < -20 || *y < -20 || *x > to->w + 20 || *y > to->h + 20) { pointer_away(); return 0; }
     pointing = 1;
-    if (!il2_alive(il2_held(h_beam))) { il2_drop(h_beam); h_beam = beam(); }
+    int fresh = !il2_alive(il2_held(h_beam));
+    if (fresh) { il2_drop(h_beam); h_beam = beam(); }
     void *b = go_transform(il2_held(h_beam));
+    if (fresh && b) { void *space = il2_call(m_parent, tr, 0); unsigned char yes = 1; void *pa[] = { space, &yes }; if (il2_alive(space)) il2_call(m_set_parent, b, pa); }      // a part of what you move with, like the board: it does not lag behind while you move
     if (b) { game_place(b, at, turn); game_scale(b, (V3){ 1, 1, t }); }
     if (!board_there(&cursor)) {
         board_start();
         board_box(0, 0, 26, 26, 13, 0x1A241FFF);
         board_box(4, 4, 18, 18, 9, BRASS);
         board_show(&cursor, "DoggoLeveling_Pointer", 26, 26, 520, 0);
+        void *fresh_dot = go_transform(il2_held(cursor.go)), *space = il2_call(m_parent, tr, 0); unsigned char yes = 1; void *pa[] = { space, &yes };
+        if (fresh_dot && il2_alive(space)) il2_call(m_set_parent, fresh_dot, pa);
     }
     void *dot = go_transform(il2_held(cursor.go));
     if (dot) { game_place(dot, vadd(at, vmul(way, t - .004f)), q); game_scale(dot, (V3){ scale, scale, scale }); }

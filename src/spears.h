@@ -11,4 +11,4 @@ void spear_seen_hit(int actor, V3 at, float size, int hand);
 int  spears_range_level(void);                               // 0 to 5: the upgrades of the cord
 int  spears_range(void);                                     // metres a spear flies before it explodes by itself
 void spears_buy_range(void);
-int  spears_left(int right);                                 // spears left on that side
+int  spears_left(int right);                                 // spears that hang at that hip

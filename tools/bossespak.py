@@ -24,5 +24,8 @@ bd=os.path.join(os.path.dirname(os.path.abspath(src)),'bosses'); os.makedirs(bd,
 names=[(f,src+'/'+f) for f in FILES]+[('bosssounds.pak',bd+'/bosssounds.pak')]; at=64+32*len(names); head=b'';body=b''
 for n,path in names:
     d=open(path,'rb').read(); pad=-(at+len(body))%16; body+=b'\0'*pad; head+=struct.pack('<24s2i',n.encode(),at+len(body),len(d)); body+=d
-all_=at+len(body); os.makedirs(os.path.dirname(os.path.abspath(out)),exist_ok=True); open(out,'wb').write(struct.pack('<4si16s2i32x',b'DGBP',1,ver.encode(),len(names),all_)+head+body)
+all_=at+len(body); os.makedirs(os.path.dirname(os.path.abspath(out)),exist_ok=True); whole=struct.pack('<4si16s2i32x',b'DGBP',1,ver.encode(),len(names),all_)+head+body
+# A new file beside it, then put in its place, and nothing at all when it is the same: a game (or a player of the rig) that has the old one open keeps reading the old one.
+# Written over where it lay, the players of the rig that were in a fight just then died (SIGSEGV in the middle of a test).
+if not os.path.exists(out) or open(out,'rb').read()!=whole: open(out+'.new','wb').write(whole); os.replace(out+'.new',out)
 print(out,ver,len(names),'files',round(all_/1e6,1),'MB;','sounds: %d stay in the mod (%.1f MB), %d go with the bosses (%.1f MB)'%(len(core),sum(map(len,core))/1e6,len(boss),sum(map(len,boss))/1e6))

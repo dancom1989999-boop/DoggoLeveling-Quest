@@ -433,8 +433,8 @@ static void part(char shape, int light, int coarse)
     for (int i = 0; i < rings - 1; i++)
         for (int j = 0; j < around; j++) {
             int a = first + i * (around + 1) + j, b = a + around + 1;
-            if (i < rings - 2 || !cone) triangle(a, b, b + 1);
-            else triangle(a, b, a + 1);
+            if (i < rings - 2) triangle(a, b, b + 1);
+            else triangle(a, b, a + 1);                      // the last ring ends in one point, for a ball too: its top was open
             if (i > 0 && (i < rings - 2)) triangle(a, b + 1, a + 1);
         }
 }
