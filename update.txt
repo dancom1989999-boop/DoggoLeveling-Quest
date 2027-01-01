@@ -1,7 +1,7 @@
-1.99.1
+1.99.2
 libdoggoleveling.so
-e18cecac94c65b87aa1905e6db2c676411d0ac278affacd93372d6635c066431
-52223208
+98fa24ece90cd295fcabe8481a618e48ba52b0941456bc9dcab02acdbaee00c1
+52311104
 maps
 1.86.1
 doggomaps.pak
@@ -13,8 +13,7 @@ doggobosses.pak
 011ab6254a4f606fe872e24a6efcc79ba410bdbb054697ee4b02311d3c88be41
 38419344
 news
-Thunder spears: take one from your hip with the grip, grip twice to fire. One titan per spear
-Spears refill with your gas and blades at a station, and when you die. They aim at your crosshair
-Colossal Titan grabs houses in Shiganshina and throws them
-Rod Reiss holds on to the wall and smashes homes. Throw the barrels on the wall at him
-Fixes: menus not small in your face, pets on Quest, Crystal Caverns seen through the tunnel
+Thunder spears hang on the outer side of your blade boxes, in a holder of their own
+New mount under the handle: it turns with the spear, and your handle skins stay visible
+Other players' spears are at their hips, not at their shoulders
+The Attack Titan has his jaw again

@@ -1,5 +1,5 @@
-// The thunder spears, the same as in the PC mod (Spears.cs). They hang beside the boxes of your blades, three on each side. Press the grip with
-// a hand at them: that hand takes one, and it hangs in a frame under its handle. The blades stay. Press the grip of that hand twice: its spear
+// The thunder spears, the same as in the PC mod (Spears.cs). While you have them, the box of the blades at each hip wears a holder (holder.bin,
+// made by tools/holder.py): three spears on the outer side of it. Press the grip with a hand at them: that hand takes one, and it hangs in a frame under its handle. The blades stay. Press the grip of that hand twice: its spear
 // flies to where the game's own reticle of that hand is and sticks where it hits, with a cord to your hand. It explodes when you pull that hand
 // back, also while it still flies, and only what is close to a nape is hurt. At the end of its cord (110 metres, more with the upgrades) it
 // explodes by itself. For the next one you reach to your hip again. A refill station of the game gives three on each side again.
@@ -24,6 +24,7 @@
 #include "vec.h"
 #include "world.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define SPEED 90.f
@@ -50,15 +51,16 @@ typedef struct {
     float gone;
     int on, stuck, armed, falls, boss, bone, actor, hand;
 } Spear;
-typedef struct { uint32_t frame, full; void *in[2]; } Rack;       // in: the hand they are a part of
+typedef struct { uint32_t clamp, frame, full; void *in[3]; } Rack;       // in: the hand they are a part of
 static Spear mine[2], others[24];
 static Rack racks[2];
-typedef struct { uint32_t go[MOST]; void *in[MOST]; } Hip;        // the spears beside the box of the blades
+typedef struct { uint32_t go[MOST], holder; void *in[MOST], *holder_in; } Hip;        // the holder on the box of the blades, and the spears in it
 static struct { int actor; Rack r[2]; Hip hip[2]; } theirs[24];
 static Hip hips[2];
 static double pressed[2] = { -9, -9 }, next_tell;
 static float shift[2] = { -1, -1 };
-static V3 last[2], speed[2], hip_at[2], hip_way[2];
+static V3 last[2], speed[2], hip_at[2], hip_base[2];
+static Q4 hip_turn[2] = { { 0, 0, 0, 1 }, { 0, 0, 0, 1 } };
 static int count[2] = { MOST, MOST }, on[2], wears;      // count: what hangs at the hips. on: a spear hangs under the handle of this hand. wears: a hand has one, or one of mine is on its way
 static void *f_sword, *f_eye, *f_handle[2], *f_holder[2], *f_nholder[2], *t_filter, *t_collider, *t_refill[2], *m_mesh, *m_bounds, *m_part, *m_rend_is, *m_col_bounds, *m_on, *m_active, *m_hier, *m_rot, *m_rays, *m_find_id, *m_trigger, *m_tag, *m_enabled, *m_name, *m_root, *m_in_parent, *m_radius, *m_go, *m_up, *t_titan[8], *f_dead[4], *f_hands[2], *f_body, *t_gh, *f_reticle, *f_menu, *t_boss[2], *f_nape, *m_nape_hit, *m_damage, *t_rend, *m_kids;
 
@@ -158,7 +160,19 @@ static void *show(uint32_t *h, int model, V3 at, Q4 turn)
 static void handle(V3 *at, Q4 *q) { *at = vadd(*at, qrot(*q, (V3){ 0, -.066f, -.008f })); *q = qmul(*q, qturn(-40, 0, 0)); }
 static V3 ahead(Q4 q) { return qrot(q, (V3){ 0, 0, 1 }); }
 static V3 seat(V3 hand, Q4 q) { return vadd(hand, qrot(q, (V3){ 0, -UNDER, 0 })); }       // its middle is right under the middle of the grip
-static V3 drum(V3 hand, Q4 q) { return vadd(hand, qrot(q, (V3){ 0, -.105f, -.19f })); }
+static Q4 looks_(Q4 q) { return qmul(q, qturn(40, 0, 0)); }      // the blade looks up from the hand, the spear looks where the hand does
+static V3 drum(V3 hand, Q4 q) { return vadd(seat(hand, q), qrot(looks_(q), (V3){ 0, .079f, -.3f })); }      // the reel on the cradle (REEL in holder.py)
+/// The same turn, brought to look along `way` the shortest way round: it keeps what is up.
+static Q4 towards(Q4 q, V3 way)
+{
+    V3 f = qrot(q, (V3){ 0, 0, 1 });
+    way = vunit(way);
+    Q4 d = { f.y * way.z - f.z * way.y, f.z * way.x - f.x * way.z, f.x * way.y - f.y * way.x, 1 + vdot(f, way) };
+    float l = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z + d.w * d.w);
+    if (d.w < .01f || l < .01f) return q;
+    return qmul((Q4){ d.x / l, d.y / l, d.z / l, d.w / l }, q);
+}
+static void hang(uint32_t *h, void **in, int which, const char *name, V3 at, Q4 q, void *on);
 /// Something I wear is a part of the hand, so that it moves with it in the same moment, however fast that is.
 static void worn(uint32_t *h, void **in, int model, V3 at, Q4 q, void *on)
 {
@@ -168,12 +182,12 @@ static void worn(uint32_t *h, void **in, int model, V3 at, Q4 q, void *on)
     tr_under(tr, on);
     *in = on;
 }
-static void rack_(Rack *r, int here, int loaded, V3 hand, Q4 q, void *on, const Q4 *points)       // points: where the loaded spear looks, when not along the handle
+/// points: where the spear looks. The cradle that grips it turns with it, in the swivel of the clamp on the handle.
+static void rack(Rack *r, int here, int loaded, V3 hand, Q4 q, Q4 points, void *on)
 {
-    if (here) worn(&r->frame, &r->in[0], M_TRACK, hand, q, on); else drop(&r->frame);
-    if (here && loaded) worn(&r->full, &r->in[1], M_TSPEAR, seat(hand, q), points ? *points : q, on); else drop(&r->full);
+    if (here) { hang(&r->clamp, &r->in[2], 2, "DoggoLeveling_tclamp", hand, q, on); hang(&r->frame, &r->in[0], 3, "DoggoLeveling_track", seat(hand, q), points, on); } else { drop(&r->clamp); drop(&r->frame); }
+    if (here && loaded) worn(&r->full, &r->in[1], M_TSPEAR, seat(hand, q), points, on); else drop(&r->full);
 }
-static void rack(Rack *r, int here, int loaded, V3 hand, Q4 q, void *on) { rack_(r, here, loaded, hand, q, on, 0); }
 static void leaves(V3 at, V3 vel)
 {
     sfx("launch", at, .7f, 14, 1.3f);
@@ -434,9 +448,12 @@ static void my_spear(int k, V3 hand, Q4 q, float dt)
 /// 256: the hands are told one by one.
 static void tell_counts(void)
 {
+    static int told;                                         // the others know my numbers
     if (!in_room) return;
     publish_int("dgSpear", wears);
-    if (pr_get("own_spear") == 1) publish_int("dgSpearN", count[0] + count[1] * 4 + (on[0] ? 16 : 0) + (on[1] ? 32 : 0) + (mine[0].on ? 64 : 0) + (mine[1].on ? 128 : 0) + 256);
+    if (pr_get("own_spear") != 1) { if (told) publish_int("dgSpearN", 0); return; }       // not mine any more: no spears and no holder at my hips
+    told = 1;
+    publish_int("dgSpearN", count[0] + count[1] * 4 + (on[0] ? 16 : 0) + (on[1] ? 32 : 0) + (mine[0].on ? 64 : 0) + (mine[1].on ? 128 : 0) + 256);
 }
 
 /// A hand at a hip: it takes a spear from there, or hangs the one it has back.
@@ -466,13 +483,15 @@ static int starts(void *str, const char *with)
     return 1;
 }
 typedef struct { V3 middle, half; } Box;
+#define FINE 13
+#define USUAL .0534f        // of the game's own handle: when it cannot be measured
 /// How far under the grip the frame hangs: at the lowest point of the handle that one sees. The frame begins 2.6 cm under the middle of the grip by itself.
 static float shift_of(int k)
 {
     if (shift[k] >= 0) return shift[k];
     void *pm = game_player(), *h = pm && f_handle[k] ? il2_ref(pm, f_handle[k]) : 0;
     V3 at; Q4 q;
-    if (!il2_alive(h) || !hand_at(k, &at, &q)) return .03f;
+    if (!il2_alive(h) || !hand_at(k, &at, &q)) return USUAL;
     handle(&at, &q);
     float low = 0;
     int any = 0;
@@ -484,63 +503,134 @@ static float shift_of(int k)
         void *b = il2_call(m_bounds, mesh, 0), *tr = game_transform(mf);
         if (!b || !tr) continue;
         Box box = UNBOX(b, Box);
-        for (int c = 0; c < 8; c++) {
-            V3 p = tr_point(tr, (V3){ box.middle.x + (c & 1 ? box.half.x : -box.half.x), box.middle.y + (c & 2 ? box.half.y : -box.half.y), box.middle.z + (c & 4 ? box.half.z : -box.half.z) });
+        for (int c = 0; c < FINE * FINE * FINE; c++) {       // all through its box, not only the corners: those are at its two ends, further from the grip than what counts
+            float fx = c % FINE * 2.f / (FINE - 1) - 1, fy = c / FINE % FINE * 2.f / (FINE - 1) - 1, fz = c / (FINE * FINE) * 2.f / (FINE - 1) - 1;
+            V3 p = tr_point(tr, (V3){ box.middle.x + fx * box.half.x, box.middle.y + fy * box.half.y, box.middle.z + fz * box.half.z });
             V3 in = qrot(inv(q), vsub(p, at));
             if (fabsf(in.z) < .12f && fabsf(in.x) < .08f) { low = any ? fminf(low, in.y) : in.y; any = 1; }      // only what is around the grip, not the blade's end
         }
     }
-    return shift[k] = any ? clampf(-low - .026f, 0, .12f) : .03f;
+    return shift[k] = any ? clampf(-low - .026f, 0, .12f) : USUAL;
 }
 /// From the hand to where the frame hangs: the handle in it, and down to its lower end. Another player's handle is taken to be like mine.
-static void grip_at(int k, V3 *at, Q4 *q, int mine_) { handle(at, q); *at = vadd(*at, qrot(*q, (V3){ 0, -(mine_ ? shift_of(k) : shift[k] >= 0 ? shift[k] : .03f), 0 })); }
+static void grip_at(int k, V3 *at, Q4 *q, int mine_) { handle(at, q); *at = vadd(*at, qrot(*q, (V3){ 0, -(mine_ ? shift_of(k) : shift[k] >= 0 ? shift[k] : USUAL), 0 })); }
 
 // ---- at the hips, and the stations ----
 
-/// That is where a hip can be: under the head, and not far from it.
-static int hip_like(V3 p, V3 head) { float down = head.y - p.y; p.y = head.y; return down > .3f && down < 1.3f && vdist(p, head) < .6f; }
-/// Where the spears of a side hang: beside the box of its blades, pointing forward and a bit down. Without that box: under the head.
-static void hip_place(void *holder, void *other, V3 head, V3 looks, int k, V3 *at, Q4 *turn, void **on)
+// ---- the metal: holder.bin, clamp.bin and cradle.bin, made by tools/holder.py ----
+
+#define FILE_IN(n) __asm__(".section .rodata\n.balign 4\n.global " #n "_bin\n.hidden " #n "_bin\n" #n "_bin:\n.incbin \"" SRC "/" #n ".bin\"\n.balign 4\n.previous\n"); extern const unsigned char n##_bin[]
+FILE_IN(holder);
+FILE_IN(clamp);
+FILE_IN(cradle);
+static uint32_t shapes[4], metal;                            // the holder of the right hip, the same in a mirror for the left one, what is bolted to a handle, what grips the spear
+static float racked = .8f;                                   // a spear in the holder is shown this much smaller
+static V3 slots[MOST] = { { .139f, .03f, -.087f }, { .139f, .03f, -.014f }, { .139f, .03f, .059f } };       // where the three spears sit, as the right box sees it. The file says it again
+/// One of the four shapes and the paint: the corners, where they look, and the number of the colour of each, as where it is on the strip of colours.
+static int shape_ready(int which)
 {
+    static int bad[4];
+    if (il2_alive(il2_held(shapes[which])) && il2_alive(il2_held(metal))) return 1;
+    if (bad[which] || !models_ready()) return 0;
+    const unsigned char *p = which < 2 ? holder_bin : which == 2 ? clamp_bin : cradle_bin;
+    uint32_t n[3], colours[16];
+    float f[1 + 3 * MOST];
+    if (memcmp(p, "DGH1", 4)) { bad[which] = 1; return 0; }
+    memcpy(f, p + 4, sizeof f); memcpy(n, p + 4 + sizeof f, sizeof n); p += 4 + sizeof f + sizeof n;
+    int cn = n[0], vn = n[1], tn = n[2];
+    if (cn < 1 || cn > 16 || vn < 3 || vn > 65000 || tn < 3) { bad[which] = 1; return 0; }
+    if (which < 2) {
+        racked = f[0];
+        for (int i = 0; i < MOST; i++) slots[i] = (V3){ f[1 + 3 * i], f[2 + 3 * i], f[3 + 3 * i] };
+    }
+    memcpy(colours, p, 4 * cn); p += 4 * cn;
+    V3 *v = malloc(vn * sizeof(V3)), *nn = malloc(vn * sizeof(V3));
+    float *uv = malloc(vn * 2 * sizeof(float));
+    int *t = malloc(tn * sizeof(int));
+    if (v && nn && uv && t) {
+        const unsigned char *pn = p + 6 * vn, *pc = pn + 3 * vn, *pt = pc + vn;
+        float side = which == 1 ? -1 : 1;
+        for (int i = 0; i < vn; i++) {
+            int16_t c[3];
+            memcpy(c, p + 6 * i, 6);
+            v[i] = (V3){ side * c[0] / 32767.f, c[1] / 32767.f, c[2] / 32767.f };
+            nn[i] = (V3){ side * (signed char)pn[3 * i] / 127.f, (signed char)pn[3 * i + 1] / 127.f, (signed char)pn[3 * i + 2] / 127.f };
+            uv[2 * i] = (pc[i] + .5f) / cn; uv[2 * i + 1] = .5f + .4f * (which < 2 ? nn[i].z : nn[i].y);       // lighter where it looks up
+        }
+        for (int i = 0; i < tn; i++) { uint16_t x; memcpy(&x, pt + 2 * i, 2); t[i] = x; }
+        if (which == 1) for (int i = 0; i + 2 < tn; i += 3) { int x = t[i]; t[i] = t[i + 1]; t[i + 1] = x; }
+        void *m = il2_alive(il2_held(shapes[which])) ? il2_held(shapes[which]) : mesh_raw(v, nn, uv, vn, t, tn), *mat = il2_alive(il2_held(metal)) ? il2_held(metal) : material_of(colours, cn, 0);
+        if (m && !il2_alive(il2_held(shapes[which]))) { il2_drop(shapes[which]); shapes[which] = il2_hold(m); }
+        if (mat && !il2_alive(il2_held(metal))) { il2_drop(metal); metal = il2_hold(mat); }
+    }
+    free(v); free(nn); free(uv); free(t);
+    return il2_alive(il2_held(shapes[which])) && il2_alive(il2_held(metal));
+}
+/// One of the shapes, as a part of something.
+static void hang(uint32_t *h, void **in, int which, const char *name, V3 at, Q4 q, void *on)
+{
+    if (!shape_ready(which)) { drop(h); return; }
+    void *g = *h ? il2_held(*h) : 0;
+    if (!il2_alive(g)) { il2_drop(*h); g = thing(name, 0, (V3){ 0, 0, 0 }, il2_held(shapes[which]), il2_held(metal)); *h = g ? il2_hold(g) : 0; *in = 0; }
+    void *tr = g ? go_transform(g) : 0;
+    if (!tr) return;
+    game_place(tr, at, q);
+    if (il2_alive(on) && *in != on) { tr_under(tr, on); *in = on; }
+}
+
+// ---- at the hips, and the stations ----
+
+/// Where the holder of a side is: on the game's box of the blades itself, turned like it. Only without that box: under this head, where the game has its boxes.
+static void hip_place(void *box, V3 head, V3 looks, int k, V3 *at, Q4 *turn, void **on)
+{
+    void *tr = il2_alive(box) && yes(m_hier, box) ? go_transform(box) : 0;
+    if (tr) { *on = tr; *at = game_pos(tr); *turn = turn_of(tr); return; }
     V3 flat = looks;
     flat.y = 0;
     if (vdot(flat, flat) < .01f) flat = (V3){ 0, 0, 1 };
-    flat = vunit(flat);
-    V3 side = vmul((V3){ flat.z, 0, -flat.x }, k ? 1 : -1);
-    *on = 0;
-    void *tr = il2_alive(holder) && il2_alive(other) && yes(m_hier, holder) ? go_transform(holder) : 0, *tr2 = tr ? go_transform(other) : 0;
-    if (tr && tr2 && hip_like(game_pos(tr), head) && hip_like(game_pos(tr2), head)) {
-        V3 here = game_pos(tr), across = vsub(here, game_pos(tr2));
-        across.y = 0;
-        if (vdot(across, across) > .0004f) { side = vunit(across); flat = vmul((V3){ -side.z, 0, side.x }, k ? 1 : -1); }
-        *at = vadd(here, vmul(side, .1f)); *on = tr;
-    } else *at = vsub(vadd(vup(head, -.72f), vmul(side, .3f)), vmul(flat, .05f));
-    *turn = qlook(vup(flat, -.3f));
-    *at = vsub(*at, vmul(ahead(*turn), .12f));                // most of it is behind you
+    Q4 body = qlook(flat);
+    *on = 0; *at = vadd(head, qrot(body, (V3){ k ? .3f : -.24f, -.8f, -.3f })); *turn = qmul(body, qturn(-110, 0, 0));       // how the game has its box on the body
 }
-static void hip(Hip *h, int shown, V3 at, Q4 turn, void *on)
+static void no_hip(Hip *h) { for (int i = 0; i < MOST; i++) drop(&h->go[i]); drop(&h->holder); }
+/// Where a spear of a hip sits, as its box sees it: outside. The lowest goes last.
+static V3 slot_of(int k, int i) { return (V3){ k ? slots[i].x : -slots[i].x, slots[i].y, slots[i].z }; }
+/// The holder of one hip and the spears that are left in it.
+static void hip(Hip *h, int k, int wears_, int shown, V3 at, Q4 turn, void *on)
 {
-    for (int i = 0; i < MOST; i++)
-        if (i < shown) worn(&h->go[i], &h->in[i], M_TSPEAR, vadd(at, qrot(turn, (V3){ 0, .045f - .09f * i, 0 })), turn, on); else drop(&h->go[i]);
+    int which = k ? 0 : 1;
+    if (!wears_ || !shape_ready(which)) { no_hip(h); return; }
+    hang(&h->holder, &h->holder_in, which, "DoggoLeveling_Holder", at, turn, on);
+    if (!h->holder) { no_hip(h); return; }
+    Q4 lies = qmul(qmul(turn, qturn(90, 0, 0)), qturn(0, 0, k ? 90 : -90));       // a spear in the holder points along the box, to the front, its back to the box
+    for (int i = 0; i < MOST; i++) {
+        if (i >= shown) { drop(&h->go[i]); continue; }
+        int fresh = !h->go[i] || !il2_alive(il2_held(h->go[i]));
+        void *sp = show(&h->go[i], M_TSPEAR, vadd(at, qrot(turn, slot_of(k, i))), lies);
+        if (!sp) continue;
+        if (fresh) { game_scale(sp, (V3){ racked, racked, racked }); h->in[i] = 0; }
+        if (il2_alive(on) && h->in[i] != on) { tr_under(sp, on); h->in[i] = on; }
+    }
 }
-static void no_hip(Hip *h) { for (int i = 0; i < MOST; i++) drop(&h->go[i]); }
 static void my_hips(void *pm, V3 eye, V3 looks, int can)
 {
     for (int k = 0; k < 2; k++) {
         V3 at; Q4 turn; void *on;
-        hip_place(f_holder[k] ? il2_ref(pm, f_holder[k]) : 0, f_holder[!k] ? il2_ref(pm, f_holder[!k]) : 0, eye, looks, k, &at, &turn, &on);
-        hip_at[k] = at; hip_way[k] = ahead(turn);
-        hip(&hips[k], can ? count[k] : 0, at, turn, on);
+        hip_place(f_holder[k] ? il2_ref(pm, f_holder[k]) : 0, eye, looks, k, &at, &turn, &on);
+        shape_ready(0);
+        hip_base[k] = at; hip_turn[k] = turn; hip_at[k] = vadd(at, qrot(turn, slot_of(k, 1)));
+        hip(&hips[k], k, can, can ? count[k] : 0, at, turn, on);
     }
 }
-/// At the spears of which hip a hand is: 0 the left one, -1 at none.
+/// At the holder of which hip a hand is: 0 the left one, -1 at none. All along its spears, and in to the middle of the box.
 static int at_hip(V3 hand)
 {
     int best = -1;
     float near = REACH;
     for (int k = 0; k < 2; k++) {
-        float along = clampf(vdot(vsub(hand, hip_at[k]), hip_way[k]), -.55f, .6f), d = vdist(hand, vadd(hip_at[k], vmul(hip_way[k], along)));
-        if (d < near) { near = d; best = k; }
+        V3 q = qrot(inv(hip_turn[k]), vsub(hand, hip_base[k]));
+        if (!k) q.x = -q.x;
+        q.x -= clampf(q.x, 0, slots[1].x); q.y -= clampf(q.y, slots[1].y - .52f * racked, slots[1].y + .464f * racked); q.z -= clampf(q.z, slots[0].z, slots[2].z);
+        if (vlen(q) < near) { near = vlen(q); best = k; }
     }
     return best;
 }
@@ -611,7 +701,7 @@ static void their_spears(float dt)
     for (int i = 0; i < people_n && i < 24; i++) wanted[i] = !people[i].mine && (people[i].spears || people[i].spear_n >= 0);       // an older version tells no numbers: then only while they are on
     for (int i = 0; i < 24; i++) {
         int k = theirs[i].actor ? person_of(theirs[i].actor) : -1;
-        if (theirs[i].actor && (k < 0 || k >= 24 || !wanted[k])) { for (int h = 0; h < 2; h++) { drop(&theirs[i].r[h].frame); drop(&theirs[i].r[h].full); no_hip(&theirs[i].hip[h]); } theirs[i].actor = 0; }
+        if (theirs[i].actor && (k < 0 || k >= 24 || !wanted[k])) { for (int h = 0; h < 2; h++) { drop(&theirs[i].r[h].clamp); drop(&theirs[i].r[h].frame); drop(&theirs[i].r[h].full); no_hip(&theirs[i].hip[h]); } theirs[i].actor = 0; }
     }
     for (int i = 0; i < people_n && i < 24; i++) {
         if (!wanted[i]) continue;
@@ -627,11 +717,15 @@ static void their_spears(float dt)
             int left = n < 0 ? 0 : (n >> (h * 2)) & 3, full_ = each ? (n >> (4 + h)) & 1 : !away && (n < 0 || left > 0);
             int here = (each ? full_ || away || ((n >> (6 + h)) & 1) : people[i].spears) && person_hand(i, h, &at, &q);
             grip_at(h, &at, &q, 0);
-            rack(&theirs[k].r[h], here, full_, at, q, here ? person_holds(i, h) : 0);
+            rack(&theirs[k].r[h], here, full_, at, q, looks_(q), here ? person_holds(i, h) : 0);
             void *on;                                        // what hangs at his hip. 1.99.0 counted the one on his handle with them
             int shown = (left > MOST ? MOST : left) - (!each && here && full_);
-            if (shown > 0 && body && people[i].seen && vfine(people[i].head)) { hip_place(holder[h], holder[!h], people[i].head, game_forward(body), h, &at, &q, &on); hip(&theirs[k].hip[h], shown, at, q, 0); }
-            else no_hip(&theirs[k].hip[h]);
+            if (n > 0 && body) {                             // 0: he has none any more. His holder is on his own box of the blades
+                V3 head; Q4 looks;
+                if (!person_head(i, &head, &looks)) head = game_pos(body);       // only for someone without the boxes: his head as the game shows it, not his name
+                hip_place(holder[h], head, game_forward(body), h, &at, &q, &on);
+                hip(&theirs[k].hip[h], h, 1, shown, at, q, on);
+            } else no_hip(&theirs[k].hip[h]);
         }
     }
     for (int i = 0; i < 24; i++) {
@@ -717,9 +811,9 @@ void spears_tick(float dt)
         grip_at(k, &at, &turn, 1);                           // where the handle is and where its blade points: the frame hangs at its lower end
         int down = game_button(grip_[k]), press = down && !was_down[k];
         was_down[k] = down;
-        Q4 points = turn;
-        if (here && on[k]) points = qlook(aim(k, seat(at, turn)));       // it points at where the reticle of this hand is: there it will fly
-        rack_(&racks[k], here && (on[k] || mine[k].on), on[k], at, turn, il2_ref(pm, f_hands[k]), &points);       // the frame stays while its spear is on the cord: the drum
+        Q4 points = looks_(turn);
+        if (here && on[k]) points = towards(points, aim(k, seat(at, turn)));       // it points at where the reticle of this hand is: there it will fly
+        rack(&racks[k], here && (on[k] || mine[k].on), on[k], at, turn, points, il2_ref(pm, f_hands[k]));       // the frame stays while its spear is on the cord: the drum
         if (can && !dead && !menu && press) {
             int hip_ = at_hip(hand[k]);
             if (hip_ >= 0) { pressed[k] = -9; take(k, hip_); }       // at the spears on a hip: take one, or hang it back
@@ -733,6 +827,6 @@ void spears_tick(float dt)
 
 void spears_rebuild(void)                                    // other graphics: they are built again
 {
-    for (int k = 0; k < 2; k++) { drop(&racks[k].frame); drop(&racks[k].full); no_hip(&hips[k]); }
-    for (int i = 0; i < 24; i++) for (int h = 0; h < 2; h++) { drop(&theirs[i].r[h].frame); drop(&theirs[i].r[h].full); no_hip(&theirs[i].hip[h]); }
+    for (int k = 0; k < 2; k++) { drop(&racks[k].clamp); drop(&racks[k].frame); drop(&racks[k].full); no_hip(&hips[k]); }
+    for (int i = 0; i < 24; i++) for (int h = 0; h < 2; h++) { drop(&theirs[i].r[h].clamp); drop(&theirs[i].r[h].frame); drop(&theirs[i].r[h].full); no_hip(&theirs[i].hip[h]); }
 }

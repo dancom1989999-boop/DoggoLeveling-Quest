@@ -921,7 +921,7 @@ static void *skin_mesh_of(int part, int *mats, int *mats_n)
     if ((arr = il2_array(k_v3, n))) { memcpy(il2_items(arr), no, n * 12); with(m, m_sn, arr); }
     if ((arr = il2_array(k_v2, n))) { memcpy(il2_items(arr), uv, n * 8); with(m, m_su, arr); }
     if ((arr = il2_array(k_v4, n))) { memcpy(il2_items(arr), ta, n * 16); with(m, m_stg, arr); }
-    if ((arr = il2_array(k_bw, n))) { memcpy(il2_items(arr), bw, n * 32); with(m, m_sbw, arr); }
+    if ((arr = il2_array(k_bw, n))) { memcpy(il2_items(arr), bw, n * 32); bw_sort(il2_items(arr), n); with(m, m_sbw, arr); }
     if ((arr = il2_array(k_m4, used_n))) {
         float *f = (float *)il2_items(arr);                  // column after column
         for (int i = 0; i < used_n; i++, f += 16) for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) f[c * 4 + r] = r == 3 ? c == 3 : binds[used[i]].m[r][c];

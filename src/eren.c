@@ -768,7 +768,7 @@ static void *skin_mesh(const Vert *verts, int verts_n, int parts, const uint16_t
     if ((arr = il2_array(k_bw, n))) {
         struct { float w[4]; int b[4]; } *v = (void *)il2_items(arr);
         for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) { v[i].w[k] = verts[i].w[k] / 255.f; v[i].b[k] = verts[i].w[k] ? bone_no(verts[i].b[k]) : 0; }
-        give(m, m_sbw, arr);
+        bw_sort(il2_items(arr), n); give(m, m_sbw, arr);
     }
     if ((arr = il2_array(k_m4, used_n))) {
         float *f = (float *)il2_items(arr);                  // column after column

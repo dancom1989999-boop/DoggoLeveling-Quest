@@ -143,6 +143,7 @@ static void *make(const Piece *o, const int *bone, int bones, const float *bind)
             if (!bone) to = b; else if (o->v[i].w[k]) for (int j = 0; j < bones; j++) if (bone[j] == b) { to = j; break; }
             bw[i].w[k] = o->v[i].w[k] / 255.f; bw[i].b[k] = o->v[i].w[k] ? to : 0;
         }
+        bw_sort(bw, n);
         fill(m, m_sbw, k_bw, bw, n, 32);
         void *arr = il2_array(k_m4, bones), *a[] = { arr };
         if (arr) {
