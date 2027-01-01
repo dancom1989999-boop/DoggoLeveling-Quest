@@ -1,7 +1,7 @@
-2.0.2
+2.1.0
 libdoggoleveling.so
-f188181481346d383f0b8d2124ae75116284a6fc42175ec9f785ac0ced8cfee3
-52455188
+29b76cf91c98a566e5c94017668f36a4a9e62ded68fa150ca3927fd76958211b
+52494884
 maps
 1.87.0
 doggomaps.pak
@@ -13,4 +13,8 @@ doggobosses.pak
 011ab6254a4f606fe872e24a6efcc79ba410bdbb054697ee4b02311d3c88be41
 38419344
 news
+Friends: see who is online, their stats, and where they play. Hold X, then Friends
+Clans: every name exists only once, ask to join one, and see who is in it
+Did you wear clan letters? Switch on friends and clans and make your clan before the name is gone
+It is off until you switch it on, and the page says what others can see
 When the Colossal Titan wipes his nape, thunder spears that are stuck there are gone
