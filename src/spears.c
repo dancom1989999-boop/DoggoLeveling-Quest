@@ -486,6 +486,19 @@ static void my_spear(int k, V3 hand, Q4 q, float dt)
     show(&s->go, M_TSPEAR, s->at, s->turn);
 }
 
+static void brushed(V3 at) { sfx("tink", at, 1, 40, .5f); for (int i = 0; i < 4; i++) air_smoke(at, vmul(vunit(rball()), 3), 1.2f, .7f, 0xDCD8D080); }
+int spears_wiped(V3 at, float wide)
+{
+    int n = 0;
+    for (int k = 0; k < 2; k++) {
+        if (!mine[k].on || !mine[k].stuck || vdist(mine[k].at, at) > wide) continue;
+        brushed(mine[k].at); lose(k); n++;
+        buzz(k, .8f, .2f);
+        net_msg(1, 0, "spearhit", "vfi", (V3){ 0, 0, 0 }, 0., k);
+    }
+    for (int i = 0; i < (int)(sizeof others / sizeof *others); i++) if (others[i].on && others[i].stuck && vdist(others[i].at, at) <= wide) brushed(others[i].at);      // gone when its owner says so
+    return n;
+}
 /// 256: the hands are told one by one.
 static void tell_counts(void)
 {

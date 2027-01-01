@@ -1,7 +1,7 @@
-2.0.1
+2.0.2
 libdoggoleveling.so
-e495bccaba584470207f525e7f69fa2dfb9245b99855a547fbdb01ecc8b19adb
-52454112
+f188181481346d383f0b8d2124ae75116284a6fc42175ec9f785ac0ced8cfee3
+52455188
 maps
 1.87.0
 doggomaps.pak
@@ -13,8 +13,4 @@ doggobosses.pak
 011ab6254a4f606fe872e24a6efcc79ba410bdbb054697ee4b02311d3c88be41
 38419344
 news
-Thunder spears do 1,000 damage where a titan or boss can be hurt, and the game shows the number
-Hard Armoured Titan: a switch in the bosses tab, then the black flare. You are lent spears
-Fight for Shiganshina: you can leave the house again
-Opening the menu no longer makes the screen go black
-With Die from flares on, your own flare can kill you too
+When the Colossal Titan wipes his nape, thunder spears that are stuck there are gone

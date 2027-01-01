@@ -21,6 +21,7 @@
 #include "quality.h"
 #include "ruins.h"
 #include "sfx.h"
+#include "spears.h"
 #include "shigan.h"
 #include "titans.h"
 #include "vec.h"
@@ -1279,6 +1280,7 @@ static void looks(void)
     }
     if ((act == SWEEPL || act == SWEEPR) && cue(29, 1.75)) rain(key_at(act == SWEEPL ? LHAND : RHAND), vadd(shown, vmul(ahead(syaw), 105)), 45, mad() ? 9 : 7, 7);      // half a street flies
     if (act == KICK && cue(29, 1.3)) { V3 p = key_at(RFOOT); if (am_host) ruins_smash(vup(vadd(shown, vmul(ahead(yaw), 30)), 4), 24, 8); dust(p, 24, 10); rain(vup(p, 2), vadd(shown, vmul(ahead(syaw), 125)), 38, mad() ? 11 : 8, 9); }
+    if (act == SWAT && cue(29, 1.7) && spears_wiped(nape(), NAPE_WIDE + 4) > 0) tell("He wiped your thunder spear off his nape!");      // his hand is on it
     if (act == CLAP && cue(29, 1.62)) { V3 p = between(); sfx("coloslam1", p, 1, 260, 1.15f); for (int i = quality_much(12); i > 0; i--) { V3 d = vunit(rball()); air_smoke(vadd(p, vmul(d, 4)), vmul(d, 30), 11, 1.1f, WHITE_); } }
     if (act == THROW && am_host && cue(28, THROW_AT)) {
         V3 h, goal = head_of(target, &h) ? vup(h, -1.4f) : vadd(shown, vmul(ahead(yaw), 70)), from = vadd(between(), vmul(ahead(syaw), 5));
