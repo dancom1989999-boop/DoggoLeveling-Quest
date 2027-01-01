@@ -290,6 +290,38 @@ void *rip_solid(void *mesh, V3 at)
     return go;
 }
 
+// ---- for the holes of breach.c ----
+int rip_file(char *to, int room)
+{
+    char s[400], *file, *end;
+    init();
+    if (!m_path || !text(il2_call(m_path, 0, 0), s, sizeof s) || !(file = strstr(s, "file://")) || !(end = strchr(file, '!'))) return 0;
+    *end = 0;
+    strncpy(to, file + 7, room - 1); to[room - 1] = 0;
+    return 1;
+}
+void rip_on(int solid, uint32_t h, int on) { init(); on_(solid ? m_on : m_rend_on, h, on); }
+int rip_walls(uint32_t o[4], uint32_t g[2])
+{
+    init();
+    for (int i = 0; i < 2; i++) {
+        void *n[] = { il2_str(i ? "Brick" : "Walls") }, *go = m_go_find ? il2_call(m_go_find, 0, n) : 0, *r = comp(go, t_rend), *c = comp(go, t_meshcol);
+        if (!r || !c) return 0;
+        g[i] = il2_hold(go); o[i * 2] = il2_hold(r); o[i * 2 + 1] = il2_hold(c);
+    }
+    return 1;
+}
+void *rip_piece(void *mesh, void *like)
+{
+    init();
+    void *go = piece_go(mesh, like, none_);
+    if (!go) return 0;
+    unsigned char yes = 1;
+    void *a[] = { &yes };
+    il2_call(m_rend_on, comp(go, t_rend), a); il2_call(m_on, comp(go, t_meshcol), a);
+    return go;
+}
+
 static void wall_gone(void)
 {
     for (int i = 0; i < 6; i++) gone(&wall_go[i]);

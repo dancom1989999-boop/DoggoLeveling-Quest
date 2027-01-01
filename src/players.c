@@ -147,12 +147,12 @@ static void look(void)
     }
 }
 
-// ---- perks, boomerang and thunder spears: only when everyone in the server has this mod ----
+// ---- perks and boomerang: only when everyone in the server has this mod. The thunder spears work always; their kills never count for the leaderboard ----
 
 static int locked;
 static char locked_by[40];
 int mods_locked(void) { return locked; }
-const char *mods_lock_text(void) { static char s[150]; snprintf(s, sizeof s, "%s doesn't have DoggoLeveling, so perks, boomerang and thunder spears are locked", locked_by); return s; }
+const char *mods_lock_text(void) { static char s[150]; snprintf(s, sizeof s, "%s doesn't have DoggoLeveling, so perks and the boomerang are locked", locked_by); return s; }
 void mods_say_locked(void) { static double again; if (now_s() < again) return; again = now_s() + 3; tell("%s", mods_lock_text()); }
 static void lock_look(void)
 {
@@ -165,8 +165,8 @@ static void lock_look(void)
     if (locked) snprintf(locked_by, sizeof locked_by, "%s", person_name(people[who].actor));
     if (locked && !told && now_s() - since > 8) {            // whoever has the mod needs a moment to say so
         told = 1;
-        if (pr_get("own_boomerang") == 1 || pr_get("own_spear") == 1 || (pr_fight_wanted() && pr_fight_levels() > 0)) tell("%s", mods_lock_text());
-    } else if (!locked && told) { told = 0; if (in_room) tell("Everyone here has DoggoLeveling: perks, boomerang and thunder spears work again"); }
+        if (pr_get("own_boomerang") == 1 || (pr_fight_wanted() && pr_fight_levels() > 0)) tell("%s", mods_lock_text());
+    } else if (!locked && told) { told = 0; if (in_room) tell("Everyone here has DoggoLeveling: perks and the boomerang work again"); }
 }
 
 void players_soon(void) { next = 0; }

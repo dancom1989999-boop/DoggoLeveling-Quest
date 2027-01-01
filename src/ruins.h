@@ -13,5 +13,6 @@ void ruins_fell(V3 at);                                      // host: exactly th
 /// The house that stands, or stood, exactly here, as something of its own that can be moved: the game draws all of them as one piece. 0: not to be had.
 void *ruins_copy(V3 at, Ruin *out, V3 *place, Q4 *turn);
 void ruins_homes(int *left, int *all);                       // the homes of this map: how many stand, how many there are
+void ruins_keep(V3 at, int away);                            // this one is not there for a while, without dust or noise, because something else stands in its place. Everybody does it for himself
 int  ruins_last(void);                                       // the kind of the last one that broke
 int  ruins_message(int from, int host, void **d, int n);

@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.99.3 - test version
+# DoggoLeveling for Quest (standalone) 2.0.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.99.3, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.0.0, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,32 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 2.0.0
+**New game: Fight for Shiganshina**
+* The host starts it in Shiganshina. You begin in a house, and lights lead you outside. The Colossal Titan kicks in the gate and the Armoured Titan charges through, straight through houses.
+* **His legs:** thunder spears break the armour off a leg. Then cut the muscle behind his knee until he goes down.
+* **His nape:** while he is down, 3 thunder spears break the armour there. Then cut his nape to kill him.
+* Meanwhile the Colossal Titan walks to the centre and wrecks the town. If the town falls, you lose.
+* Everyone with the mod is lent thunder spears for this game. It needs Doggo Bosses.
+
+**Rod Reiss Titan in Shiganshina**
+* He comes from outside the wall and hangs on it. Throw the barrels on the wall at him: only they count there.
+* At three quarters of his health, or after 3 minutes, he breaks the wall and goes for the homes. He heals slowly when nobody hits him.
+* **Health:** 30,000 alone, 40,000 for 2 places, and 10,000 more for every place in the server.
+* Kill him before the homes are gone, or Shiganshina has fallen.
+
+**Deep Caverns, much bigger** (needs Doggo Maps 1.87.0)
+* 25.8 km of tunnels instead of 5.8, 20 new halls, down to 450 metres deep. Loops, forks and dead ends: it is easy to get lost.
+* It gets darker the deeper you go. The halls where titans are keep their light, and titans only come there.
+* 70 refill stations: small outposts with a lantern you see from far.
+
+**Titans walk around things** (needs Doggo Maps 1.87.0)
+* In Greywatch, Foxwood Camp, the new Shiganshina and the Better Titan Forest, titans no longer run into walls, towers and houses.
+
+**Also**
+* Thunder spears stay when somebody without the mod joins. Perks and the boomerang are still locked then. Kills with spears never count for the leaderboard.
+* The menu: a slide that was on when you opened it no longer goes on for ever, and you no longer hang in the air after a jump.
 
 ## New in 1.99.3
 * **Thunder spears: a bigger explosion.** It can be further from the nape and still kill: 2.2 metres instead of 1.3 for a big titan. It also reaches the Armoured and the Warhammer Titan from further away, and it looks bigger. One spear still kills one titan at most.

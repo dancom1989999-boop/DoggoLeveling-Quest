@@ -18,3 +18,4 @@ void *titan_nape_of(void *titan);                            // the place itself
 V3   titan_nape(void *titan, float *tall);                   // weapons.c: where its nape is, and how high over its feet
 int  titans_solid(V3 from, V3 to, V3 *at, V3 *n);            // the same, and where and which way it looks
 int  titans_wall(V3 from, V3 to);                             // something solid and steep between these two places, that is no titan and no player
+int  titans_hands(void *titan);                              // one of the mad ones, and it turns as it likes now

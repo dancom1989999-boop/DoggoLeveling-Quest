@@ -43,7 +43,7 @@ static void town_flip(const char *key, int on, const char *name)
     note("The new look of %s: %s", name, on ? "ON, for you alone" : "off");
 }
 void town_next_look(void) { town_flip("set_town_look", !town_looks(), "Shiganshina"); }
-static const unsigned char *cave_pak, *cave3_pak, *cave4_pak;
+static const unsigned char *cave_pak, *cave3_pak, *cave4_pak, *deep_pak;
 void cave_next_look(void) { if (cave_deep() || cave_ember()) { note("This map brings its own look with it"); return; } town_flip("set_cave_look", !cave_looks(), "Crystal Caverns"); }
 static const char *look_status(int on, const char *map) { return !maps_in() ? "Needs Doggo Maps" : !on ? "Off" : town_up && !town_done && strstr(map_name(), map) ? "Being painted.." : "ON"; }
 const char *town_status(void) { return look_status(town_looks(), "Shiganshina"); }
@@ -181,6 +181,7 @@ void town_light(void *mesh, const V3 *v, const V3 *n, V3 at, int vn)
     free(c);
 }
 int town_wall(void) { return il2_alive(il2_held(town_go)); }
+void town_show(int on) { if (town_wall()) go_show(il2_held(town_go), on); }
 /// A piece of the wall for the Wall Ripper gets our stone.
 void town_dress(void *piece)
 {

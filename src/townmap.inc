@@ -215,6 +215,19 @@ static void tm_build(TmJob *j)                               // the numbers beco
     if (sm) tm_p[g].solid_mesh = il2_hold(sm);
     if (so) tm_p[g].solid = il2_hold(so);
 }
+void town_gate(int stands)
+{
+    static int gone_;
+    if (stands && !gone_) return;
+    gone_ = !stands;
+    for (int g = 0; tm_up && g < tm_n[2]; g++) {
+        const TmPiece *q = &tm_piece[g];
+        if (fabsf(q->at[0]) > 20 || fabsf(q->at[2] - 455) > 20) continue;
+        void *o = il2_held(tm_p[g].go), *s = il2_held(tm_p[g].solid);
+        if (il2_alive(o)) go_show(o, stands && tm_seen(g));
+        if (il2_alive(s)) go_show(s, stands);
+    }
+}
 static int tm_wanted(int g) { for (int i = 0; i < TM_JOBS; i++) if (tm_job[i].state && tm_job[i].piece == g) return 1; return 0; }
 
 static void tm_fills(int ours)

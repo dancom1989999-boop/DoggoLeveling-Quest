@@ -3,6 +3,7 @@
 // What stops him: the edge of where the game's own titans can walk, and everything solid at the height of his knees and his chest. Titans, players and he himself don't.
 #include "ways.h"
 #include "ape.h"
+#include "forest.h"
 #include "game.h"
 #include "il2.h"
 #include "progress.h"
@@ -59,6 +60,8 @@ static int plan(int slot, V3 from, V3 to, V3 *corner)
 int ways_ground(V3 p)
 {
     static uint32_t path;
+    int mine = walk_ground(p);
+    if (mine >= 0) return mine;
     void *o = path ? il2_held(path) : 0, *ctor;
     if (!m_plan || !m_state) return 1;
     if (!o) { if (!(ctor = il2_method(k_path, ".ctor", 0, 0)) || !(o = il2_new(k_path))) return 1; il2_call(ctor, o, 0); path = il2_hold(o); }
@@ -76,7 +79,7 @@ V3 ways_corner(int slot, V3 from, V3 to)
     if (t >= again[slot] || near2(to, goal[slot]) > 10 || (planned[slot] && near2(from, corner[slot]) < 3)) {
         again[slot] = t + .5;
         goal[slot] = to;
-        planned[slot] = plan(slot, from, to, &corner[slot]);
+        planned[slot] = walk_on() ? walk_corner(from, to, &corner[slot]) : plan(slot, from, to, &corner[slot]);
     }
     return planned[slot] ? (V3){ corner[slot].x, to.y, corner[slot].z } : to;
 }

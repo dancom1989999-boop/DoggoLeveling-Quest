@@ -41,6 +41,8 @@ const char *town_titans_status(void);
 const char *town_map_status(void);
 int  town_wall(void);                                        // is our wall there
 void town_lay(V3 p, V3 n, float *uv);
+void town_show(int on);                                      // our wall, while breach.c has a hole in a copy of the wall
+void town_gate(int stands);                                  // the gatehouse of the better map, where breach.c opens the gate
 void town_dress(void *piece);
 void town_light(void *mesh, const V3 *v, const V3 *n, V3 at, int vn);
 void town_watch(void);
@@ -76,3 +78,9 @@ void forest_tree_lean(int i, float side, float deg);
 void forest_shake(V3 p, float much);
 int  forest_giant(V3 *at, float *yaw);
 const char *forest_status(void);
+// walk.inc: titans on our maps, and the way there for bosses
+int   walk_start(void);                                      // its hook
+int   walk_on(void);                                         // our own ground is there
+int   walk_has(void *titan);                                 // this one is led by me: its own walking is switched off, but it is not busy
+int   walk_corner(V3 from, V3 to, V3 *corner);               // where a boss walks to next. 0: straight on
+int   walk_ground(V3 p);                                     // titans can walk here. -1: ask the game

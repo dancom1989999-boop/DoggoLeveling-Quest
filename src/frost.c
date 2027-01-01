@@ -18,6 +18,7 @@ extern int test_ripper_anywhere;
 #include "rebels.h"
 #include "solo.h"
 #include "ruins.h"
+#include "breach.h"
 #include "models.h"
 #include "moves.h"
 #include "net.h"
@@ -387,6 +388,7 @@ void frost_summon(int which)
         V3 p;
         if (pair || second || rush >= 0) { pair = 0; note("The %s does not come with these", boss_name(which)); return; }
         if (inside() || !my_head(&head, 0) || !place_of(&p, 0)) { note("Not now. Go to the normal map and try again"); return; }
+        if (which == B_ROD && breach_map()) p = breach_outside();      // in Shiganshina he comes from outside the wall
         kit_call(which - B_APE, p);
         return;
     }
@@ -1109,6 +1111,7 @@ void frost_tick(float dt)
     beasts_tick(dt);
     ruins_tick();
     rip_tick(dt);
+    breach_tick();
     forest_tick(dt);
     mountain_tick(dt);
     rebels_tick(dt);

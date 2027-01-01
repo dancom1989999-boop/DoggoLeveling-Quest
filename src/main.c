@@ -8,6 +8,7 @@
 #include "fair.h"
 #include "flares.h"
 #include "game.h"
+#include "forest.h"
 #include "extra.h"
 #include "frost.h"
 #include "beasts.h"
@@ -237,7 +238,7 @@ int game_titans(void **out, int max)
 /// With the game's normal kill credit, through its own function.
 int game_cut(void *t, const char *by)
 {
-    if (mods_locked() || titans_hidden()) return 0;
+    if ((mods_locked() && strcmp(by, "spear")) || titans_hidden()) return 0;
     if (mountain_is(t)) return 0;
     for (int k = 0; k < 4; k++) {
         if (il2_class_of(t) != kinds[k].klass || !il2_alive(t) || dead(&kinds[k], t)) continue;
@@ -449,7 +450,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     n += hook(scene, "ResetPlayer", 0, on_reset, &old_reset);
     n += hook(scene, "LoadCurrent", 0, on_load, &old_load);
     n += hook(il2_class("", "OVRManager"), "Update", 0, on_frame, &old_frame);
-    n += spears_start() + help_start() + net_start() + mountain_start() + titans_start() + games_hook();
+    n += spears_start() + help_start() + net_start() + mountain_start() + titans_start() + games_hook() + walk_start();
     say("%d of 25 hooks are in", n);
     say("menu: %s, or Mods, Configure Mods, DoggoLeveling, OpenMenu in the loader's menu", config_buttons() == 2 ? "hold Y" : config_buttons() == 3 ? "press both sticks" : "hold X or press both sticks");
 }

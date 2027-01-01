@@ -20,6 +20,7 @@
 #include "progress.h"
 #include "rebels.h"
 #include "sfx.h"
+#include "shigan.h"
 #include "titans.h"
 #include "vec.h"
 #include "world.h"
@@ -30,7 +31,7 @@
 #define SPEED 90.f
 #define SHOWN 11.5f
 #define TWICE .35                                            // two presses of the grip
-#define REACH .22f                                           // a hand at the spears on the hip
+#define REACH .28f                                           // a hand at the spears on the hip
 #define MOST 3
 #define RANGE_COST 2000
 #define RANGE_LEVELS 5
@@ -64,6 +65,8 @@ static Q4 hip_turn[2] = { { 0, 0, 0, 1 }, { 0, 0, 0, 1 } };
 static int count[2] = { MOST, MOST }, on[2], wears;      // count: what hangs at the hips. on: a spear hangs under the handle of this hand. wears: a hand has one, or one of mine is on its way
 static void *f_sword, *f_eye, *f_handle[2], *f_holder[2], *f_nholder[2], *t_filter, *t_collider, *t_refill[2], *m_mesh, *m_bounds, *m_part, *m_rend_is, *m_col_bounds, *m_on, *m_active, *m_hier, *m_rot, *m_rays, *m_find_id, *m_trigger, *m_tag, *m_enabled, *m_name, *m_root, *m_in_parent, *m_radius, *m_go, *m_up, *t_titan[8], *f_dead[4], *f_hands[2], *f_body, *t_gh, *f_reticle, *f_menu, *t_boss[2], *f_nape, *m_nape_hit, *m_damage, *t_rend, *m_kids;
 
+/// I can use them: they are mine, or the game Fight for Shiganshina lends them to me.
+static int have_them(void) { return pr_get("own_spear") == 1 || shigan_on(); }
 static void tell_counts(void);
 static void refill_side(int k)
 {
@@ -75,12 +78,13 @@ static void refill_side(int k)
     tell_counts();
 }
 static void refill(void) { refill_side(0); refill_side(1); }
+void spears_refill(void) { refill(); }
 /// The game has just filled the gas and the blades of a hand at a refill station: the spears of that side come with them. Only for my own swords: they are in my hands.
 static void restocked(void *sword, int k)
 {
     V3 hand; Q4 q;
     void *tr = il2_alive(sword) ? game_transform(sword) : 0;
-    if (pr_get("own_spear") != 1 || !tr || !hand_at(k, &hand, &q) || vdist(game_pos(tr), hand) > 1.5f) return;
+    if (!have_them() || !tr || !hand_at(k, &hand, &q) || vdist(game_pos(tr), hand) > 1.5f) return;
     refill_side(k);
 }
 static void (*old_restock[4])(void *, void *);
@@ -305,6 +309,7 @@ static void blast(V3 at)
 {
     if (dungeon_fight()) { dungeon_thrown(at, 3.5f, 800, 2); return; }
     frost_speared(at, 600);
+    int shigan = shigan_blast(at);                           // there the Armoured Titan has plates, and rules of his own
     void *all[TARGETS];
     int n = game_titans(all, TARGETS), damage = 600, one = -1;
     float best = 1e9f;                                       // no blast that kills all around: only the one whose nape it is closest to, and it has to be right at it
@@ -315,7 +320,7 @@ static void blast(V3 at)
         if (d < .85f + .1f * fabsf(tall) && d < best) { best = d; one = i; }
     }
     if (one >= 0 && game_cut(all[one], "spear")) pr_most_hits("best_spear", 1);
-    n = bosses(0, all, 8);
+    n = shigan ? 0 : bosses(0, all, 8);
     for (int i = 0; i < n; i++) if (il2_alive(il2_ref(all[i], f_nape)) && vdist(boss_middle(0, all[i]), at) < 4) { void *a[] = { &damage }; il2_call(m_nape_hit, all[i], a); }
     n = bosses(1, all, 8);                                   // she has no nape: anywhere on her
     for (int i = 0; i < n; i++) if (vdist(boss_middle(1, all[i]), at) < 6.8f) { void *a[] = { &at, &damage, game_transform(all[i]) }; il2_call(m_damage, all[i], a); }
@@ -393,6 +398,7 @@ static V3 aim(int k, V3 tube)
 static void fire(int k, V3 hand, Q4 q)
 {
     fair_shot("a thunder spear");
+    if (!fair_ready() && now_s() > next_tell) { next_tell = now_s() + 4; tell("Thunder spears are off: %s. Start the game again", fair_why()); }
     if (fair_counts() || !fair_ready()) return;              // it only flies when its kills don't count
     Spear *s = &mine[k];
     on[k] = 0;                                               // what hangs at the hips stays as it is
@@ -426,7 +432,7 @@ static int pulled(int k, Spear *s, V3 hand, Q4 q)
 static void my_spear(int k, V3 hand, Q4 q, float dt)
 {
     Spear *s = &mine[k];
-    if (mods_locked() || im_dead() || (s->stuck && now_s() > s->until)) { lose(k); net_msg(1, 0, "spearhit", "vfi", (V3){ 0, 0, 0 }, 0., k); return; }
+    if (im_dead() || (s->stuck && now_s() > s->until)) { lose(k); net_msg(1, 0, "spearhit", "vfi", (V3){ 0, 0, 0 }, 0., k); return; }
     if (s->stuck && !follow(s)) fall(s);
     if (!s->stuck) {
         V3 at;
@@ -451,7 +457,7 @@ static void tell_counts(void)
     static int told;                                         // the others know my numbers
     if (!in_room) return;
     publish_int("dgSpear", wears);
-    if (pr_get("own_spear") != 1) { if (told) publish_int("dgSpearN", 0); return; }       // not mine any more: no spears and no holder at my hips
+    if (!have_them()) { if (told) publish_int("dgSpearN", 0); return; }       // not mine any more: no spears and no holder at my hips
     told = 1;
     publish_int("dgSpearN", count[0] + count[1] * 4 + (on[0] ? 16 : 0) + (on[1] ? 32 : 0) + (mine[0].on ? 64 : 0) + (mine[1].on ? 128 : 0) + 256);
 }
@@ -794,7 +800,7 @@ void spears_tick(float dt)
         last[k] = from;
         speed[k] = vlerp(speed[k], vlen(v) > 14 ? (V3){ 0, 0, 0 } : v, .5f);       // that fast: I was turned or put somewhere else
     }
-    int can = pr_get("own_spear") == 1 && !mods_locked() && !im_dead() && (!inside() || (dungeon_fight() && arms_mine() == 0)), worn_ = wears;
+    int can = have_them() && !im_dead() && (!inside() || (dungeon_fight() && arms_mine() == 0)), worn_ = wears;
     if (!can) for (int k = 0; k < 2; k++) if (on[k]) { on[k] = 0; if (count[k] < MOST) count[k]++; }       // back to the hip
     wears = on[0] || on[1] || mine[0].on || mine[1].on;
     if (worn_ != wears) tell_counts();
@@ -814,6 +820,10 @@ void spears_tick(float dt)
         Q4 points = looks_(turn);
         if (here && on[k]) points = towards(points, aim(k, seat(at, turn)));       // it points at where the reticle of this hand is: there it will fly
         rack(&racks[k], here && (on[k] || mine[k].on), on[k], at, turn, points, il2_ref(pm, f_hands[k]));       // the frame stays while its spear is on the cord: the drum
+        if (press && !dead && !(can && !menu) && at_hip(hand[k]) >= 0 && now_s() > next_tell) {      // a grip at the spears did nothing: say why
+            const char *why = !have_them() ? 0 : inside() ? "No thunder spears in here" : menu ? "Close the menu first, then take a thunder spear" : 0;
+            if (why) { next_tell = now_s() + 4; tell("%s", why); }
+        }
         if (can && !dead && !menu && press) {
             int hip_ = at_hip(hand[k]);
             if (hip_ >= 0) { pressed[k] = -9; take(k, hip_); }       // at the spears on a hip: take one, or hang it back

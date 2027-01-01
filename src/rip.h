@@ -7,6 +7,10 @@ void rip_drive(float wall, double thrown_at);                // every frame whil
 void rip_tick(float dt);
 void rip_clear(void);                                        // another level
 int  rip_wall_open(void);
+int  rip_file(char *to, int room);                           // where the game's own file is on this device
+int  rip_walls(uint32_t old[4], uint32_t go[2]);             // the game's wall and its gate: for each what shows it and what you bump into, and the things themselves. All held
+void *rip_piece(void *mesh, void *like);                     // a copy of one of them with another shape, seen and solid
+void rip_on(int solid, uint32_t held, int on);               // what shows something, or what you bump into: on or off
 void *rip_solid(void *mesh, V3 at);                          // stands in the way, but is not drawn
 #define RIP_TOWERS 20
 int  rip_tower(V3 p);                                        // which tower of rubble this point is in or on, -1 = none. Only once they stand

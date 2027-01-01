@@ -18,6 +18,7 @@
 #include "players.h"
 #include "progress.h"
 #include "sfx.h"
+#include "shigan.h"
 #include "vec.h"
 #include "waves.h"
 #include "world.h"
@@ -26,9 +27,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT, G_DUNGEON, G_HILL, G_POTATO, G_RACE, G_LAVA, G_ZOMBIES, G_CASTLE, G_ROYALE, G_GUNS, G_PROPS, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK };
+enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT, G_DUNGEON, G_HILL, G_POTATO, G_RACE, G_LAVA, G_ZOMBIES, G_CASTLE, G_ROYALE, G_GUNS, G_PROPS, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK, G_TOWN };
 const char *const game_names[GAMES] = { "Wave survival", "Horde", "Size rounds", "Boss rush", "Tag", "Hide and seek", "Capture the flag", "Blade fight", "Team blade fight", "Dodgeball", "Paintball",
-    "Dungeon", "King of the hill", "Hot potato", "Kill race", "Floor is lava", "Zombies", "Protect the castle", "Battle royale", "Gun game", "Prop hunt", "Football", "Volleyball", "Bowling", "Parkour race" };
+    "Dungeon", "King of the hill", "Hot potato", "Kill race", "Floor is lava", "Zombies", "Protect the castle", "Battle royale", "Gun game", "Prop hunt", "Football", "Volleyball", "Bowling", "Parkour race", "Fight for Shiganshina" };
 const char *const game_texts[GAMES] = {
     "Bigger and bigger waves of titans, with a boss every 5 waves.",
     "A lot of titans, all the time.",
@@ -54,7 +55,8 @@ const char *const game_texts[GAMES] = {
     "In the sports hall, two teams. Run into the ball or hit it with your hands.",
     "In the sports hall, two teams. Hit the ball over the net with your hands. 11 points win.",
     "In the sports hall. One after the other, five rounds with two balls each.",
-    "Everyone on the same course. The first at the end wins. You can also run them alone:\nmenu, Play, Places."
+    "Everyone on the same course. The first at the end wins. You can also run them alone:\nmenu, Play, Places.",
+    "Together, only on Shiganshina. The Colossal Titan breaks the gate and the Armoured Titan runs in.\nBreak his armour with thunder spears, cut behind his knees, then his nape, before the town has fallen.\nEveryone gets thunder spears."
 };
 
 static void *m_make, *m_rpc, *m_id, *m_find, *m_go, *k_obj, *m_destroy, *f_reset, *m_reset, *m_parent, *t_view;
@@ -92,6 +94,7 @@ static void *(*old_make)(void *, V3, Q4, unsigned char, void *, void *);
 /// Everything that is made for the whole server comes by here. On the old Shiganshina the host can have the old titans instead of today's.
 static void *on_make(void *name, V3 at, Q4 turn, unsigned char group, void *data, void *mi)
 {
+    if (!making && running == G_TOWN && (il2_text_is(name, "AbnormalTitan_Multi") || il2_text_is(name, "CrawlerTitanMulti"))) return 0;      // no new titans of the game while the town falls
     if (!making && running < 0 && il2_is(name, "String")) {
         const uint16_t *u = (const uint16_t *)((char *)name + 2 * sizeof(void *) + 4);
         int n = UNBOX(name, int32_t);
@@ -112,7 +115,7 @@ static void *on_make(void *name, V3 at, Q4 turn, unsigned char group, void *data
     lists_made(name);
     return go;
 }
-int games_hook(void) { return hook(il2_class("Photon.Pun", "PhotonNetwork"), "Instantiate", 5, on_make, &old_make); }
+int games_hook(void) { return shigan_start() + hook(il2_class("Photon.Pun", "PhotonNetwork"), "Instantiate", 5, on_make, &old_make); }
 
 static void all(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void all(const char *fmt, ...)                        // for me and for everyone with a Doggo mod
@@ -147,6 +150,17 @@ void photon_rpc(void *component, const char *what, int target, void **args, int 
 static void *make(const char *prefab, V3 at)
 {
     Q4 turn = qturn(0, rnd(0, 360), 0);
+    unsigned char group = 0;
+    void *a[] = { il2_str(prefab), &at, &turn, &group, 0 }, *go;
+    making = 1;
+    go = am_host && m_make ? il2_call(m_make, 0, a) : 0;
+    making = 0;
+    return il2_alive(go) ? go : 0;
+}
+
+void *games_make(const char *prefab, V3 at, float yaw)
+{
+    Q4 turn = qturn(0, yaw, 0);
     unsigned char group = 0;
     void *a[] = { il2_str(prefab), &at, &turn, &group, 0 }, *go;
     making = 1;
@@ -356,6 +370,7 @@ const char *games_teams_text(void)
     if (!*now) return "No game is on right now. The host starts them.";
     int g = named(now);
     sides_now(&t);
+    if (g == G_TOWN) { snprintf(s, sizeof s, "<b>%s</b> is on. %s", now, shigan_status()); return s; }
     if (g < 0 || !sided(g)) {
         if (t.n && g >= 0 && arena_game(g)) { names_in(&t, -1, a, sizeof a); snprintf(s, sizeof s, "<b>%s</b> is on. In it: %s", now, a); }
         else snprintf(s, sizeof s, "<b>%s</b> is on. Everyone with the mod is in it.", now);
@@ -401,7 +416,7 @@ static void join(int a, int side)
     int g = running, n[2] = { 0, 0 }, at = -1;
     if (g < 0) { answer(a, "No game is on. You are in when the next one starts"); return; }
     if (g < G_TAG) { snprintf(s, sizeof s, "%s: everyone in the server is in it", game_names[g]); answer(a, s); return; }
-    if (g == G_TAG || g == G_HIDE || g == G_FIGHT || g == G_RACE) { snprintf(s, sizeof s, "%s: you are in it already", game_names[g]); answer(a, s); return; }
+    if (g == G_TAG || g == G_HIDE || g == G_FIGHT || g == G_RACE || g == G_TOWN) { snprintf(s, sizeof s, "%s: you are in it already", game_names[g]); answer(a, s); return; }
     if (g == G_POTATO || g == G_LAVA || g == G_ROYALE || g == G_BOWLING) { snprintf(s, sizeof s, "%s: you are in when the next one starts", game_names[g]); answer(a, s); return; }
     for (int i = 0; i < team.n; i++) { if (team.actor[i] == a) at = i; else if (person_of(team.actor[i]) >= 0) n[team.side[i] != 0]++; }
     int old = at >= 0 ? team.side[at] : -1;
@@ -496,7 +511,7 @@ static const char *scores(void)
     if (running == G_FLAGS) return ctf_status();
     if (fights(running)) return dungeon_status();
     if (running == G_PROPS) { snprintf(s, sizeof s, "%d still hide", paint_props()); return s; }
-    if (running == G_BOWLING || running == G_PARK) return "";
+    if (running == G_BOWLING || running == G_PARK || running == G_TOWN) return "";
     if (running == G_ROYALE || running == G_POTATO || running == G_LAVA) { snprintf(s, sizeof s, "%d player%s left", alive_n, alive_n == 1 ? "" : "s"); return s; }
     if (running == G_BALL || running == G_PAINT || sports(running)) snprintf(s, sizeof s, "Red %d - Blue %d", caps[0], caps[1]);
     else if (running == G_HIDE) snprintf(s, sizeof s, "%d seeker%s", seeker_n, seeker_n == 1 ? "" : "s");
@@ -524,6 +539,7 @@ const char *games_status(void)
     if (!in_room) return "You are not in a server";
     if (waiting >= 0) return "Opening the map...";
     if (running < 0) return am_host ? "No game running" : "Only the host of a server can start a game";
+    if (running == G_TOWN) return shigan_status();
     if (running == G_WAVES) snprintf(s, sizeof s, "Wave %d, %d titans left", wave, left_);
     else if (running == G_SIZES) snprintf(s, sizeof s, "%s titans", size_names[size_]);
     else if (running == G_RUSH) snprintf(s, sizeof s, "Boss %d", wave);
@@ -544,6 +560,7 @@ void games_stop(const char *why)
     if (g >= G_TAG && strcmp(why ? why : "", over_text)) snprintf(last, sizeof last, "%s", scores());
     snprintf(s, sizeof s, "%s%s%s", why ? why : "", *last ? ". " : "", last);
     running = -1;
+    shigan_end();
     if (am_host) { dodge_end(); paint_end(); ctf_end(); dungeon_end(); sport_end(); royale_end(); }
     bosses_gone();
     reset();
@@ -556,6 +573,18 @@ void games_start(int g)
 {
     int l[24], n = 0;
     if (!am_host) { not_host("start games"); return; }
+    if (g == G_TOWN) {
+        const char *no = shigan_why();
+        if (no) { note("%s", no); return; }
+        waiting = -1;
+        if (running >= 0) games_stop(0);
+        reset();
+        running = g;
+        bosses_gone();
+        shigan_begin();
+        publish();
+        return;
+    }
     if (g >= G_TAG) {
         int need = g == G_PROPS ? 164 : g >= G_ZOMBIES ? 133 : g == G_DUNGEON ? 131 : g > G_DUNGEON || (g == G_PAINT && pr_get("set_paint_fort")) ? 127 : g == G_FLAGS ? 126 : g == G_PAINT ? 121 : g == G_BALL ? 119 : 0;
         n = players(l, need);
@@ -637,6 +666,7 @@ static double last_look, over_at = -100;
 static int in_it(int g)
 {
     int l[24], n = 0, me = 0;
+    if (g == G_TOWN) return shigan_on();                     // alone too
     if (!sided(g) && !arena_game(g)) return players(l, 0) > 1;                                   // these are for everyone in the server
     if (am_host) { for (int i = 0; i < team.n; i++) { n++; me |= team.actor[i] == my_actor; } return n > 1 && me; }
     for (const char *p = on_sides; *p;) { n++; me |= atoi(p) == my_actor; while (*p && *p != ',') p++; if (*p) p++; }
@@ -663,6 +693,10 @@ static void i_won(void)
     pr_won_game(after ? over_for : played, after);
     played = 0;
 }
+
+/// Host: the Armoured Titan is beaten, and everybody with the mod gets what a won game pays.
+static void reward_one(int actor);
+void games_shigan_won(void) { int l[24], n = players(l, 0); for (int i = 0; i < n; i++) reward_one(l[i]); }
 
 /// Coins and XP for everyone on the team that won. Each player's own DoggoLeveling adds them.
 static void reward_one(int actor) { if (actor == my_actor) i_won(); else if (person_of(actor) >= 0) net_msg(1, actor, "gamewon", ""); }
@@ -965,6 +999,7 @@ static void take_over(void)
     int boss = frost_here() || bosses_rushing(), place = arena_kind() != 0;
     void *f = room_prop("dgxFight"), *k = room_prop("dgKills"), *l = room_prop("dgLava");
     int game = room_flag("dgGame") > 0 || (il2_is(f, "Int32") && UNBOX(f, int32_t) > 0) || (il2_is(k, "Int32") && UNBOX(k, int32_t) > 0) || (il2_is(l, "Int32") && UNBOX(l, int32_t) > 0);
+    shigan_end();
     dodge_end(); paint_end(); ctf_end(); dungeon_left(); sport_end(); royale_end();
     if (game) publish();
     frost_dismiss();
@@ -991,6 +1026,7 @@ static void host_look(void)
     if (now || !in_room) { host = now; snprintf(room, sizeof room, "%s", name); }
     if (!left) return;
     race_host_left();
+    if (!am_host) shigan_left();
     if (am_host) take_over(); else if (!people[i].has_mod) nobody_leads();
 }
 
@@ -1016,7 +1052,7 @@ static void slow(void)
         return;
     }
     if (fights(running)) return;                             // it has no clock, and goes on every frame
-    if (running == G_RACE) return;
+    if (running == G_RACE || running == G_TOWN) return;
     if (now_s() > ends && running == G_PROPS) { for (int i = 0; i < team.n; i++) if (paint_is_prop(team.actor[i])) reward_one(team.actor[i]); games_stop("Time's up. The things win"); return; }
     if (now_s() > ends && running == G_HIDE) {
         int l[24], n = players(l, 0);
@@ -1202,6 +1238,7 @@ void fight_message(int from, void **d, int n)
 void games_tick(float dt)
 {
     if (now_s() > next_slow) { next_slow = now_s() + .5; slow(); }
+    shigan_tick(dt);
     if (in_room) fight_tick(); else { hp = 0; lava = kill_goal = 0; }
     if (fights(running) && am_host && !dungeon_tick_host(dt)) games_stop(running == G_DUNGEON ? "The dungeon is over" : "The game is over");
     if (lava && !lava_out && inside()) {                     // the lava can't reach him in there: out on the map with him, and once a few seconds to get up
@@ -1224,6 +1261,7 @@ void games_tick(float dt)
 
 int games_message(int from, int host, void **d, int n)
 {
+    if (shigan_message(from, host, d, n)) return 1;
     if (il2_text_is(d[0], "jointeam")) { if (am_host && n > 1 && il2_is(d[1], "Int32") && UNBOX(d[1], int32_t) >= -1 && UNBOX(d[1], int32_t) <= 1 && net_allowed(from, NET_JOIN, 1)) join(from, UNBOX(d[1], int32_t)); return 1; }
     if (il2_text_is(d[0], "joined")) {
         if (!host || n < 2 || !il2_is(d[1], "String") || !net_allowed(from, NET_JOIN, .5)) return 1;

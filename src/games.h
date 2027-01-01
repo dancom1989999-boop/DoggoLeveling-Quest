@@ -1,7 +1,7 @@
 // Games for a whole server. The host runs them; everyone with DoggoLeveling, on Quest or PC, can play along.
 #pragma once
 #include "il2.h"
-#define GAMES 25
+#define GAMES 26
 #define OLD_GAMES 16                                         // the rest has its own page in the menu
 extern const char *const game_names[GAMES], *const game_texts[GAMES];
 void games_init(void);
@@ -27,6 +27,7 @@ void games_flags_over(int side, const char *text);
 int  games_message(int from, int host, void **d, int n);
 void fight_message(int from, void **d, int n);               // from Doggo Extras' own messages: blade fights and help
 // Titans, only for the host. Everyone sees them.
+void *games_make(const char *prefab, V3 at, float yaw);      // host: something of the game for the whole server
 void *spawn_titan_at(const char *kind, float size, V3 at);   // the same, and it is brought to this place as soon as it can walk
 void *spawn_titan(const char *kind, float size);             // "Normal", "Abnormal" or "Crawler"; size 0 = the game's own. Its GameObject
 void  titan_size(void *titan, float size);

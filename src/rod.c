@@ -20,6 +20,7 @@
 #include "progress.h"
 #include "rebels.h"
 #include "rip.h"
+#include "breach.h"
 #include "menu.h"
 #include "quality.h"
 #include "ruins.h"
@@ -42,7 +43,7 @@ enum { OFF, COMING, BATTLE, ENDED };
 enum { OP_STATE, OP_HIT, OP_GONE, OP_VOICE, OP_RAIN = 5, OP_BARRELS, OP_GRAB, OP_TOSS, OP_BANG };
 enum { HIPS, HEAD, LARM, RARM, LFORE, RFORE, LHAND, RHAND, LUPLEG, RUPLEG, LLEG, RLEG, LFOOT, RFOOT, CHEST, NECK };
 enum { V_ROAR, V_HURT, V_KILL, V_GROWL, VOICES };
-enum { WALKS = 1, TURNS = 2, HOLDS = 4, WEAK = 8, RAGES = 16 };      // the last three: he hangs on the wall, a barrel has made him weak, every home is gone
+enum { WALKS = 1, TURNS = 2, HOLDS = 4, WEAK = 8, RAGES = 16, OUTER = 32, INNER = 64 };      // he hangs on the wall, a barrel has made him weak, every home is gone (older versions), he is still outside, he has broken the wall
 #define HEALTH 20000                                         // his nape on hard, for every place in the server
 #define HELD 6.f                                             // so much longer he lies there: 14 seconds between the fall and getting up
 #define STANDING .4f                                         // his nape while he is well
@@ -72,30 +73,47 @@ enum { WALKS = 1, TURNS = 2, HOLDS = 4, WEAK = 8, RAGES = 16 };      // the last
 #define BURST_THROWS 240.f
 #define GONE_AT 10.5f
 // ---- the town (Shiganshina): the wall he holds on to, the homes he is after, the barrels on the wall. The same numbers as in RodTitan.cs ----
-#define WALL_X 392.f                                         // the inner face of both side walls
+// he comes from outside, hangs on the wall, breaks it and destroys the homes
+#define TOWN_BASE 20000.f                                    // all of his health there: this,
+#define TOWN_MORE 10000.f                                    // and so much for every place in the server. The same on normal and hard
+#define OUTER_SHARE .25f                                     // so much of it he loses at the wall, then he breaks it
+#define OUTER_TAKES .1f                                      // at the wall everything but a barrel does only this much
+#define FALLEN_TAKES 1.5f                                    // in the town, while he lies there or is weak. Else everything counts in full
+#define BARRELS_ALONE 8.f                                    // so many barrels for that share: alone,
+#define BARRELS_MORE 2.f                                     // and for every place more
+#define INNER_BARREL .5f                                     // in the town a barrel does this much of it
+#define OUTER_FOR 180.f                                      // so long he hangs there if nobody stops him
+#define HEAL_AFTER 8.f
+#define HEAL_BY .002f                                        // of all his health, every second, when nobody has hurt him for so long
+#define RAZE_ALL 390.f                                       // seconds for the whole town, when nobody disturbs him
+#define LOST_AT .05f                                         // when only this much of the homes is left, the town has fallen
+#define FURY 1.2f
+#define HANDS_AT 3.f                                         // so far outside the middle of the wall his hands lie
+#define THROUGH -95.f                                        // so far inside he is through the hole
 #define WALL_TOP 91.f
-#define WALL_FROM -330.f
-#define WALL_TO 20.f
 #define ARM_LONG 95.19f                                      // from his hips to his hands
 #define ARM_OFF 3.61f
 #define HIP_HIGH 12.f
 #define HIP_BACK 33.f
-#define OVER_ 5.f                                            // so far his hands lie on the wall
 #define WEAK_FOR 12.f                                        // for every barrel
 #define WEAK_MOST 36.f
 #define WEAK_TAKES 1.5f
 #define WEAK_SLOW .75f
-#define RAGE_QUICK 1.25f
 #define RAGE_KNOCKS 1.3f
-#define RAZE_WIDE 80.f                                       // so far around his arm the houses fall
+#define RAZE_WIDE 80.f                                       // so far around his arm the houses fall:
+#define RAZE_MOST 150.f                                      // more when he is late
 #define HURRY 1.18f                                          // his blows are that much faster than they were drawn
 #define WILD 1.1f
 #define BASH_LASTS 1.5f
 #define BASH_HITS .95f
 #define BASH_BACK 9.f                                        // degrees he pulls back before he throws himself against the wall
-#define BARREL_EVERY 9.f
+#define BARREL_EVERY 5.f                                     // at the wall, for one player. Faster for more
+#define ROOF_EVERY 14.f                                      // in the town they lie on roofs
+#define ROOF_FAR 190.f
+#define ROOF_MOST 3
 #define BARREL_FALLS 14.f
 #define BARREL_BIG 1.6f
+#define BARREL_NEAR 9.f                                      // in Shiganshina it is enough when it goes off so close to him
 #define BARREL_KILLS 4.f
 #define BARREL_THROWS 14.f
 #define THROW_BY 4.f                                         // times as fast as your hand
@@ -104,10 +122,10 @@ enum { WALKS = 1, TURNS = 2, HOLDS = 4, WEAK = 8, RAGES = 16 };      // the last
 #define GRAB_AT 1.7f
 #define HELD_MOST 25.f
 #define FLIES_MOST 7.f
-#define BARRELS_MOST 4
 #define BARRELS 8
-#define STATE_MORE 5                                         // after the sixteen numbers: weak for so long, homes left, homes, his blow against the wall, 1
-static const float barrel_at[] = { -66, -22, -8, 8, 22, 66 };      // along the wall, from where his head is
+#define STATE_OLD 5                                          // what versions before 2 January 2027 send after the sixteen numbers
+#define STATE_MORE 8                                         // after the sixteen numbers: weak for so long, homes left, homes, his blow against the wall, 1, how far he can heal, how long he still hangs there, how long he has been at the homes
+static const float barrel_at[] = { -84, -72, -60, -36, 36, 60, 72, 84 };      // along the wall, from where his head is
 #define DARK_ 0x4A403AA0u
 static const float lasts[ACTS] = { 0, 0, 0, 5, 5, 5, 5, 4.2f, 5, 4, 3, UP_FOR, 5, 10, 1e9f, 5 };
 // when a blow gets you: what of him, from when to when, and when it hits the ground (0 = never)
@@ -179,10 +197,11 @@ static struct { V3 at; Q4 q; } w_[BONES];
 #define STONES 46
 static struct { uint32_t go; V3 from, way, to, spin; Q4 q; double born, next; float lasts, wide; int piece, burns; } stones[STONES];
 static int stones_n;
-// the town. plan: 0 none yet, 1 to the wall, 2 he holds on to it, 3 to the houses, 4 he smashes them, 5 after the players, 6 he lost his grip
-static int town, rage, barrels_new, fell, razed, plan, side = 1, homes_left, homes_all, raze_n, bash_cue, barrel_seq;
-static double hold_until, weak_until, bash_at = -100, next_bash, next_town_hit, plan_at, plan_until, raze_at, next_count, next_barrel, next_barrels, next_jit, next_kick, told_rubble, told_grab, told_shake;
-static float hold_z, stuck, jit = 1, lean, shake, shake_t, wall_yaw;
+// the town. plan: 0 none yet, 1 to the wall, 2 he holds on to it, 3 to the houses, 4 he smashes them, 7 he breaks the wall and comes through
+static int town, outer, inner, barrels_new, fell, razed, cracked, seen_hold, tinted, plan, homes_left, homes_all, bash_cue, barrel_seq;
+static double weak_until, bash_at = -100, next_bash, next_town_hit, plan_at, raze_at, next_count, next_barrel, next_barrels, next_jit, next_kick, told_rubble, told_grab, told_shake, told_barrel, rested, next_burn, next_roof, next_lost;
+static float outer_left, heal_most = 1, raze_clock;
+static float stuck, jit = 1, lean, shake, shake_t;
 static V3 goal;
 static Q4 tilt_q = { 0, 0, 0, 1 }; static float tilt;
 typedef struct { int id, state, who, hand, seen; V3 p, v, home, last; double t0, sent, next; uint32_t go; } Barrel;      // state: 0 it stands, 1 somebody holds it, 2 it flies
@@ -204,19 +223,25 @@ int rod_here(void) { return phase > OFF && phase < ENDED; }
 V3  rod_at(void) { return shown; }
 // the hard one has twice the health, waits less and burns faster
 static int hard_(void) { return hard_of(B_ROD); }
-static float whole_(void) { return HEALTH * frost_slots() * (hard_() ? 1 : .5f); }
+static int in_town(void) { return town || flags & (OUTER | INNER); }
+static float whole_(void) { return in_town() ? TOWN_BASE + TOWN_MORE * frost_slots() : HEALTH * frost_slots() * (hard_() ? 1 : .5f); }
+static float barrel_hurts(void) { return whole_() * OUTER_SHARE / (BARRELS_ALONE + BARRELS_MORE * (frost_slots() - 1)); }
+static int is_outer(void) { return flags & OUTER; }          // he is still outside the wall of Shiganshina
+static int is_inner(void) { return flags & INNER; }          // he has broken the wall and is after the homes
 static float front_(void) { return (WORN + WORN_MORE * (frost_slots() - 1)) * (hard_() ? 1 : .5f); }
 static float knocks(void) { return (hard_() ? 1.6f : 1) * (flags & RAGES ? RAGE_KNOCKS : 1); }     // how much further they throw you
 static float pick(float hard, float normal) { return hard_() ? hard : normal; }
 static float clock_of(int m, float t) { return m != DOWN || t < 4.9f ? t : t > 4.9f + HELD ? t - HELD : 4.9f; }      // he lies there
 static int down(void) { return act == DOWN; }
-static int mad(void) { return part01 < .6f; }
+static int mad(void) { return part01 < .6f || is_inner(); }
 static float rate(int a) { return (a >= SWEEPL && a <= ROLL) || a == ROAR ? HURRY : 1; }
 static float act_time(void) { return (float)(now_s() - act_at) * rate(act); }
 /// He hangs on the wall with both hands.
 static int grips(void) { return flags & HOLDS && phase == BATTLE; }
 static int weak_(void) { return flags & WEAK && phase == BATTLE; }
 static int raging(void) { return flags & RAGES; }
+/// How much of a hit on his nape or his front counts just now.
+static float takes(int limb) { return is_outer() ? OUTER_TAKES : is_inner() ? down() || weak_() ? FALLEN_TAKES : 1 : (limb == 5 || down() ? 1 : STANDING) * (weak_() ? WEAK_TAKES : 1); }
 /// How far he has to lean back so that his hands reach the top of the wall, and how far before him they are then.
 static float lean_for(float y) { return asinf(clampf((WALL_TOP - y - HIP_HIGH) / ARM_LONG, 0, .95f)) * 180 / PI + ARM_OFF; }
 static float reach(float y) { return ARM_LONG * cosf((lean_for(y) - ARM_OFF) * PI / 180) - HIP_BACK; }
@@ -226,7 +251,7 @@ static int steams(void) { float t = act_time(); return act == STEAM && t > STEAM
 static int nape_open(void) { return phase == BATTLE && !steams(); }
 /// He is up on his arms and shows his front.
 static int shows(void) { float t = act_time(); return phase == BATTLE && (act == UP || (act == RISE && t > 2) || (act == FALLS && t < .9f)); }
-static float quick(void) { return (mad() ? 1.18f : 1.04f) * (hard_() ? 1.08f : .94f) * WILD * (raging() ? RAGE_QUICK : 1) * (weak_() ? WEAK_SLOW : 1) * jit; }
+static float quick(void) { return (mad() ? 1.18f : 1.04f) * (hard_() ? 1.08f : .94f) * WILD * (is_inner() ? FURY : 1) * (weak_() ? WEAK_SLOW : 1) * jit; }
 static V3 ahead(float y) { return (V3){ sinf(y * PI / 180), 0, cosf(y * PI / 180) }; }
 static float flat(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static float towards(float a, float b, float step) { float d = angle_to(a, b); return a + clampf(d, -step, step); }
@@ -244,6 +269,7 @@ void rod_again(void)
     for (int i = 0; i < BONES; i++) { il2_drop(bone_go[i]); bone_go[i] = 0; }
     drop(&root); drop(&mesh_);
     il2_drop(skin_r); skin_r = 0;
+    tinted = 0;
     for (int i = 0; i < PARTS; i++) { drop(&look_mat[i]); drop(&look_tex[i]); if (i < 2) drop(&bump_tex[i]); }
 }
 static void clear(void)
@@ -256,21 +282,26 @@ static void clear(void)
     shoved = (V3){ 0, 0, 0 }; hot = burnt = 0;
     memset(waves, 0, sizeof waves);
     while (barrels_n) barrel_gone(0);
-    town = rage = fell = plan = homes_left = homes_all = 0; lean = shake = tilt = 0; tilt_q = (Q4){ 0, 0, 0, 1 }; weak_until = 0; bash_at = -100; jit = 1;
+    town = outer = inner = fell = cracked = seen_hold = tinted = plan = homes_left = homes_all = 0; outer_left = raze_clock = 0; heal_most = 1; breach_close(BREACH_SIDE); lean = shake = tilt = 0; tilt_q = (Q4){ 0, 0, 0, 1 }; weak_until = 0; bash_at = -100; jit = 1;
 }
 static void remove_him(void) { clear(); quiet = now_s() + 2; }
 
 const char *rod_status(void)
 {
-    static char s[340];
+    static char s[400];
     if (phase == COMING) return "The Rod Reiss Titan is coming!";
     if (phase != BATTLE) return "He is not here.";
-    int n = snprintf(s, sizeof s, "Rod Reiss Titan: his nape %d%%. ", (int)ceilf(part01 * 100));
+    if (is_outer()) {
+        int n = snprintf(s, sizeof s, "Rod Reiss Titan: %d%% of %.0f. %s", (int)ceilf(part01 * 100), most_, grips() ? "He hangs on the wall. Grab the barrels on the wall and throw them at him!" : "He crawls to the wall from outside, right of the gate. Get up there!");
+        if (grips()) snprintf(s + n, sizeof s - n, " He breaks through in %d s, or when he is down to %.0f%%.", (int)ceilf(fmaxf(0, outer_left)), 100 * (1 - OUTER_SHARE));
+        return s;
+    }
+    int n = is_inner() ? snprintf(s, sizeof s, "Rod Reiss Titan: %d%% of %.0f. ", (int)ceilf(part01 * 100), most_) : snprintf(s, sizeof s, "Rod Reiss Titan: his nape %d%%. ", (int)ceilf(part01 * 100));
     if (shows() && act != FALLS && act != STEAM && !down()) n += snprintf(s + n, sizeof s - n, "His front is open! Hit what glows: %d%% done.", (int)(100 * worn));
     else n += snprintf(s + n, sizeof s - n, "%s", act == STEAM ? "Steam! Stay away until it stops." : down() ? "He has fallen! Cut his nape!" : act == FALLS ? "He comes down! Get out from under him!" :
-        grips() ? weak_() ? "He holds on to the wall. Hit his hands: he loses his grip!" : "He holds on to the wall. Grab a barrel on the wall and throw it at him." : "Come over his back and cut his nape. Keep away from his face: the air burns.");
+        is_inner() ? "He destroys the town! Cut his nape before every home is gone. He heals when nobody hits him." : "Come over his back and cut his nape. Keep away from his face: the air burns.");
     if (weak_() && n < (int)sizeof s) n += snprintf(s + n, sizeof s - n, " Weakened for %d s: he takes more damage.", (int)ceil(fmax(0, weak_until - now_s())));
-    if (raging() && n < (int)sizeof s) snprintf(s + n, sizeof s - n, " Every home is gone: he rages!"); else if (homes_all > 0 && n < (int)sizeof s) snprintf(s + n, sizeof s - n, " Houses left: %d of %d.", homes_left, homes_all);
+    if (homes_all > 0 && n < (int)sizeof s) snprintf(s + n, sizeof s - n, " Houses left: %d of %d.", homes_left, homes_all);
     return s;
 }
 
@@ -288,6 +319,12 @@ static void splits(V3 at, V3 way, float wide);
 static void got_me(void);
 static void throw_back(V3 me, V3 from, float how);
 static float from_cap(int c, V3 a, V3 b, V3 *at);
+static int loses(float amount);
+static void fallen(void);
+static void broke(void);
+static void boom(V3 p, float how);
+static void mends(double t, float dt);
+static void razed_(void);
 static int town_(double t, float dt, int have, float far, float high, float to);
 static void counted(double t);
 static void barrels_lead(double t);
@@ -305,9 +342,10 @@ static void send_state(int sure)
     double t = now_s();
     soon = 0; next_send = t + .125; heard = t;
     float f[NUMBERS + STATE_MORE] = { kind, phase, pos.x, pos.y, pos.z, yaw, act, act >= 0 ? (float)(t - act_at) : 0, part01, flags, hunting ? target : -1, worn, thin, blasts, (float)(t - phase_at), most_,
-        (float)fmax(0, weak_until - t), homes_left, homes_all, t - bash_at < BASH_LASTS ? (float)(t - bash_at) : -1, 1 };      // from here on: newer versions only
+        (float)fmax(0, weak_until - t), homes_left, homes_all, t - bash_at < BASH_LASTS ? (float)(t - bash_at) : -1, 1, heal_most, outer_left, raze_clock };      // from here on: newer versions only
     net_msg(sure, 0, "rod", "iF", OP_STATE, f, NUMBERS + STATE_MORE);
 }
+static float floor_here(V3 p, float near);
 void rod_summon(V3 where)
 {
     if (!ok || now_s() < quiet) { note("Not now. Try again in a moment"); return; }
@@ -318,17 +356,20 @@ void rod_summon(V3 where)
     home = pos = shown = where;
     yaw = syaw = boss_facing();
     ways_who = 7; ways_clear();
+    town = outer = breach_map(); flags = town ? OUTER : 0;
+    if (town) { home = pos = shown = breach_outside(); home.y = pos.y = shown.y = floor_here(pos, 0); yaw = syaw = yaw_of(vmul(breach_out(BREACH_SIDE), -1)); outer_left = OUTER_FOR; heal_most = 1; raze_clock = 0; breach_ready(); }
     most_ = health = whole_();
     part01 = 1; worn = since_steam = climbs = 0; target = -1; last_hurt = -100; next_way = next_roll = next_roar = next_path = 0; thin = blasts = 0; angry_until = 0; last_act = -1;
     next_attack = now_s() + 5.5; next_steam = now_s() + 20; next_rise = now_s() + 22;
-    town = rip_map(); barrel_seq = 0; next_town_hit = next_barrel = 0; if (town) { ruins_homes(&homes_left, &homes_all); }
+    barrel_seq = 0; next_town_hit = next_barrel = 0; if (town) { ruins_homes(&homes_left, &homes_all); }
     next(COMING);
     doit(ARISE);
     send_state(1);
-    announce("The Rod Reiss Titan is here! He is so hot that the air burns before his face");
+    announce("%s", town ? "The Rod Reiss Titan comes from outside, right of the gate! Get on the wall: barrels stand there" : "The Rod Reiss Titan is here! He is so hot that the air burns before his face");
 }
-static void escapes(void) { if (!rod_here() || !root) { remove_him(); return; } tell("The Rod Reiss Titan disappears in his steam!"); cloud(24); phase = ENDED; phase_at = now_s(); act = -1; flags = leads = 0; kit_go(&passage, KIT_ROD, shown); }
-void rod_dismiss(void) { if (!am_host || !phase) return; net_msg(1, 0, "rod", "ii", OP_GONE, 0); escapes(); }
+/// He goes. lost: he has destroyed the town, and nobody gets anything for it.
+static void escapes(int lost) { if (!rod_here() || !root) { if (lost) tell("Shiganshina has fallen!"); remove_him(); return; } if (lost) sfx("rodrroar", shown, 1, 500, .8f); tell("%s", lost ? "Shiganshina has fallen! The Rod Reiss Titan has destroyed the town" : "The Rod Reiss Titan disappears in his steam!"); cloud(24); phase = ENDED; phase_at = now_s(); act = -1; flags &= INNER; leads = 0; kit_go(&passage, KIT_ROD, shown); }
+void rod_dismiss(void) { if (!am_host || !phase) return; net_msg(1, 0, "rod", "ii", OP_GONE, 0); escapes(0); }
 void rod_weaken(int percent)
 {
     if (!am_host || phase != BATTLE) { note("Not now: he can't be hurt"); return; }
@@ -401,11 +442,12 @@ static void hunts(double t, float dt)
     V3 h = { 0, 0, 0 };
     int have = head_of(target, &h) && hunting;
     float far = have ? flat(h, pos) : 1e9f, high = have ? h.y - pos.y : 0, to = have ? angle_to(yaw, yaw_of(vsub(h, pos))) : 0, at = act_time();
-    flags = (plan == 2 ? HOLDS : 0) | (t < weak_until ? WEAK : 0) | (rage ? RAGES : 0);
+    flags = (plan == 2 ? HOLDS : 0) | (t < weak_until ? WEAK : 0) | (outer ? OUTER : 0) | (inner ? INNER : 0);
     if (t > next_jit) { next_jit = t + rnd(1.1f, 2.8f); jit = rnd(.88f, 1.24f); }      // never the same pace for long
+    if (inner) mends(t, dt);
     if (act >= 0) {                                          // he still turns a little while he lifts his arm
         float aim = act == SLAML ? 15 : act == SLAMR ? -15 : 0;      // his hand comes down that much beside his middle
-        if (plan == 2 || plan == 4) return;
+        if (plan == 2 || plan == 4 || plan == 7) return;
         if (have && ((act >= SWEEPL && act <= SLAMR && at < 1) || (act == RISE && at < 1.4f))) yaw = towards(yaw, yaw + to + aim, TURNS_BY * dt);
         return;
     }
@@ -439,7 +481,7 @@ static void lead(float dt)
 {
     double t = now_s();
     ways_who = 7; pos = kit_apart(KIT_ROD, pos, dt);
-    if (!leads) { leads = 1; health = part01 * most_; home = pos; next_attack = t + 3; next_steam = t + 14; next_rise = t + 16; climbs = 0; ways_who = 7; ways_clear(); town = rip_map(); plan = 0; rage = raging() != 0; next_barrel = t + 4; for (int i = 0; i < barrels_n; i++) if (barrels[i].id > barrel_seq) barrel_seq = barrels[i].id; if (town) { int was = homes_all; ruins_homes(&homes_left, &homes_all); if (was > homes_all) homes_all = was; } }
+    if (!leads) { leads = 1; health = part01 * most_; home = pos; next_attack = t + 3; next_steam = t + 14; next_rise = t + 16; climbs = 0; ways_who = 7; ways_clear(); town = in_town() != 0; outer = is_outer() != 0; inner = is_inner() != 0; plan = 0; rested = 0; next_barrel = t + 4; for (int i = 0; i < barrels_n; i++) if (barrels[i].id > barrel_seq) barrel_seq = barrels[i].id; if (town) { int was = homes_all; ruins_homes(&homes_left, &homes_all); if (was > homes_all) homes_all = was; } }
     if (act >= 0 && act_time() > (act == DOWN ? lasts[DOWN] + HELD : lasts[act])) {
         int done = act;
         act = -1; soon = 1;
@@ -448,9 +490,9 @@ static void lead(float dt)
         if (done == FALLS || done == DOWN) { next_rise = t + wait_(20, 27) * pick(1, 1.3f); next_attack = t + 1; }
         if (done == STEAM) { next_steam = t + wait_(15, 21) * pick(1, 1.8f); next_attack = t + 1.2; }
     }
-    if (phase == COMING) { if (act < 0) next(BATTLE); }
+    if (phase == COMING) { if (act < 0) { next(BATTLE); next_barrel = 0; } }
     else if (phase == BATTLE) { find(t); hunts(t, dt); counted(t); }
-    if (raze_at > 0 && t > raze_at) { raze_at = 0; V3 p = vup(vadd(pos, vmul(ahead(yaw), 62)), 4); for (int i = 1; i <= 7; i++) ruins_smash(p, RAZE_WIDE * i / 7, 8); }      // what his arm takes along
+    if (raze_at > 0 && t > raze_at) { raze_at = 0; if (town) razed_(); }      // what his arm takes along
     barrels_lead(t);
     if (act >= 0 && act < MOVES) carry(dt);
     pos.y += clampf(floor_here(pos, pos.y) - pos.y, -8 * dt, 8 * dt);
@@ -459,27 +501,31 @@ static void lead(float dt)
 
 static void won(void);
 static int counts(int limb);
-static void slips(void);
+/// So much less health. 1: that was the end of him.
+static int loses(float amount)
+{
+    health -= amount; part01 = fmaxf(0, health / most_); soon = 1;
+    if (health > 0) return 0;
+    next(ENDED); doit(KILLED); send_state(1);
+    announce("The Rod Reiss Titan is beaten! He is going to burst: get far away!");
+    won();
+    return 1;
+}
 /// Somebody hit him. limb: 0 1 legs, 2 nape, 3 4 arms, 5 his open front, -1 the rest.
 static void damage(int limb, float amount, int who)
 {
     double t = now_s();
     if (phase != BATTLE || !(amount > 0)) return;
-    if (limb == 3 || limb == 4) { if (plan == 2 && t < weak_until && act != UP) { last_hurt = t; angry_at = who; angry_until = t + 5; slips(); } return; }      // his hands on the wall, while he is weak
     if (limb != 2 && limb != 5) return;
     last_hurt = t; angry_at = who; angry_until = t + 5; soon = 1;
     if (!counts(limb)) return;
     int calm = !mad();
-    if (t < weak_until) amount *= WEAK_TAKES;
-    health -= amount * (limb == 5 || down() ? 1 : STANDING);
-    part01 = fmaxf(0, health / most_); if (limb == 2) since_steam += amount / most_;
-    if (health <= 0) {
-        next(ENDED); doit(KILLED); send_state(1);
-        announce("The Rod Reiss Titan is beaten! He is going to burst: get far away!");
-        won();
-        return;
-    }
-    if (limb == 5 && (worn += amount / front_()) >= 1) { worn = 0; doit(DOWN); say_voice(V_HURT); announce("His arms give way! Cut his nape!"); send_state(1); return; }
+    float raw = amount;
+    amount *= takes(limb);
+    if (limb == 2) since_steam += (town ? amount : raw) / most_;
+    if (loses(amount)) return;
+    if (limb == 5 && !outer && (worn += amount / front_()) >= 1) { worn = 0; doit(DOWN); say_voice(V_HURT); announce("His arms give way! Cut his nape!"); send_state(1); return; }
+    if (town) { if (t > next_grunt) { next_grunt = t + rnd(7, 12); say_voice(V_HURT); } return; }
     if (calm && mad()) { say_voice(V_ROAR); announce("The Rod Reiss Titan is furious!"); }
     else if (t > next_grunt) { next_grunt = t + rnd(7, 12); say_voice(V_HURT); }
 }
@@ -495,17 +541,13 @@ static void counted(double t)
     ruins_homes(&n, &all);
     if (all > homes_all) homes_all = all;
     if (n != homes_left) { homes_left = n; soon = 1; }
-    if (homes_all > 0 && n == 0 && !rage && t - phase_at > 5) { rage = 1; say_voice(V_ROAR); announce("He has destroyed every home in the town! Now he rages: he is faster and stronger"); }
+    if (inner && homes_all > 0 && n <= homes_all * LOST_AT) fallen();
 }
-static void to_wall(double t)
+/// Host: he has destroyed the town. Nobody gets anything, and he goes.
+static void fallen(void)
 {
-    side = fabsf(pos.x) < 30 ? rolls(2) ? -1 : 1 : pos.x > 0 ? 1 : -1;
-    hold_z = clampf(pos.z + rnd(-70, 70), WALL_FROM, WALL_TO);
-    wall_yaw = side > 0 ? 90 : -90;
-    goal = (V3){ side * (WALL_X + OVER_ - reach(pos.y)), pos.y, hold_z };
-    plan = 1; plan_at = t; stuck = 0; next_barrel = fmin(next_barrel, t + 4);
-    for (int i = barrels_n - 1; i >= 0; i--)                 // the barrels at the place he left go away
-        if (barrels[i].state == 0 && flat(barrels[i].home, (V3){ side * WALL_X, 0, hold_z }) > 95) { barrel_gone(i); barrels_new = 1; }
+    announce("Shiganshina has fallen! The Rod Reiss Titan has destroyed the town");
+    net_msg(1, 0, "rod", "ii", OP_GONE, 1); escapes(1);
 }
 static int next_home(void)
 {
@@ -514,21 +556,43 @@ static int next_home(void)
     goal = (V3){ r.at.x, pos.y, r.at.z };
     return 1;
 }
-/// He lets go of the wall: to the homes that still stand, or after the players.
-static void let_go(double t, const char *words)
+/// So many homes should be down by now. He is never much slower than that, however far they stand apart.
+static int late_(void) { return (int)ceilf(homes_all * fminf(1, raze_clock / RAZE_ALL)) - (homes_all - homes_left); }
+/// Host: what his arm takes along. The later he is, the more.
+static void razed_(void)
 {
-    raze_n = 3 + rolls(2);
-    if (next_home()) { plan = 3; plan_at = t; stuck = 0; if (words) announce("%s He goes for the houses", words); }
-    else { plan = 5; plan_until = t + wait_(16, 24); if (words) announce("%s He comes for you", words); }
-    soon = 1;
+    V3 p = vup(vadd(pos, vmul(ahead(yaw), 62)), 4);
+    int want = late_(), was, left, all;
+    want = want < 8 ? 8 : want > 64 ? 64 : want;
+    ruins_homes(&was, &all); left = was;
+    for (int i = 1; i <= 15 && was - left < want; i++) { ruins_smash(p, i <= 8 ? RAZE_WIDE * i / 8 : RAZE_WIDE + (RAZE_MOST - RAZE_WIDE) * (i - 8) / 7, 8); ruins_homes(&left, &all); }
+    next_count = 0;
 }
-/// A hit on his hands while he is weak: he falls from the wall, his front open.
-static void slips(void)
+/// Straight there, whatever the game thinks about the ground: outside the wall and through the hole its titans never walk.
+static void drags(V3 there, float stop, float fast, float dt)
 {
-    plan = 6; flags &= ~HOLDS; worn = 0;
-    doit(UP); say_voice(V_HURT);
-    announce("He loses his grip and falls! His front is open: hit what glows");
-    send_state(1);
+    float d = flat(there, pos), want = d > 4 ? yaw_of(vsub(there, pos)) : yaw;
+    if (d <= stop) return;
+    yaw = towards(yaw, want, TURNS_BY * 1.5f * quick() * dt);
+    if (fabsf(angle_to(yaw, want)) > 50) { flags |= TURNS; return; }
+    flags |= WALKS;
+    float step = fminf(fminf(SPEED * quick() * fast * dt, d - stop + .01f), d);
+    pos.x += (there.x - pos.x) / d * step; pos.z += (there.z - pos.z) / d * step;
+}
+/// Host: he has had enough. The wall breaks, and from now on he can heal, but never above what he has now.
+static void had_enough(double t, int hurt_)
+{
+    plan = 7; plan_at = t; cracked = 0; heal_most = part01; rested = 0; soon = 1;
+    say_voice(V_ROAR);
+    announce("%s", hurt_ ? "He is furious! He is going to break the wall: get away from it!" : "He breaks through the wall! Get away from it!");
+}
+/// Host, in the town: he heals when nobody has hurt him for a while, and the clock of the town runs.
+static void mends(double t, float dt)
+{
+    if (plan != 7 && !down() && !shows() && act != FALLS && act != STEAM && act != ROLL) raze_clock += weak_() ? dt * .5f : dt;      // his clock stands while you keep him busy
+    if (t < last_hurt + HEAL_AFTER || part01 >= heal_most) return;
+    health = fminf(heal_most * most_, health + HEAL_BY * most_ * dt); part01 = health / most_;
+    if (t > rested) { rested = t + 30; announce("Nobody hurts him: he heals!"); }
 }
 static void travel(V3 there, float far, float stop, float dt)
 {
@@ -538,47 +602,61 @@ static void travel(V3 there, float far, float stop, float dt)
     stuck = walks && flat(was, pos) < .3f * SPEED * dt ? stuck + dt : fmaxf(0, stuck - dt * .5f);
     if (stuck > 2.5f && walks) { V3 d = vsub(there, pos); d.y = 0; float l = vlen(d); if (l > 1e-4f) pos = vadd(pos, vmul(d, fminf(SPEED * quick() * dt, l) / l)); }      // something is in his way: he drags himself through it
 }
-/// Host, in Shiganshina: to the wall, up on it, down again and to the homes. 0: for now he fights as he does everywhere.
+/// Host, in Shiganshina: to the wall, up on it, through it, and to the homes. 0: for now he fights as he does everywhere.
 static int town_(double t, float dt, int have, float far, float high, float to)
 {
-    if (have && t > next_steam && (climbs > 2.5f || since_steam > .06f)) { since_steam = climbs = 0; thin++; doit(STEAM); announce("Steam! Get off him!"); return 1; }      // his steam, as everywhere
-    if (plan == 0 || plan == 6) { if (plan == 6) let_go(t, 0); else to_wall(t); }
-    int hits_ = have && t > next_town_hit && t - plan_at < 45 && far < 108 && high < 34 && fabsf(to) < 70;      // on his way he still goes for those before him, but not all the time
+    V3 mid = breach_at(BREACH_SIDE), way = breach_out(BREACH_SIDE);
+    float in_yaw = yaw_of(vmul(way, -1));
+    if (plan == 0) { plan = outer ? 1 : 3; plan_at = t; stuck = 0; goal = pos; if (inner && vdot(vsub(pos, mid), way) > THROUGH + 15) { plan = 7; cracked = 1; } else if (inner) next_home(); }
     if (plan == 1) {
-        goal.x = side * (WALL_X + OVER_ - reach(pos.y));
-        float d = flat(goal, pos);
-        if (d > 9) {
-            if (hits_) { next_town_hit = t + wait_(9, 14); next_attack = 0; return 0; }
-            travel(goal, d, 5, dt);
-            return 1;
-        }
-        float off = angle_to(yaw, wall_yaw);                 // the last metres: he pulls himself into place, his face to the wall
-        yaw = towards(yaw, wall_yaw, TURNS_BY * 2 * quick() * dt);
-        { V3 w = { goal.x - pos.x, 0, goal.z - pos.z }; float l = vlen(w), step = 6 * dt; if (l <= step) { pos.x = goal.x; pos.z = goal.z; } else pos = vadd(pos, vmul(w, step / l)); }
-        if (fabsf(off) > 3 || d > .5f) { flags |= TURNS; return 1; }
-        plan = 2; plan_at = t; hold_until = t + rnd(20, 30); next_bash = t + 2.6; next_attack = t + 5; flags |= HOLDS; soon = 1;
+        goal = vadd(mid, vmul(way, HANDS_AT + reach(pos.y))); goal.y = pos.y;
+        if (flat(goal, pos) > .5f) { drags(goal, .4f, 1.3f, dt); return 1; }
+        yaw = towards(yaw, in_yaw, TURNS_BY * 2 * quick() * dt);
+        if (fabsf(angle_to(yaw, in_yaw)) > 2) { flags |= TURNS; return 1; }
+        plan = 2; plan_at = t; next_bash = t + 2.6; next_attack = t + 7; next_barrel = 0; flags |= HOLDS; soon = 1;
         say_voice(V_ROAR);
-        announce("He rears up and grips the wall! Barrels stand on the wall: grab one with the grip and throw it at him");
+        announce("He rears up and grips the wall! Grab the barrels on the wall with the grip and throw them at him");
         return 1;
     }
     if (plan == 2) {
-        yaw = wall_yaw + 5 * sinf((float)fmod(t, 1000) * 1.3f) * sinf((float)fmod(t, 1000) * .37f + 1);
+        outer_left = fmaxf(0, outer_left - dt);
+        yaw = in_yaw + 5 * sinf((float)fmod(t, 1000) * 1.3f) * sinf((float)fmod(t, 1000) * .37f + 1);
         if (t < bash_at + BASH_LASTS) return 1;
-        if (t > hold_until) { let_go(t, "He lets go of the wall!"); return 1; }
-        if (have && t > next_roll && climbs > 1.4f) { climbs = 0; next_roll = t + wait_(9, 14) * pick(1, 1.7f); doit(ROLL); say_voice(V_GROWL); return 1; }
-        if (t > next_bash) { bash_at = t; bash_cue = 0; soon = 1; next_bash = t + (rolls(3) ? BASH_LASTS + .1f : wait_(4, 7)); if (!rolls(4)) say_voice(V_GROWL); return 1; }      // mostly several in a row
+        if (part01 <= 1 - OUTER_SHARE || outer_left <= 0) { had_enough(t, part01 <= 1 - OUTER_SHARE); return 1; }
+        if (t > next_bash) { bash_at = t; bash_cue = 0; soon = 1; next_bash = t + (!rolls(3) ? BASH_LASTS + .1f : wait_(4, 7)); if (!rolls(4)) say_voice(V_GROWL); return 1; }
         if (t > next_attack && next_bash - t > 2) {
             int b = rolls(5) < 2 && t > next_roar ? ROAR : rolls(2) ? SWEEPR : SWEEPL;
             if (b == ROAR) { next_roar = t + wait_(13, 20); say_voice(V_ROAR); } else if (!rolls(3)) say_voice(V_GROWL);
-            last_act = b; doit(b); next_attack = t + lasts[b] / rate(b) + wait_(2, 5); next_bash = fmax(next_bash, t + lasts[b] / rate(b) + .3);
+            last_act = b; doit(b); next_attack = t + lasts[b] / rate(b) + wait_(4, 8) * pick(.7f, 1); next_bash = fmax(next_bash, t + lasts[b] / rate(b) + .3);
         }
         return 1;
     }
-    if ((plan == 3 || plan == 4) && t > next_rise) { doit(RISE); say_voice(V_GROWL); announce("He pushes himself up. Hit his glowing front!"); return 1; }      // away from the wall he still shows his front now and then
+    if (plan == 7) {                                         // he roars, throws himself against the wall, it breaks, and he crawls through
+        if (!cracked) {
+            flags |= HOLDS;
+            if (t < plan_at + 2.4) { yaw = towards(yaw, in_yaw, 10 * dt); return 1; }
+            if (bash_at < plan_at) { bash_at = t; bash_cue = 0; soon = 1; return 1; }
+            if (t < bash_at + BASH_HITS) return 1;
+            cracked = 1; outer = 0; inner = 1; flags = (flags & ~(HOLDS | OUTER)) | INNER; plan_at = t; health = fminf(health, heal_most * most_);
+            send_state(1);
+            announce("The wall is broken! Kill him before he destroys every home in Shiganshina");
+            for (int i = 1; i <= 4; i++) ruins_smash(vup(vsub(mid, vmul(way, 45)), 5), 14 * i, 8);
+            return 1;
+        }
+        if (t < plan_at + 1.6) return 1;                     // his front comes down first
+        goal = vadd(mid, vmul(way, THROUGH - 5)); goal.y = pos.y;
+        if (vdot(vsub(pos, mid), way) > THROUGH) { drags(goal, 1, 1.25f, dt); return 1; }
+        plan = 3; plan_at = t; stuck = 0; next_steam = t + 12; next_rise = t + wait_(14, 20); next_roof = t + 3; next_home();
+        return 1;
+    }
+    if (have && t > next_steam && (climbs > 2.5f || since_steam > .06f)) { since_steam = climbs = 0; thin++; doit(STEAM); announce("Steam! Get off him!"); return 1; }      // his steam, as everywhere
+    if (have && t > next_roll && climbs > 1.4f) { climbs = 0; next_roll = t + wait_(9, 14) * pick(1, 1.7f); doit(ROLL); say_voice(V_GROWL); return 1; }
+    int hits_ = have && t > next_town_hit && t - plan_at < 45 && far < 108 && high < 34 && fabsf(to) < 70;      // on his way he still goes for those before him, but not all the time
+    if (have && far < 200 && t > next_rise) { doit(RISE); say_voice(V_GROWL); announce("He pushes himself up. Hit his glowing front!"); return 1; }      // he still shows his front now and then
     if (plan == 3) {
         float d = flat(goal, pos);
         if (d > 48 && t - plan_at < 40) {
-            if (hits_) { next_town_hit = t + wait_(9, 14); next_attack = 0; return 0; }
+            if (hits_) { next_town_hit = t + wait_(11, 16); next_attack = 0; return 0; }
             travel(goal, d, 44, dt);
             return 1;
         }
@@ -586,7 +664,7 @@ static int town_(double t, float dt, int have, float far, float high, float to)
         return 1;
     }
     if (plan == 4) {
-        if (razed) { if (--raze_n > 0 && next_home()) { plan = 3; plan_at = t; stuck = 0; } else to_wall(t); return 1; }      // on to the next houses, a few times, then back to the wall
+        if (razed) { if (!next_home()) return 0; plan = 3; plan_at = t; stuck = 0; return 1; }      // on to the next houses
         float want = yaw_of(vsub(goal, pos)), off = angle_to(yaw, want);
         if (fabsf(off) > 25 && t - plan_at < 6 && flat(goal, pos) > 8) { yaw = towards(yaw, want, TURNS_BY * 2 * quick() * dt); flags |= TURNS; return 1; }
         static const int with[] = { SWEEPL, SWEEPR, SLAML, SLAMR };
@@ -594,8 +672,7 @@ static int town_(double t, float dt, int have, float far, float high, float to)
         razed = 1; last_act = b; doit(b); raze_at = t + 1.7 / HURRY; plan_at = t + lasts[b] / HURRY; if (!rolls(2)) say_voice(V_GROWL);
         return 1;
     }
-    if (plan == 5 && t > plan_until) { to_wall(t); return 1; }
-    return 0;                                                // no home stands any more: he goes for the players for a while
+    return 0;
 }
 
 /// Where the wall is that he hangs on: the place between his hands on its top, and its foot on the side of the town.
@@ -603,7 +680,7 @@ static void wall_at(V3 *top, V3 *foot, V3 *along)
 {
     V3 to = ahead(syaw);
     float r = reach(shown.y);
-    *top = vadd(shown, vmul(to, r)); top->y = WALL_TOP; *foot = vadd(shown, vmul(to, r - OVER_ - 16)); *along = ahead(syaw + 90);
+    *top = vadd(shown, vmul(to, r)); top->y = WALL_TOP; *foot = vadd(shown, vmul(to, r + HANDS_AT + 24)); *along = ahead(syaw + 90);
 }
 /// He throws himself against the wall, and he comes down from it: what everyone sees, hears and feels.
 static void at_wall(int have, V3 me)
@@ -633,9 +710,9 @@ static void at_wall(int have, V3 me)
     bash_cue |= 2;
     sfx(rolls(2) ? "coloslam2" : "coloslam1", top, 1, 320, rnd(.7f, .85f)); sfx("rumble", top, 1, 320, .8f);
     for (int i = -1; i <= 1; i++) { dust(vadd(top, vmul(along, i * 36)), 22, 8); dust(vadd(foot, vmul(along, i * 30)), 20, 6); }
-    debris(vsub(top, vmul(fw, 6)), 12, 14);
-    for (int i = quality_much(5); i > 0; i--) splits(vup(vadd(vsub(top, vmul(fw, 7)), vmul(along, rnd(-45, 45))), -rnd(2, 20)), vup(vmul(fw, -rnd(3, 9)), 2), rnd(1, 2.4f));
-    if (am_host) rain(vup(vsub(top, vmul(fw, 8)), -6), vadd(foot, vmul(along, rnd(-45, 45))), 26, raging() || mad() ? 9 : 6, 4.5f);      // rubble for everyone: it kills where it lands
+    debris(vadd(top, vmul(fw, 6)), 12, 14);
+    for (int i = quality_much(5); i > 0; i--) splits(vup(vadd(vadd(top, vmul(fw, 13)), vmul(along, rnd(-45, 45))), -rnd(2, 20)), vup(vmul(fw, rnd(3, 9)), 2), rnd(1, 2.4f));
+    if (am_host) rain(vup(vadd(top, vmul(fw, 14)), -6), vadd(foot, vmul(along, rnd(-45, 45))), 26, raging() || mad() ? 9 : 6, 4.5f);      // rubble for everyone: it kills where it lands
     if (have && flat(me, top) < 75 && me.y > WALL_TOP - 12) {      // on the wall it throws you about
         buzz(0, .9f, .25f); buzz(1, .9f, .25f);
         if (t > shove_) { shove_ = t + .8; throw_back(me, vsub(top, vmul(fw, 12)), 4); }
@@ -660,26 +737,43 @@ static void tell_barrels(void)
     net_msg(1, 0, "rod", "iF", OP_BARRELS, f, 1 + 9 * barrels_n);
 }
 static void blast(int i, V3 p, int hit);
+/// Host: a new barrel here, if there is none yet.
+static int stands(V3 p, double t)
+{
+    float y;
+    if (barrels_n >= BARRELS) return 0;
+    for (int j = 0; j < barrels_n; j++) if (flat(barrels[j].home, p) < 4) return 0;
+    if (ground(vup(p, 12), 110, p.y, &y)) p.y = y;
+    Barrel *b = &barrels[barrels_n++];
+    memset(b, 0, sizeof *b);
+    b->id = ++barrel_seq; b->p = b->home = b->last = p; b->t0 = t; b->sent = -100; barrels_new = 1;
+    return 1;
+}
 /// Host: new barrels on the wall, those that are held too long, and where the flying ones go off.
 static void barrels_lead(double t)
 {
-    if (town && phase == BATTLE && plan > 0 && t > next_barrel) {
-        int stand = 0;
-        for (int i = 0; i < barrels_n; i++) if (barrels[i].state == 0) stand++;
-        next_barrel = t + (stand < 2 ? 2.5 : BARREL_EVERY);
-        if (stand < BARRELS_MOST && barrels_n < BARRELS_MOST + 2)
-            for (int i = 0, k = rolls(6); i < 6; i++, k = (k + 1) % 6) {
-                V3 p = { side * (WALL_X + 9), WALL_TOP, hold_z + barrel_at[k] };
-                int free_ = 1;
-                for (int j = 0; j < barrels_n; j++) if (flat(barrels[j].home, p) < 4) free_ = 0;
-                if (!free_) continue;
-                float y;
-                if (ground((V3){ p.x, WALL_TOP + 40, p.z }, 171, WALL_TOP, &y)) p.y = y;
-                Barrel *b = &barrels[barrels_n++];
-                memset(b, 0, sizeof *b);
-                b->id = ++barrel_seq; b->p = b->home = b->last = p; b->t0 = t; b->sent = -100; barrels_new = 1;
-                break;
-            }
+    int stand = 0;
+    for (int i = 0; i < barrels_n; i++) if (barrels[i].state == 0) stand++;
+    if (outer && phase == BATTLE && plan > 0 && plan < 7 && t > next_barrel) {
+        int many = 0;
+        for (int i = 0; i < people_n; i++) { V3 h; if (head_of(people[i].actor, &h)) many++; }
+        float each = BARREL_EVERY / (many > 1 ? many : 1);
+        next_barrel = t + (stand < 2 ? fminf(2.5f, each) : fmaxf(1, each));
+        for (int i = 0, k = rolls(8); i < 8; i++, k = (k + 1) % 8) if (stands(breach_top(BREACH_SIDE, barrel_at[k]), t)) break;
+    }
+    if (inner && phase == BATTLE && plan != 7 && t > next_roof) {      // in the town they lie on roofs, not far from him
+        next_roof = t + (stand < 1 ? 4 : ROOF_EVERY);
+        for (int i = barrels_n - 1; i >= 0; i--) if (barrels[i].state == 0 && flat(barrels[i].home, pos) > ROOF_FAR) { barrel_gone(i); barrels_new = 1; stand--; }
+        Ruin on;
+        if (stand < ROOF_MOST && ruins_near(vadd(pos, vmul(ahead(rnd(0, 360)), rnd(85, 130))), 50, R_HOUSE, 6, &on) && flat(on.at, pos) > 70) stands((V3){ on.at.x, on.at.y + on.half.y, on.at.z }, t);
+    }
+    if (inner && t > next_lost) {                            // the house under it has fallen: it goes off down there
+        next_lost = t + 1;
+        for (int i = barrels_n - 1; i >= 0; i--) {
+            V3 p = barrels[i].home;
+            float y;
+            if (barrels[i].state == 0 && ground(vup(p, 3), 90, p.y, &y) && p.y - y > 3) { p.y = y + 1; blast(i, p, 0); }
+        }
     }
     for (int i = barrels_n - 1; i >= 0; i--) {
         Barrel *b = &barrels[i];
@@ -696,6 +790,7 @@ static void barrels_lead(double t)
             float l = vlen(way), d = l > 1e-4f ? clear_way(was, vmul(way, 1 / l), l) : l;
             if (d < l) { ends = 1; p = vadd(was, vmul(way, d / l)); }
         }
+        if (!hit && ends && (outer || inner) && playing >= 0 && phase == BATTLE) for (int c = 0; c < caps_n && !hit; c++) if (from_cap(c, p, p, 0) < BARREL_NEAR) hit = 1;
         if (hit || ends) blast(i, p, hit);
     }
     if (barrels_new || (t > next_barrels && (barrels_n > 0 || town))) { barrels_new = 0; next_barrels = t + 3; tell_barrels(); }
@@ -770,7 +865,9 @@ static void blast(int i, V3 p, int hit)
     if (!hit || phase != BATTLE) return;
     weak_until = fmin(fmax(weak_until, t) + WEAK_FOR, t + WEAK_MOST); soon = 1; last_hurt = t; if (who > 0) { angry_at = who; angry_until = t + 5; }
     say_voice(V_HURT);
-    announce("%s", plan == 2 ? "A barrel hits him! He is weak and takes more damage. Hit his hands, and he loses his grip!" : "A barrel hits him! He is weak and takes more damage");
+    if (loses(barrel_hurts() * (inner ? INNER_BARREL : 1))) return;
+    if (inner) announce("A barrel hits him! He is weak: for a moment you do more damage");
+    else if (t > told_barrel) { told_barrel = t + 20; announce("A barrel hits him! %d%% left: at %.0f%% he has had enough", (int)ceilf(100 * part01), 100 * (1 - OUTER_SHARE)); }
 }
 /// I take this barrel into this hand: the host says whether I got it.
 static void take(int id, int hand)
@@ -866,7 +963,7 @@ int rod_message(int from, int host, void **d, int n)
     if (op == OP_STATE) {
         if (!host || am_host || t < quiet || kit_going(&passage) || !IS(2, "Single[]") || il2_count(d[2]) < NUMBERS || !ok) return 1;
         float f[NUMBERS + STATE_MORE] = { 0 };
-        int got = il2_count(d[2]) >= NUMBERS + STATE_MORE ? NUMBERS + STATE_MORE : NUMBERS;
+        int got = il2_count(d[2]) >= NUMBERS + STATE_MORE ? NUMBERS + STATE_MORE : il2_count(d[2]) >= NUMBERS + STATE_OLD ? NUMBERS + STATE_OLD : NUMBERS;
         memcpy(f, il2_items(d[2]), got * sizeof *f);
         for (int i = 0; i < NUMBERS; i++) if (!isfinite(f[i]) || fabsf(f[i]) > 1e9f) return 1;
         int k = (int)f[0], p = (int)f[1], a = (int)f[6];
@@ -883,13 +980,14 @@ int rod_message(int from, int host, void **d, int n)
         worn = f[11]; thin = (int)f[12]; blasts = (int)f[13]; phase_at = t - f[14]; most_ = fmaxf(1, f[15]);
         phase = p; heard = t; leads = 0;
         if (got > NUMBERS && isfinite(f[16]) && isfinite(f[17]) && isfinite(f[18]) && isfinite(f[19])) {
+            if (got > NUMBERS + STATE_OLD && isfinite(f[21]) && isfinite(f[22]) && isfinite(f[23])) { heal_most = clamp01(f[21]); outer_left = clampf(f[22], 0, 600); raze_clock = clampf(f[23], 0, 1e5f); }
             weak_until = t + clampf(f[16], 0, 60); homes_left = (int)f[17]; homes_all = (int)f[18];
             if (f[19] >= 0) { double began = t - f[19]; if (fabs(began - bash_at) > .5) { bash_at = began; bash_cue = 0; } }
         } else homes_all = 0;                                // an older host: no wall, no barrels
         if (dies) won();
     } else if (op == OP_HIT) {
         if (am_host && IS(2, "Int32") && IS(3, "Single") && isfinite(UNBOX(d[3], float)) && net_few(from, NET_HITS, 6, .3)) damage(UNBOX(d[2], int32_t), UNBOX(d[3], float), from);
-    } else if (op == OP_GONE) { if (host && !am_host && phase) escapes(); }
+    } else if (op == OP_GONE) { if (host && !am_host && phase) escapes(IS(2, "Int32") && UNBOX(d[2], int32_t) == 1); }
     else if (op == OP_VOICE) { if (IS(2, "Int32") && phase) { int v = UNBOX(d[2], int32_t); if (v >= 0 && v < VOICES && (v == V_KILL || host)) speaks(v); } }
     else if (op == OP_RAIN) {
         static double rain_at;
@@ -1242,7 +1340,7 @@ static void catches(V3 me, float dt)
         return;
     }
     if (phase == COMING) {
-        if (act == ARISE && t < .6f) { if (beside < 30 && up < 60) got_me(); else if (beside < 150 && now > flung_) { flung_ = now + 2; safe_until = fmax(safe_until, now + 1.5); kit_fling(me, shown, knocks() * mixf(60, 14, (beside - 30) / 120)); } }
+        if (act == ARISE && t < .6f) { if (beside < 30 && up < 60) got_me(); else if (beside < 150 && !is_outer() && now > flung_) { flung_ = now + 2; safe_until = fmax(safe_until, now + 1.5); kit_fling(me, shown, knocks() * mixf(60, 14, (beside - 30) / 120)); } }
         return;
     }
     if (phase != BATTLE) return;
@@ -1292,14 +1390,13 @@ static int closest(V3 a, V3 b, float *away, V3 *at)
     return found;
 }
 /// This part of him can be hurt just now. 2 his nape, 5 his open front.
-static int counts(int limb) { return limb == 2 ? nape_open() : limb == 3 || limb == 4 ? grips() && weak_() && act != UP : limb == 5 && shows(); }
-static const char *where_(void) { return steams() ? "The steam is too hot" : grips() ? weak_() ? "His nape counts, and his hands on the wall" : "Only his nape counts. Throw a barrel at him: then his hands count too" : down() ? "Only his nape counts now" : shows() ? "Only his nape and what glows on his front count" : "Only his nape counts"; }
+static int counts(int limb) { return limb == 2 ? nape_open() : limb == 5 && shows(); }
+static const char *where_(void) { return steams() ? "The steam is too hot" : is_outer() ? "Blades do next to nothing here. Throw the barrels on the wall at him!" : down() ? "Only his nape counts now" : shows() ? "Only his nape and what glows on his front count" : "Only his nape counts"; }
 static void hurt(int limb, float amount, V3 at)
 {
     kit_cut(at, amount);
-    if (limb == 2) { kit_struck(&life, syaw, shown, at, 5); tell("His nape! %.0f", (down() ? amount : amount * STANDING) * (weak_() ? WEAK_TAKES : 1)); buzz(0, 1, .2f); buzz(1, 1, .2f); }
-    else if (limb == 3 || limb == 4) tell("His hand! He loses his grip");
-    else tell("His open front! %.0f", amount * (weak_() ? WEAK_TAKES : 1));
+    if (limb == 2) { kit_struck(&life, syaw, shown, at, 5); tell("His nape! %.0f", amount * takes(2)); buzz(0, 1, .2f); buzz(1, 1, .2f); }
+    else tell("His open front! %.0f", amount * takes(5));
     if (am_host) damage(limb, amount, my_actor); else net_msg(1, 0, "rod", "iifv", OP_HIT, limb, (double)amount, at);
 }
 /// What of him this line cuts, of all that can be hurt just now. -1: nothing. past: it goes into another part of him, and that does nothing.
@@ -1339,7 +1436,6 @@ void rod_speared(V3 p, int amount)
 {
     if (!(rod_here() && phase == BATTLE) || playing < 0) return;
     if (vdist(p, nape()) <= NAPE_WIDE + 3) { if (counts(2)) hurt(2, amount, p); else past_(p); return; }
-    if (counts(3)) for (int c = 0; c < caps_n; c++) if ((caps[c].limb == 3 || caps[c].limb == 4) && from_cap(c, p, p, 0) < 5) { hurt(caps[c].limb, amount, p); return; }
     if (!counts(5)) return;
     for (int c = 0; c < caps_n; c++) if (caps[c].limb == 5 && from_cap(c, p, p, 0) < 5) { hurt(5, amount, p); return; }
 }
@@ -1504,6 +1600,24 @@ void rod_init(void)
 // ---- every frame ----
 
 /// For the host: every house around him.
+/// The wall, on this headset: whole while he is outside, open from then on, also for who comes later. And he looks as he feels.
+static void broke(void)
+{
+    double t = now_s();
+    if (is_outer()) { breach_ready(); if (grips()) seen_hold = 1; }
+    if (!is_inner()) return;
+    if (!tinted) { int all = 1; for (int i = 0; i < PARTS; i++) { void *m = il2_held(look_mat[i]); if (il2_alive(m)) material_tint(m, 1, .72f, .62f, 1); else all = 0; } tinted = all; }      // his skin is red and burnt
+    if (!breach_is(BREACH_SIDE)) {
+        breach_open(BREACH_SIDE, seen_hold);
+        if (seen_hold) { boom(vup(breach_at(BREACH_SIDE), 10), 1.5f); wave(vsub(breach_at(BREACH_SIDE), vmul(breach_out(BREACH_SIDE), 30)), 0, 150, 0); buzz(0, 1, .6f); buzz(1, 1, .6f); }
+    }
+    if (phase != BATTLE || t < next_burn) return;
+    next_burn = t + .18;                                     // open wounds that glow and smoke
+    const Cap *c = &caps[rolls(caps_n)];
+    V3 p = vadd(bone_point(c->bone, vlerp(c->a, c->b, rnd(0, 1))), vmul(vunit(rball()), c->r * .9f));
+    glow(p, .5f, 9, 15, 0xFF6A2090u);
+    if (rolls(2)) air_flame(p, (V3){ 0, 6, 0 }, rnd(2.5f, 5), .7f); else air_smoke(p, (V3){ 0, 9, 0 }, 13, 2, DARK_);
+}
 static void razes(float far) { if (am_host) for (int i = 0; i < 9; i++) ruins_smash(vup(shown, 4), far * (i + 1) / 9, 8); }
 /// He is beaten: he shakes, glows brighter and brighter, and bursts into hot pieces.
 static void bursts(void)
@@ -1629,6 +1743,7 @@ void rod_tick(float dt)
     draw();
     if (!burst) kit_steam(&passage, KIT_ROD, (KitBone *)w_, bones, shown, -1, GONE_AT);
     looks();
+    broke();
     at_wall(have && !inside(), me);
     barrels_shown();
     stones_tick(me, have && !inside(), dt);

@@ -121,6 +121,7 @@ static void *m_set_parent, *m_parent, *m_set_rot, *m_get_rot, *m_cam, *t_pc, *f_
 static uint32_t h_pc, h_beam;
 static Board board, cursor;
 static int open, page, row, ready, was_linear, was_turn, sure = -1, pointing;
+static double pointed_at;                                    // a board that went away with its level must not keep the triggers
 static double held_since[6], next_draw, note_until;
 static char note_text[200];
 static float scroll, scroll_to, scale_ = 1;
@@ -187,6 +188,34 @@ static void hold_still(int on)
     if (!il2_alive(pc) || !f_linear) return;
     if (on) { was_linear = il2_bool(pc, f_linear); il2_set_bool(pc, f_linear, 0); }
     else if (was_linear) il2_set_bool(pc, f_linear, 1);
+}
+/// While the stick is the menu's, the game does not count down its slide and its jump any more: it does that in its walking. So a slide that was on
+/// when the menu opened would never end, and a jump would leave you hanging. The same countdown as the game's, every frame the menu is open.
+static void run_out(float dt)
+{
+    static void *s_down, *s_up, *s_back, *s_att, *s_grab, *f_jdown, *f_jback, *f_jumping, *f_noslide, *m_ground, *t_body, *m_part_of;
+    static int looked;
+    void *pc = il2_held(h_pc);
+    if (!looked++) {
+        void *v = il2_class("", "StaticVariables"), *k = il2_class("", "OVRPlayerController"), *cc = il2_class("UnityEngine", "CharacterController");
+        il2_wake(v);
+        s_down = il2_field(v, "airJumpLerpDown"); s_up = il2_field(v, "airJumpLerpUp"); s_back = il2_field(v, "jumpBack"); s_att = il2_field(v, "attached"); s_grab = il2_field(v, "grabbed");
+        f_jdown = il2_field(k, "jumpLerpDown"); f_jback = il2_field(k, "jumpLerpBack"); f_jumping = il2_field(k, "jumping"); f_noslide = il2_field(k, "disableSliding");
+        m_ground = cc ? il2_method(cc, "get_isGrounded", 0, 0) : 0; t_body = cc ? il2_held(il2_hold(il2_type(cc))) : 0;
+        m_part_of = il2_method(il2_class("UnityEngine", "Component"), "GetComponent", 1, "Type");
+    }
+    if (!il2_alive(pc) || !f_linear || il2_bool(pc, f_linear) || dt <= 0 || dt > .2f) return;
+    if (s_up) il2_ssetf(s_up, fminf(1, il2_sfloat(s_up) + dt));
+    if (f_jdown) {
+        float d; il2_get(pc, f_jdown, &d);
+        if (d > -1) d -= dt; else { d = -1; if (f_jumping) il2_set_bool(pc, f_jumping, 0); if (s_back) { unsigned char no = 0; il2_sset(s_back, &no); } }
+        il2_set(pc, f_jdown, &d);
+    }
+    if (f_jback) { float d; il2_get(pc, f_jback, &d); d = fmaxf(0, d - dt); il2_set(pc, f_jback, &d); }
+    int ground = 0;
+    if (m_ground && t_body && m_part_of) { void *a[] = { t_body }, *body = il2_call(m_part_of, pc, a), *r = il2_alive(body) ? il2_call(m_ground, body, 0) : 0; ground = r && UNBOX(r, unsigned char); }
+    if (s_down) il2_ssetf(s_down, fmaxf(0, il2_sfloat(s_down) - (ground ? .7f : .1f) * dt));      // on the ground it comes to rest in about a second and a half: you are reading. The game: 0.1
+    if (s_down && ((s_att && il2_sbool(s_att)) || (s_grab && il2_sbool(s_grab)) || (ground && f_noslide && il2_bool(pc, f_noslide)))) il2_ssetf(s_down, 0);
 }
 /// With "Stick drift" on the right stick does not turn you either. Every frame, because the game switches it on again when a roll is over.
 static void no_turning(int yes)
@@ -809,7 +838,7 @@ int menu_pulled(void)
 {
     static int held;
     int pull = button(0x2000) || button(0x200000);
-    if (!pull) held = 0; else if (pointing && !il2_sbool(s_lhook) && !il2_sbool(s_rhook)) held = 1;
+    if (!pull) held = 0; else if (pointing && now_s() - pointed_at < .1 && !il2_sbool(s_lhook) && !il2_sbool(s_rhook)) held = 1;
     return held;
 }
 
@@ -851,7 +880,7 @@ static int aim(Board *to, float scale, float *x, float *y, int *click)
     *x = (o.x + d.x * t) / scale * 1000 + to->w / 2;
     *y = to->h / 2 - (o.y + d.y * t) / scale * 1000;
     if (t < 0 || t > 6 || *x < -20 || *y < -20 || *x > to->w + 20 || *y > to->h + 20) { pointer_away(); return 0; }
-    pointing = 1;
+    pointing = 1; pointed_at = now_s();
     int fresh = !il2_alive(il2_held(h_beam));
     if (fresh) { il2_drop(h_beam); h_beam = beam(); }
     void *b = go_transform(il2_held(h_beam));
@@ -934,6 +963,7 @@ void menu_tick(void)
 
     int off = drift(), go = 0, step = 0, roll = 0;
     no_turning(off);
+    run_out(dt);
     if (off) on_bar = 0; else { go = pushed(1, RIGHT, now) - pushed(0, LEFT, now); step = pushed(3, DOWN, now) - pushed(2, UP, now); roll = pushed(5, RDOWN, now) - pushed(4, RUP, now); }
     static int y_was;
     int y = how != 2 && button(Y_BUTTON), top = y && !y_was;

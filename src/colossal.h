@@ -6,6 +6,8 @@ void  colossal_init(void);
 void  colossal_tick(float dt);
 void  colossal_again(void);                                       // other graphics: he is built again
 void  colossal_summon(V3 where);                                  // host only
+void  colossal_comes(V3 at, float way);                           // for the game Fight for Shiganshina: he is here at once, and looks this way
+void  colossal_kicks(void);
 void  colossal_dismiss(void);
 void  colossal_weaken(int percent);
 int   colossal_here(void);

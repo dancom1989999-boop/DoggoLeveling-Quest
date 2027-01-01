@@ -15,8 +15,9 @@
 #include <string.h>
 
 #define MOST 1800
-#define DOWN 400                                             // so many at once; then the oldest comes back
-typedef struct { uint32_t go; V3 at, half; int kind; double back; } Thing;
+#define DOWN 400                                             // so many at once; then the oldest comes back. Rod Reiss may break the whole town
+#define TOLD 240                                             // so many numbers in one message: three for each that is down
+typedef struct { uint32_t go; V3 at, half; int kind; double back; int kept; } Thing;
 static Thing things[MOST];
 static int n_, last_kind = R_HOUSE;
 static double looked, next;
@@ -68,7 +69,7 @@ static void look(void)
             void *up = il2_call(m_parent, game_transform(c), 0), *k = il2_alive(up) ? il2_call(m_kids, up, 0) : 0, *top = k && UNBOX(k, int32_t) <= 5 ? il2_call(m_go, up, 0) : 0;
             if (il2_alive(top)) go = top;
         }
-        things[n_++] = (Thing){ il2_hold(go), box.mid, box.half, kind, 0 };
+        things[n_++] = (Thing){ il2_hold(go), box.mid, box.half, kind, 0, 0 };
     }
     il2_drop(keep);
     say("%d houses and trees the bosses can use on %s", n_, where);
@@ -84,7 +85,7 @@ int ruins_near(V3 p, float far, int kinds, float least, Ruin *out)
     look();
     for (int i = 0; i < n_; i++) {
         Thing *t = &things[i];
-        if (t->back > 0 || !(t->kind & kinds) || t->half.y * 2 < least) continue;
+        if (t->back > 0 || t->kept || !(t->kind & kinds) || t->half.y * 2 < least) continue;
         float d = off(t, p);
         if (d < far) { far = d; best = i; }
     }
@@ -128,10 +129,10 @@ static void fall(int i)
 {
     Thing *t = &things[i];
     void *go = il2_held(t->go);
-    if (t->back > 0 || t->kind == R_BIG || !il2_alive(go)) return;
+    if (t->back > 0 || t->kept || t->kind == R_BIG || !il2_alive(go)) return;
     int down = 0, old = -1;
     for (int k = 0; k < n_; k++) if (things[k].back > 0) { down++; if (old < 0 || things[k].back < things[old].back) old = k; }
-    if (down >= DOWN && old >= 0) things[old].back = now_s();
+    if (down >= (rod_here() && rip_map() ? MOST : DOWN) && old >= 0) things[old].back = now_s();
     go_show(go, 0);
     t->back = now_s() + (colossal_here() || (rod_here() && rip_map()) ? 100000 : 75);     // what he breaks stays broken while he is here. So do the homes of Shiganshina that Rod Reiss is after
     last_kind = t->kind;
@@ -149,6 +150,17 @@ static int same(V3 p)                                        // which one stands
     float far = 3;
     for (int i = 0; i < n_; i++) if (vdist(things[i].at, p) < far) { far = vdist(things[i].at, p); best = i; }
     return best;
+}
+
+void ruins_keep(V3 at, int away)
+{
+    if (!away && !n_) return;
+    look();
+    int i = same(at);
+    void *go = i >= 0 ? il2_held(things[i].go) : 0;
+    if (!il2_alive(go) || things[i].kept == away) return;
+    things[i].kept = away; things[i].back = 0;
+    go_show(go, !away);
 }
 
 void *ruins_copy(V3 at, Ruin *out, V3 *place, Q4 *turn)
@@ -187,7 +199,7 @@ void ruins_smash(V3 p, float r, int most)
     look();
     for (int i = 0; i < n_ && n < most * 3 && n < 24; i++) {
         Thing *t = &things[i];
-        if (t->back > 0 || t->kind == R_BIG || off(t, p) > r || p.y > t->at.y + t->half.y + 6 || p.y < t->at.y - t->half.y - 12) continue;
+        if (t->back > 0 || t->kept || t->kind == R_BIG || off(t, p) > r || p.y > t->at.y + t->half.y + 6 || p.y < t->at.y - t->half.y - 12) continue;
         f[n++] = t->at.x; f[n++] = t->at.y; f[n++] = t->at.z;
         fall(i);
     }
@@ -212,13 +224,15 @@ void ruins_tick(void)
     if (strcmp(where, map_name()) || !il2_alive(il2_held(things[0].go))) { forget(); return; }
     static int players;                                      // who came later sees them all standing: tell them which are down
     static double tell_all_;
-    if (people_n > players && am_host) tell_all_ = now_s() + 10;
+    static int told;
+    if (people_n > players && am_host) { tell_all_ = now_s() + 6; told = 0; }
     players = in_room ? people_n : 0;
     if (tell_all_ > 0 && now_s() > tell_all_) {
-        float f[24];
+        float f[TOLD];
         int n = 0;
         tell_all_ = 0;
-        for (int i = 0; i < n_ && n < 24 && boss && am_host; i++) if (things[i].back > 0) { f[n++] = things[i].at.x; f[n++] = things[i].at.y; f[n++] = things[i].at.z; }
+        for (int i; (i = told) < n_ && n + 3 <= TOLD && boss && am_host; told++) if (things[i].back > 0) { f[n++] = things[i].at.x; f[n++] = things[i].at.y; f[n++] = things[i].at.z; }
+        if (boss && am_host && told < n_) tell_all_ = now_s() + .5;      // the rest in a moment: a whole town can be down
         if (n) net_msg(1, 0, "beastruin", "F", f, n);
     }
     for (int i = 0; i < n_; i++) {
@@ -239,6 +253,6 @@ int ruins_message(int from, int host, void **d, int n)
     const float *f = (const float *)il2_items(d[1]);
     int c = il2_count(d[1]);
     look();
-    for (int i = 0; i + 2 < c && i < 24; i += 3) { V3 p = { f[i], f[i + 1], f[i + 2] }; int k = vfine(p) ? same(p) : -1; if (k >= 0) fall(k); }
+    for (int i = 0; i + 2 < c && i < TOLD; i += 3) { V3 p = { f[i], f[i + 1], f[i + 2] }; int k = vfine(p) ? same(p) : -1; if (k >= 0) fall(k); }
     return 1;
 }

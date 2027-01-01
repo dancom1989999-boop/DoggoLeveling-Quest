@@ -16,6 +16,7 @@
 #include "frost.h"
 #include "kit.h"
 #include "game.h"
+#include "forest.h"
 #include "games.h"
 #include "menu.h"
 #include "models.h"
@@ -509,6 +510,7 @@ static void halt(Titan *t)
 }
 static void put_at(Titan *t, V3 p) { void *a = agent_of(t), *b[] = { &p }; if (a) il2_call(m_put, a, b); }
 static void hands(Titan *t) { if (!t->hands) put_bool(m_turns, agent_of(t), 0); t->hands = 1; }
+int titans_hands(void *o) { for (int i = 0; i < MANY; i++) if (all[i].o && all[i].o == o) return all[i].hands; return 0; }
 static void turn_to(Titan *t, Q4 q) { void *a[] = { &q }; il2_call(m_set_turn, game_transform(t->o), a); }
 static int eating(const Titan *t) { double n = now_s(); return (t->eats > 0 && n < t->eats + 8) || n < t->ate + CHEWS; }
 static void act(Titan *t, float dt)
@@ -517,7 +519,7 @@ static void act(Titan *t, float dt)
     void *a = agent_of(t), *tr = game_transform(t->o);
     const Kind *k = &kinds[t->kind];
     if (!a || !tr) return;
-    if (now - t->born < 6 || !yes(il2_call(m_on, a, 0))) { let_go(t); t->off = 1; return; }      // the game sets it up first; and while it jumps or eats it is left alone
+    if (now - t->born < 6 || (!yes(il2_call(m_on, a, 0)) && !walk_has(t->o))) { let_go(t); t->off = 1; return; }      // the game sets it up first; and while it jumps or eats it is left alone
     if (eating(t)) {                                         // it stands still for that
         void *s = il2_call(m_get_speed, a, 0);
         hands(t);

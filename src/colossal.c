@@ -21,6 +21,7 @@
 #include "quality.h"
 #include "ruins.h"
 #include "sfx.h"
+#include "shigan.h"
 #include "titans.h"
 #include "vec.h"
 #include "kit.h"
@@ -51,6 +52,7 @@ enum { HOUSE = ACTS, ALL_ACTS };
 #define HOUSE_LAND 4.38f                                     // his empty fist is on the ground
 #define HOUSE_SIDE 13.5f                                     // where his fist comes down: so far to his right,
 #define HOUSE_FAR 42.8f                                      // and so far away
+#define MARCH_PACE .4f                                       // so slow he walks in the game Fight for Shiganshina, against his usual walk
 #define HEALTH 20000                                         // his nape on hard, for every place in the server
 #define HELD 7.f                                             // so much longer he stays on his knees: 15 seconds between the fall and getting up
 #define STANDING .4f                                         // his nape while he stands
@@ -218,6 +220,7 @@ static void remove_him(void) { clear(); quiet = now_s() + 2; }
 const char *colossal_status(void)
 {
     static char s[220];
+    if (shigan_on()) return shigan_status();
     if (phase == COMING) snprintf(s, sizeof s, "The Colossal Titan is coming!");
     else if (phase != BATTLE) return "He is not here.";
     else {
@@ -264,6 +267,10 @@ void colossal_summon(V3 where)
     send_state(1);
     announce("The Colossal Titan is here!");
 }
+static double next_smash;
+static float march_yaw;
+void colossal_comes(V3 at, float way) { colossal_summon(at); if (phase != COMING) return; yaw = syaw = march_yaw = way; next_smash = now_s() + 16; send_state(1); }
+void colossal_kicks(void) { if (am_host && colossal_here()) { next(BATTLE); doit(KICK); say_voice(V_ROAR); } }
 static void escapes(void) { if (!colossal_here() || !root) { remove_him(); return; } tell("The Colossal Titan disappears in his steam!"); cloud(24); phase = ENDED; phase_at = now_s(); act = -1; flags = leads = 0; kit_go(&passage, 3, shown); }
 void colossal_dismiss(void) { if (!am_host || !phase) return; net_msg(1, 0, "colo", "ii", OP_GONE, 0); escapes(); }
 void colossal_weaken(int percent)
@@ -297,6 +304,7 @@ static void carry(float dt)
 {
     float b = act_time();
     V3 d = vsub(gone(act, clock_of(act, b)), gone(act, clock_of(act, fmaxf(0, b - dt))));
+    if (shigan_on()) return;                                 // he stays where the game wants him
     if (vlen(d) > 1e-4f) pos = ways_step(pos, vadd(pos, qrot(qturn(0, yaw, 0), d)));
 }
 static float wait_(float a, float b) { return rnd(a, b) / quick(); }
@@ -327,6 +335,37 @@ static void goes(V3 there, float far, float stop, float dt)
 }
 static int can[12], cans;
 static void may(int what, int chance) { if (what == last_act) chance = (chance + 1) / 2; for (; chance > 0 && cans < 12; chance--) can[cans++] = what; }
+/// The game Fight for Shiganshina: he walks to the middle of the town. Nobody can hurt him, and he doesn't run after anybody.
+static void marches(double t, float dt, int have, float far, float high, float to)
+{
+    if (t > next_steam && climbs > 2) { climbs = 0; next_steam = t + 20; doit(STEAMIN); return; }
+    if (t > next_gust && climbs > 1.2f && !rolls(3)) { climbs = 0; next_gust = t + 12; doit(GUST); return; }
+    if (have && t > next_attack && far < 74) {               // somebody is at his feet
+        cans = 0;
+        if (climbs > .9f && far < 23) may(SWAT, 6);
+        else if (high < 28 && far < 24) { may(STOMPS, 3); may(STOMP, 3); }
+        else if (high < 28 && fabsf(to) < 75) { may(to > 0 ? SLAMR : SLAML, 3); may(to > 0 ? SWEEPR : SWEEPL, 2); }
+        if (cans) { int b = can[rolls(cans)]; last_act = b; doit(b); next_attack = t + lasts[b] + wait_(3, 6); return; }
+    }
+    V3 goal = shigan_goal();
+    float left = flat(goal, pos);
+    if (left > 3) {
+        float want = yaw_of(vsub(goal, pos));
+        yaw = towards(yaw, want, TURNS_BY * .6f * dt);
+        if (fabsf(angle_to(yaw, want)) < 40) { flags = WALKS; pos = vadd(pos, vmul(ahead(yaw), fminf(SPEED * quick() * MARCH_PACE * dt, left))); } else flags = TURNS;      // straight on, through everything
+        march_yaw = yaw;
+        return;
+    }
+    if (t > next_smash) {                                    // he takes the houses around him apart
+        int there = shigan_centre();
+        march_yaw = there ? yaw + rnd(45, 110) : 180 + rnd(-50, 50);
+        if (rolls(3) || !takes()) { cans = 0; may(SLAML, 2); may(SLAMR, 2); may(DOUBLE, 2); may(SWEEPL, 2); may(SWEEPR, 2); may(STOMPS, 3); may(KICK, 1); int b = can[rolls(cans)]; last_act = b; doit(b); }
+        next_smash = t + lasts[act] + (there ? rnd(.6f, 1.8f) : rnd(4, 8));
+        if (!rolls(3)) say_voice(V_GROWL);
+        return;
+    }
+    if (fabsf(angle_to(yaw, march_yaw)) > 4) { yaw = towards(yaw, march_yaw, TURNS_BY * .6f * dt); flags = TURNS; }
+}
 static void hunts(double t, float dt)
 {
     V3 h = { 0, 0, 0 };
@@ -338,6 +377,7 @@ static void hunts(double t, float dt)
         if (act == HOUSE && grabs && at < 1.5f) yaw = towards(yaw, yaw_of(vsub(grab_at, pos)) - HOUSE_SIDE, TURNS_BY * dt);      // his fist comes down on the house
         return;
     }
+    if (shigan_on()) { marches(t, dt, have, far, high, to); return; }
     if (blasts < 2 && part01 < (blasts ? .334f : .667f)) { blasts++; doit(BLAST); say_voice(V_ROAR); announce("He is going to explode! Get away from him!"); return; }
     if (blasts == 2 && part01 < .15f) { blasts++; doit(FINAL); say_voice(V_ROAR); announce("Smoke! This is his last explosion, and the biggest. Get far away!"); return; }
     if (!have) {
@@ -402,7 +442,7 @@ static void won(void);
 static void damage(int limb, float amount, int who)
 {
     double t = now_s();
-    if (phase != BATTLE || !(amount > 0) || limb > 4) return;
+    if (phase != BATTLE || !(amount > 0) || limb > 4 || shigan_on()) return;
     last_hurt = t; angry_at = who; angry_until = t + 5; soon = 1;
     if (limb == 2) {
         if (!nape_open()) return;
@@ -601,7 +641,7 @@ static void pose(float dt)
     }
     float ends = moves[m].ends, mix = clamp01((float)(t - blend_at) / fmaxf(.01f, blend_for));
     mix = mix * mix * (3 - 2 * mix);
-    move_time = at >= 0 ? fminf(at, ends) : move_time + dt * (m == WALK ? quick() * PACE : 1);
+    move_time = at >= 0 ? fminf(at, ends) : move_time + dt * (m == WALK ? quick() * PACE * (shigan_on() ? MARCH_PACE : 1) : 1);
     move_time = moves[m].loop ? fmodf(move_time, ends) : fminf(move_time, ends);
     if (mix < 1 && before >= 0) { old_time = fmodf(old_time + dt, moves[before].ends); sample(before, old_time, q_was, &hip_was); }
     sample(m, move_time, q_now, &hip_now);
@@ -759,7 +799,7 @@ static void draw(void)
 
 static void got_me(void)
 {
-    if (dead_or_grabbed() || inside() || now_s() < safe_until || !colossal_here()) return;
+    if (dead_or_grabbed() || inside() || now_s() < safe_until || !colossal_here() || shigan_fresh()) return;
     safe_until = now_s() + 8; hot = 0;
     say_voice(V_KILL);
     kit_kills("The Colossal Titan got you", B_COLOSSAL);
@@ -793,6 +833,7 @@ static void catches(V3 me, float dt)
     float t = act_time(), far = flat(me, shown), up = me.y - shown.y;
     double now = now_s();
     if (phase == COMING) {
+        if (shigan_on()) return;                             // behind the wall he hurts nobody
         if (act == ARISE && t < .6f) { if (far < pick(48, 32) && up < 112) got_me(); else if (far < pick(315, 210) && now > flung_) { flung_ = now + 2; safe_until = fmax(safe_until, now + 1.5); kit_fling(me, shown, knocks() * mixf(75, 14, (far - 32) / pick(283, 178))); } }
         return;
     }
@@ -846,8 +887,8 @@ static int closest(V3 a, V3 b, float *away, V3 *at)
     return found;
 }
 /// This part of him can be hurt just now. 0 1 his ankles, 2 his nape.
-static int counts(int limb) { return limb == 2 ? nape_open() : (limb == 0 || limb == 1) && phase == BATTLE && !down() && !steams() && !(act >= BLAST && act <= GUST) && act != STEAMIN; }
-static const char *where_(void) { return steams() || act == STEAMIN ? "The steam is too hot" : down() ? "Only his nape counts now" : "Only his nape and his ankles count"; }
+static int counts(int limb) { return !shigan_on() && (limb == 2 ? nape_open() : (limb == 0 || limb == 1) && phase == BATTLE && !down() && !steams() && !(act >= BLAST && act <= GUST) && act != STEAMIN); }
+static const char *where_(void) { return shigan_on() ? "Nothing hurts him now. Beat the Armoured Titan!" : steams() || act == STEAMIN ? "The steam is too hot" : down() ? "Only his nape counts now" : "Only his nape and his ankles count"; }
 static void hurt(int limb, float amount, V3 at, int blade)
 {
     kit_cut(at, amount);
@@ -1213,8 +1254,8 @@ static void looks(void)
 {
     double t = now_s();
     float at = act_time();
-    if (act == ARISE && cue(0, 0)) { boom(shown, phase == COMING ? pick(4.8f, 3.6f) : 1); if (phase == COMING) { bolt(); razes(pick(128, 85)); } }
-    if (act == ARISE && phase == COMING && cue(2, .35)) rain(vup(shown, 12), shown, 105, 14, 9);
+    if (act == ARISE && cue(0, 0)) { boom(shown, phase == COMING ? pick(4.8f, 3.6f) : 1); if (phase == COMING) { bolt(); if (!shigan_on()) razes(pick(128, 85)); } }
+    if (act == ARISE && !shigan_on() && phase == COMING && cue(2, .35)) rain(vup(shown, 12), shown, 105, 14, 9);
     if (act == ARISE && cue(1, 2.2)) speaks(V_ROAR);
     if (act == BLAST) {
         if (cue(0, .1)) sfx("ignite", body(.6f), 1, 260, .5f);

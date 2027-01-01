@@ -1438,6 +1438,7 @@ static void count_tick(void)
 static void lead_titans(void)
 {
     void *t[60];
+    if (walk_on()) return;                                  // then they walk on ground that knows all of it
     int n = m_agent_at && m_agent_put && m_agent_goal ? game_titans(t, 60) : 0;
     for (int i = 0; i < n; i++) {
         void *f = il2_field(il2_class_of(t[i]), "agent"), *agent = f ? il2_ref(t[i], f) : 0, *on = il2_alive(agent) ? il2_call(m_agent_on, agent, 0) : 0;
@@ -1456,6 +1457,7 @@ static void lead_titans(void)
 #include "town.inc"
 #include "townmap.inc"
 #include "cave.inc"
+#include "walk.inc"
 
 /// Which pictures the map needs that you are on. In the menu: those of the maps that you have switched on.
 static void maps_ahead(void)
@@ -1485,7 +1487,7 @@ static void maps_ahead(void)
     if ((wood || none) && (forest_wanted() || forest_looks())) for (int i = 0; i < OWN; i++) forest_picture_ahead(i);
     if ((camp_ || none) && (camp_wanted() || camp_looks())) { static const int p[] = { 0, 1, 5, 2, 4 }; for (int i = 0; i < 5; i++) forest_picture_ahead(p[i]); }
     if ((ut || none) && (utgard_wanted() || utgard_looks())) { forest_picture_ahead(0); forest_picture_ahead(1); forest_picture_ahead(4); for (int i = 0; i < UT_PICTURES; i++) ut_ahead(i); }
-    if ((cave || none) && cave_pak && (cave_looks() || cave_deep() || cave_ember() || cave_blue())) { int bl = cave_blue() && !cv_which(); for (int i = 0; i < CV_MATS; i++) town_ahead(bl && i == CV_GEM ? "cave_blue" : cv_pics[i]); if (none) { if (!cv_src) cv_src = cave_ember() ? cave3_pak : bl ? cave4_pak : cave_pak; cv_ready(); } }
+    if ((cave || none) && cave_pak && (cave_looks() || cave_deep() || cave_ember() || cave_blue())) { int bl = cave_blue() && !cv_which(); for (int i = 0; i < CV_MATS; i++) town_ahead(bl && i == CV_GEM ? "cave_blue" : cv_pics[i]); if (none) { if (!cv_src) cv_src = cave_ember() ? cave3_pak : cave_deep() ? deep_pak : bl ? cave4_pak : cave_pak; cv_ready(); } }
     else if ((cave || none) && cave_looks()) {
         for (int i = 0; i < CAVE_SWAPS; i++) town_ahead(cave_swaps[i].pic);
         town_ahead("cave_crystal"); town_ahead("cave_glow");
@@ -1501,7 +1503,7 @@ void forest_files(void)
 {
     forest_pak = maps_file("forest.pak"); foresttex_bin = maps_file("foresttex.bin"); camp_pak = maps_file("camp.pak"); camp_shade = maps_file("campshade.bin");
     utgard_pak = maps_file("utgard.pak"); utgardtex_bin = maps_file("utgardtex.bin"); utgard_shade = maps_file("utgardshade.bin");
-    towntex_bin = maps_file("towntex.bin"); townwall_pak = maps_file("townwall.pak"); crystals_pak = maps_file("crystals.pak"); townmap_pak = maps_file("townmap.pak"); oldmap_pak = maps_file("old_map.pak"); cave_pak = maps_file("cave.pak"); cave3_pak = maps_file("cave3.pak"); cave4_pak = maps_file("cave4.pak");
+    towntex_bin = maps_file("towntex.bin"); townwall_pak = maps_file("townwall.pak"); crystals_pak = maps_file("crystals.pak"); townmap_pak = maps_file("townmap.pak"); oldmap_pak = maps_file("old_map.pak"); cave_pak = maps_file("cave.pak"); cave3_pak = maps_file("cave3.pak"); cave4_pak = maps_file("cave4.pak"); deep_pak = maps_file("deep.pak"); ways_pak = maps_file("ways.pak");
 }
 
 void forest_tick(float dt)
@@ -1510,7 +1512,7 @@ void forest_tick(float dt)
     maps_tick();
     static int read_;
     if (maps_in() && !read_) { read_ = 1; read_file(); }       // it can come while the game runs
-    if (maps_in()) { maps_ahead(); camp_tick(); utgard_tick(); town_map_tick(); cave_tick(); town_tick(); }
+    if (maps_in()) { maps_ahead(); camp_tick(); utgard_tick(); town_map_tick(); cave_tick(); town_tick(); walk_tick(dt); }
     sky_tick(dt);                                            // on whichever map stands
     const char *map = map_name();
     if (strcmp(where, map)) { if (up) clear(0); snprintf(where, sizeof where, "%s", map); tried = 0; next_try = now_s() + 1; why = ""; }
