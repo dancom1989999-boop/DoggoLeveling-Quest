@@ -28,7 +28,7 @@
 #include <string.h>
 
 #define SPEED 90.f
-#define SHOWN 8.f
+#define SHOWN 11.5f
 #define TWICE .35                                            // two presses of the grip
 #define REACH .22f                                           // a hand at the spears on the hip
 #define MOST 3
@@ -312,13 +312,13 @@ static void blast(V3 at)
         float tall;
         V3 nape = titan_nape(all[i], &tall);
         float d = vdist(nape, at);
-        if (d < .5f + .06f * fabsf(tall) && d < best) { best = d; one = i; }
+        if (d < .85f + .1f * fabsf(tall) && d < best) { best = d; one = i; }
     }
     if (one >= 0 && game_cut(all[one], "spear")) pr_most_hits("best_spear", 1);
     n = bosses(0, all, 8);
-    for (int i = 0; i < n; i++) if (il2_alive(il2_ref(all[i], f_nape)) && vdist(boss_middle(0, all[i]), at) < 2.5f) { void *a[] = { &damage }; il2_call(m_nape_hit, all[i], a); }
+    for (int i = 0; i < n; i++) if (il2_alive(il2_ref(all[i], f_nape)) && vdist(boss_middle(0, all[i]), at) < 4) { void *a[] = { &damage }; il2_call(m_nape_hit, all[i], a); }
     n = bosses(1, all, 8);                                   // she has no nape: anywhere on her
-    for (int i = 0; i < n; i++) if (vdist(boss_middle(1, all[i]), at) < 5) { void *a[] = { &at, &damage, game_transform(all[i]) }; il2_call(m_damage, all[i], a); }
+    for (int i = 0; i < n; i++) if (vdist(boss_middle(1, all[i]), at) < 6.8f) { void *a[] = { &at, &damage, game_transform(all[i]) }; il2_call(m_damage, all[i], a); }
 }
 
 // ---- in the thing it hit ----

@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 1.99.2 - test version
+# DoggoLeveling for Quest (standalone) 1.99.3 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.99.2, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 1.99.3, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,9 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 1.99.3
+* **Thunder spears: a bigger explosion.** It can be further from the nape and still kill: 2.2 metres instead of 1.3 for a big titan. It also reaches the Armoured and the Warhammer Titan from further away, and it looks bigger. One spear still kills one titan at most.
 
 ## New in 1.99.2
 **Thunder spears**
