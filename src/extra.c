@@ -1,4 +1,5 @@
 #include "extra.h"
+#include "online.h"
 #include "arena.h"
 #include "beasts.h"
 #include "air.h"
@@ -227,7 +228,6 @@ const char *clan_tag(void)
     return t;
 }
 static void clan_new(void) { pr_put("clan_n", 0); }
-void clan_letter(int i) { if (i < 0 || i > 3) return; pr_put(key("clan_l", i), (pr_get(key("clan_l", i)) + 1) % 27); clan_new(); }
 void clan_leave(void) { for (int i = 0; i < 4; i++) pr_put(key("clan_l", i), 0); clan_new(); note("You left the clan"); }
 static void clan_fresh(void)
 {
@@ -249,9 +249,20 @@ static void clan_meet(const char *name, int kills)
     pr_put("clan_n", n + 1);
     tell("%s is in your clan too!", name);
 }
+int week_is(void) { return week_now(); }
+int week_mine(void) { clan_fresh(); return pr_get("clan_mine"); }
+void clan_is_now(const char *tag)
+{
+    if (!strcmp(tag, clan_tag())) return;
+    int n = (int)strlen(tag);
+    for (int i = 0; i < 4; i++) pr_put(key("clan_l", i), i < n ? tag[i] - 'A' + 1 : 0);
+    clan_new();
+}
 int clan_kills(int *who)
 {
     clan_fresh();
+    int others = online_week(who);                           // the database knows of everyone, also in other servers
+    if (others >= 0) return others + pr_get("clan_mine");
     int n = pr_get("clan_n"), sum = pr_get("clan_mine");
     if (n > 30) n = 30;
     for (int i = 0; i < n; i++) sum += pr_get(key("clan_k", i));

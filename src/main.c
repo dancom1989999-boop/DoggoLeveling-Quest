@@ -48,6 +48,7 @@
 #include "modapi.h"
 #include "records.h"
 #include "update.h"
+#include "online.h"
 #include "progress.h"
 #include "inlineHook.h"
 #include <android/log.h>
@@ -316,6 +317,7 @@ static void on_frame(void *self, void *m)
     menu_tick();
     popup_tick();
     update_tick();
+    online_tick();
     bosspak_tick();
     if (player()) {
         players_tick();

@@ -31,11 +31,13 @@ void extra_kill(V3 at);                                      // a titan died her
 // coins for others, and clans
 void gift(int actor, int coins);
 const char *clan_tag(void);
-void clan_letter(int i);                                     // the next letter in this place
 void clan_leave(void);
 int  clan_kills(int *people);                                // of everyone in it that I have met this week
 extern const int clan_goals[3], clan_coins[3];
 int  clan_got(int i);
+void clan_is_now(const char *tag);                           // what the database says: the letters above my head follow it
+int  week_is(void);
+int  week_mine(void);                                        // titans that I killed this week, for my clan
 void extra_tick(float dt);
 int  extra_message(int from, void **d, int n);
 void extra_before_boss_reset(void);                          // progress.c: before the counts of the bosses go

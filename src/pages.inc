@@ -693,26 +693,16 @@ static int friends(int *out) { int n = 0; for (int i = 0; i < people_n; i++) if 
 static void gift_next(void) { gift_pick++; }
 static void gift_more(void) { gift_size = (gift_size + 1) % 4; }
 static void gift_give(void) { int who[24], n = friends(who); if (!n) note("Nobody is here"); else gift(who[gift_pick % n], gift_sizes[gift_size]); }
-static void friend_page(void)
+static void gift_page(void)
 {
-    static const char *const key[4] = { "clan_l0", "clan_l1", "clan_l2", "clan_l3" };
-    int who[24], n = friends(who), in, sum = clan_kills(&in);
-    head("My clan");
-    tiles(4, 96);
-    for (int i = 0; i < 4; i++) { int c = pr_get(key[i]); thing_n(clan_letter, i, "%c", c >= 1 && c <= 26 ? 'A' + c - 1 : '-'); last()->kind = K_KEY; called("Letter %d", i + 1); tip("Choose 2 to 4 letters. Everyone with the same letters is in one clan."); does("Press for the next letter"); }
-    tiles(1, 0);
-    if (*clan_tag()) {
-        fact("Titans killed together this week", "%s", num(sum)); part(sum / (float)clan_goals[2]);
-        for (int i = 0; i < 3; i++) { char s[40]; snprintf(s, sizeof s, "%s titans", num(clan_goals[i])); fact(s, clan_got(i) ? "<color=" GREEN ">%s coins</color>" : "%s coins", num(clan_coins[i])); }
-        thing_to(clan_leave, "Leave the clan"); face(P_I_LEAVE); tint_(RED_); again("Press again to leave it");
-    }
+    int who[24], n = friends(who);
     head("Give coins");
     tiles(2, 74);
     thing_to(gift_next, "To"); face(P_I_ME); value("%s", n ? person_name(who[gift_pick % n]) : "nobody is here"); does("Press for the next player");
     thing_to(gift_more, "How much"); face(P_COIN); value("%s", num(gift_sizes[gift_size])); does("Press for more");
     tiles(1, 0);
     thing_to(gift_give, "Give them"); face(P_I_GIFT); loud(); if (n) again("Press again to give them");
-    about(P_I_PEOPLE, "Clan and gifts", "%s%s", *clan_tag() ? in == 1 ? "You are the only one of your clan so far.\n\n" : "You hear how much the others did when you are in the same server.\n\n" : "", "Choose 2 to 4 letters. Everyone with the same letters is one clan, and what you kill in a week counts together.");
+    about(P_I_GIFT, "Give coins", "To someone in your server who has DoggoLeveling too.");
 }
 
 // ---- Settings ----
@@ -814,4 +804,4 @@ static void game_how_page(void)
 static void chat_page(void);
 static void quick_page(void);
 static void (*const pages[PAGES])(void) = { home_page, play_page, join_page, game_set_page, dungeon_page, arena_page, race_page, boss_page, boss_more_page, trophy_page, looks_page, level_page, forest_page, training_page, utgard_page, town_page, cavern_page, shop, fight_page, reward_page,
-    pet_page, blade_page, cloak_page, cape_page, handle_page, grip_page, style_page, gun_page, gear_page, quest_page, award_page, stat_page, friend_page, settings, updates_page, chat_page, quick_page, tutorial_page, boss_how_page, game_how_page };
+    pet_page, blade_page, cloak_page, cape_page, handle_page, grip_page, style_page, gun_page, gear_page, quest_page, award_page, stat_page, friends_page, add_page, clan_page, clans_page, gift_page, settings, updates_page, chat_page, quick_page, tutorial_page, boss_how_page, game_how_page };

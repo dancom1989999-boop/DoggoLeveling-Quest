@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 2.0.2 - test version
+# DoggoLeveling for Quest (standalone) 2.1.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.0.2, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.1.0, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,21 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 2.1.0
+**Friends** (new group in the menu, beside Me and Shop)
+* Add friends with a code, or with one press when they are in your server.
+* See who is online, their level, kills and awards, and in which server and on which map they are. Only friends see where you are, and you can switch that off.
+
+**Clans, new**
+* Every clan name exists only once. Make one, or ask to join one: its leader lets you in.
+* See who is in a clan, who is online, and what all of you killed, this week and in all. All clans are in a list.
+* What your clan kills in a week now counts together in different servers too.
+* If you wore clan letters before: switch this on and make your clan, before somebody else takes the name.
+
+**What is sent:** nothing, until you switch it on. Then: your name in the game, level, kills, awards, clan, when you were last online, and for your friends your server and map. The maker of this mod can see the name, level, kills, awards and if you are online. It is kept in a Firebase database of Google. You can delete all of it on the page Friends.
+
+Players on PC and on Quest are in the same lists.
 
 ## New in 2.0.2
 * **Colossal Titan:** when he wipes his hand over his nape, thunder spears that are stuck there are gone, without an explosion. Pull back before he does it.

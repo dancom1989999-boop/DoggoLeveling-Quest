@@ -103,13 +103,13 @@
 
 // The pages, in groups. Left and right walk through all of them.
 enum { HOME, PLAY, JOIN, GAME_SET, DUNGEON, ARENAS, RACES, BOSS, BOSS_MORE, TROPHIES, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CLOAKS, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
-    QUEST_PAGE, AWARDS, STATS, FRIENDS, SETTINGS, UPDATES, CHAT, QUICK, TUTORIAL, BOSS_HOW, GAME_HOW, PAGES };
+    QUEST_PAGE, AWARDS, STATS, FRIENDS, ADD_FRIEND, MY_CLAN, ALL_CLANS, GIVE_COINS, SETTINGS, UPDATES, CHAT, QUICK, TUTORIAL, BOSS_HOW, GAME_HOW, PAGES };
 static const char *const titles[PAGES] = { "Home", "All games", "Join a game", "Rules", "Dungeon", "Places", "Races", "All bosses", "Options", "Trophies", "Better bosses", "All maps", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
-    "Pets", "Blades", "Cloak shapes", "Cloak designs", "Handles", "Grips", "Style", "Paint guns", "Dungeon gear", "Quests and skills", "Awards", "Stats", "Clan and gifts", "Settings", "Updates", "Chat", "Quick messages", "Tutorial", "Beat the bosses", "Play the games" };
-#define GROUPS 9
-static const char *const group_names[GROUPS] = { "Home", "Play", "Bosses", "Maps", "Shop", "Me", "Settings", "Chat", "Tutorial" };
-static const short group_pics[GROUPS] = { P_I_HOME, P_I_PLAY, P_I_BOSS, P_I_MAPS, P_I_SHOP, P_I_ME, P_I_SETTINGS, P_I_CHAT, P_I_BOOK };
-static const int first_of[GROUPS + 1] = { HOME, PLAY, BOSS, LEVELS, SHOP, QUEST_PAGE, SETTINGS, CHAT, TUTORIAL, PAGES };
+    "Pets", "Blades", "Cloak shapes", "Cloak designs", "Handles", "Grips", "Style", "Paint guns", "Dungeon gear", "Quests and skills", "Awards", "Stats", "Friends", "Add a friend", "My clan", "All clans", "Give coins", "Settings", "Updates", "Chat", "Quick messages", "Tutorial", "Beat the bosses", "Play the games" };
+#define GROUPS 10
+static const char *const group_names[GROUPS] = { "Home", "Play", "Bosses", "Maps", "Shop", "Me", "Friends", "Settings", "Chat", "Tutorial" };
+static const short group_pics[GROUPS] = { P_I_HOME, P_I_PLAY, P_I_BOSS, P_I_MAPS, P_I_SHOP, P_I_ME, P_I_PEOPLE, P_I_SETTINGS, P_I_CHAT, P_I_BOOK };
+static const int first_of[GROUPS + 1] = { HOME, PLAY, BOSS, LEVELS, SHOP, QUEST_PAGE, FRIENDS, SETTINGS, CHAT, TUTORIAL, PAGES };
 static int group_of(int p) { int g = 0; while (g < GROUPS - 1 && p >= first_of[g + 1]) g++; return g; }
 static int last_in[GROUPS], last_row[PAGES];                 // the page you had open in each group, and the thing you were on: going back is one press
 /// To another group: the page you had there. To the group you are in: its first page.
@@ -128,6 +128,7 @@ static float scroll, scroll_to, scale_ = 1;
 
 int menu_open(void) { return open; }
 /// The switch "Stick drift" in the settings: pushing a stick does nothing while the menu is open.
+int menu_at_friends(void) { return open && page >= FRIENDS && page <= ALL_CLANS; }
 static int drift(void) { return pr_get("set_drift") == 1; }
 
 void note(const char *fmt, ...)
@@ -416,6 +417,7 @@ static void to_page(int p) { page = p; row = 0; on_bar = 0; scroll = scroll_to =
 static void news_open(int asked);
 static int news_on;                                          // the update window is open
 
+#include "friends.inc"
 #include "pages.inc"
 #include "notice.inc"
 
@@ -726,7 +728,7 @@ static void draw(void)
     // the groups
     for (int i = 0; i < GROUPS; i++) {
         float y = TOP + 16 + i * 106;
-        int here = i == g, lit = over_group == i || (on_bar && here), news = i == 6 && update_asks();
+        int here = i == g, lit = over_group == i || (on_bar && here), news = group_pics[i] == P_I_SETTINGS && update_asks();
         if (lit) board_box(16, y, SIDE - 32, 94, 16, SHEET); else if (here) { board_box(16, y, SIDE - 16 + 20, 94, 16, CLOTH); board_box(16, y + 14, 7, 66, 3, BRASS); }
         board_pic(group_pics[i], 44, y + 25, 44, 44, lit ? INK : here ? BRASS : 0x8FA294FF);
         board_text(108, y + 59, 36, here ? F_BOLD : F_TEXT, lit ? INK : here ? PAPER : 0xC2CDBFFF, group_names[i]);

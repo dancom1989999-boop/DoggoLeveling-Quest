@@ -126,6 +126,7 @@ static void look(void)
         char clan[40];
         text_of(prop(props, "dgClan"), clan, sizeof clan);
         if (sscanf(clan, "%5[A-Z]:%d:%d", q->clan, &q->clan_week, &q->clan_kills) != 3 || q->clan_kills < 0 || q->clan_kills > 20000) q->clan[0] = 0;
+        text_of(prop(props, "dgCode"), q->code, sizeof q->code);      // the friend code, if friends and clans are on there
         char ver[16];
         int big = 0, small = 0;
         text_of(prop(props, "dgLeveling"), ver, sizeof ver);
@@ -355,5 +356,14 @@ void *person_holds(int i, int right)
     if (!m_up) m_up = il2_method(il2_class("UnityEngine", "Transform"), "get_parent", 0, 0);
     void *h = handle_of(i, right), *tr = h ? game_transform(h) : 0, *up = tr ? il2_call(m_up, tr, 0) : 0;
     return il2_alive(up) ? up : tr;
+}
+int room_kind(void)
+{
+    static void *m_seen, *m_off;
+    static int looked;
+    if (!looked++) { m_seen = il2_method(il2_class("Photon.Realtime", "Room"), "get_IsVisible", 0, 0); m_off = il2_method(il2_class("Photon.Pun", "PhotonNetwork"), "get_OfflineMode", 0, 0); }
+    if (m_off && yes(il2_call(m_off, 0, 0))) return ROOM_ALONE;
+    void *r = in_room ? il2_call(m_room, 0, 0) : 0;
+    return r && m_seen && yes(il2_call(m_seen, r, 0)) ? ROOM_OPEN : ROOM_PRIVATE;      // if the game can't say it, nobody gets the name
 }
 void *room_name(void) { void *r = in_room ? il2_call(m_room, 0, 0) : 0; return r ? il2_call(m_roomname, r, 0) : 0; }
