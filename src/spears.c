@@ -70,8 +70,9 @@ static int dbg_why;
 static int count[2] = { MOST, MOST }, on[2], wears;      // count: what hangs at the hips. on: a spear hangs under the handle of this hand. wears: a hand has one, or one of mine is on its way
 static void *f_sword, *f_eye, *f_handle[2], *f_holder[2], *f_nholder[2], *t_filter, *t_collider, *t_refill[2], *m_mesh, *m_bounds, *m_part, *m_rend_is, *m_col_bounds, *m_on, *m_active, *m_hier, *m_rot, *m_rays, *m_find_id, *m_trigger, *m_tag, *m_enabled, *m_name, *m_root, *m_in_parent, *m_radius, *m_go, *m_up, *t_titan[8], *f_dead[4], *f_hands[2], *f_body, *t_gh, *f_reticle, *f_menu, *t_boss[2], *f_nape, *m_nape_hit, *m_damage, *t_rend, *m_kids;
 
-/// I can use them: they are mine, or the game Fight for Shiganshina lends them to me.
-static int have_them(void) { return pr_get("own_spear") == 1 || shigan_on(); }
+int spears_used(void) { return pr_get("off_spears") != 1; }
+/// I can use them: they are mine and switched on, or the game Fight for Shiganshina lends them to me.
+static int have_them(void) { return (pr_get("own_spear") == 1 && spears_used()) || shigan_on(); }
 static void tell_counts(void);
 static void refill_side(int k)
 {
@@ -150,6 +151,13 @@ void spears_buy_range(void)
     if (!pr_spend(RANGE_COST)) return;
     pr_put("spear_range", spears_range_level() + 1);
     note("A longer cord: your thunder spears fly %d metres now", spears_range());
+}
+void spears_switch(void)
+{
+    int off = spears_used();
+    pr_put("off_spears", off);
+    pr_save(1);
+    note(!off ? "Thunder spears are on: they hang at your hips" : shigan_on() ? "They stay while you need them here, and are off after that" : "Thunder spears are off");
 }
 int spears_left(int right) { return count[right != 0]; }
 

@@ -481,6 +481,7 @@ static void shop(void)
         if (i) {
             int level = spears_range_level();
             if (!have) continue;
+            thing_to(spears_switch, "Use them"); face(P_I_ROCKET); turned(spears_used()); tip("Off: no thunder spears hang at your hips. You keep them, and the longer cord too.\n\nFight for Shiganshina and the hard Armoured Titan still lend them to you.");
             thing_to(spears_buy_range, "Longer cord"); face(P_I_ROCKET); sub("Level %d of 5. Your spears fly %d m now", level, spears_range()); part(level / 5.f);
             if (level >= 5) { state(S_MINE); value("%d m", spears_range()); } else price(2000);
             tip("A thunder spear explodes by itself at the end of its cord. Each of the five levels makes the cord 10 metres longer: 110 m without, 160 m with all of them.\n\nYou have level %d of 5: %d m.", level, spears_range());
