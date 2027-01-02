@@ -1,7 +1,7 @@
-2.3.3
+2.4.0
 libdoggoleveling.so
-c8741bd106221991393757afdcd420c8b7bd50afb0f1f128b6c3ec0580c3eb40
-69774080
+f2536570fcd6db2cb1268c6d1521959340764e05e533f3e254f11faaf4bb84d6
+76942512
 maps
 2.3.0
 doggomaps.pak
@@ -13,6 +13,6 @@ doggobosses.pak
 011ab6254a4f606fe872e24a6efcc79ba410bdbb054697ee4b02311d3c88be41
 38419344
 news
-Shoot yourself in the head with your flare and you die now. At your feet and your chest too
-PC: the leaderboard in the single player Titan Forest shows names again
-Better maps, bosses and titans start on. Switch off what you don't want
+The avatar mirror is much bigger, and it is in every server too, near where you start
+Wear as many accessories as you like: press one again to take it off
+8 new hairs, 8 eyes, 13 accessories, 8 faces, 5 skins and 7 outfits

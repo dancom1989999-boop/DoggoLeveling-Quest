@@ -12,6 +12,7 @@
 #include "hooks.h"
 #include "il2.h"
 #include "lists.h"
+#include "mirror.h"
 #include "models.h"
 #include "players.h"
 #include "progress.h"
@@ -30,24 +31,27 @@ DATA(avatar_pak, "avatar.pak");
 DATA(avatartex_bin, "avatartex.bin");
 
 enum { HAIR, EYES, EXTRA, FACE, SKIN, BODY, KINDS };
-enum { NHAIR = 8, NEXTRA = 8, NBODY = 7, NEYES = 12, NFACE = 8, NSKIN = 5, MESHES = NHAIR + NEXTRA + NBODY + 1, PICS = NEXTRA + NBODY + NFACE + 1, MANY = 24 };
-static const int most[KINDS] = { NHAIR, 8, NEXTRA, NFACE, NSKIN, NBODY };
+enum { NHAIR = 16, NEXTRA = 21, NBODY = 14, NEYES = 20, NFACE = 16, NSKIN = 10, MESHES = NHAIR + NEXTRA + NBODY + 1, PICS = NEXTRA + NBODY + 1 + NFACE + 1, MANY = 24 };      // the last shape is the face; after it the frame and the feet of the mirror. Pictures: accessories, clothes, the mirror, faces, the small ones for the buttons
+/// Accessories: as many as you like. One bit for each of ours, from THEIRS on one for each of the game's, and TOLD: this is such a list. Of those the
+/// older versions see one (EXTRA in dgAvatar), and a player without the mod one of the game's.
+enum { THEIRS = 24, TOLD = 1 << 30, OURS = (1 << NEXTRA) - 1, LIST = OURS | 7 << THEIRS };
+static const int most[KINDS] = { NHAIR, NEYES - 4, NEXTRA, NFACE, NSKIN, NBODY };
 static const char *const save_[KINDS] = { "av_hair", "av_eyes", "av_extra", "av_face", "av_skin", "av_body" };
-static const char *const names[KINDS][8] = {
-    { "SPIKY", "SWEPT BACK", "PONYTAIL", "BUN", "LONG", "BRAIDS", "SIDE PART", "CURLS" }, { "ROUND", "SHARP", "SLEEPY", "CAT", "BRIGHT", "STAR", "SMILE", "HOLLOW" },
-    { "GLASSES", "HEADBAND", "BANDAGE", "MASK", "DOG EARS", "HORNS", "FLOWERS", "HALO" }, { "SCAR", "SCRATCHES", "FRECKLES", "MARKS", "WAR PAINT", "PLASTERS", "STUBBLE", "BATTLE" },
-    { "1", "2", "3", "4", "5" }, { "SOLDIER", "LONG COAT", "HOODIE", "SUIT", "ARMOUR", "SCARF", "FUR COAT" } };
-static const unsigned char skins[NSKIN + 1][3] = { { 218, 186, 152 }, { 244, 220, 200 }, { 226, 178, 138 }, { 190, 140, 100 }, { 142, 96, 66 }, { 94, 62, 46 } };      // 0 is the game's own
+static const char *const names[KINDS][NEXTRA] = {
+    { "SPIKY", "SWEPT BACK", "PONYTAIL", "BUN", "LONG", "BRAIDS", "SIDE PART", "CURLS", "MOHAWK", "BOB", "TWIN TAILS", "LOW TAIL", "MESSY", "BUZZ CUT", "AFRO", "TOPKNOT" }, { "ROUND", "SHARP", "SLEEPY", "CAT", "BRIGHT", "STAR", "SMILE", "HOLLOW", "FIERCE", "HEART", "SPIRAL", "TEARY", "SMALL", "RINGS", "CROSS", "TIRED" },
+    { "GLASSES", "HEADBAND", "BANDAGE", "MASK", "DOG EARS", "HORNS", "FLOWERS", "HALO", "CROWN", "TOP HAT", "BEANIE", "CAT EARS", "BUNNY", "SHADES", "MONOCLE", "EARRINGS", "HEADSET", "STRAW HAT", "ANTLERS", "MOUSTACHE", "TASH" }, { "SCAR", "SCRATCHES", "FRECKLES", "MARKS", "WAR PAINT", "PLASTERS", "STUBBLE", "BATTLE", "BLUSH", "WHISKERS", "CRACKS", "EYE BLACK", "SKULL", "STAR", "MOLE", "GOATEE" },
+    { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" }, { "SOLDIER", "LONG COAT", "HOODIE", "SUIT", "ARMOUR", "SCARF", "FUR COAT", "T-SHIRT", "LEATHER", "SWEATER", "OVERALLS", "TRACKSUIT", "KIMONO", "PUFFER" } };
+static const unsigned char skins[NSKIN + 1][3] = { { 218, 186, 152 }, { 244, 220, 200 }, { 226, 178, 138 }, { 190, 140, 100 }, { 142, 96, 66 }, { 94, 62, 46 }, { 196, 160, 116 }, { 62, 42, 34 }, { 188, 78, 66 }, { 116, 158, 96 }, { 112, 142, 192 } };      // 0 is the game's own
 
-static int mine[KINDS], ready, was_read;                     // mine: what the mirror shows; on the others' screens only after CONFIRM
-static const unsigned char *mesh_at[MESHES], *mouth_at, *pal_at[NEYES], *eye_at[NEYES][2], *pic_at[PICS];
+static int mine[KINDS], ready, was_read, worn, opening;                     // mine: what the mirror shows; on the others' screens only after CONFIRM
+static const unsigned char *mesh_at[MESHES + 2], *mouth_at, *pal_at[NEYES], *eye_at[NEYES][2], *pic_at[PICS];
 static int eye_size;
-static uint32_t meshes[MESHES], pics[PICS], mats[PICS], eye_pic[NEYES][NSKIN + 1], eye_glow[NEYES];
-typedef struct { uint32_t key, hair_was, body_was, cloth_was, eye_was, glow_was, extra, face, face_r, head, head_m, hair_r; int extra_now, face_now, eye_now, hidden, seen; float w; } Doll;
+static uint32_t meshes[MESHES + 2], pics[PICS], mats[PICS], eye_pic[NEYES][NSKIN + 1], eye_glow[NEYES];
+typedef struct { uint32_t key, hair_was, body_was, cloth_was, eye_was, glow_was, none, face, face_r, head, head_m, hair_r, extra[NEXTRA]; int face_now, eye_now, own_was, own_now, ruled, seen; float w; } Doll;
 static Doll dolls[MANY];
 static double next;
 static uint32_t menu;
-static void *k_av, *k_mat, *k_v3, *t_net, *t_menu, *t_filter, *t_rend, *t_smr, *t_tmp, *t_raw, *t_rect, *t_grid,
+static void *k_av, *k_mat, *k_v3, *t_net, *t_menu, *t_filter, *t_rend, *t_smr, *t_tmp, *t_raw, *t_rect, *t_grid, *t_image, *m_gcol, *m_int,
     *m_fget, *m_fset, *m_mget, *m_mset, *m_gmat, *m_gettex, *m_name, *m_on, *m_put, *m_active, *m_goof, *m_part, *m_up, *m_shape, *m_sset, *m_sw, *m_view, *m_owner, *m_setf, *m_clone, *m_now, *m_kids, *m_kid, *m_findt, *m_inkids, *m_last, *m_setname,
     *m_text, *m_size, *m_wrap, *m_align, *m_inter, *m_rtex, *m_ruv, *m_ray, *m_rcol, *m_amin, *m_amax, *m_omin, *m_omax, *m_sdel, *m_cell, *m_cons, *m_ccnt, *m_laysr, *m_glay, *m_trpos, *m_click;
 static void *f_n[4], *f_a[4], *f_c, *f_btn[3], *f_now[3], *f_calls, *f_list, *f_items, *f_args, *f_int, *f_dirty;      // hair mesh, head, accessories, cloak
@@ -85,6 +89,7 @@ static int files(void)
     for (int i = 0; i < MESHES; i++) { const int *c = (const int *)p; mesh_at[i] = p; vn = c[0]; p += 8 + c[0] * 24 + (c[1] + c[1] % 2) * 2; }
     mouth_at = p; p += vn * 12;
     for (int i = 0; i < NEYES; i++) { pal_at[i] = p; p += 768; for (int k = 0; k < 2; k++) { eye_at[i][k] = p; p += 4 + ((*(const int *)p + 3) & ~3); } }
+    for (int i = MESHES; i < MESHES + 2; i++) { const int *c = (const int *)p; mesh_at[i] = p; p += 8 + c[0] * 24 + (c[1] + c[1] % 2) * 2; }
     if (p != avatar_pak_end) return 0;
     p = avatartex_bin;
     for (int i = 0; i < PICS; i++) { pic_at[i] = p; p += 16 + ((const int *)p)[3]; }
@@ -110,7 +115,7 @@ static void *shape(int i)
     free(v); free(uv); free(t);
     if (!m) return 0;
     il2_drop(meshes[i]); meshes[i] = il2_hold(m);
-    call_it(m, i < NHAIR ? "Hair" : i < NHAIR + NEXTRA ? "Extra" : i < MESHES - 1 ? "Body" : "Face", i < NHAIR ? i : i < NHAIR + NEXTRA ? i - NHAIR : i - NHAIR - NEXTRA);
+    call_it(m, i < NHAIR ? "Hair" : i < NHAIR + NEXTRA ? "Extra" : i < MESHES - 1 ? "Body" : i < MESHES ? "Face" : "Mirror", i < NHAIR ? i : i < NHAIR + NEXTRA ? i - NHAIR : i - NHAIR - NEXTRA);
     if (i == MESHES - 1) {                                   // the mouth opens with the one under it
         void *d = il2_array(k_v3, vn);
         float full = 100;
@@ -195,13 +200,15 @@ static void set1(void *m, void *self, void *v) { void *a[] = { v }; if (m && sel
 static void kill_now(void *o) { void *a[] = { o }; if (il2_alive(o)) il2_call(m_now, 0, a); }
 static void forget_(uint32_t *h) { il2_drop(*h); *h = 0; }
 static void remember(uint32_t *h, void *o) { if (il2_held(*h) == o && *h) return; il2_drop(*h); *h = o ? il2_hold(o) : 0; }
-static void doll_gone(Doll *d) { uint32_t *h = &d->key; for (int i = 0; i < 12; i++) il2_drop(h[i]); memset(d, 0, sizeof *d); }
+static void doll_gone(Doll *d) { uint32_t *h = &d->key; for (int i = 0; i < 12 + NEXTRA; i++) il2_drop(h[i]); memset(d, 0, sizeof *d); }
 static void *own_texture(void *mat, const char *what) { void *a[] = { il2_str(what) }; return il2_call(m_gettex, mat, a); }
 
-static void dress(void *key, const int *l, void *hair, void *head, void *own, void *torso)
+static float shine(int i) { return i == 7 || i == 8 ? .6f : i == 13 ? .75f : i == 14 || i == 15 ? .5f : i == 9 || i == 16 ? .35f : .15f; }
+/// extras: -1 = nobody told us, then the game's own ones stay as they are. layer: where what we put on the head goes, -1 = as it is.
+static void dress(void *key, const int *l, int extras, int layer, void *hair, void *head, void *own, void *torso)
 {
     Doll *d = 0;
-    int any = 0;
+    int any = extras > 0;
     for (int i = 0; i < KINDS; i++) any |= l[i] > 0;
     for (int i = 0; i < MANY && !d; i++) if (dolls[i].key && il2_held(dolls[i].key) == key) d = &dolls[i];
     if (!d) {
@@ -245,28 +252,41 @@ static void dress(void *key, const int *l, void *hair, void *head, void *own, vo
             if (il2_alive(il2_held(d->face))) game_destroy(il2_held(d->face));
             forget_(&d->face); forget_(&d->face_r);
             d->face_now = l[FACE]; d->w = -1;
-            void *m = l[FACE] ? painted(NEXTRA + NBODY + l[FACE] - 1, own) : 0, *s = m ? shape(MESHES - 1) : 0, *go = s ? thing("DoggoLeveling_Face", tr, (V3){ 0, 0, 0 }, 0, 0) : 0, *r = go ? game_add(go, t_smr) : 0;
+            void *m = l[FACE] ? painted(NEXTRA + NBODY + l[FACE], own) : 0, *s = m ? shape(MESHES - 1) : 0, *go = s ? thing("DoggoLeveling_Face", tr, (V3){ 0, 0, 0 }, 0, 0) : 0, *r = go ? game_add(go, t_smr) : 0;
             if (r) {
                 d->face = il2_hold(go); d->face_r = il2_hold(r);
+                if (layer >= 0) set1(m_laysr, go, &layer);
                 set1(m_sset, r, s);
                 void *all = il2_array(k_mat, 1);
                 if (all) { il2_items(all)[0] = m; set1(m_mset, r, all); }
             }
         }
-        if (l[EXTRA] != d->extra_now || (l[EXTRA] && !il2_alive(il2_held(d->extra)))) {
-            if (il2_alive(il2_held(d->extra))) game_destroy(il2_held(d->extra));
-            forget_(&d->extra);
-            d->extra_now = l[EXTRA]; d->seen = 1;
-            void *m = l[EXTRA] ? cloth(l[EXTRA] - 1, l[EXTRA] == 8 ? .6f : .15f) : 0, *s = m ? shape(NHAIR + l[EXTRA] - 1) : 0, *go = s ? thing("DoggoLeveling_Extra", tr, (V3){ 0, 0, 0 }, s, m) : 0;
-            if (go) d->extra = il2_hold(go);
-            if (!l[EXTRA]) {                                 // the game may have put on another one of its own since
-                int other = 0;
-                for (int i = 0; i < il2_count(own); i++) other |= il2_alive(il2_items(own)[i]) && yes(il2_call(m_active, il2_items(own)[i], 0));
-                for (int i = 0; i < il2_count(own) && !other; i++) if (d->hidden >> i & 1 && il2_alive(il2_items(own)[i])) go_show(il2_items(own)[i], 1);
-                d->hidden = 0;
-            }
+        int want_ = extras < 0 ? l[EXTRA] ? 1 << (l[EXTRA] - 1) : 0 : extras & OURS;      // who has an older version has one
+        for (int i = 0; i < NEXTRA; i++) {
+            void *was = il2_held(d->extra[i]);
+            int there = d->extra[i] && il2_alive(was), put = want_ >> i & 1;
+            if (put == there) continue;
+            if (there) game_destroy(was);
+            forget_(&d->extra[i]);
+            if (!put) continue;
+            void *m = cloth(i, shine(i)), *s = m ? shape(NHAIR + i) : 0, *go = s ? thing("DoggoLeveling_Extra", tr, (V3){ 0, 0, 0 }, s, m) : 0;
+            if (!go) continue;
+            d->extra[i] = il2_hold(go); d->seen = 1;
+            if (layer >= 0) set1(m_laysr, go, &layer);
         }
-        for (int i = 0; l[EXTRA] && i < il2_count(own) && i < 30; i++) { void *g = il2_items(own)[i]; if (il2_alive(g) && yes(il2_call(m_active, g, 0))) { go_show(g, 0); d->hidden |= 1 << i; } }
+        // the game's own: by the list, or none next to one of an older version; what was there before comes back after it
+        int rule = (extras >= 0 && (any || d->ruled)) || want_;
+        if (rule || d->ruled) {
+            int want3 = rule ? extras >= 0 ? extras >> THEIRS & 7 : 0 : d->own_was;
+            for (int i = 0; i < il2_count(own) && i < 3; i++) {
+                void *g = il2_items(own)[i];
+                if (!il2_alive(g)) continue;
+                int is = yes(il2_call(m_active, g, 0));
+                if (!d->ruled || is != (d->own_now >> i & 1)) d->own_was = (d->own_was & ~(1 << i)) | is << i;      // the game has changed it since
+                if (is != (want3 >> i & 1)) go_show(g, !is);
+            }
+            d->own_now = want3; d->ruled = rule;
+        }
     }
     void *go = il2_alive(torso) ? il2_call(m_goof, torso, 0) : 0, *f = go ? game_part(go, t_filter) : 0, *r = il2_alive(f) ? game_part(go, t_rend) : 0;
     if (!il2_alive(r)) return;
@@ -282,7 +302,7 @@ static void dress(void *key, const int *l, void *hair, void *head, void *own, vo
 /// What is on the head goes with it: the mouth when he speaks, and whether you see him at all.
 static void follow(Doll *d)
 {
-    void *head = il2_held(d->head), *r = il2_held(d->face_r), *hair = il2_held(d->hair_r), *x = il2_held(d->extra);
+    void *head = il2_held(d->head), *r = il2_held(d->face_r), *hair = il2_held(d->hair_r);
     if (!il2_alive(head)) return;
     if (il2_alive(r)) {
         if (!get_weight) get_weight = (float (*)(void *, int))il2_engine("UnityEngine.SkinnedMeshRenderer::GetBlendShapeWeight");      // at the start it is not there yet
@@ -291,28 +311,55 @@ static void follow(Doll *d)
         if (w != d->w) { void *a[] = { &none, &w }; d->w = w; il2_call(m_sw, r, a); }
     }
     int see = !il2_alive(hair) || yes(il2_call(m_on, hair, 0));
-    if (see != d->seen) { if (il2_alive(x)) go_show(x, see); if (il2_alive(r)) { unsigned char v = see; void *a[] = { &v }; il2_call(m_put, r, a); } d->seen = see; }
+    if (see != d->seen) { for (int i = 0; i < NEXTRA; i++) if (d->extra[i] && il2_alive(il2_held(d->extra[i]))) go_show(il2_held(d->extra[i]), see); if (il2_alive(r)) { unsigned char v = see; void *a[] = { &v }; il2_call(m_put, r, a); } d->seen = see; }
 }
 
 // ---- the game's menu ----
 
-static uint32_t buttons[KINDS][9], pages[2];
-static const int first_icon[KINDS] = { 4, 16, 28, 36, 53, 45 };
+enum { DOT = 97 };
+static uint32_t buttons[KINDS][NEXTRA + 1], pages[2];
+static const int first_icon[KINDS] = { 4, 24, 44, 65, DOT, 82 };
+static float small_ = 6, plain[4] = { 1, 1, 1, 1 };         // the names: as big as the smallest buttons allow; the colour of a button of the game
+static int lowest(int m, int from, int n) { for (int i = 0; i < n; i++) if (m >> (from + i) & 1) return i + 1; return 0; }
 
 static void can(void *b, int on) { unsigned char v = on; void *a[] = { &v }; if (il2_alive(b)) il2_call(m_inter, b, a); }
+/// An accessory is green while you wear it, and can be pressed again.
+static void green(void *b, int on)
+{
+    static float now[4] = { .35f, .85f, .4f, 1 };
+    void *im = il2_alive(b) ? game_part(il2_call(m_goof, b, 0), t_image) : 0;
+    if (!il2_alive(im)) return;
+    can(b, 1);
+    set1(m_rcol, im, on ? now : plain);
+}
 static void marks(void)
 {
     void *m = il2_held(menu);
     if (!il2_alive(m)) return;
     for (int k = 0; k < KINDS; k++) {
-        for (int i = 0; i < 9; i++) if (buttons[k][i]) can(il2_held(buttons[k][i]), (k < 3 ? i + 1 : i) != mine[k]);
+        if (k == EXTRA) {
+            void *g = f_btn[k] ? il2_ref(m, f_btn[k]) : 0;
+            for (int i = 1; i < il2_count(g) && i < 4; i++) green(il2_items(g)[i], worn >> (THEIRS + i - 1) & 1);
+            if (il2_count(g)) can(il2_items(g)[0], worn != 0);
+            for (int i = 0; i < NEXTRA; i++) if (buttons[k][i]) green(il2_held(buttons[k][i]), worn >> i & 1);
+            continue;
+        }
+        for (int i = 0; i <= NEXTRA; i++) if (buttons[k][i]) can(il2_held(buttons[k][i]), (k < 3 ? i + 1 : i) != mine[k]);
         if (k > 2 || !f_btn[k] || !f_now[k]) continue;
         void *g = il2_ref(m, f_btn[k]);
         int now = il2_int(m, f_now[k]);
         if (now >= 0 && now < il2_count(g)) can(il2_items(g)[now], mine[k] > 0);
     }
 }
-static void saved(void) { for (int i = 0; i < KINDS; i++) { int v = pr_get(save_[i]); mine[i] = v > 0 && v <= most[i] ? v : 0; } was_read = 1; }
+static int pref(const char *k) { int none = 0; void *a[] = { il2_str(k), &none }, *r = m_int ? il2_call(m_int, 0, a) : 0; return r ? UNBOX(r, int32_t) : 0; }
+static int saved_list(void)
+{
+    int m = pr_get("av_extras");
+    if (m & TOLD) return m & LIST;
+    int o = pr_get(save_[EXTRA]), g = pref("Accessory");     // from before there could be more
+    return o > 0 && o <= NEXTRA ? 1 << (o - 1) : g > 0 && g < 4 ? 1 << (THEIRS + g - 1) : 0;
+}
+static void saved(void) { for (int i = 0; i < KINDS; i++) { int v = pr_get(save_[i]); mine[i] = v > 0 && v <= most[i] ? v : 0; } worn = saved_list(); mine[EXTRA] = lowest(worn, 0, NEXTRA); was_read = 1; }
 
 static void *child(void *tr, const char *name) { void *a[] = { il2_str(name) }, *c = il2_alive(tr) ? il2_call(m_findt, tr, a) : 0; return il2_alive(c) ? c : 0; }
 static void *kid(void *tr, int i) { void *a[] = { &i }; return il2_call(m_kid, tr, a); }
@@ -333,8 +380,8 @@ static void icon(void *go, int i, const unsigned char *c)
     tr_into(r, go_transform(go));
     void *ly = il2_call(m_glay, go, 0);
     if (ly) { int layer = UNBOX(ly, int32_t); void *a[] = { &layer }; il2_call(m_laysr, o, a); }
-    int dot = i == 53;
-    float uv[4] = { i % 8 / 8.f, 1 - (i / 8 + 1) / 8.f, .125f, .125f }, col[4] = { c ? c[0] / 255.f : 1, c ? c[1] / 255.f : 1, c ? c[2] / 255.f : 1, 1 }, one[3] = { 1, 1, 1 }, zero[3] = { 0, 0, 0 };
+    int dot = i == DOT;
+    float uv[4] = { i % 10 / 10.f, 1 - (i / 10 + 1) / 10.f, .1f, .1f }, col[4] = { c ? c[0] / 255.f : 1, c ? c[1] / 255.f : 1, c ? c[2] / 255.f : 1, 1 }, one[3] = { 1, 1, 1 }, zero[3] = { 0, 0, 0 };
     unsigned char no = 0;
     set1(m_rtex, im, pic(PICS - 1)); set1(m_ruv, im, uv); set1(m_rcol, im, col); set1(m_ray, im, &no);
     (void)one;
@@ -342,7 +389,7 @@ static void icon(void *go, int i, const unsigned char *c)
     v2(m_amin, r, dot ? .08f : .12f, dot ? .08f : .22f); v2(m_amax, r, dot ? .92f : .88f, dot ? .92f : .98f); v2(m_omin, r, 0, 0); v2(m_omax, r, 0, 0);
     if (!(tx = part_in(go, t_tmp))) return;
     if (dot) { set1(m_text, tx, il2_str(" ")); return; }
-    float size = 6.5f;
+    float size = small_;
     int low = 1026;                                          // in the middle, at the bottom
     set1(m_size, tx, &size); set1(m_wrap, tx, &no); set1(m_align, tx, &low);
     void *tr = game_transform(tx);
@@ -391,17 +438,20 @@ static void *page(void *like, const char *name)
 
 static void build(void *m)
 {
-    static const int icon0[3] = { 0, 12, 24 };
+    static const int icon0[3] = { 0, 20, 40 };
+    static const float cells[3] = { 33, 38, 38 };
     void *like = 0, *list = 0;
     memset(buttons, 0, sizeof buttons); memset(pages, 0, sizeof pages);
     for (int k = 0; k < 3; k++) {
         void *g = il2_ref(m, f_btn[k]);
         if (!il2_count(g) || !il2_alive(il2_items(g)[0])) return;
+        small_ = cells[k] * .145f;
+        if (k == EXTRA && il2_count(g) > 1 && m_gcol) { void *im = game_part(il2_call(m_goof, il2_items(g)[1], 0), t_image), *c = il2_alive(im) ? il2_call(m_gcol, im, 0) : 0; if (c) memcpy(plain, &UNBOX(c, float), sizeof plain); }
         for (int i = 0; i < il2_count(g) && i < 4; i++) if (il2_alive(il2_items(g)[i])) icon(il2_call(m_goof, il2_items(g)[i], 0), icon0[k] + i, 0);
         if (!k) like = il2_items(g)[0];
         list = il2_call(m_up, game_transform(il2_items(g)[0]), 0);
         for (int i = 0; i < most[k]; i++) { void *b = copy(like, list, names[k][i], 1000 + k * 100 + i + 1); if (b) { buttons[k][i] = il2_hold(b); icon(il2_call(m_goof, b, 0), first_icon[k] + i, 0); } }
-        grid(list, 44, 4);
+        grid(list, cells[k], 5);
     }
     void *pg = il2_call(m_up, list, 0), *canvas = il2_call(m_up, pg, 0), *bar = child(canvas, "TopBar");
     if (!bar || kids(bar) < 4) return;
@@ -409,17 +459,19 @@ static void build(void *m)
     if (!hp || !bp) return;
     pages[0] = il2_hold(hp); pages[1] = il2_hold(bp);
     void *hg = kid(go_transform(hp), 0), *bg = kid(go_transform(bp), 0), *c[] = { il2_call(m_goof, hg, 0) }, *sg = il2_call(m_clone, 0, c), *st = il2_alive(sg) ? go_transform(sg) : 0;
+    small_ = 31.5f * .145f;
     for (int i = 0; i <= NFACE; i++) { void *b = copy(like, hg, i ? names[FACE][i - 1] : "NONE", 1000 + FACE * 100 + i); if (b) { buttons[FACE][i] = il2_hold(b); icon(il2_call(m_goof, b, 0), first_icon[FACE] + i, 0); } }
+    small_ = 48 * .145f;
     for (int i = 0; i <= NBODY; i++) { void *b = copy(like, bg, i ? names[BODY][i - 1] : "JACKET", 1000 + BODY * 100 + i); if (b) { buttons[BODY][i] = il2_hold(b); icon(il2_call(m_goof, b, 0), first_icon[BODY] + i, 0); } }
-    grid(hg, 44, 5); grid(bg, 44, 4);
+    grid(hg, 31.5f, 6); grid(bg, 48, 4);
     if (st) {
         tr_into(st, go_transform(hp));
         void *at = il2_call(il2_method(il2_class("UnityEngine", "Transform"), "get_localPosition", 0, 0), hg, 0);
         V3 p = at ? UNBOX(at, V3) : (V3){ 0, 0, 0 };
-        p.y -= 100;
+        p.y -= 112;
         set1(m_trpos, st, &p);
-        for (int i = 0; i <= NSKIN; i++) { void *b = copy(like, st, "", 1000 + SKIN * 100 + i); if (b) { buttons[SKIN][i] = il2_hold(b); icon(il2_call(m_goof, b, 0), 53, skins[i]); } }
-        grid(st, 32, 6);
+        for (int i = 0; i <= NSKIN; i++) { void *b = copy(like, st, "", 1000 + SKIN * 100 + i); if (b) { buttons[SKIN][i] = il2_hold(b); icon(il2_call(m_goof, b, 0), DOT, skins[i]); } }
+        grid(st, 31.5f, 6);
     }
     copy(like, bar, "HEAD", 2000); copy(like, bar, "BODY", 2001);
     int n = kids(bar);
@@ -434,6 +486,7 @@ static void build(void *m)
         set1(m_size, tx, &size); set1(m_wrap, tx, &no); set1(m_align, tx, &mid);
         v2(m_omin, game_transform(tx), 0, 0);
     }
+    mirror_grow(m, shape(MESHES), shape(MESHES + 1), cloth(NEXTRA + NBODY, .35f));
     marks();
 }
 /// One of the game's pages is open again: ours goes.
@@ -461,13 +514,23 @@ static void game_own(int kind) { mine[kind] = 0; next = 0; marks(); }
 static void on_hair(void *self, int id, void *m)
 {
     if (id >= 2000) { show(id - 2000 ? 1 : 0); return; }
-    if (id >= 1000) { int k = (id - 1000) / 100, n = (id - 1000) % 100; if (k < KINDS && n <= most[k]) { mine[k] = n; next = 0; marks(); } return; }
+    if (id >= 1000) { int k = (id - 1000) / 100, n = (id - 1000) % 100; if (k == EXTRA && n > 0 && n <= NEXTRA) { worn ^= 1 << (n - 1); mine[k] = lowest(worn, 0, NEXTRA); next = 0; marks(); } else if (k < KINDS && n <= most[k]) { mine[k] = n; next = 0; marks(); } return; }
     old_hair(self, id, m); game_own(HAIR);
 }
 static void on_eyes(void *self, int id, void *m) { old_eyes(self, id, m); game_own(EYES); }
-static void on_extra(void *self, int id, void *m) { old_extra(self, id, m); game_own(EXTRA); }
-static void on_open(void *self, void *m) { old_open(self, m); saved(); next = 0; marks(); }
-static void on_commit(void *self, void *m) { old_commit(self, m); for (int i = 0; i < KINDS; i++) if (pr_get(save_[i]) != mine[i]) pr_put(save_[i], mine[i]); next = 0; }
+/// Theirs go on and off too. The game keeps the last one that is on, for who has no mod.
+static void on_extra(void *self, int id, void *m)
+{
+    if (!opening) {
+        if (id <= 0) worn = 0;
+        else if (id < 4) { worn ^= 1 << (THEIRS + id - 1); if (!(worn >> (THEIRS + id - 1) & 1)) id = lowest(worn, THEIRS, 3); }
+    }
+    old_extra(self, id, m);
+    if (!opening) { mine[EXTRA] = lowest(worn, 0, NEXTRA); next = 0; marks(); }
+}
+void avatar_undo(void) { saved(); next = 0; marks(); }
+static void on_open(void *self, void *m) { opening = 1; old_open(self, m); opening = 0; saved(); next = 0; marks(); }
+static void on_commit(void *self, void *m) { old_commit(self, m); for (int i = 0; i < KINDS; i++) if (pr_get(save_[i]) != mine[i]) pr_put(save_[i], mine[i]); if (pr_get("av_extras") != (worn | TOLD)) pr_put("av_extras", worn | TOLD); next = 0; mirror_tell(); }
 
 // ---- start and tick ----
 
@@ -476,7 +539,8 @@ void avatar_init(void)
     void *ob = il2_class("UnityEngine", "Object"), *go = il2_class("UnityEngine", "GameObject"), *co = il2_class("UnityEngine", "Component"), *tr = il2_class("UnityEngine", "Transform"), *re = il2_class("UnityEngine", "Renderer"), *smr = il2_class("UnityEngine", "SkinnedMeshRenderer"), *mf = il2_class("UnityEngine", "MeshFilter");
     void *net = il2_class("", "NetworkCosmetics"), *tmp = il2_class("TMPro", "TMP_Text"), *raw = il2_class("UnityEngine.UI", "RawImage"), *gr = il2_class("UnityEngine.UI", "Graphic"), *rt = il2_class("UnityEngine", "RectTransform"), *gl = il2_class("UnityEngine.UI", "GridLayoutGroup"), *bt = il2_class("UnityEngine.UI", "Button"), *sel = il2_class("UnityEngine.UI", "Selectable");
     k_av = il2_class("", "AvatarCustomization"); k_mat = il2_class("UnityEngine", "Material"); k_v3 = il2_class("UnityEngine", "Vector3");
-    t_net = klass_type("", "NetworkCosmetics"); t_menu = klass_type("", "AvatarCustomization"); t_filter = klass_type("UnityEngine", "MeshFilter"); t_rend = klass_type("UnityEngine", "MeshRenderer"); t_smr = klass_type("UnityEngine", "SkinnedMeshRenderer"); t_tmp = klass_type("TMPro", "TextMeshProUGUI"); t_raw = klass_type("UnityEngine.UI", "RawImage"); t_rect = klass_type("UnityEngine", "RectTransform"); t_grid = klass_type("UnityEngine.UI", "GridLayoutGroup");
+    t_net = klass_type("", "NetworkCosmetics"); t_menu = klass_type("", "AvatarCustomization"); t_filter = klass_type("UnityEngine", "MeshFilter"); t_rend = klass_type("UnityEngine", "MeshRenderer"); t_smr = klass_type("UnityEngine", "SkinnedMeshRenderer"); t_tmp = klass_type("TMPro", "TextMeshProUGUI"); t_raw = klass_type("UnityEngine.UI", "RawImage"); t_rect = klass_type("UnityEngine", "RectTransform"); t_grid = klass_type("UnityEngine.UI", "GridLayoutGroup"); t_image = klass_type("UnityEngine.UI", "Image");
+    m_gcol = il2_method(gr, "get_color", 0, 0); m_int = il2_method(il2_class("UnityEngine", "PlayerPrefs"), "GetInt", 2, 0);
     m_fget = il2_method(mf, "get_sharedMesh", 0, 0); m_fset = il2_method(mf, "set_sharedMesh", 1, 0); m_mget = il2_method(re, "get_sharedMaterials", 0, 0); m_mset = il2_method(re, "set_sharedMaterials", 1, 0); m_gmat = il2_method(re, "get_material", 0, 0);
     m_gettex = il2_method(k_mat, "GetTexture", 1, "String"); m_setf = il2_method(k_mat, "SetFloat", 2, "String,Single"); m_name = il2_method(ob, "get_name", 0, 0); m_setname = il2_method(ob, "set_name", 1, 0); m_on = il2_method(re, "get_enabled", 0, 0); m_put = il2_method(re, "set_enabled", 1, 0);
     m_active = il2_method(go, "get_activeSelf", 0, 0); m_goof = il2_method(co, "get_gameObject", 0, 0); m_part = il2_method(co, "GetComponent", 1, "Type"); m_up = il2_method(tr, "get_parent", 0, 0); m_shape = il2_method(il2_class("UnityEngine", "Mesh"), "AddBlendShapeFrame", 5, 0);
@@ -497,12 +561,13 @@ void avatar_init(void)
     int men = k_av && m_clone && m_now && m_kids && m_kid && m_findt && m_inkids && m_text && m_size && m_wrap && m_align && m_inter && m_click && m_rtex && m_ruv && m_ray && m_rcol && m_amin && m_amax && m_omin && m_omax && m_sdel && m_cell && m_cons && m_ccnt && m_glay && m_laysr && m_trpos && m_setname && t_tmp && t_raw && t_rect && t_grid && f_calls && f_list && f_args && f_int && f_btn[0] && f_btn[1] && f_btn[2] && f_a[0] && f_a[1];
     if (!men) k_av = 0;
     say("more avatars: %s", !ready ? "not in this version of the game" : men ? "ready" : "only on others, the customize menu is another one");
+    if (ready && k_av) mirror_init();
     ahead_file(avatar_pak, avatar_pak_end - avatar_pak);
 }
 int avatar_start(void)
 {
     if (!ready || !k_av) return 0;
-    return hook(k_av, "OnPress_ChangeHair", 1, on_hair, &old_hair) + hook(k_av, "OnPress_ChangeEyes", 1, on_eyes, &old_eyes) + hook(k_av, "OnPress_ChangeAccessory", 1, on_extra, &old_extra) + hook(k_av, "OnPress_CustomizeAvatar", 0, on_open, &old_open) + hook(k_av, "OnPress_CommitChanges", 0, on_commit, &old_commit);
+    return mirror_start() + hook(k_av, "OnPress_ChangeHair", 1, on_hair, &old_hair) + hook(k_av, "OnPress_ChangeEyes", 1, on_eyes, &old_eyes) + hook(k_av, "OnPress_ChangeAccessory", 1, on_extra, &old_extra) + hook(k_av, "OnPress_CustomizeAvatar", 0, on_open, &old_open) + hook(k_av, "OnPress_CommitChanges", 0, on_commit, &old_commit);
 }
 void avatar_tick(void)
 {
@@ -519,15 +584,20 @@ void avatar_tick(void)
         if (m) {
             if (!f_items) { void *b = il2_count(il2_ref(m, f_btn[0])) ? il2_items(il2_ref(m, f_btn[0]))[0] : 0, *c = il2_alive(b) ? il2_call(m_click, b, 0) : 0, *g = c ? il2_ref(c, f_calls) : 0, *l = g ? il2_ref(g, f_list) : 0; if (l) f_items = il2_field(il2_class_of(l), "_items"); }
             menu = il2_hold(m);
+            mirror_keep(m);
             if (f_items) build(m);
             m = il2_held(menu);
         }
     } else one_page();
+    mirror_tick(rig, il2_held(menu));
     void *cl = rig && f_c ? il2_ref(rig, f_c) : 0;
-    if (rig || m) dress(rig ? rig : m, mine, m ? il2_ref(m, f_a[0]) : 0, m ? il2_ref(m, f_a[1]) : 0, m ? il2_ref(m, f_a[2]) : 0, il2_alive(cl) ? il2_call(m_up, go_transform(cl), 0) : 0);
+    if (rig || m) dress(rig ? rig : m, mine, worn, 7, m ? il2_ref(m, f_a[0]) : 0, m ? il2_ref(m, f_a[1]) : 0, m ? il2_ref(m, f_a[2]) : 0, il2_alive(cl) ? il2_call(m_up, go_transform(cl), 0) : 0);
     if (!in_room) return;
     int sv[KINDS];
     for (int i = 0; i < KINDS; i++) { int v = pr_get(save_[i]); sv[i] = v > 0 && v <= most[i] ? v : 0; }
+    int list = saved_list();
+    sv[EXTRA] = lowest(list, 0, NEXTRA);
+    publish_int("dgAvX", list | TOLD);
     publish_int("dgAvatar", sv[0] | sv[1] << 5 | sv[2] << 10 | sv[3] << 15 | sv[4] << 20 | sv[5] << 24);
     void *arr = all_of(t_net, 2);
     for (int i = 0; i < il2_count(arr); i++) {
@@ -535,8 +605,8 @@ void avatar_tick(void)
         int k = who ? person_of(UNBOX(who, int32_t)) : -1, l[KINDS];
         if (k < 0) continue;
         unsigned v = people[k].avatar;
-        for (int j = 0; j < KINDS; j++) { static const int at[KINDS] = { 0, 5, 10, 15, 20, 24 }; int n = v >> at[j] & (j == SKIN ? 15 : 31); l[j] = people[k].mine ? sv[j] : n <= most[j] ? n : 0; }
+        for (int j = 0; j < KINDS; j++) { static const int at[KINDS] = { 0, 5, 10, 15, 20, 24 }; int n = v >> at[j] & (j == SKIN ? 15 : 31); l[j] = people[k].mine ? mirror_near() ? mine[j] : sv[j] : n <= most[j] ? n : 0; }
         c = il2_ref(nc, f_n[3]);
-        dress(nc, l, il2_ref(nc, f_n[0]), il2_ref(nc, f_n[1]), f_n[2] ? il2_ref(nc, f_n[2]) : 0, il2_alive(c) ? il2_call(m_up, go_transform(c), 0) : 0);
+        dress(nc, l, people[k].mine ? mirror_near() ? worn : list : people[k].extras & TOLD ? people[k].extras & LIST : -1, -1, il2_ref(nc, f_n[0]), il2_ref(nc, f_n[1]), f_n[2] ? il2_ref(nc, f_n[2]) : 0, il2_alive(c) ? il2_call(m_up, go_transform(c), 0) : 0);
     }
 }

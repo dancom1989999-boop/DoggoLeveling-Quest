@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 2.3.3 - test version
+# DoggoLeveling for Quest (standalone) 2.4.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.3.3, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.4.0, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,14 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 2.4.0
+
+* **The mirror of the customize menu is 1.7 times as big**, in a wooden frame, and so are its buttons. It hangs a bit lower on the wall, where it is easier to reach.
+* **It is in the servers too:** about five metres from where you start, on every map. In the forest it hangs in the cabin (or the lodge of the better maps). Stand still in front of it and press CUSTOMIZE. Only you see it, and nothing bumps into it. What you choose is shown to the others after CONFIRM. Start the game in the single player forest (the main menu) once: the mirror is taken from there.
+* **Wear as many accessories as you like.** A button is green while you wear it. Press it again to take it off, or NONE for all.
+* **More of everything but the cloaks:** 8 more hairs, 8 more eyes, 13 more accessories (crown, top hat, beanie, two moustaches...), 8 more face designs, 5 more skins and 7 more outfits.
+* Others need 2.4.0 to see the new things on you. Somebody with an older version sees one of the older accessories.
 
 ## New in 2.3.3
 * **Your own flare kills you when you shoot yourself in the head,** also in the chest, at your feet and at a wall right beside you. In the game the flare starts 85 cm in front of the gun, so with the gun at your head it was already behind you. Now it counts where the gun points.

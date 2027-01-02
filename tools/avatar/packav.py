@@ -2,7 +2,7 @@
 import bpy,pickle,numpy as np,struct,lz4.block,etcpak,sys
 from PIL import Image
 from scipy.spatial import cKDTree
-X='/root/x/'; ART=X+'DoggoMods-1.0.0/source/mods/DoggoLeveling/art/'; QS=X+'quest/src/'; L=lambda f:pickle.load(open('/root/av/%s.pkl'%f,'rb')); HA,EX,BO,SH=L('hairs'),L('extras'),L('bodies'),L('shell')
+X='/root/x/'; ART=X+'DoggoMods-1.0.0/source/mods/DoggoLeveling/art/'; QS=X+'quest/src/'; L=lambda f:pickle.load(open('/root/av/%s.pkl'%f,'rb')); MI,HA,EX,BO,SH=L('mirror'),L('hairs'),L('extras'),L('bodies'),L('shell')
 nrm=lambda a:a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-12)
 def fewer(m,most):
     T=m['tris'][0]
@@ -20,13 +20,13 @@ def pic(g):
     b=g.tobytes(); c=lz4.block.compress(b,mode='high_compression',compression=12,store_size=False); return struct.pack('<i',len(c))+c+b'\0'*(-len(c)%4)
 def eyes(size):
     o=[]
-    for i in range(12):
+    for i in range(20):
         a,b=('/root/av/AnimeHead_Diffuse %d.png'%i,'/root/av/AnimeHead_Emmision %d.png'%i) if i<4 else ('/root/av/eyes/%s.png'%EY[i-4],'/root/av/eyes/%s_g.png'%EY[i-4]); im=Image.open(a).convert('RGB').resize((size,size),Image.LANCZOS).quantize(255,Image.MEDIANCUT,dither=Image.NONE); p=np.array(im.getpalette()+[0]*768,'u1')[:768]; o+=[p.tobytes(),pic(np.flipud(np.array(im,'u1'))),pic(np.flipud(np.array(Image.open(b).convert('L').resize((size,size),Image.LANCZOS),'u1'))&0xfc)]
     return b''.join(o)
-EY=['Round','Sharp','Sleepy','Cat','Bright','Star','Smile','Hollow']; MK=['Scar','Scratches','Freckles','Shifter marks','War paint','Plasters','Stubble','Battle worn']
+EY=['Round','Sharp','Sleepy','Cat','Bright','Star','Smile','Hollow','Fierce','Heart','Spiral','Teary','Small','Rings','Cross','Tired']; MK=['Scar','Scratches','Freckles','Shifter marks','War paint','Plasters','Stubble','Battle worn','Blush','Whiskers','Cracks','Eye black','Skull','Star mark','Mole','Goatee']
 for where,hm,em,bm,es in((ART+'avatar.pak',9999,9999,12000,1024),(QS+'avatar.pak',2600,1500,3600,512)):
-    bpy.ops.wm.read_factory_settings(use_empty=True); parts=[fewer(m,hm) for m in HA.values()]+[fewer(m,em) for m in EX.values()]+[fewer(m,bm) for m in BO.values()]+[SH]; print([len(m['tris'][0]) for m in parts],'facing out',np.round([check('',m) for m in parts],2).min()); b=b'DGA1'+struct.pack('<5i',len(HA),len(EX),len(BO),12,es)+b''.join(mesh(m) for m in parts)+SH['mouth'].astype('<f4').tobytes()+eyes(es); open(where,'wb').write(b); print(where,len(b)//1024,'KB')
-low=lambda n:n.replace(' ','_').lower(); T=[('tex/extra_%s.png'%low(n),256,512) for n in EX]+[('tex/body_%s.png'%low(n),512,1024) for n in BO]; A=[('eyes/m_%s.png'%n,512) for n in MK]+[('tex/avatar_icons.png',1024)]; out=[]; tot=0; import io
+    bpy.ops.wm.read_factory_settings(use_empty=True); parts=[fewer(m,hm) for m in HA.values()]+[fewer(m,em) for m in EX.values()]+[fewer(m,bm if n!='Kimono' else max(bm,5200)) for n,m in BO.items()]+[SH]; print([len(m['tris'][0]) for m in parts],'facing out',np.round([check('',m) for m in parts],2).min()); b=b'DGA1'+struct.pack('<5i',len(HA),len(EX),len(BO),20,es)+b''.join(mesh(m) for m in parts)+SH['mouth'].astype('<f4').tobytes()+eyes(es)+mesh(MI['frame'])+mesh(MI['feet']); open(where,'wb').write(b); print(where,len(b)//1024,'KB')
+low=lambda n:n.replace(' ','_').lower(); T=[('tex/extra_%s.png'%low(n),256,512) for n in EX]+[('tex/body_%s.png'%low(n),512,1024) for n in BO]+[('tex/mirror.png',512,1024)]; A=[('eyes/m_%s.png'%n,512) for n in MK]+[('tex/avatar_icons.png',1024)]; out=[]; tot=0; import io
 def soak(im):      # the colour goes on under what is clear, so no dark edge
     a=np.array(im,np.float32); al=a[...,3:]/255; import cv2; c=a[...,:3]*al; 
     f=np.zeros_like(c); w=np.zeros_like(al)

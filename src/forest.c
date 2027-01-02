@@ -686,7 +686,7 @@ static int all_there;
 /// the kills stays where the game has it. The same as Hang in Forest.cs.
 static void hang_boards(void)
 {
-    static const struct { const char *name; V3 middle; float turn; V3 to; } b[1] = { { "Cutomizer", { -29.107f, 0, 1.629f }, -42, { -25.30f, 0, -7.66f } } };
+    static const struct { const char *name; V3 middle; float turn; V3 to; } b[1] = { { "Cutomizer", { -29.107f, 0, 1.629f }, -42, { -26.20f, 0, -7.66f } } };
     for (int i = 0; i < 1; i++) {
         void *o = find(b[i].name), *t = o ? go_transform(o) : 0, *r = t ? il2_call(m_turn, t, 0) : 0;
         if (!r) continue;

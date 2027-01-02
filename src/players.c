@@ -118,6 +118,7 @@ static void look(void)
         if (il2_is(v = prop(props, "dgCape"), "Int32")) q->cape = UNBOX(v, int32_t);
         if (il2_is(v = prop(props, "dgCloak"), "Int32")) q->cloak = UNBOX(v, int32_t);
         if (il2_is(v = prop(props, "dgAvatar"), "Int32")) q->avatar = UNBOX(v, int32_t);
+        if (il2_is(v = prop(props, "dgAvX"), "Int32")) q->extras = UNBOX(v, int32_t);
         q->plays = q->mine || (il2_is(v = prop(props, "dgxPlay"), "Boolean") && UNBOX(v, unsigned char));
         q->left = il2_is(v = prop(props, "dgLeft"), "Boolean") && UNBOX(v, unsigned char);
         q->arm = il2_is(v = prop(props, "dgArm"), "Int32") && UNBOX(v, int32_t) > 0 && UNBOX(v, int32_t) < 18 ? UNBOX(v, int32_t) : 0;
