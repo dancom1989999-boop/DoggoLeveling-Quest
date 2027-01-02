@@ -1,8 +1,8 @@
 // Games for a whole server. The host runs them; everyone with DoggoLeveling, on Quest or PC, can play along.
 #pragma once
 #include "il2.h"
-#define GAMES 26
-#define OLD_GAMES 16                                         // the rest has its own page in the menu
+#define GAMES 22
+#define OLD_GAMES 12                                         // the rest has its own page in the menu
 extern const char *const game_names[GAMES], *const game_texts[GAMES];
 void games_init(void);
 int  games_hook(void);

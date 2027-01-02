@@ -174,9 +174,15 @@ void records_heard(int yes, int b)
 #include "worldtimes.inc"
 
 static unsigned char here[BOSSES], done[BOSSES];             // done: beaten, but he still lies there
+/// The last one: nobody of us died, and it was a world record.
+static int clean, a_world;
+int records_clean(void) { return clean; }
+int records_world(void) { return a_world; }
+
 void records_won(const char *stat)
 {
     int boss = 0;
+    clean = a_world = 0;
     while (boss < BOSSES && strcmp(boss_stats[boss], stat)) boss++;
     if (boss == BOSSES || !runs[boss].on) return;
     int t = (int)((now_s() - runs[boss].from) * 100 + .5), hard = hard_of(boss), g = runs[boss].group || group(), best = pr_get(key("bt", boss, hard, g));
@@ -190,10 +196,12 @@ void records_won(const char *stat)
     const char *not_ = !runs[boss].counts ? because[runs[boss].why] : !runs[boss].synced && runs[boss].seen - came_in < 8 && !host() ? "you came later, and the host has an older version" : (runs[boss].seen - runs[boss].from) * 200 > t ? "you were not there for half of the fight" : t < 300 ? "too fast to be true" : 0;
     if (not_) { snprintf(last_, sizeof last_, "%s. It did not count: %s.", what, not_); tell("Time %s. It does not count: %s", as_time(t), not_); return; }
     pr_put(key("bl", boss, hard, g), t);
+    clean = !runs[boss].deaths;
     if (!runs[boss].deaths) pr_put(key("bn", boss, hard, g), 1);
     int better = !best || t < best;
     if (better) pr_put(key("bt", boss, hard, g), t);
     int world = w_mine(w_at(boss, hard, g), t, g, imax(runs[boss].people, with_mod()));
+    a_world = world;
     snprintf(last_, sizeof last_, "%s, %s. %s%s%s", what, g ? "together" : "alone", world ? "A world record!" : better ? "Your new best!" : "Your best is ", world || better ? "" : as_time(best), world || better ? "" : ".");
     if (world) { char s[60]; snprintf(s, sizeof s, "<color=#FFC83D>WORLD RECORD!</color> %s", as_time(t)); tell_sure(s); sfx_me("flagwin", .8f); return; }
     if (!better) tell("Time %s. Your best is %s", as_time(t), as_time(best)); else if (best) tell("Time %s. New best! It was %s", as_time(t), as_time(best)); else tell("Time %s. Your first time for this one!", as_time(t));

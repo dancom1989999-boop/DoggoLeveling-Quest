@@ -1,4 +1,6 @@
+#include "elo.h"
 #include "arena.h"
+#include "arenart.h"
 #include "dungeon.h"
 #include "forest.h"
 #include "game.h"
@@ -106,6 +108,7 @@ void arena_open(int k)
 {
     V3 p, me;
     if (!boss()) { not_host("open it"); return; }
+    if (elo_on()) { note("Not during a ranked race"); return; }
     if (!my_place(&me)) { note("Go into a level first"); return; }
     if (wanted(&p) != k) {
         if (k == A_DUNGEON) arena_room_put(1); else if (A_FIGHTS(k)) arena_room_put(0); else if (k == A_HALL) arena_room_put(off_room >= 1 && off_room <= 3 ? off_room : 1);      // the sport that was asked for a moment ago, not the one that stands there now
@@ -251,9 +254,11 @@ static void build(V3 at, int k)
         game_scale(go_transform(c), vmul(b->half, 2));       // the collider itself is always one metre
         game_add(c, t_box);
     }
-    if (quality() > Q_GOOD) scatter(k);
+    int art = arenart_can(k, built_room);                    // the good look: then the boxes are only there to bump into
+    if (art) arenart_want(k, built_room, at, k == A_DUNGEON ? rooms_theme(built_room) : 0); else arenart_none();
+    if (quality() > Q_GOOD && !art) scatter(k);
     // One shape for all plain colours, and one for each picture, so the headset has little to do.
-    for (int g = -1; g < 6; g++) {
+    for (int g = -1; g < 6 && !art; g++) {
         int n = 0;
         mesh_start();
         for (int i = 0; i < box_n; i++) {
@@ -351,6 +356,7 @@ void arena_tick(float dt)
         }
     }
     int k = arena_kind();
+    if (k) arenart_tick(inside()); else arenart_none();
     if (k) {
         int in = inside();
         hooks_allowed(!in);                                  // the grip buttons also fire the gas, and hooks have no place in here

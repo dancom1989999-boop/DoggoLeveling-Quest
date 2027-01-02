@@ -86,3 +86,6 @@ int   walk_has(void *titan);                                 // this one is led 
 int   walk_corner(V3 from, V3 to, V3 *corner);               // where a boss walks to next. 0: straight on
 int   walk_ground(V3 p);                                     // titans can walk here. -1: ask the game
 int  forest_unpack(const unsigned char *from, int most, unsigned char *to, int bytes);
+void *forest_corner(void *picture, float r, float g, float b);
+int   forest_lit(void);
+void  forest_only_once(void *mesh);

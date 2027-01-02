@@ -30,3 +30,7 @@ float board_wide(const char *s, float size, int font);
 float board_fit(const char *s, float size, int font, float w);                       // this size, or a smaller one with which it fits
 /// Text over several lines, cut where it has to be. y: the top. A line break is a space, two are a new paragraph, and "- " starts a point. Returns how high it is; draw 0 = only that.
 float board_words(float x, float y, float w, float size, float line, int font, uint32_t rgba, const char *s, int draw);
+void *board_cut(int pic, float uv[4]);                       // one picture, for a button of the game's own menus
+void board_dye(int cloth, int brass);                         // the colours of the menu
+const char *board_dye_name(int brass, int i);
+int   board_dyes(int brass);

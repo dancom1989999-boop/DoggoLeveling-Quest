@@ -2,6 +2,7 @@
 #include "game.h"
 #include "models.h"
 #include "vec.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -76,6 +77,14 @@ static void *paint(int over)
     return il2_held(h_paint[over]);
 }
 int board_ready(void) { return paint(0) != 0; }
+/// One picture of the sheet, for a button of the game's own menus: the sheet, and where it is on it
+void *board_cut(int pic, float uv[4])
+{
+    if (pic < 0 || pic >= BOARD_PICS || !paint(0)) return 0;
+    const Pic *p = &pics[pic];
+    uv[0] = p->x / wide; uv[1] = 1 - (p->y + p->h) / high; uv[2] = p->w / wide; uv[3] = p->h / high;
+    return il2_held(h_picture);
+}
 int board_named(const char *kind, const char *id)
 {
     char s[24];
@@ -103,7 +112,39 @@ void board_start(void)
     clip_top = -1e9f; clip_low = 1e9f;
 }
 void board_clip(float top, float bottom) { clip_top = top; clip_low = bottom; }
-static inline uint32_t tint(uint32_t c) { return __builtin_bswap32(c); }      // 0xRRGGBBAA as the bytes r, g, b, a
+/// The colours of the menu: what is cloth in it takes the colour that was chosen, and what is brass the other one. What is on the pictures stays. The same numbers as in Board.cs.
+static const uint32_t cloth_[] = { 0x16231E, 0x0E1814, 0x22362D, 0x294037, 0x3A5549, 0xA9B9AA, 0x3B4F45, 0xB8C4B6, 0xC3CEC0, 0x38544A, 0x4A6B5C, 0x3A564A, 0x8FB39B, 0xD5DCCB, 0x1B2B24, 0x2A3E35, 0x8FA294, 0xC2CDBF, 0x31493E, 0x6F877A, 0x4A5F54, 0xC9D2C4, 0x2F5A3D }, brass_[] = { 0xE3B450, 0x6B4F2C, 0x9A6A12, 0x7A4E06 };
+enum { CLOTHS = sizeof cloth_ / 4, BRASSES = sizeof brass_ / 4 };
+typedef struct { const char *name; float hue, sat, bright; } Dye;
+static const Dye dyes[] = { { "Forest", 0, 1, 1 }, { "Navy", 218, 1.75, 1 }, { "Sky", 200, 1.5, 1.25 }, { "Teal", 180, 1.7, 1.05 }, { "Purple", 270, 1.35, 1.05 }, { "Pink", 330, 1.35, 1.15 }, { "Red", 356, 1.6, 1 }, { "Brown", 26, 1.5, 1 }, { "Grey", 220, 0.25, 1.05 }, { "Black", 220, 0.2, 0.5 } }, shines[] = { { "Brass", 0, 1, 1 }, { "Red", 4, 1.05, 1.02 }, { "Orange", 24, 1.15, 1.08 }, { "Green", 105, 0.85, 0.95 }, { "Blue", 208, 0.95, 1.08 }, { "Violet", 268, 0.72, 1.08 }, { "Pink", 325, 0.78, 1.08 }, { "White", 40, 0.1, 1.1 } };
+enum { DYES = sizeof dyes / sizeof *dyes, SHINES = sizeof shines / sizeof *shines };
+static uint32_t dyed[CLOTHS + BRASSES];
+static int dye_now = -1, shine_now = -1;
+static uint32_t dye(uint32_t c, const Dye *d)
+{
+    float r = (c >> 16 & 255) / 255.f, g = (c >> 8 & 255) / 255.f, b = (c & 255) / 255.f, v = fmaxf(r, fmaxf(g, b)), least = fminf(r, fminf(g, b)), s = v > 0 ? (v - least) / v : 0;
+    s = fminf(1, s * d->sat);
+    v = fminf(1, v < .5f ? v * d->bright : v);
+    float h = d->hue / 60, k[3] = { 5, 3, 1 };
+    uint32_t out = 0;
+    for (int i = 0; i < 3; i++) { float q = fmodf(k[i] + h, 6), w = fmaxf(0, fminf(1, fminf(q, 4 - q))); out = out << 8 | (uint32_t)((v - v * s * w) * 255 + .5f); }
+    return out;
+}
+void board_dye(int cloth, int brass)
+{
+    cloth = cloth < 0 || cloth >= DYES ? 0 : cloth; brass = brass < 0 || brass >= SHINES ? 0 : brass;
+    if (cloth == dye_now && brass == shine_now) return;
+    dye_now = cloth; shine_now = brass;
+    for (int i = 0; i < CLOTHS; i++) dyed[i] = cloth ? dye(cloth_[i], &dyes[cloth]) : cloth_[i];
+    for (int i = 0; i < BRASSES; i++) dyed[CLOTHS + i] = brass ? dye(brass_[i], &shines[brass]) : brass_[i];
+}
+const char *board_dye_name(int brass, int i) { return brass ? shines[i < 0 || i >= SHINES ? 0 : i].name : dyes[i < 0 || i >= DYES ? 0 : i].name; }
+int board_dyes(int brass) { return brass ? SHINES : DYES; }
+static inline uint32_t tint(uint32_t c)                      // 0xRRGGBBAA as the bytes r, g, b, a
+{
+    if (dye_now > 0 || shine_now > 0) for (int i = 0; i < CLOTHS + BRASSES; i++) if ((i < CLOTHS ? cloth_[i] : brass_[i - CLOTHS]) == c >> 8) { c = dyed[i] << 8 | (c & 255); break; }
+    return __builtin_bswap32(c);
+}
 
 /// From x0, y0 to x1, y1, with this part of the picture: u and v in its dots.
 static void piece(float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint32_t c)

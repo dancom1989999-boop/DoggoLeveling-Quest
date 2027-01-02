@@ -1,9 +1,10 @@
 // The pages of the menu. Part of menu.c. Each one says what is on it, in order; where it goes and how it looks is up to menu.c.
 
 static const uint32_t kind_tints[5] = { GREEN_, RED_, BLUE_, ORANGE, PURPLE };      // together, against each other, shooting, sports, titans
-enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_TEAMS, G_BALL, G_PAINT, G_DUNGEON, G_HILL, G_POTATO, G_RACE, G_LAVA, G_ZOMBIES, G_CASTLE, G_ROYALE, G_GUNS, G_PROPS, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK, G_TOWN };
-static const short game_pics[GAMES] = { P_I_SHIELD, P_I_CROWD, P_I_SIZES, P_I_WATCH, P_I_RUN, P_I_HIDE, P_I_FLAG, P_I_BLADE, P_I_PEOPLE, P_I_BALL, P_I_SPLAT, P_I_DUNGEON, P_I_CROWN, P_I_BOMB, P_I_SKULL2, P_I_VOLCANO, P_I_GHOST, P_I_CASTLE, P_I_CHUTE, P_I_GUN, P_I_BOX, P_I_FOOTBALL, P_I_VOLLEY, P_I_BOWLING, P_I_STAIRS, P_I_WARN };
-static const unsigned char game_kinds[GAMES] = { 4, 4, 4, 4, 1, 1, 2, 1, 1, 3, 2, 0, 1, 1, 1, 1, 0, 0, 1, 2, 2, 3, 3, 3, 3, 0 };
+enum { G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_FLAGS, G_FIGHT, G_BALL, G_PAINT, G_DUNGEON, G_RACE, G_LAVA, G_ZOMBIES, G_CASTLE, G_ROYALE, G_PROPS, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK, G_TOWN,
+    G_TEAMS = 100, G_HILL, G_POTATO, G_GUNS };      // these four are gone: nobody can start them any more
+static const short game_pics[GAMES] = { P_I_SHIELD, P_I_CROWD, P_I_SIZES, P_I_WATCH, P_I_RUN, P_I_HIDE, P_I_FLAG, P_I_BLADE, P_I_BALL, P_I_SPLAT, P_I_DUNGEON, P_I_SKULL2, P_I_VOLCANO, P_I_GHOST, P_I_CASTLE, P_I_CHUTE, P_I_BOX, P_I_FOOTBALL, P_I_VOLLEY, P_I_BOWLING, P_I_STAIRS, P_I_WARN };
+static const unsigned char game_kinds[GAMES] = { 4, 4, 4, 4, 1, 1, 2, 1, 3, 2, 0, 1, 1, 0, 0, 1, 2, 3, 3, 3, 3, 0 };
 
 static int boss_pick;
 static const char *const boss_texts[BOSSES];
@@ -20,7 +21,7 @@ static int i_decide(void) { return !in_room || am_host; }
 
 static const char *game_where(int g)
 {
-    return g == G_TOWN ? "on Shiganshina" : g == G_DUNGEON ? "in the dungeon" : g == G_ZOMBIES ? "on the graveyard" : g == G_CASTLE ? "in the castle" : g == G_HILL ? "in the colosseum" : g == G_FLAGS ? "in the flag arena" : g == G_PAINT ? pr_get("set_paint_fort") ? "in the paintball fort" : "on the paintball field"
+    return g == G_TOWN ? "on Shiganshina" : g == G_DUNGEON ? "in the dungeon" : g == G_ZOMBIES ? "on the graveyard" : g == G_CASTLE ? "in the castle" : g == G_FIGHT ? "in the colosseum" : g == G_FLAGS ? "in the flag arena" : g == G_PAINT ? pr_get("set_paint_fort") ? "in the paintball fort" : "on the paintball field"
         : g == G_GUNS ? "on the paintball field" : g == G_PROPS ? "in the village" : g == G_BALL ? "in the gym" : g >= G_FOOTBALL && g <= G_BOWLING ? "in the sports hall" : g == G_PARK ? "on the parkour" : "on the normal map";
 }
 static int game_alone(int g) { return g <= G_RUSH || g == G_DUNGEON || g == G_ZOMBIES || g == G_CASTLE || (g >= G_FOOTBALL && g <= G_TOWN); }
@@ -60,6 +61,7 @@ static void home_page(void)
         if (admin_asking()) { thing_to(admin_allow, "Yes, allow it"); face(P_I_CHECK); thing_to(admin_deny, "No"); face(P_I_CLOSE); } else if (!admin_owner()) { thing_to(admin_stop, "Stop that"); face(P_I_STOP); }
         tiles(1, 0);
     }
+    if (elo_asked() || elo_on()) { thing_n(to_page, ELO, elo_asked() ? "Somebody asks you for a ranked race" : "The ranked race"); face(P_I_RANK); loud(); does("Press to open the page"); }
     now_there();
     boss_there();
     if (!i_decide()) { thing_n(to_page, JOIN, "My team, and where to go"); face(P_I_PEOPLE); tip("The host of this server starts the games and calls the bosses. Here you pick your team, and go to where something is on."); does("Press to open the page"); }
@@ -114,12 +116,49 @@ static float home_side(float x, float y, float w)
 static void game_go(int g) { pr_put("set_lastgame", g); games_start(g); }
 static void play_page(void)
 {
-    static const unsigned char order[GAMES] = { G_DUNGEON, G_ZOMBIES, G_CASTLE, G_TOWN, G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_ROYALE, G_FIGHT, G_TEAMS, G_HILL, G_POTATO, G_RACE, G_LAVA, G_PAINT, G_GUNS, G_PROPS, G_FLAGS, G_BALL, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK };
+    static const unsigned char order[GAMES] = { G_DUNGEON, G_ZOMBIES, G_CASTLE, G_TOWN, G_WAVES, G_HORDE, G_SIZES, G_RUSH, G_TAG, G_HIDE, G_ROYALE, G_FIGHT, G_RACE, G_LAVA, G_PAINT, G_PROPS, G_FLAGS, G_BALL, G_FOOTBALL, G_VOLLEY, G_BOWLING, G_PARK };
     now_there();
     if (!games_on() && (!in_room || !am_host)) words("%s", !in_room ? "Games are played in a server. Host one first, it can be a private one." : "Only the host can start a game.");
     tiles(5, 184);
     for (int i = 0; i < GAMES; i++) { int g = order[i]; thing_n(game_go, g, "%s", game_names[g]); face(game_pics[g]); tint_(kind_tints[game_kinds[g]]); game_tip(g); does("Press to start it"); }
     about(P_I_PLAY, "Games", "Point at a game to see what it is, and pull the trigger to start it for everyone in your server.\n\n- <color=" GREEN ">Together</color>\n- <color=" RED ">Against each other</color>\n- <color=" BLUE ">Shooting</color>\n- <color=#F0A650>Sports</color>\n- <color=#C39BEE>Titans</color>");
+}
+
+// ---- the ranked race ----
+
+static void elo_yes(void) { elo_answer(1); }
+static void elo_no(void) { elo_answer(0); }
+static void elo_page(void)
+{
+    if (elo_asked()) {
+        words("<color=" GOLD ">%s</color>", elo_ask_text());
+        tiles(2, 74);
+        thing_to(elo_yes, "Yes, I race"); face(P_I_CHECK); loud(); does("Press to say yes");
+        thing_to(elo_no, "No"); face(P_I_CLOSE); does("Press to say no");
+        tiles(1, 0);
+    }
+    fact("Your Elo", "<b>%d</b>   %s", elo_points(), elo_record());
+    about(P_I_RANK, "Ranked race", "Two players, one map: who has enough kills first wins points from the other.\n\n- The titans from before go away, and after 5 seconds new ones come\n- No Super Abnormals, no Smiling Titan, no bosses\n- Only your blades count, and perks do nothing\n- The more the other one has, and the clearer you win, the more you get\n- Who leaves has lost\n\n<color=#8C94A6>10 x (loser's Elo / winner's Elo) x e^(difference / 100)</color>");
+    if (elo_on()) {
+        words("<color=" GREEN "><b>On now</b></color>  %s", elo_status());
+        if (elo_mine() || (elo_waiting() && am_host)) { thing_to(elo_give_up, elo_waiting() ? "Call it off" : "Give up"); face(P_I_STOP); tint_(RED_); again("Press again: you lose"); does("Press to end it"); }
+        return;
+    }
+    head("The race");
+    thing_to(elo_next_map, "Map"); face(P_I_MAPS); value("%s", elo_maps[elo_map()]); tip("When he says yes, this map is loaded for everybody in the server."); does("Press for the next choice");
+    thing_to(elo_next_goal, "Kills to win"); face(P_I_SKULL2); value("%d", elo_goal()); tip("100 is the real thing. With fewer kills it counts as well."); does("Press for the next choice");
+    head("Ask somebody");
+    if (!in_room) words("You are in no server. Host one, and let the other one join. It can be a private one.");
+    else if (!am_host) words("Only the host can ask for a race, because it clears the map. Ask him, or host a server yourself.");
+    else if (people_n < 2) words("Nobody else is here yet.");
+    for (int i = 0; i < people_n && in_room; i++) {
+        int a = people[i].actor, e = elo_of(a), g = elo_goal();
+        if (people[i].mine) continue;
+        thing_n(elo_ask, a, "%s", person_name(a)); face(P_I_SWORDS);
+        if (!e) { value("needs the newest version"); continue; }
+        if (elo_asked_him(a)) value("asked..."); else value("Elo %d", e);
+        sub("You win: about +%d.  You lose: about -%d.%s", elo_change(elo_points(), e, g, g * 4 / 5), elo_change(e, elo_points(), g, g * 4 / 5), elo_cheats(a) ? "  Cheat mods are loaded." : ""); does("Press to ask");
+    }
 }
 
 static void join_side(int s) { games_choose(s); }
@@ -183,7 +222,6 @@ static void next_minutes(void) { int m = pr_option("set_minutes", 5); pr_put("se
 static void flag_guns(void) { pr_put("set_flag_guns", !pr_get("set_flag_guns")); }
 static void paint_map(void) { pr_put("set_paint_fort", !pr_get("set_paint_fort")); }
 static void plain_guns(void) { pr_put("set_plain_guns", !pr_get("set_plain_guns")); }
-static void next_hill(void) { int v = pr_option("set_hill_points", 40); pr_put("set_hill_points", v >= 120 ? 20 : v + 20); }
 static void next_kills(void) { int v = pr_option("set_kill_goal", 10); pr_put("set_kill_goal", v >= 50 ? 5 : v >= 20 ? v + 10 : v + 5); }
 static void next_course(void) { pr_put("set_park", (pr_option("set_park", 0) + 1) % 4); }
 static void game_set_page(void)
@@ -192,7 +230,6 @@ static void game_set_page(void)
     head("All games");
     thing_to(next_minutes, "Length of a game"); face(P_I_CLOCK); value("%d minutes", pr_option("set_minutes", 5)); does("Press for the next choice");
     head("Against each other");
-    thing_to(next_hill, "King of the hill: points to win"); face(P_I_CROWN); value("%d", pr_option("set_hill_points", 40)); does("Press for the next choice");
     thing_to(next_kills, "Kill race: kills to win"); face(P_I_SKULL2); value("%d", pr_option("set_kill_goal", 10)); does("Press for the next choice");
     head("Shooting");
     thing_to(paint_map, "Paintball map"); face(P_I_SPLAT); value(pr_get("set_paint_fort") ? "The fort" : "The field"); does("Press for the other one");
@@ -586,32 +623,18 @@ static void skin_page(int grips)
 static void handle_page(void) { skin_page(0); }
 static void grip_page(void) { skin_page(1); }
 
-static const char *design_worn(void) { for (int i = 0; i < wear_count; i++) if (wears[i].cape && wear_worn(i)) return wears[i].name; return "the game's own"; }
-static void cloak_page(void)
-{
-    thing_n(to_page, CAPES, "Pick a design for it"); face(P_I_PALETTE); value("%s", design_worn()); does("Press for the designs");
-    tiles(4, 190);
-    thing_n(cloak_use, -1, "The game's own"); face(P_I_CAPE); if (cloak_worn()) state(S_MINE); else state(S_ON); does("Press to wear it");
-    for (int i = 0; i < cloak_count; i++) {
-        thing_n(cloak_use, i, "%s", cloaks[i].name); face(board_named("cloak_", cloaks[i].id)); tip("%s", cloaks[i].text);
-        if (cloak_worn() == i + 1) state(S_ON); else if (cloak_have(i)) state(S_MINE); else price(cloaks[i].price);
-    }
-    about(P_I_CAPE, "Cloak shapes", "First pick a shape, then a design. Every design fits on every shape.\n\nIt is on your back: others with this mod see it, you don't.");
-}
-static void wear_page(int capes)
+static void blade_page(void)
 {
     int on = -1;
     tiles(5, 176);
     for (int i = 0; i < wear_count; i++) {
-        if (wears[i].cape != capes || !wear_shown(i)) continue;
-        int p = board_named(capes ? "cape_" : "blade_", wears[i].id);
+        if (wears[i].cape || !wear_shown(i)) continue;
+        int p = board_named("blade_", wears[i].id);
         thing_n(wear_use, i, "%s", wears[i].name); face(p);
         if (wear_worn(i)) { state(S_ON); on = p; } else if (wear_have(i)) state(S_MINE); else price(wears[i].price);
     }
-    about(on >= 0 ? on : capes ? P_I_PALETTE : P_I_BLADE, capes ? "Cloak designs" : "Blades", capes ? "They go on every cloak shape. Players with this mod see each other's.\n\nSome can't be bought: they are a reward from the maker of the mod." : "For your blades, and the spare ones at your hips. Players with this mod see them.");
+    about(on >= 0 ? on : P_I_BLADE, "Blades", "For your blades, and the spare ones at your hips. Players with this mod see them.");
 }
-static void blade_page(void) { wear_page(0); }
-static void cape_page(void) { wear_page(1); }
 
 static void style_use(int k) { look_use(k / 100, k % 100); }
 static void style_page(void)
@@ -619,7 +642,7 @@ static void style_page(void)
     static const char *const kinds[LOOKS] = { "Hats", "Trails", "Kill effects", "Titles" };
     static const short pics_[LOOKS] = { P_I_HAT, P_I_WIND, P_I_SPARK, P_I_MEDAL };
     static const char *const texts[LOOKS] = { "Others see it on your head.", "It follows you while you fly.", "It bursts out of a titan that you kill.", "It stands above your name." };
-    for (int k = 0; k < LOOKS; k++) {
+    for (int k = L_HAT + 1; k < LOOKS; k++) {
         head("%s", kinds[k]);
         tiles(k == L_TITLE ? 2 : 5, k == L_TITLE ? 74 : 160);
         for (int i = 1; i < look_n[k]; i++) {
@@ -631,7 +654,7 @@ static void style_page(void)
         }
         tiles(1, 0);
     }
-    about(P_HAT_CROWN, "Style", "Hats, trails, kill effects and titles. Players with DoggoLeveling see them.\n\nTitles cost nothing: you earn them.");
+    about(P_I_SPARK, "Style", "Trails, kill effects and titles. Players with DoggoLeveling see them.\n\nTitles cost nothing: you earn them.");
 }
 
 static void gun_page(void)
@@ -698,7 +721,7 @@ static void quest_page(void)
 
 static void award_page(void)
 {
-    static const short p[10] = { P_I_BOSS, P_I_BUG, P_I_CROWN, P_I_AIM, P_I_PEOPLE, P_I_STAR, P_I_TASKS, P_I_SACK, P_I_PALETTE, P_I_CALENDAR };
+    static const short p[10] = { P_I_BOSS, P_I_BUG, P_I_CROWN, P_I_AIM, P_I_SPARK, P_I_PLAY, P_I_RANK, P_I_BOOMERANG, P_I_SACK, P_I_CALENDAR };
     int group = -1;
     for (int i = 0; i < award_count; i++) {
         const Award *a = &awards[i];
@@ -750,9 +773,15 @@ static void quality_next(void) { quality_set((quality() + 1) % QUALITIES); }
 static void sharp_switch(void) { pr_put("set_sharpmenu", pr_get("set_sharpmenu") == 1 ? 0 : 1); quality_sharp(pr_get("set_sharpmenu") == 1); }
 static void tips_switch(void) { pr_put("set_tips", pr_get("set_tips") != 1); }
 static void drift_switch(void) { pr_put("set_drift", !drift()); }
+static void hud_switch(void) { pr_put("off_hud", !pr_get("off_hud")); }
+static void next_dye(void) { pr_put("set_dye", (pr_get("set_dye") + 1) % board_dyes(0)); }
+static void next_shine(void) { pr_put("set_shine", (pr_get("set_shine") + 1) % board_dyes(1)); }
 static void settings(void)
 {
     head("This menu");
+    thing_to(next_dye, "Colour"); face(P_I_PALETTE); value("%s", board_dye_name(0, pr_get("set_dye"))); tip("The colour of the board."); does("Press for the next choice");
+    thing_to(next_shine, "Colour of what shines"); face(P_I_PALETTE); value("%s", board_dye_name(1, pr_get("set_shine"))); tip("The signs, the prices and the frame."); does("Press for the next choice");
+    thing_to(hud_switch, "Score in games"); face(P_I_TASKS); turned(!pr_get("off_hud")); tip("In a game you see its name, the time that is left, the score and who is it before you.\n\nThe count down and who won always show.");
     thing_to(drift_switch, "Stick drift"); face(P_I_HAND); turned(drift()); tip("On: the joysticks do nothing in this menu. Point and pull the trigger. Hold it on an arrow of the bar to scroll, and Y goes to the next page.\n\nOff: the joysticks move, turn pages and scroll.");
     head("While you play");
     thing_to(damage_next, "Size of the damage numbers"); face(P_I_SIZES); value("%d%%", damage_size()); tip("The number you see when you hit something, from very small to very big."); does("Press for the next choice");
@@ -848,5 +877,5 @@ static void game_how_page(void)
 
 static void chat_page(void);
 static void quick_page(void);
-static void (*const pages[PAGES])(void) = { home_page, play_page, join_page, game_set_page, dungeon_page, arena_page, race_page, boss_page, boss_more_page, times_page, trophy_page, looks_page, level_page, forest_page, training_page, utgard_page, town_page, cavern_page, shop, fight_page, reward_page,
-    pet_page, blade_page, cloak_page, cape_page, handle_page, grip_page, style_page, gun_page, gear_page, quest_page, award_page, stat_page, friends_page, add_page, clan_page, clans_page, gift_page, settings, updates_page, chat_page, quick_page, tutorial_page, boss_how_page, game_how_page };
+static void (*const pages[PAGES])(void) = { home_page, play_page, elo_page, join_page, game_set_page, dungeon_page, arena_page, race_page, boss_page, boss_more_page, times_page, trophy_page, looks_page, level_page, forest_page, training_page, utgard_page, town_page, cavern_page, shop, fight_page, reward_page,
+    pet_page, blade_page, handle_page, grip_page, style_page, gun_page, gear_page, quest_page, award_page, stat_page, friends_page, add_page, clan_page, clans_page, gift_page, settings, updates_page, chat_page, quick_page, tutorial_page, boss_how_page, game_how_page };

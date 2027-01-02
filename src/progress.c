@@ -1,3 +1,4 @@
+#include "elo.h"
 #include "records.h"
 #include "progress.h"
 #include "smile.h"
@@ -10,6 +11,8 @@
 #include "games.h"
 #include "players.h"
 #include "help.h"
+#include "gamesave.h"
+#include "world.h"
 #include "il2.h"
 #include "models.h"
 #include "pets.h"
@@ -27,7 +30,7 @@ const Award awards[] = {
 #include "awards.inc"
 };
 const int award_count = sizeof(awards) / sizeof(awards[0]);
-const char *const groups[] = { "Titan kills", "Crawlers and abnormals", "Bosses", "Skill", "Solo and multiplayer", "Levels and perks", "Challenges", "Coins", "Style", "Dedication" };
+const char *const groups[] = { "Titans", "Strange ones", "Bosses", "Skill", "Style", "Games", "Ranked race", "Weapons and pets", "Level and coins", "Every day" };
 
 typedef struct { int key; const char *id, *text; int goals[5], count; } Challenge;
 static const Challenge challenges[] = {
@@ -116,7 +119,7 @@ const char *pr_title(void)
 
 static int perk(const char *id) { return imin(MAXPERK, get2("perk_", id)); }
 /// A fighting perk's level right now: 0 while they are switched off.
-int pr_perk(const char *id) { return pr_fight_on() && !fair_counts() ? perk(id) : 0; }          // only while the kills made with it don't count for the leaderboard
+int pr_perk(const char *id) { return pr_fight_on() && !elo_mine() && !fair_counts() ? perk(id) : 0; }          // only while the kills made with it don't count for the leaderboard
 int pr_fight_wanted(void) { return !pr_get("off_perks") && fair_ready(); }
 int pr_fight_on(void) { return pr_fight_wanted() && !mods_locked(); }
 /// A reward perk's level right now: 0 while somebody here has no mod.
@@ -189,12 +192,23 @@ int pr_spend(int cost)
 // ---- awards ----
 
 int pr_award_got(const Award *a) { return get2("got_", a->id) == 1; }
+/// There are half as many awards since 2.5.0. Who had a pet for 40, 80, 120 or 160 of the old ones keeps it. Once.
+void pr_keep_pets(void)
+{
+    static const char *const pet[] = { "own_pet_goldpup", "own_pet_ghost", "own_pet_stardragon", "own_pet_golddragon" };
+    if (pr_get("pets_kept")) return;
+    int c = 0;
+    for (int i = 0; i < SLOTS; i++) c += table[i].v == 1 && !strncmp(table[i].k, "got_", 4);
+    for (int i = 0; i < 4; i++) if (c >= 40 * (i + 1)) set(pet[i], 1);
+    set("pets_kept", 1);
+}
 int pr_awards_got(void) { int c = 0; for (int i = 0; i < award_count; i++) c += pr_award_got(&awards[i]); return c; }
 int pr_award_goal(const Award *a) { return a->goal ? a->goal : award_count - 1; }
 int pr_award_value(const Award *a)
 {
     switch (a->what) {
         case V_LEVEL: return pr_level();
+        case V_KINDS: case V_HARDS: { int c = 0; for (int i = 0; i < BOSSES; i++) c += (a->what == V_KINDS ? pr_get(boss_stats[i]) : get2("hard_", boss_stats[i])) > 0; return c; }
         case V_PERKLEVELS: return perk_levels();
         case V_PERKSAT1: return perks_at(1);
         case V_PERKSAT5: return perks_at(MAXPERK);
@@ -347,7 +361,8 @@ void pr_task(int slot, char *text, int size, int *have, int *goal, int *done)
 
 // ---- things that happen ----
 
-static int combo, recent_at, recent_n;
+static int combo, recent_at, recent_n, stairs, heavy, odd, force_was;
+static double died_at = -100, life_from = -100;
 static double rush_ends, combo_ends, last_kill = -100, kill_before = -100, recent[256];
 
 static void count(const char *stat) { add(stat, 1); task(stat, 1); }
@@ -357,6 +372,7 @@ void pr_kill(const KillInfo *k)
 {
     count("kills");
     games_my_kill();
+    elo_kill(k->thrown != 0);
     count(k->solo ? "solo" : "online");
     if (k->thrown) count(k->thrown);                           // "boom" or "spear"
     count(k->crawler ? "crawlers" : k->abnormal ? "abnormals" : "normals");
@@ -383,7 +399,19 @@ void pr_kill(const KillInfo *k)
         if (f >= 1200) add("huge", 1);
     }
 
+    // for the awards: how one kill follows the other
     double now = now_s();
+    if (!k->thrown && k->force >= 0 && k->force < 50000) {
+        int f = imin(k->force, TOPFORCE);
+        stairs = f > force_was ? stairs + 1 : 1; force_was = f; best("best_stairs", stairs);
+        heavy = f >= 1000 ? heavy + 1 : 0; best("best_heavy", heavy);
+        if (f == 777) add("sevens", 1);
+        if (f > 0 && f < 150) add("feather", 1);
+    }
+    odd = k->abnormal ? odd + 1 : 0; best("best_odd", odd);
+    if (now - died_at < 15) { died_at = -100; add("revenge", 1); }
+    if (pr_get("life") == 1) life_from = now;
+    if (now - life_from <= 60) best("best_start", pr_get("life"));
     if (now - last_kill <= 3) count("doubles");
     if (now - last_kill <= 5 && now - kill_before <= 5) add("triples", 1);
     kill_before = last_kill;
@@ -416,7 +444,10 @@ void pr_kill(const KillInfo *k)
         set("streak", last == day - 1 ? pr_get("streak") + 1 : 1);
         best("best_streak", pr_get("streak"));
         set("day_kills", 0);
+        set("day_maps", 0);
     }
+    static const char *const tour[] = { "Training", "Shiganshina", "Utgard", "TitanForest", "CrystalCaves" };
+    for (int i = 0; i < 5; i++) if (strstr(map_name(), tour[i])) { int m = pr_get("day_maps") | 1 << i, c = 0; if (m == pr_get("day_maps")) break; set("day_maps", m); for (; m; m >>= 1) c += m & 1; best("best_maps", c); }
     add("day_kills", 1);
     best("best_day", pr_get("day_kills"));
 
@@ -463,6 +494,8 @@ void pr_won_boss(const char *stat, const char *name)
     next = now_s() + 12;
     extra_boss_kill();
     records_won(stat);
+    if (records_clean()) add("boss_clean", 1);
+    if (records_world()) add("records", 1);
     int i = 0;
     while (i < BOSSES - 1 && strcmp(boss_stats[i], stat)) i++;
     int hard = hard_of(i);
@@ -574,12 +607,18 @@ const char *pr_change(const char *what, int amount, const char *text)
     } else if (!strcmp(what, "coinsto")) {
         set("coins", imax(0, amount));
         snprintf(s, sizeof s, "coins are now %s", num(pr_get("coins")));
+    } else if (!strcmp(what, "gamekills") || !strcmp(what, "gamekillsto")) {      // the game's own lifetime kills
+        snprintf(s, sizeof s, "%s", gs_kills(amount, what[9] != 0));
+    } else if (!strcmp(what, "gameach")) {
+        snprintf(s, sizeof s, "%s", gs_achievement(text, amount > 0));
+    } else if (!strcmp(what, "gamecape")) {
+        snprintf(s, sizeof s, "%s", gs_cape(text, amount > 0));
     } else if (!strcmp(what, "levelto")) {
         set("xp", pr_from(imin(1000, imax(1, amount))));
         check_awards(1);
         snprintf(s, sizeof s, "level is now %d", pr_level());
     } else if (!strcmp(what, "stats")) {
-        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_", "skill_", "prestige", "q_", "clan_", "gift_", "rush_best", "eco", "was_", "bossreset" };
+        static const char *const keep[] = { "xp", "coins", "cents", "period", "pick", "goal", "task", "done", "perk_", "own_", "dg_", "wear_", "got_", "off_", "paid_", "lb_", "set_", "at_", "skill_", "prestige", "q_", "clan_", "gift_", "rush_best", "eco", "was_", "bossreset", "elo", "gamecape_" };
         backup("progress-before-change.txt");
         for (int i = 0; i < SLOTS; i++) {
             int kept = 0;
@@ -632,6 +671,8 @@ void pr_death(void)
 {
     static const char *const life[] = { "life", "life_cr", "life_ab", "life_no" };
     combo = 0;
+    if (now_s() - died_at > 4) died_at = now_s();
+    stairs = heavy = odd = 0;
     records_died();
     for (int i = 0; i < 4; i++) if (pr_get(life[i])) set(life[i], 0);
 }

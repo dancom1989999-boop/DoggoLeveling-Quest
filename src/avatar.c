@@ -8,6 +8,10 @@
 // what it means.
 #include "avatar.h"
 #include "ahead.h"
+#include "board.h"
+#include "cloak.h"
+#include "sfx.h"
+#include "wear.h"
 #include "game.h"
 #include "hooks.h"
 #include "il2.h"
@@ -317,7 +321,8 @@ static void follow(Doll *d)
 // ---- the game's menu ----
 
 enum { DOT = 97 };
-static uint32_t buttons[KINDS][NEXTRA + 1], pages[2];
+static uint32_t buttons[KINDS][NEXTRA + 1], pages[4];
+enum { PAGES = 4 };                                          // head, body, capes, shapes
 static const int first_icon[KINDS] = { 4, 24, 44, 65, DOT, 82 };
 static float small_ = 6, plain[4] = { 1, 1, 1, 1 };         // the names: as big as the smallest buttons allow; the colour of a button of the game
 static int lowest(int m, int from, int n) { for (int i = 0; i < n; i++) if (m >> (from + i) & 1) return i + 1; return 0; }
@@ -436,6 +441,79 @@ static void *page(void *like, const char *name)
     return go;
 }
 
+// ---- the capes and their shapes, from the shop of the mod: a press puts one on, two presses buy it ----
+
+enum { CAPE0 = 3000, SHAPE0 = 4000, CAPEMOST = 64, SHAPEMOST = 24 };      // the numbers of their buttons: 0 = none, then from 1 on
+static uint32_t cape_btn[CAPEMOST], shape_btn[SHAPEMOST];
+static int buying; static double buy_until;
+static void *m_rear, *m_front;
+static int sure(int what) { if (buying == what && now_s() < buy_until) { buying = 0; return 1; } buying = what; buy_until = now_s() + 6; sfx_me("beep", .4f); return 0; }
+static void cut_of(void *go, int p)
+{
+    float uv[4];
+    void *t = board_cut(p, uv), *ic = child(go_transform(go), "DoggoLeveling_Icon"), *im = ic ? game_part(il2_call(m_goof, ic, 0), t_raw) : 0;
+    if (!t || !il2_alive(im)) return;
+    set1(m_rtex, im, t); set1(m_ruv, im, uv);
+    v2(m_amin, ic, .14f, .22f); v2(m_amax, ic, .86f, .96f); v2(m_omin, ic, 0, 0); v2(m_omax, ic, 0, 0);
+}
+static void label(uint32_t h, const char *name, int price, int on, int have, int what)
+{
+    void *b = il2_held(h), *go, *tx, *ic, *im;
+    char s[64];
+    if (!il2_alive(b)) return;
+    green(b, on);
+    go = il2_call(m_goof, b, 0);
+    if (have) { int i = 0, n = strlen(name) > 5 && !strcmp(name + strlen(name) - 5, " cape") && what < SHAPE0 ? strlen(name) - 5 : strlen(name); for (; i < n && i < 40; i++) s[i] = name[i] >= 'a' && name[i] <= 'z' ? name[i] - 32 : name[i]; s[i] = 0; }
+    else if (buying == what && now_s() < buy_until) strcpy(s, "<color=#FFC83C>BUY IT?</color>"); else snprintf(s, sizeof s, "<color=#FFC83C>%s</color>", num(price));
+    if ((tx = part_in(go, t_tmp))) set1(m_text, tx, il2_str(s));
+    float c[4] = { .55f, .55f, .6f, 1 }, w[4] = { 1, 1, 1, 1 };
+    if ((ic = child(go_transform(go), "DoggoLeveling_Icon")) && il2_alive(im = game_part(il2_call(m_goof, ic, 0), t_raw))) set1(m_rcol, im, have ? w : c);
+}
+static void cape_marks(void)
+{
+    int worn_ = 0;
+    for (int i = 0; i < wear_count && i < CAPEMOST - 1; i++) { if (!wears[i].cape) continue; int on = wear_worn(i); worn_ |= on; if (cape_btn[i + 1]) label(cape_btn[i + 1], wears[i].name, wears[i].price, on, wear_have(i), CAPE0 + i + 1); }
+    if (cape_btn[0]) label(cape_btn[0], "None", 0, !worn_, 1, CAPE0);
+    for (int i = 0; i <= cloak_count && i < SHAPEMOST; i++) if (shape_btn[i]) label(shape_btn[i], i ? cloaks[i - 1].name : "Normal", i ? cloaks[i - 1].price : 0, cloak_worn() == i, !i || cloak_have(i - 1), SHAPE0 + i);
+}
+static void cape_press(int n)
+{
+    int i = n - 1;
+    if (!n) { for (int k = 0; k < wear_count; k++) if (wears[k].cape && wear_worn(k)) { wear_use(k); break; } }
+    else if (i < wear_count && wears[i].cape && (wear_have(i) || sure(CAPE0 + n))) wear_use(i);
+    wear_soon(); cape_marks();
+}
+static void shape_press(int n)
+{
+    if (!n || cloak_worn() == n) cloak_use(-1);
+    else if (n <= cloak_count && (cloak_have(n - 1) || sure(SHAPE0 + n))) cloak_use(n - 1);
+    wear_soon(); cape_marks();
+}
+static void cape_pages(void *like, void *pg)
+{
+    void *cp = page(pg, "DoggoLeveling_Capes"), *sp = page(pg, "DoggoLeveling_Shapes");
+    memset(cape_btn, 0, sizeof cape_btn); memset(shape_btn, 0, sizeof shape_btn);
+    if (!cp || !sp) return;
+    pages[2] = il2_hold(cp); pages[3] = il2_hold(sp);
+    void *cg = kid(go_transform(cp), 0), *sg = kid(go_transform(sp), 0);
+    small_ = 31.5f * .125f;
+    for (int i = 0; i <= wear_count && i < CAPEMOST; i++) {
+        if (i && (!wears[i - 1].cape || !wear_shown(i - 1))) continue;
+        void *b = copy(like, cg, i ? wears[i - 1].name : "NONE", CAPE0 + i), *go;
+        if (!b) continue;
+        cape_btn[i] = il2_hold(b); go = il2_call(m_goof, b, 0); icon(go, first_icon[BODY], 0);
+        if (i) cut_of(go, board_named("cape_", wears[i - 1].id));
+    }
+    small_ = 48 * .135f;
+    for (int i = 0; i <= cloak_count && i < SHAPEMOST; i++) {
+        void *b = copy(like, sg, i ? cloaks[i - 1].name : "NORMAL", SHAPE0 + i), *go;
+        if (!b) continue;
+        shape_btn[i] = il2_hold(b); go = il2_call(m_goof, b, 0); icon(go, first_icon[BODY], 0);
+        if (i) cut_of(go, board_named("cloak_", cloaks[i - 1].id));
+    }
+    grid(cg, 31.5f, 6); grid(sg, 48, 4);
+}
+
 static void build(void *m)
 {
     static const int icon0[3] = { 0, 20, 40 };
@@ -473,13 +551,14 @@ static void build(void *m)
         for (int i = 0; i <= NSKIN; i++) { void *b = copy(like, st, "", 1000 + SKIN * 100 + i); if (b) { buttons[SKIN][i] = il2_hold(b); icon(il2_call(m_goof, b, 0), DOT, skins[i]); } }
         grid(st, 31.5f, 6);
     }
-    copy(like, bar, "HEAD", 2000); copy(like, bar, "BODY", 2001);
+    cape_pages(like, pg);
+    copy(like, bar, "HEAD", 2000); copy(like, bar, "BODY", 2001); copy(like, bar, "SHAPES", 2003); copy(like, bar, "CAPES", 2002);
     int n = kids(bar);
     for (int i = 0; i < n; i++) {
         void *t = kid(bar, i), *go = il2_call(m_goof, t, 0), *tx = part_in(go, t_tmp), *ic = child(t, "DoggoLeveling_Icon");
         if (ic) kill_now(il2_call(m_goof, ic, 0));
         v2(m_sdel, t, 400.f / n, 30);
-        float size = 9;
+        float size = 6.5f;
         unsigned char no = 0;
         int mid = 514;
         if (!tx) continue;
@@ -487,13 +566,13 @@ static void build(void *m)
         v2(m_omin, game_transform(tx), 0, 0);
     }
     mirror_grow(m, shape(MESHES), shape(MESHES + 1), cloth(NEXTRA + NBODY, .35f));
-    marks();
+    marks(); cape_marks();
 }
 /// One of the game's pages is open again: ours goes.
 static void one_page(void)
 {
     static const char *const own[] = { "Hair", "Eyes", "Accessories", "Cloak" };
-    for (int p = 0; p < 2; p++) {
+    for (int p = 0; p < PAGES; p++) {
         void *g = il2_held(pages[p]), *canvas;
         if (!il2_alive(g) || !yes(il2_call(m_active, g, 0))) continue;
         canvas = il2_call(m_up, go_transform(g), 0);
@@ -506,14 +585,19 @@ static void show(int which)
     void *g = il2_held(pages[which]), *canvas = il2_alive(g) ? il2_call(m_up, go_transform(g), 0) : 0;
     if (!canvas) return;
     for (int i = 0; i < 4; i++) { void *t = child(canvas, own[i]); if (t) go_show(il2_call(m_goof, t, 0), 0); }
-    for (int p = 0; p < 2; p++) if (il2_alive(il2_held(pages[p]))) go_show(il2_held(pages[p]), p == which);
+    for (int p = 0; p < PAGES; p++) if (il2_alive(il2_held(pages[p]))) go_show(il2_held(pages[p]), p == which);
+    void *m = il2_held(menu), *cam = which >= 2 ? m_rear : m_front;      // a cape is on your back: the mirror shows you from behind while you choose one
+    if (il2_alive(m) && cam) il2_call(cam, m, 0);
+    if (which >= 2) cape_marks();
 }
 
 static void (*old_hair)(void *, int, void *), (*old_eyes)(void *, int, void *), (*old_extra)(void *, int, void *), (*old_open)(void *, void *), (*old_commit)(void *, void *);
 static void game_own(int kind) { mine[kind] = 0; next = 0; marks(); }
 static void on_hair(void *self, int id, void *m)
 {
-    if (id >= 2000) { show(id - 2000 ? 1 : 0); return; }
+    if (id >= SHAPE0) { shape_press(id - SHAPE0); return; }
+    if (id >= CAPE0) { cape_press(id - CAPE0); return; }
+    if (id >= 2000) { show(id - 2000 < PAGES ? id - 2000 : 0); return; }
     if (id >= 1000) { int k = (id - 1000) / 100, n = (id - 1000) % 100; if (k == EXTRA && n > 0 && n <= NEXTRA) { worn ^= 1 << (n - 1); mine[k] = lowest(worn, 0, NEXTRA); next = 0; marks(); } else if (k < KINDS && n <= most[k]) { mine[k] = n; next = 0; marks(); } return; }
     old_hair(self, id, m); game_own(HAIR);
 }
@@ -561,6 +645,7 @@ void avatar_init(void)
     int men = k_av && m_clone && m_now && m_kids && m_kid && m_findt && m_inkids && m_text && m_size && m_wrap && m_align && m_inter && m_click && m_rtex && m_ruv && m_ray && m_rcol && m_amin && m_amax && m_omin && m_omax && m_sdel && m_cell && m_cons && m_ccnt && m_glay && m_laysr && m_trpos && m_setname && t_tmp && t_raw && t_rect && t_grid && f_calls && f_list && f_args && f_int && f_btn[0] && f_btn[1] && f_btn[2] && f_a[0] && f_a[1];
     if (!men) k_av = 0;
     say("more avatars: %s", !ready ? "not in this version of the game" : men ? "ready" : "only on others, the customize menu is another one");
+    if (k_av) { m_rear = il2_method(k_av, "OnPress_RearCam", 0, 0); m_front = il2_method(k_av, "OnPress_FrontCam", 0, 0); }
     if (ready && k_av) mirror_init();
     ahead_file(avatar_pak, avatar_pak_end - avatar_pak);
 }
@@ -573,6 +658,7 @@ void avatar_tick(void)
 {
     if (!ready) return;
     for (int i = 0; i < MANY; i++) if (dolls[i].key) { if (!il2_alive(il2_held(dolls[i].key))) doll_gone(&dolls[i]); else follow(&dolls[i]); }
+    if (buying && now_s() > buy_until) { buying = 0; cape_marks(); }
     if (now_s() < next) return;
     next = now_s() + 1;
     if (!was_read) saved();

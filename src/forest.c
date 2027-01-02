@@ -1562,3 +1562,8 @@ void forest_tick(float dt)
 }
 
 int forest_unpack(const unsigned char *from, int most, unsigned char *to, int bytes) { return unpack(from, most, to, bytes); }      // raw deflate, for others too
+
+/// For the arenas: the material that knows the light on the corners, and whether this game has it.
+void *forest_corner(void *picture, float r, float g, float b) { return corner_material(picture, r, g, b, 0); }
+int   forest_lit(void) { return shaded(); }
+void  forest_only_once(void *mesh) { only_once(mesh); }

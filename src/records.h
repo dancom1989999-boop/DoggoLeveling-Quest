@@ -3,6 +3,8 @@
 void records_tick(void);
 void records_won(const char *stat);
 void records_died(void);
+int  records_clean(void);                                    // the last one: nobody of us died
+int  records_world(void);                                    // and it was a world record
 void records_by_boss(int which);                             // -1: the only one here
 void records_spoil(void);                                    // the host took health from it
 void records_heard(int yes, int boss);                                 // from the host: does this one count

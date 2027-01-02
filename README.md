@@ -1,19 +1,19 @@
-# DoggoLeveling for Quest (standalone) 2.4.2 - test version
+# DoggoLeveling for Quest (standalone) 2.5.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
-- Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
+- Levels, XP, coins, 20 perks, challenges and 124 awards for your titan kills
 - Shop: boomerang, thunder spears, 24 custom blades, 26 custom capes and 11 cloak shapes for them, 28 pets, 109 handles and grips
 - Twenty bosses for the host of a server, at a fixed place on every map: the Frost Titan, the Mountain Titan, the Monkey King, the Storm Roc,
   the Sand Wyrm, the Widow Queen, the Kraken, the Ember Dragon, the Stone Golem, the Ghost Samurai, the Wall Ripper, the Giant Lumberjack, Captain Rusk,
   the Beast Titan, the Attack Titan, the Jaw Titan, the Colossal Titan, the Rod Reiss Titan and the Ymir and Eren Founding Titans
-- Quests, a skill tree, prestige, hats, trails, kill effects, titles, clans and giving coins
+- Quests, a skill tree, prestige, trails, kill effects, titles, clans and giving coins
 - A dungeon, alone or together: a new room each round, goblins, skeletons, slimes and mages, and a boss every third room
 - Weapons and spells for the dungeon: long sword, war hammer, bow, fire, ice, storm and healing staff, shield and armour
 - Gym with basketball, two paintball maps, a flag arena and a colosseum
 - Paint guns to buy with coins: pistol, shotgun, automatic rifle and sniper
 - Games: wave survival, horde, size rounds, boss rush, tag, hide and seek, capture the flag, blade fights, dodgeball, paintball,
-  the dungeon, king of the hill, hot potato, kill race, floor is lava, and new in 1.33 zombies, protect the castle,
-  battle royale, gun game, prop hunt, football, volleyball, bowling and a parkour race
+  the dungeon, a ranked race with Elo, kill race, floor is lava, and new in 1.33 zombies, protect the castle,
+  battle royale, prop hunt, football, volleyball, bowling and a parkour race
 - Races with your own checkpoints, or through 14 rings over the map
 - A lobby with a shooting range and your trophies
 - Sounds
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.4.2, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.5.0, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,19 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 2.5.0
+
+* **Ranked race:** a kill race for two with Elo points. The host invites another player in *Play*, *Ranked race*, and chooses the map (Training to begin with) and how many kills win. The old titans go, both start at the beginning of the map, and after a count down of 5 seconds the spawning begins. No Super Abnormals, no Smiling Titan, no bosses, and perks are off. You start with 1000 points. Who leaves has lost.
+* **Every place of the games is new:** a real colosseum with people on the seats, two castles in an autumn meadow, a fort in the red desert, a graveyard at night, a village with a red barn and a hedge maze, a cave full of crystals over a lake of slime, sports halls, a lodge as the lobby and new rooms in the dungeon. What you bump into is where it was.
+* **You see the game while you play:** its name, the time that is left, the score, a count down, who is it, who leads, and how it ended. Switch: *Settings*, *Score in games*.
+* **Floor is lava:** you see the lava, and it rises all the time. **Kill race:** it clears the old titans and starts after 5 seconds. **Hide and seek:** your heart beats when a seeker is near.
+* Gone: team blade fight, king of the hill, hot potato and gun game. Blade fight is in the colosseum.
+* **Capes are at the mirror of the customize menu** now, with their designs. You see them from behind while you choose.
+* **124 awards instead of 251,** with new ideas. The pets for awards need 20, 40, 60 and 80 of them. Who has one keeps it.
+* **The colour of the menu:** 10 for the board and 8 for what shines, in *Settings*.
+* The hats are out of the menu, you have hats at the mirror. You get the coins for yours back.
+* The game's own kills, achievements and capes can be given back by the maker of the mod, if they were lost.
 
 ## New in 2.4.2
 
@@ -1114,8 +1127,8 @@ and costs the team a heart. Every room pays coins and XP.
 **Paint guns** (menu: *Paint guns*). Everyone has the Marker. Pistol 1,000 coins, Shotgun 2,500, Rifle 3,500, Sniper 5,000.
 The host of a game can decide that everyone uses the Marker, and which of the two maps is played.
 
-**More games:** king of the hill (in the colosseum), hot potato, kill race, floor is lava, and new in 1.33 zombies, protect the castle,
-  battle royale, gun game, prop hunt, football, volleyball, bowling and a parkour race. Every player needs 1.27 for the new games and bosses.
+**More games:** kill race, floor is lava, and new in 1.33 zombies, protect the castle,
+  battle royale, prop hunt, football, volleyball, bowling and a parkour race. Every player needs 1.27 for the new games and bosses.
 
 ## The leaderboard
 Kills with the boomerang, the thunder spears or fighting perks do **not** count for the leaderboard. All other kills do. Every titan kill counts for your own lifetime total, your rank and the achievements (since 2.3.0).

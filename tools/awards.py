@@ -2,12 +2,12 @@
 import re,sys,os
 s=open(sys.argv[1]+'/Goals.cs',encoding='utf8').read(); OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src')
 steps=[100,200,400,600,800,1000,1500,2000,3000,5000]
-body=s[s.index('var v = S("kills")'):s.index('return l;')]
+body=s[s.index('            A("first"'):s.index('return l;')]
 const={'Progress.TopForce':'1400','Progress.PerkIds.Length':'PERKS','l.Count':'0'}
 def val(e):
     m=re.match(r'S\("(\w+)"\)$',e.strip())
     if m: return 'V_STAT','"%s"'%m[1]
-    for k,v in (('PerkLevels','V_PERKLEVELS'),('Progress.Level','V_LEVEL'),('PerksAt(1)','V_PERKSAT1'),('PerksAt(Progress.MaxPerk)','V_PERKSAT5'),('a.Got','V_GOT'),('Pets.Bought','V_PETS'),('Skins.Bought','V_SKINS')):
+    for k,v in (('BossKinds(false)','V_KINDS'),('BossKinds(true)','V_HARDS'),('PerkLevels','V_PERKLEVELS'),('Progress.Level','V_LEVEL'),('PerksAt(1)','V_PERKSAT1'),('PerksAt(Progress.MaxPerk)','V_PERKSAT5'),('a.Got','V_GOT'),('Pets.Bought','V_PETS'),('Skins.Bought','V_SKINS')):
         if k in e: return v,'0'
     raise SystemExit(e)
 out=[];cur=None;curid=0;before=None;step=0;group=0;uid=0

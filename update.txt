@@ -1,7 +1,7 @@
-2.4.2
+2.5.0
 libdoggoleveling.so
-24c4d5555599db1593da27fcabefaab5f40833114ba94b530854b10a3fb4e6ee
-76944080
+0b34e8949ff4b437ba0a98000de6ab31a897d8a2ace2be4ec89de2eae10d5cb8
+93128064
 maps
 2.3.0
 doggomaps.pak
@@ -13,5 +13,8 @@ doggobosses.pak
 011ab6254a4f606fe872e24a6efcc79ba410bdbb054697ee4b02311d3c88be41
 38419344
 news
-Quest: the avatar mirror in servers now works in the normal game (v0.5.0), it did not come at all
-Your hooks stay in while you choose at the mirror in a server
+Ranked race: a kill race for two with Elo points. Invite a player in Play, Ranked race
+All places of the games are new, and you see the time, the score and who is it while you play
+Floor is lava: you see the lava now, and it rises. Kill race clears the old titans first
+Capes are at the customize mirror. 124 better awards instead of 251. Choose the colour of the menu
+Gone: team blade fight, king of the hill, hot potato, gun game and the hats of the menu

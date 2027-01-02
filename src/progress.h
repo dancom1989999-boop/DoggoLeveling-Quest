@@ -1,10 +1,10 @@
 // XP, levels, coins, perks, challenges and awards. The save file is the same as in the PC mod.
 #pragma once
-enum { V_STAT, V_LEVEL, V_PERKLEVELS, V_PERKSAT1, V_PERKSAT5, V_GOT, V_PETS, V_SKINS };
+enum { V_STAT, V_LEVEL, V_PERKLEVELS, V_PERKSAT1, V_PERKSAT5, V_GOT, V_PETS, V_SKINS, V_KINDS, V_HARDS };
 typedef struct { const char *id; int group, goal, coins, what; const char *stat, *name, *how; } Award;
 typedef struct { const char *id, *name, *text; } PerkInfo;
 
-#define MOD_VERSION "2.4.2"           // the same number as the PC mod with the same games, because players check it
+#define MOD_VERSION "2.5.0"           // the same number as the PC mod with the same games, because players check it
 #define PERKS 20
 #define FIGHT 13                         // the first 13 help you fight
 #include "worth.h"
@@ -37,6 +37,7 @@ int  pr_fight_levels(void);
 void pr_set_fight(int on);
 float pr_run(void);
 void pr_put(const char *k, int v);
+void pr_keep_pets(void);
 int  pr_spend(int cost);
 void pr_check(void);
 void pr_won_boss(const char *stat, const char *name);

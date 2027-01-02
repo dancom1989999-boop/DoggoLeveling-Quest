@@ -128,6 +128,7 @@ static const char *const look_key[LOOKS] = { "own_hat_", "own_trail_", "own_effe
 /// Can't be bought: a reward from the maker of the mod.
 int look_given(const Look *l) { return !l->price && !l->stat && *l->id; }
 const char *effect_reward(const char *k) { for (int i = 1; i < N(effects); i++) if (look_given(&effects[i]) && !strcmp(key2("own_effect_", effects[i].id), k)) return effects[i].name; return 0; }
+static void no_hats(void);
 int look_have(int kind, int i) { const Look *l = &looks[kind][i]; return i == 0 || (l->stat ? pr_get(l->stat) >= l->goal || pr_get(key2("own_title_", l->id)) == 1 : pr_get(key2(look_key[kind], l->id)) == 1); }
 int look_worn(int kind) { int i = pr_get(wear_key[kind]); return i > 0 && i < look_n[kind] && look_have(kind, i) ? i : 0; }
 void look_use(int kind, int i)
@@ -408,6 +409,8 @@ void extra_tick(float dt)
         watch_bosses();
         clan_fresh();
         quests_check();
+        no_hats();
+        pr_keep_pets();
         if (*clan_tag()) {
             int sum = clan_kills(0);
             for (int i = 0; i < 3; i++) if (sum >= clan_goals[i] && !clan_got(i)) { pr_put(key("clan_got", i), 1); tell("Your clan killed %s titans this week! %s", num(clan_goals[i]), pr_give(clan_coins[i], 0)); }
@@ -446,4 +449,17 @@ int extra_message(int from, void **d, int n)
         return 1;
     }
     return 0;
+}
+
+/// Hats are not in the menu any more, because the mirror has better ones: what they cost comes back.
+static void no_hats(void)
+{
+    int back = 0;
+    for (int i = 1; i < N(hats); i++) { const char *k = key2("own_hat_", hats[i].id); if (pr_get(k) != 1) continue; pr_put(k, 0); back += hats[i].price; }
+    if (pr_get("wear_hat")) pr_put("wear_hat", 0);
+    if (back <= 0) return;
+    char s[120];
+    pr_gift(back);
+    snprintf(s, sizeof s, "The hats are at the mirror now, as accessories. You got your %s coins back", num(back));
+    tell_sure(s);
 }

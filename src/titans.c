@@ -2,6 +2,7 @@
 // While one of this mod's bosses is here (not with the game's own), players with this mod don't see them, and can't be seen, caught or killed by them; for everybody else they
 // go on as always. The host can switch them off, all of them or only the mad ones. And one of twenty is a Super Abnormal: an abnormal that has gone mad (how it moves: crazy.c).
 // The same as Titans.cs of the PC mod.
+#include "elo.h"
 #include "ape.h"
 #include "eren.h"
 #include "jaw.h"
@@ -416,7 +417,7 @@ int titans_mad(void) { return mad_; }
 static void switch_tick(void)
 {
     if (in_room && !am_host) { come_ = !room_flag("dgNoTitans"); mad_ = !room_flag("dgNoSuper"); return; }
-    come_ = !pr_get("off_titans"); mad_ = !pr_get("off_supers");
+    come_ = !pr_get("off_titans") && !elo_waiting(); mad_ = !pr_get("off_supers") && !elo_on();
     if (in_room && (room_flag("dgNoTitans") == come_ || room_flag("dgNoSuper") == mad_)) room_put("dgNoTitans", net_bool(!come_), "dgNoSuper", net_bool(!mad_));
 }
 static int mine_to_say(void) { if (!in_room || am_host) return 1; note("The host of the server decides that"); return 0; }

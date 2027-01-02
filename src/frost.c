@@ -1,3 +1,4 @@
+#include "elo.h"
 #include "creeps.h"
 #include "bosspak.h"
 #include "frost.h"
@@ -394,6 +395,7 @@ static void arrive(V3 where, float turn, float age)
 void frost_summon(int which)
 {
     V3 head;
+    if (elo_on()) { note("Not during a ranked race"); return; }
     records_fresh(which);
     if (which >= B_APE && bosspak_need()) return;
     if (!in_room && solo_can()) { solo_call(which); return; }

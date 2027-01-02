@@ -15,6 +15,7 @@
 #include "maps.h"
 #include "bosspak.h"
 #include "menu.h"
+#include "elo.h"
 #include "admin.h"
 #include "arena.h"
 #include "forest.h"
@@ -104,10 +105,10 @@
 #define AWAY 1.5f
 
 // The pages, in groups. Left and right walk through all of them.
-enum { HOME, PLAY, JOIN, GAME_SET, DUNGEON, ARENAS, RACES, BOSS, BOSS_MORE, TIMES, TROPHIES, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CLOAKS, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+enum { HOME, PLAY, ELO, JOIN, GAME_SET, DUNGEON, ARENAS, RACES, BOSS, BOSS_MORE, TIMES, TROPHIES, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, ADD_FRIEND, MY_CLAN, ALL_CLANS, GIVE_COINS, SETTINGS, UPDATES, CHAT, QUICK, TUTORIAL, BOSS_HOW, GAME_HOW, PAGES };
-static const char *const titles[PAGES] = { "Home", "All games", "Join a game", "Rules", "Dungeon", "Places", "Races", "All bosses", "Options", "Boss times", "Trophies", "Better bosses and titans", "All maps", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
-    "Pets", "Blades", "Cloak shapes", "Cloak designs", "Handles", "Grips", "Style", "Paint guns", "Dungeon gear", "Quests and skills", "Awards", "Stats", "Friends", "Add a friend", "My clan", "All clans", "Give coins", "Settings", "Updates", "Chat", "Quick messages", "Tutorial", "Beat the bosses", "Play the games" };
+static const char *const titles[PAGES] = { "Home", "All games", "Ranked race", "Join a game", "Rules", "Dungeon", "Places", "Races", "All bosses", "Options", "Boss times", "Trophies", "Better bosses and titans", "All maps", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
+    "Pets", "Blades", "Handles", "Grips", "Style", "Paint guns", "Dungeon gear", "Quests and skills", "Awards", "Stats", "Friends", "Add a friend", "My clan", "All clans", "Give coins", "Settings", "Updates", "Chat", "Quick messages", "Tutorial", "Beat the bosses", "Play the games" };
 #define GROUPS 10
 static const char *const group_names[GROUPS] = { "Home", "Play", "Bosses", "Maps", "Shop", "Me", "Friends", "Settings", "Chat", "Tutorial" };
 static const short group_pics[GROUPS] = { P_I_HOME, P_I_PLAY, P_I_BOSS, P_I_MAPS, P_I_SHOP, P_I_ME, P_I_PEOPLE, P_I_SETTINGS, P_I_CHAT, P_I_BOOK };
@@ -703,6 +704,7 @@ static void draw(void)
     lay_out();
     keep_in();
 
+    board_dye(pr_get("set_dye"), pr_get("set_shine"));
     board_start();
     board_shade(20, 30, WIDE - 40, HIGH - 40, 120, 0x00000090);
     board_box(0, 0, WIDE, HIGH, 34, 0x6B4F2CFF);             // the strap around it

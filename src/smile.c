@@ -2,6 +2,7 @@
 // can work out from its number and the room. The host says which one really is (never two at once, ten minutes between them) in the room's "dgSmile", so everybody with the mod sees the same one, also who
 // comes later. Without the mod she is a normal titan. Her skeleton, hits, nape and moves are the game's own: only her skin, her speed and her timing are ours.
 // Made from "Aot Smiling Titan rig" by Prime Slayer3D (Sketchfab, CC BY 4.0), changed. The same as Smile.cs of the PC mod: same numbers.
+#include "elo.h"
 #include "smile.h"
 #include "ahead.h"
 #include "game.h"
@@ -107,7 +108,7 @@ static double next_, next_look, missing;                     // next_: the host 
 static struct { void *o; int id; } looked[SEEN];             // titans I have already decided about
 static int looked_at, drawn[DRAWN], drawn_n;
 
-int smile_on(void) { return theirs() ? !room_flag(OFF_KEY) : !pr_get("off_smile"); }
+int smile_on(void) { return theirs() ? !room_flag(OFF_KEY) : !pr_get("off_smile") && !elo_on(); }
 void smile_next_on(void)
 {
     if (theirs()) { note("The host of the server decides that"); return; }
