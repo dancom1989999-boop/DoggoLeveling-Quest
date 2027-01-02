@@ -153,7 +153,7 @@ static void flies(void *go, int from);
 static int which_of(int kind) { return kind == 5 ? giant_now() : B_APE + kind - 1; }
 void flares_made(void *name, void *data, void *go)
 {
-    if (il2_alive(go) && name_has(name, "Flare-Network")) flies(go, 0);
+    if (il2_alive(go) && name_has(name, "Flare-Network")) { flies(go, 0); flares_shot(il2_held(gun)); }
     int kind = kind_of(data);
     if (kind < 0 || kind > OURS) return;
     if (!gun || !il2_alive(go) || (!kind && data) || rebels_here() || !name_has(name, "Flare")) return;
@@ -207,11 +207,7 @@ static int own_hits(Shot *f, V3 was, V3 at, V3 head, double age)
     if (!f->turned && f->moved && vdist(was, f->start) > .45f)            // it has touched something, and not just my hand. Not every picture has a step of it, so standing still takes a moment
         f->turned = far > .02f ? vdot(way, f->way) < .9f * far * sqrtf(vdot(f->way, f->way)) : f->born + age - f->went > .08;
     if (far > .02f) { f->way = way; f->moved = 1; f->went = f->born + age; }
-    if (!f->turned && age < OWN_AFTER) {                     // it leaves the gun: did I hold it at my head or my chest
-        if (f->near < .1f && fabsf(was.y - f->eye.y) < .2f && f->moved) return 1;
-        for (int k = 0; k <= 32; k++) { float d = from_top(vlerp(was, at, k / 32.f), f->eye); if (d < .22f && d < f->near - .05f) return 1; }
-        return 0;
-    }
+    if (!f->turned && age < OWN_AFTER) return 0;             // it leaves the gun. Whether I shot at myself is looked at with the gun: see flares_shot
     float wide = age > 1 && way.y < -.05f ? OWN_FALL : OWN_WIDE;
     for (int k = 0; k <= 8; k++) {
         V3 p = vlerp(was, at, k / 8.f);
@@ -245,6 +241,46 @@ static void look_for(void)
         new_shot(tr, who == my_actor ? 0 : who);
     }
     if (keep) il2_drop(keep);
+}
+/// Did I hold the gun at my head, neck or chest. tip: where its barrel really ends, way: where it points, 1 long.
+static int at_myself(V3 tip, V3 way, V3 eye)
+{
+    V3 head = vup(eye, .02f), to = vsub(head, tip);
+    float ahead = vdot(to, way), off = sqrtf(vdot(to, to));
+    if (off < .13f || (ahead > 0 && ahead < 3 && sqrtf(fmaxf(0, off * off - ahead * ahead)) < .19f)) return 1;
+    float first = from_top(tip, eye);
+    for (int k = 1; k <= 60; k++) { float d = from_top(vadd(tip, vmul(way, k * .025f)), eye); if (d < .19f && d < first - .05f) return 1; }
+    return 0;
+}
+static Q4 game_turned(void *tr)
+{
+    static void *m;
+    if (!m) m = il2_method(il2_class("UnityEngine", "Transform"), "get_rotation", 0, 0);
+    void *r = m ? il2_call(m, tr, 0) : 0;
+    return r ? UNBOX(r, Q4) : (Q4){ 0, 0, 0, 1 };
+}
+/// My gun has shot just now. The game does not let the flare start at the end of the barrel but 85 cm before it: who holds the gun at his head has it behind his head, and who holds it at the ground below it.
+/// So not the flare is looked at but the gun: the way from its real end to me, and to the ground or the wall right beside me.
+#define BARREL .85f
+void flares_shot(void *g)
+{
+    static double last;
+    static void *m_ray;
+    V3 eye;
+    void *e = flares_kill() && il2_alive(g) ? il2_ref(g, il2_field(il2_class_of(g), "barrelEnd")) : 0, *tr = il2_alive(e) ? go_transform(e) : 0;
+    if (!tr || now_s() - last < .2 || rebels_here() || inside() || dead_or_grabbed() || !my_head(&eye, 0)) return;
+    last = now_s();
+    V3 way = qrot(game_turned(tr), (V3){ -1, 0, 0 }), tip = vsub(game_pos(tr), vmul(way, BARREL));
+    int got = at_myself(tip, way, eye);
+    if (!got) {
+        if (!m_ray) m_ray = il2_method(il2_class("UnityEngine", "Physics"), "Raycast", 6, "Vector3,Vector3,,Single,Int32");
+        float hit[16] = { 0 }, far = 3;                      // a RaycastHit: place, direction, face, distance...
+        int mask = 1, no = 1;
+        void *a[] = { &tip, &way, hit, &far, &mask, &no }, *r = m_ray ? il2_call(m_ray, 0, a) : 0;
+        // not my own gear from the side: that hangs at my hips. Right under me only a floor counts
+        if (r && UNBOX(r, unsigned char) && (hypotf(hit[0] - eye.x, hit[2] - eye.z) > .4f || (hit[4] > .7f && way.y < -.3f))) got = hypotf(hypotf(hit[0] - eye.x, hit[2] - eye.z), hit[1] - clampf(hit[1], eye.y - 1.8f, eye.y + .15f)) <= OWN_WIDE;
+    }
+    if (got && frost_got("Your own flare got you")) like_the_game();
 }
 static void hits_me(void)
 {

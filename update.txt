@@ -1,7 +1,7 @@
-2.3.2
+2.3.3
 libdoggoleveling.so
-55afcfa909da8f4aa07cb0a90e9256b71cf56411b3be49017cf78d9248fbf8c8
-69772528
+c8741bd106221991393757afdcd420c8b7bd50afb0f1f128b6c3ec0580c3eb40
+69774080
 maps
 2.3.0
 doggomaps.pak
@@ -13,6 +13,6 @@ doggobosses.pak
 011ab6254a4f606fe872e24a6efcc79ba410bdbb054697ee4b02311d3c88be41
 38419344
 news
-Every flare near your body kills you now, like the game's own PvP. Yours too. You can switch it off
-The leaderboard in the single player Titan Forest is back where the game has it
+Shoot yourself in the head with your flare and you die now. At your feet and your chest too
+PC: the leaderboard in the single player Titan Forest shows names again
 Better maps, bosses and titans start on. Switch off what you don't want

@@ -1,5 +1,6 @@
 #include "frost.h"
 #include "help.h"
+#include "flares.h"
 #include "arena.h"
 #include "hooks.h"
 #include "world.h"
@@ -149,11 +150,21 @@ static int on_ldash(void *self, void *m) { dashing++; int r = old_ldash(self, m)
 static int on_rdash(void *self, void *m) { dashing++; int r = old_rdash(self, m); dashing--; return r; }
 
 static void (*old_gun)(void *, void *), (*old_gun1)(void *, void *);
-static void on_gun(void *self, void *m) { if (!menu_pulled()) old_gun(self, m); }      // the flare gun, in a server and alone: the same
-static void on_gun1(void *self, void *m) { if (!menu_pulled()) old_gun1(self, m); }
+static void *f_can, *f_can1;
+/// The flare gun, in a server and alone: the same. When it was loaded before and is not after, it has shot just now.
+static void gun_(void *self, void *m, void (*old)(void *, void *), void *can)
+{
+    if (menu_pulled()) return;
+    int was = can && il2_bool(self, can);
+    old(self, m);
+    if (was && il2_alive(self) && !il2_bool(self, can)) flares_shot(self);
+}
+static void on_gun(void *self, void *m) { gun_(self, m, old_gun, f_can); }
+static void on_gun1(void *self, void *m) { gun_(self, m, old_gun1, f_can1); }
 
 int help_start(void)
 {
+    f_can = il2_field(il2_class("", "NetworkFlareGun"), "canFire"); f_can1 = il2_field(il2_class("", "FireFlare"), "canFire");
     hook(il2_class("", "NetworkFlareGun"), "Update", 0, on_gun, &old_gun);
     hook(il2_class("", "FireFlare"), "Update", 0, on_gun1, &old_gun1);
     int n = hook(k_pc, "UpdateMovement", 0, on_move, &old_move);
