@@ -27,17 +27,21 @@ static const struct { const char *map; V3 at; float yaw; } spots[] = {
     { "Shiganshina", { -16.03f, 91.15f, 453.31f }, 91.77f }, { "UtgardKeep", { 38.212f, 65.056f, 182.31f }, 180 }, { "CrystalCaves", { 31.894f, 21.027f, 862.42f }, 177.55f } };
 static const struct { const char *field, *where, *type; } links[] = {
     { "_leftHook", "GrappleHook Left/Hook", "GrappleHook" }, { "_rightHook", "GrappleHook Right/Hook", "GrappleHook" }, { "_laserPointer", "UIHelpers/LaserPointer", 0 },
-    { "_reticle", "OVRCameraRig/TrackingSpace/CenterEyeAnchor/VRCameraUI/Reticle", 0 }, { "_nonInteractMenu", "OVRCameraRig/TrackingSpace/LeftHandAnchor/NonInteractMenu", 0 }, { "_player", "DeathTrigger", "Collider" } };
-enum { LINKS = sizeof links / sizeof *links };
+    { "_reticle", "OVRCameraRig/TrackingSpace/CenterEyeAnchor/VRCameraUI/Reticle", 0 }, { "_nonInteractMenu", "OVRCameraRig/TrackingSpace/LeftHandAnchor/NonInteractMenu", 0 }, { "_player", "DeathTrigger", "Collider" },
+    // the game of the store (v0.5.0) has these in place of the hooks, the reticle and the menu
+    { "_reticleLeft", "OVRCameraRig/TrackingSpace/CenterEyeAnchor/VRCameraUI/Reticle/LeftWhiteReticle", "Image" }, { "_reticleRight", "OVRCameraRig/TrackingSpace/CenterEyeAnchor/VRCameraUI/Reticle/RightWhiteReticle", "Image" } };
+enum { LINKS = sizeof links / sizeof *links, LASER = 2, PLAYER = 5, DOTS = 6 };
 
 static uint32_t kept, stand, on, eye, menu_part, open_part, head_copy;
+static int old_game;                                          // v0.5.0: it keeps your hooks in with the gas, and it puts the pointer out even when your menu is open
 static V3 begin_at, at, look, was_at;
 static int kind, home_kind;                                   // 1: on free ground, from 2 on: one of his spots
 static float size_ = 1;
-static int near_, started, woken, has_start, ready;
+static unsigned char gas[2];                                 // as it was before I came to the mirror
+static int near_, started_call, started, woken, has_start, ready;
 static double began, next_look, last_move;
 static char level[64];
-static void *k_av, *t_av, *t_canvas, *t_cam, *t_btn, *t_col, *f_mirror, *f_head, *f_player, *f_link[LINKS], *t_link[LINKS], *f_nogas[2], *f_eye, *f_rigmenu, *m_enter, *m_leave, *m_clone, *m_keep, *m_up, *m_rot, *m_root, *m_find, *m_parent, *m_goof, *m_inkids, *m_allkids, *m_layer, *m_world, *m_put, *m_ray, *m_active, *m_click, *m_view, *m_mine, *m_rpc, *m_int, *m_setname, *t_net, *k_obj, *k_int, *k_float, *f_calls, *f_list, *f_target, *f_method, *f_dirty, *m_kid, *m_kids;
+static void *k_av, *t_av, *t_canvas, *t_cam, *t_btn, *t_col, *f_mirror, *f_head, *f_player, *f_link[LINKS], *t_link[LINKS], *f_nogas[2], *f_canvas, *f_eye, *f_rigmenu, *m_enter, *m_leave, *m_clone, *m_keep, *m_up, *m_rot, *m_root, *m_find, *m_parent, *m_goof, *m_inkids, *m_allkids, *m_layer, *m_world, *m_put, *m_ray, *m_active, *m_click, *m_view, *m_mine, *m_rpc, *m_int, *m_setname, *t_net, *k_obj, *k_int, *k_float, *f_calls, *f_list, *f_target, *f_method, *f_dirty, *m_kid, *m_kids;
 
 static int yes(void *r) { return r && UNBOX(r, unsigned char); }
 static void set1(void *m, void *self, void *v) { void *a[] = { v }; if (m && self) il2_call(m, self, a); }
@@ -48,7 +52,17 @@ static void under(void *tr, void *parent) { unsigned char no = 0; void *a[] = { 
 static void drop(uint32_t *h) { il2_drop(*h); *h = 0; }
 static int is_on(uint32_t h) { void *o = il2_held(h); return il2_alive(o) && yes(il2_call(m_active, o, 0)); }
 static int server(void) { return in_room && !strncmp(map_name(), "Multi_", 6); }
-static void clear(void) { drop(&stand); drop(&on); drop(&eye); drop(&menu_part); drop(&open_part); drop(&head_copy); near_ = started = woken = has_start = kind = home_kind = 0; began = now_s(); }
+/// The menu on my hand is open: it needs the pointer.
+static int hand_menu(void) { void *t = il2_alive(il2_held(eye)) ? child(il2_call(m_root, il2_held(eye), 0), links[4].where) : 0, *g = t ? go_of(t) : 0; return il2_alive(g) && yes(il2_call(m_active, g, 0)); }
+static int find_eye(void)
+{
+    if (il2_alive(il2_held(eye))) return 1;
+    void *pm = game_player(), *e = pm && f_eye ? il2_ref(pm, f_eye) : 0;
+    if (!il2_alive(e)) return 0;
+    drop(&eye); eye = il2_hold(go_transform(e));
+    return 1;
+}
+static void clear(void) { if (started_call) { started_call = 0; for (int i = 0; i < 2; i++) if (f_nogas[i]) il2_sset(f_nogas[i], &gas[i]); } drop(&stand); drop(&on); drop(&eye); drop(&menu_part); drop(&open_part); drop(&head_copy); near_ = started = woken = has_start = kind = home_kind = 0; began = now_s(); }
 
 void mirror_keep(void *m)
 {
@@ -62,7 +76,7 @@ void mirror_keep(void *m)
     game_place(root, (V3){ -28.73f, 0, -30.92f }, qturn(0, 90, 0));      // where the game has it, whatever moved it
     void *a[] = { both }, *c = il2_call(m_clone, 0, a);
     game_place(root, p0, q0);
-    if (il2_alive(c)) { go_show(c, 0); drop(&kept); kept = il2_hold(c); set1(m_keep, 0, c); set1(m_setname, c, il2_str("DoggoLeveling_MirrorKept")); }
+    if (il2_alive(c)) { go_show(c, 0); drop(&kept); kept = il2_hold(c); set1(m_keep, 0, c); set1(m_setname, c, il2_str("DoggoLeveling_MirrorKept")); say("the mirror: kept for the servers"); }
     under(h, was); under(root, 0);
     game_destroy(both);
 }
@@ -172,7 +186,7 @@ static void home(void *m)
     game_place(root, p, q);
     game_scale(tr, (V3){ 3.6f, 5, 3.6f }); tr_local(tr, vadd(middle, vmul(front, 1.9f)));
     if (my_eyes(&me, &e)) { V3 d = vsub(me, vadd(at, vmul(look, 1.9f))); d.y = 0; if (vlen(d) < 1.8f) return; }
-    if (!il2_alive(il2_ref(m, f_link[0]))) return;
+    if (!il2_alive(il2_ref(m, f_link[old_game ? LASER : 0])) || (old_game && find_eye() && hand_menu())) return;
     void *a[] = { il2_ref(m, f_player) };                    // I am not at it any more
     il2_call(m_leave, m, a);
 }
@@ -187,14 +201,16 @@ static int place(V3 me)
 
 // ---- in a server ----
 
-/// The game's own way to open and close it: the pointer, and no hooks while you choose. Your gas stays as it is.
+/// The game's own way to open and close it: the pointer, and no hooks while you choose. Afterwards your gas is as it was.
 static void call_it(void *m)
 {
-    unsigned char gas[2] = { 0, 0 };
     void *o = il2_held(on), *a[] = { f_player ? il2_ref(o, f_player) : 0 };
-    for (int i = 0; i < 2; i++) if (f_nogas[i]) il2_sget(f_nogas[i], &gas[i]);
+    if (m == m_enter || !started_call) for (int i = 0; i < 2; i++) if (f_nogas[i]) il2_sget(f_nogas[i], &gas[i]);
     il2_call(m, o, a);
-    for (int i = 0; i < 2; i++) if (f_nogas[i]) il2_sset(f_nogas[i], &gas[i]);
+    started_call = m == m_enter;
+    if (!started_call) for (int i = 0; i < 2; i++) if (f_nogas[i]) il2_sset(f_nogas[i], &gas[i]);
+    void *laser = !started_call && old_game && hand_menu() ? il2_ref(o, f_link[LASER]) : 0;
+    if (il2_alive(laser)) go_show(laser, 1);
 }
 static void come(int yes_)
 {
@@ -247,6 +263,7 @@ static void make(void *rig)
         if (il2_alive(o)) il2_set(m, f_link[i], o);
     }
     unsigned char no = 0;
+    for (int i = 0; i < 2 && old_game; i++) if (!il2_alive(il2_ref(m, f_link[DOTS + i]))) { say("the mirror in a server: no dot %d", i); }
     void *box = game_part(go_of(m), t_col);                  // the game's box for it would fill up your gas
     if (il2_alive(box)) set1(m_put, box, &no);
     void *root = up(game_transform(m)), *mp = child(root, "CustomizeMenu"), *op = child(root, "AcitvateCanvas"), *cam = game_part(go_of(il2_held(eye)), t_cam);
@@ -261,6 +278,8 @@ static void make(void *rig)
     drop(&head_copy); head_copy = il2_hold(go_of(h)); go_show(go_of(h), 0);
     go_show(go, 1);
     put();
+    if (old_game) { void *c = f_canvas ? il2_ref(m, f_canvas) : 0; if (il2_alive(c)) go_show(go_of(c), 0); started = 1; }      // there is nothing to undo there: it only waits for you
+    say("the mirror in a server: it stands at %.1f %.1f %.1f, %.0f metres from you", at.x, at.y, at.z, vdist(at, game_pos(il2_held(eye))));
 }
 
 void mirror_tick(void *rig, void *there)
@@ -271,7 +290,7 @@ void mirror_tick(void *rig, void *there)
     void *st = il2_held(stand);
     if (stand && !il2_alive(st)) clear();
     if (!server() || !il2_alive(il2_held(kept)) || !rig) { if (il2_alive(st) && !server()) { away(); clear(); } return; }
-    if (!il2_alive(il2_held(eye))) { void *pm = game_player(), *e = pm && f_eye ? il2_ref(pm, f_eye) : 0; if (!il2_alive(e)) return; drop(&eye); eye = il2_hold(go_transform(e)); }
+    if (!find_eye()) return;
     double t = now_s();
     if (t - began < 4) return;
     V3 me = game_pos(il2_held(eye)), fw = game_forward(il2_held(eye));
@@ -338,7 +357,8 @@ void mirror_init(void)
     k_av = il2_class("", "AvatarCustomization"); k_obj = il2_class("System", "Object"); k_int = il2_class("System", "Int32"); k_float = il2_class("System", "Single");
     t_av = type_("", "AvatarCustomization"); t_canvas = type_("UnityEngine", "Canvas"); t_cam = type_("UnityEngine", "Camera"); t_btn = type_("UnityEngine.UI", "Button"); t_col = type_("UnityEngine", "BoxCollider"); t_net = type_("", "NetworkCosmetics");
     f_mirror = il2_field(k_av, "_mirror"); f_head = il2_field(k_av, "_animeHead"); f_player = il2_field(k_av, "_player"); f_nogas[0] = il2_field(sv, "outOfLeftGas"); f_nogas[1] = il2_field(sv, "outOfRightGas"); f_eye = il2_field(il2_class("", "PlayerManager"), "centerEyeAnchor"); f_rigmenu = il2_field(il2_class("", "Cosmetics"), "_avatarCustomization");
-    for (int i = 0; i < LINKS; i++) { f_link[i] = il2_field(k_av, links[i].field); if (links[i].type) t_link[i] = type_(i == LINKS - 1 ? "UnityEngine" : "", links[i].type); }
+    for (int i = 0; i < LINKS; i++) { f_link[i] = il2_field(k_av, links[i].field); if (links[i].type) t_link[i] = type_(i == PLAYER ? "UnityEngine" : i >= DOTS ? "UnityEngine.UI" : "", links[i].type); }
+    old_game = !f_link[0] && f_link[DOTS] && f_link[DOTS + 1]; f_canvas = il2_field(k_av, "_canvas");
     m_enter = il2_method(k_av, "OnTriggerEnter", 1, 0); m_leave = il2_method(k_av, "OnTriggerExit", 1, 0);
     m_clone = il2_method(ob, "Instantiate", 1, "Object"); m_keep = il2_method(ob, "DontDestroyOnLoad", 1, 0); m_setname = il2_method(ob, "set_name", 1, 0);
     m_up = il2_method(tr, "get_parent", 0, 0); m_root = il2_method(tr, "get_root", 0, 0); m_rot = il2_method(tr, "get_rotation", 0, 0); m_find = il2_method(tr, "Find", 1, 0); m_parent = il2_method(tr, "SetParent", 2, 0); m_kid = il2_method(tr, "GetChild", 1, 0); m_kids = il2_method(tr, "get_childCount", 0, 0);
@@ -348,7 +368,7 @@ void mirror_init(void)
     m_view = il2_method(il2_class("Photon.Pun", "MonoBehaviourPun"), "get_photonView", 0, 0); m_mine = il2_method(view, "get_IsMine", 0, 0); m_rpc = il2_method(view, "RPC", 3, "String,RpcTarget"); m_int = il2_method(il2_class("UnityEngine", "PlayerPrefs"), "GetInt", 2, 0);
     void *pc = il2_class("UnityEngine.Events", "PersistentCall"), *ev = il2_class("UnityEngine.Events", "UnityEventBase");
     f_calls = il2_field(ev, "m_PersistentCalls"); f_dirty = il2_field(ev, "m_CallsDirty"); f_list = il2_field(il2_class("UnityEngine.Events", "PersistentCallGroup"), "m_Calls"); f_target = il2_field(pc, "m_Target"); f_method = il2_field(pc, "m_MethodName");
-    ready = t_av && t_canvas && t_cam && t_btn && t_col && t_net && f_mirror && f_head && f_player && f_link[0] && f_eye && m_enter && m_leave && m_clone && m_keep && m_up && m_rot && m_root && m_find && m_parent && m_goof && m_inkids && m_allkids && m_layer && m_active && m_world && m_put && m_ray && m_click && m_view && m_mine && m_rpc && m_int && m_setname && m_kid && m_kids && f_calls && f_list && f_target && f_method;
-    say("the mirror: %s", ready ? "ready" : "as the game has it");
+    ready = t_av && t_canvas && t_cam && t_btn && t_col && t_net && f_mirror && f_head && f_player && f_link[LASER] && (f_link[0] || (old_game && t_link[DOTS] && f_canvas)) && f_eye && m_enter && m_leave && m_clone && m_keep && m_up && m_rot && m_root && m_find && m_parent && m_goof && m_inkids && m_allkids && m_layer && m_active && m_world && m_put && m_ray && m_click && m_view && m_mine && m_rpc && m_int && m_setname && m_kid && m_kids && f_calls && f_list && f_target && f_method;
+    say("the mirror: %s", ready ? old_game ? "ready, the way of v0.5.0" : "ready" : "as the game has it");
 }
 int mirror_start(void) { return ready ? hook(k_av, "OnPress_RearCam", 0, on_rear, &old_rear) : 0; }
