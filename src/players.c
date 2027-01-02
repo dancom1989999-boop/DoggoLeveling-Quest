@@ -5,6 +5,7 @@
 #include "progress.h"
 #include "vec.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 Person people[24];
@@ -81,6 +82,8 @@ static void text_of(void *s, char *out, int size)
     out[n] = 0;
 }
 
+static void *prop(void *props, const char *key);
+void *props_get(void *props, const char *key) { return prop(props, key); }
 static void *prop(void *props, const char *key) { void *a[] = { il2_str(key) }; return props ? il2_call(m_item, props, a) : 0; }
 
 static void look(void)
@@ -125,6 +128,7 @@ static void look(void)
         q->prop = il2_is(v = prop(props, "dgProp"), "Int32") ? UNBOX(v, int32_t) : 1;
         char clan[40];
         text_of(prop(props, "dgClan"), clan, sizeof clan);
+        text_of(prop(props, "dgFind"), q->find, sizeof q->find);      // his clan, if he lets himself be found: see pals.inc
         if (sscanf(clan, "%5[A-Z]:%d:%d", q->clan, &q->clan_week, &q->clan_kills) != 3 || q->clan_kills < 0 || q->clan_kills > 20000) q->clan[0] = 0;
         text_of(prop(props, "dgCode"), q->code, sizeof q->code);      // the friend code, if friends and clans are on there
         char ver[16];

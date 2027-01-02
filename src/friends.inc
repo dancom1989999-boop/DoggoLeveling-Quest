@@ -2,7 +2,7 @@
 #include "online.h"
 
 static Online on_;                                           // as it was when the page was drawn: what you press is what you saw
-#define SHARED "What others see:\n\n- <b>Your friends</b>: your name, level, kills, awards, if you are online, and the server and map you are in. A private server only as \"private server\".\n- <b>Everyone</b>, if you are in a clan: your name, level and kills, and when you last played, in the list of clans.\n- <b>The maker of this mod</b>: your name, level, kills, awards, and if you are online.\n\nNothing else is sent. You can switch it off or delete it here at any time."
+#define SHARED "What others see:\n\n- <b>Your friends</b>: your name, level, kills, awards, if you are online, and the server and map you are in. A private server only as \"private server\".\n- <b>Everyone</b>, if you are in a clan: your name, level and kills, and when you last played, in the list of clans.\n- <b>The list of servers</b>, if you are in a clan: that somebody of your clan is in that server. Not who.\n- <b>The maker of this mod</b>: your name, level, kills, awards, and if you are online.\n\nNothing else is sent. You can switch it off or delete it here at any time."
 #define YELLOW(s) "<color=" GOLD ">" s "</color>"
 
 /// It is not switched on, or there is no connection: the page says so, and that is all of it.
@@ -61,6 +61,9 @@ static void friends_page(void)
         }
         tiles(1, 0);
     }
+    if (pal_seconds() >= 0 || pal_places_n) head("Go to them");
+    if (pal_seconds() >= 0) { thing_to(pal_stay, "Stay here"); face(P_I_STOP); tint_(RED_); value("joining in %d", pal_seconds()); }
+    for (int i = 0; i < pal_places_n; i++) { thing_n(pal_go, i, "Join %s", pal_places[i].who); face(P_I_ENTER); value("%d of %d%s", pal_places[i].players, pal_places[i].max, pal_places[i].full ? ", full" : ""); loud(); }
     int n = 0;
     for (int i = 0; i < on_.friend_n; i++) n += online_is_on(&on_.friends[i]);
     if (on_.friend_n) head("Friends: %d of %d online", n, on_.friend_n); else { head("Friends"); words("You have no friends here yet. Add one with a code, or someone who is in your server."); }
@@ -74,7 +77,8 @@ static void friends_page(void)
     }
     thing_n(to_page, ADD_FRIEND, "Add a friend"); face(P_I_PLUS); loud(); does("Press to open the page");
     head("About you");
-    thing_to(online_place_switch, "My friends see where I am"); face(P_I_HERE); turned(online_place()); tip("On: your friends see your server and your map.\n\nOff: they only see that you are online.");
+    thing_to(pal_auto_flip, "Join friends and my clan by itself"); face(P_I_ENTER); turned(pal_auto()); tip("On the page with the servers you go to a friend, or to somebody of your clan, after five seconds. Open this menu to stay.\n\nOnly servers in your region that are in the list of the game and not full.");
+    thing_to(online_place_switch, "My friends and clan find me"); face(P_I_HERE); turned(online_place()); tip("On: your friends see your server and your map, and your clan sees in which server somebody of it is, so they can join you.\n\nOff: they only see that you are online.");
     thing_to(online_switch, "Switch friends and clans off"); face(P_I_HIDE); tip("You are offline for everyone. Your friends and your clan stay, for when you switch it on again."); again("Press again to switch it off");
     thing_to(all_away, "Delete everything about me"); face(P_I_TRASH); tint_(RED_); tip("Out of the database: your name, stats, friends, and you leave your clan. Your level and coins stay. It can't be undone."); again("Press again to delete it");
     about(P_I_PEOPLE, "Friends", "Point at a friend to see the stats.\n\n%s", SHARED);

@@ -376,14 +376,16 @@ void online_tick(void)
         if (known) clan_is_now(tag);                         // the letters above my head follow the database
         if (in_room && known) publish_text("dgCode", code);
     }
-    int watching = menu_at_friends();
-    if (watching && next_beat > t + 20) next_beat = t + 1;   // you look at it: it has to be fresh
+    int watching = menu_at_friends(), looks = pal_looking();
+    static int was_in;
+    if (in_room != was_in) { was_in = in_room; if (next_beat > t + 4) next_beat = t + 4; }      // my friends should not look for me where I was
+    if ((watching || looks) && next_beat > t + 20) next_beat = t + 1;   // you look at it: it has to be fresh
     if (t < next_beat) return;
     pthread_mutex_lock(&m); int waits = busy || job_n; pthread_mutex_unlock(&m);
     if (waits) return;
     online_lock(); int trouble = online.trouble; online_free();
-    int full = watching || !last_full || t > last_full + 300;
+    int full = watching || looks || !last_full || t > last_full + 300;
     if (full) last_full = t;
-    next_beat = t + (watching ? 20 : trouble ? 60 : 85);
+    next_beat = t + (watching ? 20 : looks ? 25 : trouble ? 60 : 85);
     online_do(full ? ON_FULL : ON_BEAT, 0);
 }

@@ -4,7 +4,8 @@
 // His own blows, the way he falls and how he burns were made for this mod (tools/erenmoves.py, tools/erenskin.py).
 // Three fights in one, as the maker of the mod wrote them down (31 December): 1. A few cuts in his legs, and he falls. 2. He gets up with crystal on his legs and his nape. Three
 // hits of 1,100 or more break the crystal of a leg, then that leg takes 5 to 10 cuts, quickly, or it grows back. Then the other leg, he falls, and 1,100 damage break the crystal
-// on his nape. 3. He goes berserk and burns: his great blows make him too hot, he breaks down, and only his glowing back counts, and only then.
+// on his nape. 3. He goes berserk and burns: 5,000 damage to his legs, and 1,500 more for each other player, brings him down, and only his glowing back counts, and only then.
+// Nobody hurt him for a minute: he gets slow, until somebody has hit him again.
 // The same numbers and messages as AttackTitan.cs of the PC mod: change them only in both. The host moves him and counts. Every player's own game says whether he got
 // that player, and what that player's blades hit.
 #include "records.h"
@@ -62,8 +63,10 @@ enum { RUNS = 2 };                                // what else the host says abo
 #define BACK_FROM 1.f                                        // while he is too hot
 #define BACK_TO 7.2f
 #define GETS_UP 8.6f                                         // here in the move he starts to get up
-#define HEAT 7.f                                             // so many great blows. Cuts heat him too: this much is one of them
-#define HEAT_CUTS 3000
+#define HEAT 1.f
+#define LEGS_TAKE 5000.f                                     // berserk: this much damage to his legs brings him down
+#define LEGS_MORE 1500.f                                     // and this for each other player
+#define BORED 60                                             // nobody hurt him for so long: he gets slow
 #define COOLDOWN 2.6
 #define COOLDOWN_FIRE .8                                     // berserk: hardly a rest between his combos
 #define FAST 1.35f                                           // and every blow is that much faster
@@ -186,11 +189,17 @@ static float healed(int k) { return clamp01((float)(now_s() - legs[k].at) / heal
 static const char *leg_name(int k) { return k ? "right" : "left"; }
 static int down(void) { return act == DOWNED || act == OVERHEAT; }
 /// Berserk his blows are faster. What he says and how he lies there are not.
-static float tempo_of(int m) { return phase == TWO && m >= HOOK && m != ROAR && m != DOWNED && m != KILLED && m != OVERHEAT ? FAST : 1; }
+static int slug;
+static double tired_until;
+static int tired(void) { return now_s() < tired_until; }
+/// So many seconds until he gets slow, if nobody hurts him.
+static float awake(void) { return (float)(BORED - (now_s() - fmax(last_hurt, phase_at))); }
+static float legs_need(void) { return LEGS_TAKE + LEGS_MORE * (in_room && people_n > 1 ? people_n - 1 : 0); }
+static float tempo_of(int m) { int blow = m >= HOOK && m != ROAR && m != DOWNED && m != KILLED && m != OVERHEAT; return (phase == TWO && blow ? FAST : 1) * (slug && blow ? .65f : 1); }
 static float act_time(void) { return (float)(now_s() - act_at) * tempo_of(act); }
 static int nape_open(void) { return mends() || (phase == FIRM && act == DOWNED && act_time() > NAPE_FROM && act_time() < NAPE_TO + HOLD); }
 static int back_open(void) { return phase == TWO && act == OVERHEAT && act_time() > BACK_FROM && act_time() < BACK_TO; }
-static float quick(void) { return phase == TWO ? 2 : wild() && hard_() ? 1.35f : 1; }
+static float quick(void) { return (phase == TWO ? 2 : wild() && hard_() ? 1.35f : 1) * (tired() ? .5f : 1); }
 static V3 ahead(float y) { return (V3){ sinf(y * PI / 180), 0, cosf(y * PI / 180) }; }
 static float flat(V3 a, V3 b) { return hypotf(a.x - b.x, a.z - b.z); }
 static float towards(float a, float b, float step) { float d = angle_to(a, b); return a + clampf(d, -step, step); }
@@ -238,7 +247,7 @@ static void remove_him(void) { clear(); quiet = now_s() + 2; }      // late mess
 
 const char *eren_status(void)
 {
-    static char s[240];
+    static char s[360];
     char l[2][70];
     if (phase == COMING) return "The Attack Titan is coming!";
     if (phase == HARDENS) return "The Attack Titan's legs and nape turn into crystal!";
@@ -254,7 +263,10 @@ const char *eren_status(void)
             else if (legs[k].is == BARE) snprintf(l[k], sizeof l[k], "bare, %d of %d cuts, %.0f seconds left", legs[k].count, need, fmax(0, QUICKLY - now_s() + legs[k].at));
             else strcpy(l[k], "done");
         snprintf(s, sizeof s, "Attack Titan. Left leg: %s. Right leg: %s.", l[0], l[1]);
-    } else snprintf(s, sizeof s, "Attack Titan, berserk: %d%% health left. %s", (int)ceilf(part01 * 100), back_open() ? "He is too hot! Cut his glowing back!" : "His great blows make him too hot.");
+    } else snprintf(s, sizeof s, "Attack Titan, berserk: %d%% health left. %s", (int)ceilf(part01 * 100), back_open() ? "He is down! Cut his glowing back!" : "");
+    if (phase == TWO && !back_open()) { size_t n = strlen(s); snprintf(s + n, sizeof s - n, "Cut his legs to bring him down: %d of %d damage.", (int)(fminf(heat, 1) * legs_need()), (int)legs_need()); }
+    size_t n = strlen(s);
+    if (tired()) snprintf(s + n, sizeof s - n, " <b>He is slow now</b>, until somebody has hit him."); else if (awake() < 45) snprintf(s + n, sizeof s - n, " Slow in %.0f seconds if nobody hits him.", fmaxf(0, awake()));
     return s;
 }
 
@@ -263,7 +275,7 @@ const char *eren_status(void)
 static void next(int to) { phase = to; phase_at = now_s(); soon = 1; }
 static void doit(int what)
 {
-    if (phase == TWO) heat += what == RAPID || what == POUND ? 1.5f : what == HAMMER || what == CHARGE || what == JUMP || what == LEAP ? 1 : what == BITE || what == BACKFIST || what == HURL ? .5f : 0;      // great blows heat him
+    slug = tired();                                          // this blow is a slow one, from its beginning to its end
     act = what; act_at = now_s(); cues = 0; soon = 1;
 }
 static void speaks(int what);
@@ -275,8 +287,8 @@ static void send_state(int sure)
     soon = 0;
     next_send = t + .125;
     heard = t;
-    float f[NUMBERS] = { phase, pos.x, pos.y, pos.z, yaw, act, act >= 0 ? (float)(t - act_at) : 0, part01, flags, hunting ? target : -1, walking, clamp01(heat / HEAT), (float)(t - phase_at), most_, cuts, need, nape_done, legs[0].is, legs[0].count, (float)(t - legs[0].at), legs[1].is, legs[1].count, (float)(t - legs[1].at) };
-    net_msg(sure, 0, "eren2", "iF", OP_STATE, f, NUMBERS);
+    float f[NUMBERS + 1] = { phase, pos.x, pos.y, pos.z, yaw, act, act >= 0 ? (float)(t - act_at) : 0, part01, flags | (tired() ? 4 : 0) | (slug ? 8 : 0), hunting ? target : -1, walking, clamp01(heat / HEAT), (float)(t - phase_at), most_, cuts, need, nape_done, legs[0].is, legs[0].count, (float)(t - legs[0].at), legs[1].is, legs[1].count, (float)(t - legs[1].at), clampf(awake(), 0, 99) };
+    net_msg(sure, 0, "eren2", "iF", OP_STATE, f, NUMBERS + 1);
 }
 
 void eren_summon(V3 where)
@@ -290,7 +302,7 @@ void eren_summon(V3 where)
     ways_who = 4; ways_clear();
     most_ = health = FIRE_HEALTH * frost_crowd(14);
     part01 = 1; target = -1; last_hurt = -100; next_way = 0;
-    heat = 0; last_blow = chain = -1; roared = 0; angry_until = 0;
+    heat = 0; last_blow = chain = -1; roared = slug = 0; angry_until = tired_until = 0;
     next_attack = now_s() + 6;
     next(COMING);
     doit(ROAR);
@@ -436,9 +448,9 @@ static void hunt(double t, float dt)
             chain = -1;
             if (b < 0 && linked) next_attack = t + .25;
             if (b >= 0) {
-                last_blow = b;
+                last_blow = b; slug = tired();
                 if (!linked) links = phase == TWO && rolls(100) < 60 ? 2 + rolls(4) : 0;
-                next_attack = t + lasts[b] / tempo_of(b) + (linked ? REST_COMBO : rnd(2, 3));      // then he walks around you for a while
+                next_attack = t + lasts[b] / tempo_of(b) + (linked ? REST_COMBO : rnd(2, 3) * (tired() ? 2 : 1));      // then he walks around you for a while
                 if ((!linked || phase == TWO) && (chain = follow_up(b, far, head.y - 1.6f - pos.y)) >= 0) next_attack = t;
                 doit(b);
                 if ((phase == TWO || (wild() && hard_())) && !linked && t > next_rage) { next_rage = t + rnd(7, 11); say_voice(V_ROAR); }      // he can't keep quiet any more
@@ -471,7 +483,11 @@ static void lead(float dt)
         int done = act;
         act = -1; soon = 1;
         if (done == DOWNED || done == OVERHEAT) { heat = 0; next_attack = t + 1.2; }
-        if (done != DOWNED && done != OVERHEAT && phase == TWO && heat >= HEAT && chain < 0) { heat = 0; chain = -1; walking = 0; doit(OVERHEAT); say_voice(V_BREAK); frost_announce("He is too hot! Cut his glowing back!"); }
+    }
+    if (phase == TWO && heat >= HEAT && act < 0) { heat = 0; chain = -1; walking = 0; doit(OVERHEAT); say_voice(V_BREAK); frost_announce("His legs give way! Cut his glowing back!"); }
+    if (fights() && !down() && awake() <= 0) {
+        if (!tired()) { frost_announce("Nobody hit him for a minute: he gets slow!"); soon = 1; }
+        tired_until = t + 6;                                 // and for a few seconds after the next hit
     }
     if (phase == COMING) { if (t - phase_at > 4.2) { cuts = 0; next(ONE); need = needs(); announce("Cut his legs until he falls!"); } }
     else if (phase == HARDENS) {                             // he lies there, gets up, and roars: then his legs are crystal
@@ -564,7 +580,7 @@ static void damage(int limb, float amount, int who)
     }
     if (down()) return;                                      // nothing else counts now
     if (limb != 0 && limb != 1) return;                      // only his legs
-    if (phase == TWO) heat += amount / HEAT_CUTS / frost_crowd(14);
+    if (phase == TWO) { heat += amount / legs_need(); if (heat >= HEAT) chain = -1; }      // after the blow he is in
     else if (phase == ONE) { if (++cuts >= need) { falls(); return; } }
     else if (legs[limb].is == CRYSTAL) {
         if (amount < STRONG) return;
@@ -604,7 +620,7 @@ int eren_message(int from, int host, void **d, int n)
         pos = (V3){ f[1], f[2], f[3] }; yaw = fmodf(f[4], 360);
         double at = t - fmaxf(0, f[6]);
         if (a != act || (a >= 0 && fabs(at - act_at) > .6)) { act = a; act_at = at; cues = 0; }
-        part01 = clamp01(f[7]); flags = (int)f[8] & 3; heat = clamp01(f[11]) * HEAT; cuts = (int)clampf(f[14], 0, 99); need = (int)clampf(f[15], 1, 99); nape_done = clampf(f[16], 0, NAPE_BREAKS);
+        part01 = clamp01(f[7]); flags = (int)f[8] & 3; slug = ((int)f[8] & 8) != 0; tired_until = (int)f[8] & 4 ? t + 4 : 0; if (il2_count(d[2]) > NUMBERS) last_hurt = t - BORED + clampf(f[NUMBERS], 0, 99); heat = clamp01(f[11]) * HEAT; cuts = (int)clampf(f[14], 0, 99); need = (int)clampf(f[15], 1, 99); nape_done = clampf(f[16], 0, NAPE_BREAKS);
         for (int k = 0; k < 2; k++) { legs[k].is = (int)clampf(f[17 + k * 3], 0, 3); legs[k].count = (int)clampf(f[18 + k * 3], 0, 99); legs[k].at = t - f[19 + k * 3]; }
         target = (int)f[9]; hunting = target >= 0; walking = f[10] > 0; phase_at = t - f[12]; most_ = fmaxf(1, f[13]);
         phase = p; heard = t; leads = 0;
@@ -1178,7 +1194,7 @@ static const char *where_(void)
 {
     if (phase == ONE || phase == HARDENS) return "Cut his legs!";
     if (phase == FIRM) return down() && !mends() ? "Only the crystal on his nape counts now" : mends() ? "Only his legs and his nape count now" : legs[0].is == LAME ? "Only his right leg counts now" : legs[1].is == LAME ? "Only his left leg counts now" : "Only his legs count now";
-    return back_open() ? "Only his glowing back counts now" : "Cut his legs until he is too hot, then his back";
+    return back_open() ? "Only his glowing back counts now" : "Cut his legs until he goes down, then his back";
 }
 static void flame(V3 p, V3 way, float size, float heat);
 static void hurt(int limb, float amount, V3 at, int blade)

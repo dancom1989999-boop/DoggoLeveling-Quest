@@ -10,8 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MOST 260
-typedef struct { Air a; float age, spin; } Bit;
+#define MOST 440
+typedef struct { Air a; float age, spin; int strip; } Bit;
 static Bit bits[2][MOST];                                    // 0: soft ones, 1: those that shine
 static int many[2], tried, in_forest, dusts, seen[2];
 static uint32_t tex, mat[2], mesh[2], go[2], arr_v, arr_c;
@@ -29,6 +29,13 @@ void air_add(const Air *a)
     else for (int j = 1; j < many[k]; j++) if (bits[k][j].a.life - bits[k][j].age < bits[k][i].a.life - bits[k][i].age) i = j;      // full: the one that was nearly gone
     bits[k][i] = (Bit){ *a, 0, rnd(0, 6.28f) };
     if (a->pic == AIR_FLAME || a->pic == AIR_FLAME + 1 || a->pic == AIR_SLIME) bits[k][i].spin = 0;      // these stand upright
+}
+
+/// A straight piece of light from a to b, soft at its sides: lightning is made of them. It stays where it is.
+void air_strip(V3 a, V3 b, float wide, float life, unsigned colour)
+{
+    if (many[1] >= MOST || !vfine(a) || !vfine(b) || life <= 0) return;
+    bits[1][many[1]++] = (Bit){ { AIR_GLOW, 1, a, b, life, wide, wide, 0, 0, 0, colour }, 0, 0, 1 };
 }
 
 static unsigned earth(float light)                           // the colour of the ground here
@@ -232,6 +239,17 @@ void air_tick(float dt)
             b->age += dt;
             if (b->age >= b->a.life) { *b = bits[k][--many[k]]; continue; }
             float stop = expf(-b->a.slow * dt), t = b->age / b->a.life;
+            if (b->strip) {
+                V3 p = b->a.at, q = b->a.way, side = vcross(vsub(q, p), vsub(eye, vlerp(p, q, .5f)));
+                float l = vlen(side), u0 = (AIR_GLOW % 4) * .25f + .003f, mid = 1 - (AIR_GLOW / 4) * .25f - .003f - .122f, uv[8] = { u0, mid, u0, mid, u0 + .244f, mid, u0 + .244f, mid };      // straight through the middle of the soft light
+                side = vmul(side, l > 1e-5f ? b->a.from * .5f / l : 0);
+                v[i * 4] = vsub(p, side); v[i * 4 + 1] = vsub(q, side); v[i * 4 + 2] = vadd(q, side); v[i * 4 + 3] = vadd(p, side);
+                unsigned char col[4] = { b->a.colour >> 24, b->a.colour >> 16, b->a.colour >> 8, (unsigned char)((b->a.colour & 255) * (1 - t * t)) };
+                memcpy(u + i * 8, uv, sizeof uv);
+                for (int j = 0; j < 4; j++) memcpy(c + (i * 4 + j) * 4, col, sizeof col);
+                i++;
+                continue;
+            }
             b->a.way = vmul(b->a.way, stop);
             b->a.way.y -= b->a.falls * dt;
             b->a.at = vadd(b->a.at, vmul(b->a.way, dt));

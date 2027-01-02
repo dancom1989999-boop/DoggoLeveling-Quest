@@ -25,6 +25,8 @@ typedef struct { const char *id, *name; int price, model; const char *stat; int 
 extern const Look *const looks[LOOKS];
 extern const int look_n[LOOKS];
 int  look_have(int kind, int i);
+int  look_given(const Look *l);                               // can't be bought: a reward from the maker of the mod
+const char *effect_reward(const char *key);                  // the name of such a kill effect by its name in the save, or 0
 int  look_worn(int kind);                                    // 0 = nothing
 void look_use(int kind, int i);
 void extra_kill(V3 at);                                      // a titan died here by my hand
@@ -41,3 +43,16 @@ int  week_mine(void);                                        // titans that I ki
 void extra_tick(float dt);
 int  extra_message(int from, void **d, int n);
 void extra_before_boss_reset(void);                          // progress.c: before the counts of the bosses go
+
+// friends, and the way to their servers: see pals.inc
+#define PAL_PLACES 6
+typedef struct { char room[64], who[90]; int players, max, full; } PalPlace;
+extern PalPlace pal_places[PAL_PLACES];                      // the servers where somebody is whom I know
+extern int pal_places_n;
+int  pals_start(void);
+int  pal_auto(void);
+int  pal_looking(void);                                      // I look at the list of servers, and it may take me to them
+void pal_auto_flip(void);
+void pal_go(int i);
+void pal_stay(void);
+int  pal_seconds(void);                                      // until I join them, or -1

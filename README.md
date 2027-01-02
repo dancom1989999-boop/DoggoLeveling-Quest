@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 2.1.1 - test version
+# DoggoLeveling for Quest (standalone) 2.2.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.1.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.2.0, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,23 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 2.2.0
+**Boss times**
+* A new page, *Boss times*, with your best times and the **world record** of each boss: normal and hard, alone and together. Records go from player to player when you meet in a server.
+* Times count much more often: also when you came a little later, or a message got lost. If one does not count, you are told why.
+* The pages about the bosses show **how much health each stage has**, for your server, on normal and on hard.
+
+**Attack Titan, Jaw Titan**
+* Berserk he no longer goes down by himself: it takes 5,000 damage to his legs, and 1,500 more for each other player.
+* Nobody hits him for a minute? Then he gets slow, until somebody does.
+* Dying to the Jaw Titan costs 1 minute.
+
+**Friends and clans**
+* On the page with the servers you join a friend or your clan by yourself after 5 seconds. Open the menu to stay. It finds servers in your region that are in the list of the game and not full. You can switch it off on the page Friends.
+* *My friends and clan find me* off: nobody is led to your server.
+
+**Rewards** from the maker of the mod: the kill effect *Red lightning*, the *Santa cat cape* and the *Santa cat* handle.
 
 ## New in 2.1.1
 * **Thunder spears: on and off.** In *Shop*, *Weapons*, the switch **Use them**. Off: none hang at your hips. You keep them and the longer cord.
@@ -47,7 +64,7 @@ The mod asks you when the game starts, and fetches the two `.pak` files itself. 
 * What your clan kills in a week now counts together in different servers too.
 * If you wore clan letters before: switch this on and make your clan, before somebody else takes the name.
 
-**What is sent:** nothing, until you switch it on. Then: your name in the game, level, kills, awards, clan, when you were last online, and for your friends your server and map. The maker of this mod can see the name, level, kills, awards and if you are online. It is kept in a Firebase database of Google. You can delete all of it on the page Friends.
+**What is sent:** nothing, until you switch it on. Then: your name in the game, level, kills, awards, clan, when you were last online, and for your friends your server and map. If you are in a clan, the list of servers says that somebody of your clan is there, not who. The maker of this mod can see the name, level, kills, awards and if you are online. It is kept in a Firebase database of Google. You can delete all of it on the page Friends.
 
 Players on PC and on Quest are in the same lists.
 

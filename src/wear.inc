@@ -52,3 +52,4 @@
     { 0, "chainsaw", "Chainsaw blades", 4000, 0xFF9A2A, 0.25f, 0.6f, T_B_CHAINSAW },
     { 0, "feather", "Feather blades", 1500, 0xBFE0FF, 0.2f, 0.7f, T_B_FEATHER },
     { 0, "bamboo", "Bamboo blades", 750, 0x9CC83C, 0.1f, 0.7f, T_B_BAMBOO },
+    { 1, "cat", "Santa cat cape", 0, 0xC4182A, 0.25f, 0.45f, T_C_CAT },

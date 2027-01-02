@@ -13,7 +13,12 @@
 #include "vec.h"
 #include "world.h"
 #include "games.h"
+#include "hooks.h"
+#include "quality.h"
+#include "menu.h"
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -111,13 +116,17 @@ void skill_reset(void) { for (int t = 0; t < TREES; t++) pr_put(key("skill_", t)
 static const Look hats[] = { { "", "No hat", 0, 0, 0, 0 }, { "crown", "Crown", 6000, M_H_CROWN, 0, 0 }, { "top", "Top hat", 2500, M_H_TOP, 0, 0 }, { "wizard", "Wizard hat", 2500, M_H_WIZARD, 0, 0 }, { "viking", "Viking helmet", 4000, M_H_VIKING, 0, 0 },
     { "horns", "Demon horns", 4000, M_H_HORNS, 0, 0 }, { "halo", "Halo", 6000, M_H_HALO, 0, 0 }, { "party", "Party hat", 1000, M_H_PARTY, 0, 0 }, { "cowboy", "Cowboy hat", 2500, M_H_COWBOY, 0, 0 }, { "banana", "Banana crown", 4000, M_H_BANANA, 0, 0 }, { "dragon", "Dragon crest", 10000, M_H_DRAGON, 0, 0 } };
 static const Look trails[] = { { "", "No trail", 0, 0, 0, 0 }, { "spark", "Sparks", 1500, M_BSPARK, 0, 0 }, { "leaf", "Leaves", 1500, M_BLEAF, 0, 0 }, { "fluff", "Clouds", 2500, M_BFLUFF, 0, 0 }, { "goo", "Slime", 2500, M_BGOO, 0, 0 }, { "fire", "Fire", 6000, M_BURST, 0, 0 }, { "ice", "Ice", 4000, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 6000, M_GEMBIT, 0, 0 }, { "volt", "Lightning", 10000, M_BSPARK, 0, 0 } };
-static const Look effects[] = { { "", "No effect", 0, 0, 0, 0 }, { "ring", "Golden pieces", 2500, M_RINGBIT, 0, 0 }, { "feather", "Feathers", 1500, M_FEATHER, 0, 0 }, { "fire", "Explosion", 4000, M_BURST, 0, 0 }, { "ice", "Ice", 4000, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 6000, M_GEMBIT, 0, 0 }, { "bone", "Bones", 2500, M_BBONE, 0, 0 } };
+#define RED_BOLTS -7                                         // not a shape: see red_start
+static const Look effects[] = { { "", "No effect", 0, 0, 0, 0 }, { "ring", "Golden pieces", 2500, M_RINGBIT, 0, 0 }, { "feather", "Feathers", 1500, M_FEATHER, 0, 0 }, { "fire", "Explosion", 4000, M_BURST, 0, 0 }, { "ice", "Ice", 4000, M_ICESHARD, 0, 0 }, { "gem", "Jewels", 6000, M_GEMBIT, 0, 0 }, { "bone", "Bones", 2500, M_BBONE, 0, 0 }, { "redbolt", "Red lightning", 0, RED_BOLTS, 0, 0 } };
 static const Look titles[] = { { "", "No title", 0, 0, 0, 0 }, { "slayer", "Titan Slayer", 0, 0, "kills", 250 }, { "crawl", "Crawler Crusher", 0, 0, "crawlers", 100 }, { "diver", "Dungeon Diver", 0, 0, "dungeon_best", 10 }, { "dragon", "Dragonslayer", 0, 0, "dragons", 1 }, { "king", "King Breaker", 0, 0, "monkey", 3 },
     { "ghost", "Ghost Hunter", 0, 0, "samurai", 1 }, { "hunter", "Boss Hunter", 0, 0, "all_bosses", 25 }, { "night", "Nightmare Walker", 0, 0, "dg_best_nightmare", 10 }, { "champ", "Champion", 0, 0, "wins", 25 }, { "rich", "Golden Hands", 0, 0, "best_coins", 50000 }, { "fast", "Speedrunner", 0, 0, "rush_best", 1 }, { "star", "Prestige", 0, 0, "prestige", 1 } };
 #define N(a) ((int)(sizeof(a) / sizeof *(a)))
 const Look *const looks[LOOKS] = { hats, trails, effects, titles };
 const int look_n[LOOKS] = { N(hats), N(trails), N(effects), N(titles) };
 static const char *const look_key[LOOKS] = { "own_hat_", "own_trail_", "own_effect_", "" }, *const wear_key[LOOKS] = { "wear_hat", "wear_trail", "wear_effect", "wear_title" };
+/// Can't be bought: a reward from the maker of the mod.
+int look_given(const Look *l) { return !l->price && !l->stat && *l->id; }
+const char *effect_reward(const char *k) { for (int i = 1; i < N(effects); i++) if (look_given(&effects[i]) && !strcmp(key2("own_effect_", effects[i].id), k)) return effects[i].name; return 0; }
 int look_have(int kind, int i) { const Look *l = &looks[kind][i]; return i == 0 || (l->stat ? pr_get(l->stat) >= l->goal || pr_get(key2("own_title_", l->id)) == 1 : pr_get(key2(look_key[kind], l->id)) == 1); }
 int look_worn(int kind) { int i = pr_get(wear_key[kind]); return i > 0 && i < look_n[kind] && look_have(kind, i) ? i : 0; }
 void look_use(int kind, int i)
@@ -126,6 +135,7 @@ void look_use(int kind, int i)
     const Look *l = &looks[kind][i];
     if (!look_have(kind, i)) {
         if (l->stat) { note("Not yet: %s of %s", num(pr_get(l->stat)), num(l->goal)); return; }
+        if (look_given(l)) { note("This one is a reward from the maker of the mod"); return; }
         if (!pr_spend(l->price)) return;
         pr_put(key2(look_key[kind], l->id), 1);
         sfx_me("buy", .6f);
@@ -141,9 +151,81 @@ void extra_before_boss_reset(void)
     for (int i = 0; i < QUESTS; i++) { quest_fresh(i); if (!strcmp(quest(i)->stat, "all_bosses")) pr_put(key("q_from", i), pr_get(key("q_from", i)) - pr_get("all_bosses")); }
 }
 
+static int imin(int a, int b) { return a < b ? a : b; }
+static int imax(int a, int b) { return a > b ? a : b; }
+static int rolls(int n) { return rand() % n; }
+// "Red lightning": for five seconds a wave of red lightning runs out from the titan to 20 metres, and bolts shoot out of him on all sides. It only looks: it hurts nobody.
+// The same as RedBolts.cs of the PC version, with fewer lights: the headset draws them all.
+#define RED_LASTS 5.f
+#define RED_REACH 20.f
+static struct { V3 from; double began; float ground; } red[3];
+static void red_dot(V3 at, float live, float from, float to, unsigned colour) { air_add(&(Air){ AIR_GLOW, 1, at, { 0, 0, 0 }, live, from, to, 0, 0, 0, colour }); }
+static void red_piece(V3 a, V3 b, float wide, float live, float strong)
+{
+    air_strip(a, b, wide, live, 0xFF120C00u | (unsigned)(0xD0 * strong));
+    air_strip(a, b, wide * .26f, live, 0xFFC8C000u | (unsigned)(0xFF * strong));
+}
+/// One bolt: a crooked line of light, red outside and nearly white inside, for a moment. Some have a branch.
+static void red_bolt(V3 a, V3 b, float size, float strong)
+{
+    float l = vdist(a, b), live = rnd(.14f, .24f);
+    int parts = imin(quality() > 2 ? 6 : 5, imax(2, (int)(l / 2.6f + .5f))), fork = quality() > 2 && l > 5 && rolls(2) ? 1 + rolls(parts - 1) : -1;
+    V3 p = a;
+    for (int i = 1; i <= parts; i++) {
+        V3 q = vlerp(a, b, i / (float)parts);
+        if (i < parts) q = vadd(q, vmul(rball(), fminf(1.6f, l * .11f)));
+        red_piece(p, q, size * (1.15f - .5f * i / parts), live, strong);
+        if (i == fork) red_piece(q, vadd(vadd(q, vmul(vsub(b, a), .7f / parts)), vmul(rball(), 1.3f)), size * .5f, live, strong);
+        p = q;
+    }
+    if (!rolls(4)) air_add(&(Air){ AIR_STAR, 1, b, vmul(rball(), 5), .5f, .7f, .05f, rnd(-9, 9), .5f, 6, 0xFF6050FF });
+}
+static void red_start(V3 at)
+{
+    int i = 0;
+    for (int k = 1; k < 3; k++) if (red[k].began < red[i].began) i = k;      // the oldest one makes room
+    red[i].from = at; red[i].began = now_s(); red[i].ground = at.y - 5.6f;
+    sfx("redbolt", at, 1, 28, 1);
+    red_dot(at, .5f, 6, 26, 0xFF3020A0);
+    red_dot(at, .25f, 4, 10, 0xFFD8D0FF);
+}
+static void red_tick(void)
+{
+    static double next;
+    double t = now_s();
+    int n = 0, q = quality();
+    for (int i = 0; i < 3; i++) n += red[i].began && t - red[i].began < RED_LASTS;
+    if (!n || t < next) return;
+    next = t + (q < 2 ? .17 : .13);
+    for (int i = 0; i < 3; i++) {
+        float age = (float)(t - red[i].began), u = 1 - age / RED_LASTS, wide = RED_REACH * (1 - u * u), strong = clamp01((RED_LASTS - age) / 1.2f);      // fast first, and at 20 metres when the time is over
+        if (!red[i].began || u <= 0) continue;
+        // the wave: a ring of lightning that runs out over the ground
+        static const int ring[] = { 10, 12, 16, 20, 22, 24 }, out[] = { 2, 3, 4, 5, 6, 6 };
+        int parts = imax(8, ring[q] / n), bolts = imax(1, (int)(out[q] * (.4f + .6f * strong) / n + .5f));
+        V3 first = { 0, 0, 0 }, a = { 0, 0, 0 };
+        for (int k = 0; k <= parts; k++) {
+            float w = k * 2 * PI / parts, r = wide * rnd(.91f, 1.09f);
+            V3 b = k == parts ? first : (V3){ red[i].from.x + cosf(w) * r, red[i].ground + rnd(.2f, 2.6f), red[i].from.z + sinf(w) * r };
+            if (k) red_piece(a, b, 1.5f, .2f, strong); else first = b;
+            a = b;
+        }
+        // and bolts out of him, on all sides and a bit up or down, as far as the wave is
+        float turn = rnd(0, 2 * PI);
+        for (int k = 0; k < bolts; k++) {
+            float w = turn + (k + rnd(-.35f, .35f)) * 2 * PI / bolts;
+            V3 way = vunit((V3){ cosf(w), rnd(-.3f, .8f), sinf(w) }), start = vup(red[i].from, rnd(-3, 3)), end = vadd(start, vmul(way, fmaxf(4, wide * rnd(.7f, 1))));
+            end.y = fmaxf(end.y, red[i].ground + .2f);
+            red_bolt(start, end, 1.2f, strong);
+        }
+        red_dot(red[i].from, .3f, 9, 7, 0xFF181000u | (unsigned)(0x58 * strong));
+    }
+}
+
 static void effect(int e, V3 at)
 {
     if (e <= 0 || e >= N(effects)) return;
+    if (effects[e].model == RED_BOLTS) { red_start(at); return; }
     int m = effects[e].model;
     for (int k = 0; k < 9; k++) beast_bit(m, vadd(at, rball()), vup(vmul(rball(), 7), 5), 1.3f, m == M_FEATHER ? 1.2f : m == M_ICESHARD ? 1.5f : m == M_BURST ? 1.4f : .5f, m == M_BURST ? 1.5f : .02f, m != M_BURST);
     for (int k = 0; k < 4; k++) beast_bit(M_BSPARK, at, vup(vmul(rball(), 6), 3), .7f, .4f, .02f, 1);
@@ -271,8 +353,12 @@ int clan_kills(int *who)
 }
 int clan_got(int i) { return pr_get(key("clan_got", i)) == 1; }
 
+#include "pals.inc"
+
 void extra_tick(float dt)
 {
+    red_tick();
+    pals_tick();
     static double next;
     double now = now_s();
     V3 me;

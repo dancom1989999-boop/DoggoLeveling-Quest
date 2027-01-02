@@ -1,3 +1,4 @@
+#include "extra.h"
 #include "admin.h"
 #include "arena.h"
 #include "models.h"
@@ -33,6 +34,7 @@ int item_give(const char *text, int yes, int kind)
     for (int i = 0; i < skin_count; i++) { snprintf(k, sizeof k, "own_%s", skins[i].id); ITEM(k, skins[i].grip ? "Grips" : "Handles") }
     for (int i = 0; i < wear_count; i++) ITEM(wear_key(i), wears[i].cape ? "Capes" : "Blades")
     for (int i = 0; i < cloak_count; i++) ITEM(cloak_key(i), "Cloak shapes")
+    for (int i = 1; i < look_n[L_EFFECT]; i++) if (look_given(&looks[L_EFFECT][i])) { snprintf(k, sizeof k, "own_effect_%s", looks[L_EFFECT][i].id); ITEM(k, "Kill effects") }
     return n;
 }
 

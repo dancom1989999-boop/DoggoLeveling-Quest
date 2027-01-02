@@ -5,6 +5,7 @@
 // The list, update.txt: the first line is the mod (version, name of the file, SHA-256, size). Then a line "maps" and such a line for doggomaps.pak, a line "bosses" and such a line for
 // doggobosses.pak, a line "news" and what is new. Every part is found by its word, so a version that does not know a part skips it: new parts go before "news".
 // Nothing about you is sent, and a file that does not look exactly as it must is thrown away. The looking can be switched off in the menu. The same as Updater.cs of the PC version.
+#include "records.h"
 #include "update.h"
 #include "il2.h"
 #include "maps.h"
@@ -245,6 +246,8 @@ static int offers(void)
         parts += offer[i].tick && found_part() > 0;
         job = 0;
     }
+    const char *strike = strstr(list, "\nbadtimes\n");
+    if (strike) records_strike(strike + 10);
     if (!*ready[0] && !offer[0].on) snprintf(said[0], sizeof said[0], "You have the newest version, " MOD_VERSION);
     for (int i = 1; i < PARTS; i++) if (!offer[0].on && !offer[i].tick) offer[i].on = 0;     // only the maps or the bosses, and you did not want them
     const char *both = all_new();

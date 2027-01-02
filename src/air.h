@@ -5,6 +5,7 @@
 enum { AIR_CLOUD = 0, AIR_GLOW = 6, AIR_STAR, AIR_FLAME, AIR_FLAKE = 10, AIR_SLIME, AIR_LEAF, AIR_BROWNLEAF, AIR_GEM, AIR_RING };      // the pictures of the sheet
 typedef struct { int pic, bright; V3 at, way; float life, from, to, turn, slow, falls; unsigned colour; } Air;      // bright: it shines. colour: 0xRRGGBBAA. slow: how the air stops it. falls: metres a second, each second
 void  air_add(const Air *a);
+void  air_strip(V3 a, V3 b, float wide, float life, unsigned colour);      // a straight piece of light: lightning is made of them
 void  air_dust(V3 at, float size);                           // what a foot or a fist throws up. Big ones have stones, earth and leaves in them
 void  air_smoke(V3 at, V3 way, float size, float life, unsigned colour);
 void  air_flame(V3 at, V3 way, float size, float life);

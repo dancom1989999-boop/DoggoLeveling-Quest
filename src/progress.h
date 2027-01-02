@@ -4,7 +4,7 @@ enum { V_STAT, V_LEVEL, V_PERKLEVELS, V_PERKSAT1, V_PERKSAT5, V_GOT, V_PETS, V_S
 typedef struct { const char *id; int group, goal, coins, what; const char *stat, *name, *how; } Award;
 typedef struct { const char *id, *name, *text; } PerkInfo;
 
-#define MOD_VERSION "2.1.1"           // the same number as the PC mod with the same games, because players check it
+#define MOD_VERSION "2.2.0"           // the same number as the PC mod with the same games, because players check it
 #define PERKS 20
 #define FIGHT 13                         // the first 13 help you fight
 #include "worth.h"
@@ -72,6 +72,7 @@ void pr_death(void);
 
 // from elsewhere
 double now_s(void);                      // seconds, never going back
+const char *pr_folder(void);                                // where the save is
 void tell_sure(const char *s);                              // the same for something that comes only once: also for who has the tips off
 void tell(const char *fmt, ...) __attribute__((format(printf, 1, 2)));     // in your view, while you play
 void note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));     // at the bottom of the menu

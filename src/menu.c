@@ -102,9 +102,9 @@
 #define AWAY 1.5f
 
 // The pages, in groups. Left and right walk through all of them.
-enum { HOME, PLAY, JOIN, GAME_SET, DUNGEON, ARENAS, RACES, BOSS, BOSS_MORE, TROPHIES, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CLOAKS, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
+enum { HOME, PLAY, JOIN, GAME_SET, DUNGEON, ARENAS, RACES, BOSS, BOSS_MORE, TIMES, TROPHIES, BETTER_BOSSES, LEVELS, FOREST, TRAINING, UTGARD, TOWN, CAVERN, SHOP, FIGHT_PERKS, REWARD_PERKS, PET_PAGE, BLADES, CLOAKS, CAPES, HANDLES, GRIPS, STYLE, PAINTGUNS, GEAR,
     QUEST_PAGE, AWARDS, STATS, FRIENDS, ADD_FRIEND, MY_CLAN, ALL_CLANS, GIVE_COINS, SETTINGS, UPDATES, CHAT, QUICK, TUTORIAL, BOSS_HOW, GAME_HOW, PAGES };
-static const char *const titles[PAGES] = { "Home", "All games", "Join a game", "Rules", "Dungeon", "Places", "Races", "All bosses", "Options", "Trophies", "Better bosses", "All maps", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
+static const char *const titles[PAGES] = { "Home", "All games", "Join a game", "Rules", "Dungeon", "Places", "Races", "All bosses", "Options", "Boss times", "Trophies", "Better bosses", "All maps", "Titan Forest", "Training", "Utgard", "Shiganshina", "Crystal Caverns", "Weapons", "Fight perks", "Reward perks",
     "Pets", "Blades", "Cloak shapes", "Cloak designs", "Handles", "Grips", "Style", "Paint guns", "Dungeon gear", "Quests and skills", "Awards", "Stats", "Friends", "Add a friend", "My clan", "All clans", "Give coins", "Settings", "Updates", "Chat", "Quick messages", "Tutorial", "Beat the bosses", "Play the games" };
 #define GROUPS 10
 static const char *const group_names[GROUPS] = { "Home", "Play", "Bosses", "Maps", "Shop", "Me", "Friends", "Settings", "Chat", "Tutorial" };

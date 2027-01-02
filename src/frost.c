@@ -392,6 +392,7 @@ static void arrive(V3 where, float turn, float age)
 void frost_summon(int which)
 {
     V3 head;
+    records_fresh(which);
     if (which >= B_APE && bosspak_need()) return;
     if (!in_room && solo_can()) { solo_call(which); return; }
     if (!am_host) { not_host("summon it"); return; }
@@ -1242,7 +1243,8 @@ int frost_message(int from, int host, void **d, int n)
     }
     if (il2_text_is(d[0], "frostdead")) { if (host && on) die(); return 1; }
     if (il2_text_is(d[0], "frostgone")) { if (host) remove_it(); return 1; }
-    if (il2_text_is(d[0], "bossclock")) { if (host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Int32")) records_heard_time(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t)); return 1; }
+    if (il2_text_is(d[0], "bossclock")) { if (host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Int32")) records_heard_time(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t), n > 3 && il2_is(d[3], "Int32") ? UNBOX(d[3], int32_t) : -1, n > 4 && il2_is(d[4], "Int32") ? UNBOX(d[4], int32_t) : -1); return 1; }
+    if (il2_text_is(d[0], "wrec")) { if (n > 1 && il2_is(d[1], "String")) records_world_heard(from, d[1]); return 1; }
     if (il2_text_is(d[0], "bossover")) { if (host && n > 1 && il2_is(d[1], "Int32")) records_heard_over(UNBOX(d[1], int32_t)); return 1; }
     if (il2_text_is(d[0], "bossdeath")) { if (am_host && net_allowed(from, NET_BOSSDEATH, 4)) { const char *who = person_name(from); records_heard_death(who && *who ? who : "Somebody", n > 1 && il2_is(d[1], "Int32") ? UNBOX(d[1], int32_t) : -1); } return 1; }
     if (il2_text_is(d[0], "bosstime")) { if (host && n > 1 && il2_is(d[1], "Int32")) records_heard(UNBOX(d[1], int32_t), n > 2 && il2_is(d[2], "Int32") ? UNBOX(d[2], int32_t) : -1); return 1; }

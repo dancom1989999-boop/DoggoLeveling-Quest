@@ -309,4 +309,5 @@ const Skin skins[] = {
     { "fox_both", "Forest and beach fox", 0, 0, 0, -1, 0x8A8A90, 0, 1 },
     { "philosopher", "The philosopher", 0, 0, 0, -1, 0x4A3D2C, 0, 2 },
     { "million", "1,000,000", 0, 0, 0, -1, 0xD9A83A, 0, 3 },
+    { "cat", "Santa cat", 0, 0, 0, -1, 0x8E0F1E, 0, 4 },
 };

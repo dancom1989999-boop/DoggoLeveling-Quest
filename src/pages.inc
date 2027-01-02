@@ -260,10 +260,10 @@ static const char *const boss_texts[BOSSES] = {
     "<color=" BLUE ">Only in the Better Titan Forest.</color> He sleeps in the giant house. Press Take me to it.\n\n- Axe: cut the glowing notch in both his boots, then BOTH hooks into him and pull him over\n- Chainsaw: cut open his three red cans of fuel, then hit the saw: sparks set him on fire\n- If he gets up again: pull the trees with a glowing ring down on him, with both hooks",
     "<color=" BLUE ">Only on Training, in Foxwood Camp.</color> The bell rings, everyone comes out of the houses, and she gives a speech. Then all her soldiers come. Each has a health bar: two or three cuts or two bullets, or one cut of 1,000. Your flare gun is a pistol now.\n\nThen she fights herself: jump away from her lunge, or shoot the three buckles off her coat. Hit her while she staggers.",
     "The real one of the game. Or shoot a <color=#C08A55>brown flare</color> (B changes the colour): he comes 3 seconds later, and a green flare sends him away.\n\nA cut of 1,000 takes off an arm or a leg. When his health is gone he calls four titans: kill them, then beat him once more. What you cut off grows back. With both legs off he is down: only his nape counts, and first you must cut off the hand he holds over it.\n\n<color=#8C94A6>Model, animations and voice by the makers of Attack on Quest, used with their permission.</color>",
-    "A boxer, 22 metres tall. Or shoot a <color=#FFC83C>golden flare</color> (B changes the colour). A green one sends him away.\n\n- <b>1.</b> Cut his legs until he falls\n- <b>2. Crystal</b> on his calves, ankles and nape: 3 hits of 1,100 or more open a leg, then cut it 5 to 10 times, quickly. He does not limp: he gets wilder. Then the other leg, and he falls. One hit of 1,100 or more breaks his nape. If it is weaker he stands up: cut a leg 3 times, or hit his nape with 1,100\n- <b>3. Berserk:</b> lines glow on his body. He is much faster and hits 3 to 6 times in a row: six fists, a great leap, a bite, the back of his fist, a rock. Then he is too hot: cut his glowing back, below the nape.\n\n<color=#8C94A6>Made by the makers of Attack on Quest, used with their permission.</color>",
+    "A boxer, 22 metres tall. Or shoot a <color=#FFC83C>golden flare</color> (B changes the colour). A green one sends him away.\n\n- <b>1.</b> Cut his legs until he falls\n- <b>2. Crystal</b> on his calves, ankles and nape: 3 hits of 1,100 or more open a leg, then cut it 5 to 10 times, quickly. He does not limp: he gets wilder. Then the other leg, and he falls. One hit of 1,100 or more breaks his nape. If it is weaker he stands up: cut a leg 3 times, or hit his nape with 1,100\n- <b>3. Berserk:</b> lines glow on his body. He is much faster and hits 3 to 6 times in a row: six fists, a great leap, a bite, the back of his fist, a rock. 5,000 damage to his legs, and 1,500 more for each other player, brings him down: cut his glowing back, below the nape\n- <b>A minute without a hit</b> makes him slow, until somebody hits him\n\n<color=#8C94A6>Made by the makers of Attack on Quest, used with their permission.</color>",
     "Two titans, and the host chooses who comes: on the page Bosses, at the side. Or shoot a <color=#3C96FF>blue flare</color>.\n\n- <b>Porco</b> climbs, leaps and bites. His mask is too hard. Cut him while he hangs or flies, and he falls\n- <b>Falco</b> flies and dives. Cut his wings, and he crashes\n\nThen only the nape counts.\n\n<color=#8C94A6>Models by HiGuys920, CC BY 4.0, changed.</color>",
     "107 metres tall. Call him here, or with a <color=#FF5CA8>pink flare</color>. Stay away: he comes with an explosion.\n\nHook on to him and cut his nape. Or cut his ankles: he falls on his knees, and your cuts do much more.\n\n- <b>Steam</b> and gusts, often: get off him, or you burn\n- <b>His feet and fists</b> make waves over the ground, and rocks rain down: stay in the air\n- <b>In Shiganshina</b> he tears houses out of the town and throws them: get out of the orange circle on the ground\n- <b>He glows:</b> 5 seconds, then he explodes. Get 60 metres away\n- <b>His last attack:</b> smoke hides him. After 10 seconds it glows orange, 10 seconds later all of it explodes. Get more than 130 metres away! Then he is on his knees: finish him.\n\n<color=#8C94A6>Model by Falah3D, CC BY 4.0, changed.</color>",
-    "The burning giant: he crawls on his belly and throws himself about. Call him here, or with an <color=#FF6A10>orange flare</color>: the host chooses which of the three comes, on the page Bosses, at the side.\n\nLand on his back, not in front of him, and cut his nape. Close to him the air burns after a moment: keep moving.\n\n- <b>His arms</b> sweep and slam: a wave runs over the ground\n- <b>He shakes</b> his shoulders: jump off\n- <b>He rises up:</b> hit his open belly. Enough hits, and he falls and lies still\n- <b>He falls forward:</b> don't be under him\n- <b>In Shiganshina</b> he comes from outside the wall, right of the gate, and hangs on it. Blades do next to nothing to him there: throw the <b>barrels</b> on the wall at him. Hold the grip to take one, let go to throw it in an arc\n- <b>At 75%, or after 3 minutes,</b> he breaks the wall and crawls to the homes. Now every cut on his nape counts in full. When nobody hits him he heals. Some barrels lie on roofs: a hit makes him weak for 12 seconds\n- <b>When nearly every home is gone,</b> the town has fallen and he leaves. Nobody gets a reward then\n- <b>His health there:</b> 30,000 for one place in the server, and 10,000 for every place more\n- <b>At the end</b> he swells and glows, and bursts: get far away\n\n<color=#8C94A6>Model by Lightning McQueen productions, CC BY 4.0, changed.</color>",
+    "The burning giant. Call him here, or with an <color=#FF6A10>orange flare</color>.\n\nLand on his back and cut his nape. The air near him burns: keep moving.\n\n- <b>His arms</b> sweep and slam: a wave runs over the ground\n- <b>He shakes:</b> jump off\n- <b>He rises up:</b> hit his open belly. Enough hits, and he falls and lies still\n- <b>In Shiganshina</b> he hangs on the wall, right of the gate. Blades do next to nothing there: throw the <b>barrels</b> on the wall at him, with the grip\n- <b>At 75%, or after 3 minutes,</b> he breaks the wall. Now cuts on his nape count in full. When nobody hits him he heals. A barrel from a roof makes him weak for 12 seconds\n- <b>When nearly every home is gone,</b> the town has fallen and nobody gets a reward\n- <b>At the end</b> he swells and glows, and bursts: get far away\n\n<color=#8C94A6>Model by Lightning McQueen productions, CC BY 4.0, changed.</color>",
     "80 metres tall and silent. Call her here, or with an <color=#FF6A10>orange flare</color>: the host chooses which of the three comes, on the page Bosses, at the side.\n\nHook on to her and cut her nape. Or cut her ankles: she goes down on her knees.\n\n- <b>Her hand on the ground glows:</b> spikes of bone shoot up. Be in the air! You can hook on to them while they stand\n- <b>Spears</b> of bone fly at those who are far away\n- <b>A plate of bone</b> over her nape: break it, or cut her ankles\n- <b>Her scream</b> throws you back\n\nAt half of her health the spikes come twice.\n\n<color=#8C94A6>Model by HiGuys920, CC BY 4.0, changed.</color>",
     "260 metres long, and he walks on his ribs. Call him here, or with an <color=#FF6A10>orange flare</color>: the host chooses which of the three comes, on the page Bosses, at the side.\n\nHook on to his ribs, climb up on his spine and run along it to his nape, behind the head. Or cut the ribs of one side: he sinks down on that side.\n\n- <b>Ribs</b> lift and stab down in a row\n- <b>Spikes</b> stand up along his spine: a warning runs along, then jump\n- <b>Splinters of bone</b> rain down on the marked places\n- <b>His head</b> sweeps over the ground in front of him\n\n<color=#8C94A6>Model by HiGuys920, CC BY 4.0, changed.</color>" };
 static void boss_call(int b) { boss_pick = b; pr_put("set_lastboss", b); frost_summon(b); }
@@ -352,6 +352,32 @@ static void boss_more_page(void)
     tiles(1, 0);
     about(P_I_SETTINGS, "Options", "How and where the bosses come, and the colours of the clock on your handle.");
 }
+static int times_boss = -1;
+static void times_choose(int b) { times_boss = b; }
+static void times_page(void)
+{
+    if (times_boss < 0) times_boss = quick_boss();
+    if (*records_last()) words("<color=" GOLD ">Last fight</color>  %s", records_last());
+    tiles(5, 226);
+    for (int i = 0; i < BOSSES; i++) {
+        int worlds;
+        const char *best = records_best(i, &worlds);
+        thing_n(times_choose, i, "%s", boss_name(i));
+        face(P_BOSS_FROST + i);
+        if (!*best) value("no time yet"); else value(worlds ? "<color=#7CE36A>record %s</color>" : "<color=" GOLD ">%s</color>", best);
+        if (i == times_boss) state(S_ON);
+    }
+    about(P_BOSS_FROST + times_boss, boss_name(times_boss), "%s", "");
+    beside();
+    for (int k = 0; k < 4; k++) {
+        const char *who;
+        int star, mine, b, w = records_way(times_boss, k, &b, &star, &who, &mine);
+        words("<color=" GOLD "><b>%s, %s</b></color>", k > 1 ? "Hard" : "Normal", k & 1 ? "together" : "alone");
+        if (b) fact("You", "%s%s", records_as_time(b), star ? " *" : ""); else fact("You", "<color=#8C94A6>none yet</color>");
+        if (w) fact("World", "%s  <color=%s>%s</color>", who, mine ? "#7CE36A" : "#6BC5FF", records_as_time(w)); else fact("World", "<color=#8C94A6>none yet</color>");
+    }
+    words("<color=#8C94A6>* without dying. World records go from player to player when you meet in a server.</color>");
+}
 static void trophy_page(void)
 {
     tiles(5, 226);
@@ -369,7 +395,7 @@ static void trophy_page(void)
     face(P_I_SHIELD);
     if (!armoured) value("not on hard yet"); else value("<color=#C39BEE>%d x hard</color>", armoured);
     if (armoured) tip("The game's own, with his armour: beaten %d times.", armoured); else tip("The game's own, with his armour: not beaten yet.\n\nSwitch him to hard on the page Options.");
-    about(P_TROPHY, "Trophies", "Your best time for each boss.\n\nA gold star: without dying. Purple: on hard.\n\nThere is no time in the boss rush, with two at once, or if you came later.");
+    about(P_TROPHY, "Trophies", "Your best time for each boss.\n\nA gold star: without dying. Purple: on hard.\n\nThere is no time in the boss rush or with two at once.");
 }
 static void looks_page(void)
 {
@@ -589,6 +615,7 @@ static void style_page(void)
         tiles(k == L_TITLE ? 2 : 5, k == L_TITLE ? 74 : 160);
         for (int i = 1; i < look_n[k]; i++) {
             const Look *l = &looks[k][i];
+            if (look_given(l) && !look_have(k, i)) continue;     // a reward that you don't have
             int p = k == L_HAT ? board_named("hat_", l->id) : -1;
             thing_n(style_use, k * 100 + i, "%s", l->name); face(p >= 0 ? p : pics_[k]); tip("%s", texts[k]);
             if (look_worn(k) == i) state(S_ON); else if (look_have(k, i)) state(S_MINE); else if (l->stat) { state(S_NOT); value("%s of %s", num(pr_get(l->stat)), num(l->goal)); part(l->goal ? pr_get(l->stat) / (float)l->goal : 0); does("You earn it"); } else price(l->price);
@@ -789,10 +816,18 @@ static void tutorial_page(void)
     for (unsigned i = 0; i < sizeof l / sizeof *l; i++) { thing_to(0, "%s", l[i].name); last()->still = 1; face(l[i].pic); tip("%s", l[i].text); }
     about(P_I_BOOK, "Tutorial", "Point at something to read about it.");
 }
+#include "healths.inc"
+static int how_health;
+static void how_health_flip(void) { how_health = !how_health; }
 static void boss_how_page(void)
 {
     tiles(5, 226);
-    for (int i = 0; i < BOSSES; i++) { thing_to(0, "%s", boss_name(i)); last()->still = 1; face(P_BOSS_FROST + i); value(" "); tip("%s", boss_texts[i]); }
+    for (int i = 0; i < BOSSES; i++) {
+        int long_ = i >= B_EREN;                             // too much for one side
+        thing_to(long_ ? how_health_flip : 0, "%s", boss_name(i)); last()->still = !long_; face(P_BOSS_FROST + i);
+        if (!long_) { value(" "); tip("%s\n\n%s", health_of(i), boss_texts[i]); continue; }
+        value(how_health ? "health" : "how to"); tip("%s", how_health ? health_of(i) : boss_texts[i]); does(how_health ? "Press for how to beat him" : "Press for the health of each stage");
+    }
     about(P_I_BOSS, "Beat the bosses", "Point at a boss to read how to beat it.\n\nIf the time runs out you still get up to half of the reward, by how much health it lost.");
 }
 static void game_how_page(void)
@@ -804,5 +839,5 @@ static void game_how_page(void)
 
 static void chat_page(void);
 static void quick_page(void);
-static void (*const pages[PAGES])(void) = { home_page, play_page, join_page, game_set_page, dungeon_page, arena_page, race_page, boss_page, boss_more_page, trophy_page, looks_page, level_page, forest_page, training_page, utgard_page, town_page, cavern_page, shop, fight_page, reward_page,
+static void (*const pages[PAGES])(void) = { home_page, play_page, join_page, game_set_page, dungeon_page, arena_page, race_page, boss_page, boss_more_page, times_page, trophy_page, looks_page, level_page, forest_page, training_page, utgard_page, town_page, cavern_page, shop, fight_page, reward_page,
     pet_page, blade_page, cloak_page, cape_page, handle_page, grip_page, style_page, gun_page, gear_page, quest_page, award_page, stat_page, friends_page, add_page, clan_page, clans_page, gift_page, settings, updates_page, chat_page, quick_page, tutorial_page, boss_how_page, game_how_page };

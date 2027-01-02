@@ -8,7 +8,14 @@ void records_spoil(void);                                    // the host took he
 void records_heard(int yes, int boss);                                 // from the host: does this one count
 #define BOSS_TIME 300
 void records_timer(void *timer);                             // the game's own clock on the handle, each time it has written on it
-void records_heard_time(int boss, int left);                 // from the host, in hundredths
+void records_heard_time(int boss, int left, int gone, int why);      // from the host, in hundredths
+void records_fresh(int boss);                                // he is called again
+void records_world_heard(int from, void *text);              // from another player: what he knows of the world records
+void records_strike(const char *line);                       // from the list on GitHub: world records that are false
+const char *records_last(void);                              // what came of the last fight, or nothing
+const char *records_as_time(int hundredths);
+int  records_way(int boss, int k, int *b, int *star, const char **who, int *mine);      // my time and that of the world, for the menu
+const char *records_best(int boss, int *worlds);
 void records_heard_death(const char *who, int boss);                   // to the host
 void records_heard_over(int boss);
 const char *records_colour(int kills);                       // 0 the timer, 1 the kills

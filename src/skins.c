@@ -98,7 +98,7 @@ void skins_init(void)
 
 // ---- shop ----
 
-int skin_reward(int i) { return skins[i].painted == 3; }          // can't be bought: the maker of the mod gives it, like some capes
+int skin_reward(int i) { return skins[i].painted >= 3; }          // can't be bought: the maker of the mod gives it, like some capes
 const char *skin_reward_name(const char *key) { for (int i = 0; i < skin_count; i++) if (skin_reward(i) && !strncmp(key, "own_", 4) && !strcmp(key + 4, skins[i].id)) return skins[i].name; return 0; }
 static const char *own(int i) { static char k[48]; snprintf(k, sizeof k, "own_%s", skins[i].id); return k; }
 int skin_have(int i) { return pr_get(own(i)) == 1 || (earned[i / 32] >> (i % 32) & 1); }
@@ -144,7 +144,7 @@ static void *look_of(int i, void *mats, int grip_part)
     *h = 0;
     int base = skins[i].grip || grip_part ? PLAIN_GRIP : 1;
     if (il2_count(mats) <= base) return 0;
-    if (skins[i].painted) tex = picture(skins[i].painted == 3 ? grip_part ? T_MILLIONGRIP : T_MILLIONHANDLE : skins[i].painted == 2 ? grip_part ? T_PHILGRIP : T_PHILHANDLE : grip_part ? T_FOXGRIP : T_FOXHANDLE);
+    if (skins[i].painted) tex = picture(skins[i].painted == 4 ? grip_part ? T_CATGRIP : T_CATHANDLE : skins[i].painted == 3 ? grip_part ? T_MILLIONGRIP : T_MILLIONHANDLE : skins[i].painted == 2 ? grip_part ? T_PHILGRIP : T_PHILHANDLE : grip_part ? T_FOXGRIP : T_FOXHANDLE);
     else {
         unsigned char *px = malloc(PIXELS * PIXELS * 4);
         if (!px) return 0;

@@ -70,6 +70,7 @@ typedef struct { char k[40]; int v; } Slot;
 static Slot table[SLOTS];
 static int used, dirty;
 static char file[256], dir[200];
+const char *pr_folder(void) { return dir; }
 static double next_save;
 
 static Slot *find(const char *k, int make)
@@ -458,7 +459,7 @@ void pr_won_boss(const char *stat, const char *name)
     static char last[16], key[24];
     if (!strcmp(last, stat) && now_s() < next) return;       // the same one twice: that is one win
     snprintf(last, sizeof last, "%s", stat);
-    next = now_s() + 60;
+    next = now_s() + 12;
     records_won(stat);
     int i = 0;
     while (i < BOSSES - 1 && strcmp(boss_stats[i], stat)) i++;
@@ -616,6 +617,7 @@ const char *pr_change(const char *what, int amount, const char *text)
         int n = item_give(text, amount > 0, *what == 'k');
         if (!n) return "that does not exist in this version";
         if (*what == 'i' && amount > 0 && wear_reward(text)) { snprintf(s, sizeof s, "%s given as a reward! Put it on in the Shop, Custom capes", wear_reward(text)); return s; }
+        if (*what == 'i' && amount > 0 && effect_reward(text)) { snprintf(s, sizeof s, "%s given as a reward! Put it on in the Shop, Style", effect_reward(text)); return s; }
         if (*what == 'i' && amount > 0 && skin_reward_name(text)) { snprintf(s, sizeof s, "%s given as a reward! Put it on in the Shop, Handles", skin_reward_name(text)); return s; }
         snprintf(s, sizeof s, "%d %s %s", n, n == 1 ? "thing" : "things", amount > 0 ? "given" : "removed");
     } else if (!strcmp(what, "swap")) { add("coins", pr_refresh_cost()); pr_refresh(); return "three new challenges"; }
