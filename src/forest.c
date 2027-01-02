@@ -189,7 +189,7 @@ typedef struct { uint32_t tr; V3 was; } Stretch;
 static Stretch stretch[8];
 static int stretch_n;
 static uint32_t cabin, refill_looks[12];
-static struct { uint32_t tr; V3 at; Q4 turn; } boards[2];
+static struct { uint32_t tr; V3 at; Q4 turn; } boards[1];
 static int refill_look_n;
 #define GUIDES 30
 static struct { uint32_t tr; V3 at, home; int goal; } guide[GUIDES];      // each walks around in its own part of the map
@@ -682,12 +682,12 @@ static void titans_far(void *pm)                             // the host's titan
 
 static void built(Ent *e);
 static int all_there;
-/// Alone, the kills of the regiments and the mirror where you change how you look hung on walls of the cabin. In the lodge: on the two bare walls of the room behind the hall, beside its door.
-/// Each is moved as a whole, with its buttons, its mirror and the place where it opens. The same as Hang in Forest.cs.
+/// Alone, the mirror where you change how you look hung on a wall of the cabin. In the lodge: on a bare wall of the room behind the hall, beside its door. It is moved as a whole. The board with
+/// the kills stays where the game has it. The same as Hang in Forest.cs.
 static void hang_boards(void)
 {
-    static const struct { const char *name; V3 middle; float turn; V3 to; } b[2] = { { "Regiments", { -32.419f, 0, -.204f }, 48, { -32.70f, 0, -7.66f } }, { "Cutomizer", { -29.107f, 0, 1.629f }, -42, { -25.30f, 0, -7.66f } } };
-    for (int i = 0; i < 2; i++) {
+    static const struct { const char *name; V3 middle; float turn; V3 to; } b[1] = { { "Cutomizer", { -29.107f, 0, 1.629f }, -42, { -25.30f, 0, -7.66f } } };
+    for (int i = 0; i < 1; i++) {
         void *o = find(b[i].name), *t = o ? go_transform(o) : 0, *r = t ? il2_call(m_turn, t, 0) : 0;
         if (!r) continue;
         Q4 q = qturn(0, b[i].turn, 0);
@@ -815,7 +815,7 @@ static void clear(int same_level)
     if (same_level && up == 2) {
         for (int i = 0; i < stretch_n; i++) { void *t = il2_held(stretch[i].tr); if (il2_alive(t)) game_scale(t, stretch[i].was); }      // whoever stands outside is sent back by the game itself
         go_show(il2_held(cabin), 1);
-        for (int i = 0; i < 2; i++) { void *t = il2_held(boards[i].tr); if (il2_alive(t)) game_place(t, boards[i].at, boards[i].turn); }
+        for (int i = 0; i < 1; i++) { void *t = il2_held(boards[i].tr); if (il2_alive(t)) game_place(t, boards[i].at, boards[i].turn); }
         count_back();
         for (int i = 0; i < refill_look_n; i++) go_show(il2_held(refill_looks[i]), 1);
         shown(il2_held(refill_go), 1);
@@ -825,7 +825,7 @@ static void clear(int same_level)
     for (int i = 0; i < stretch_n; i++) il2_drop(stretch[i].tr);
     for (int i = 0; i < refill_look_n; i++) il2_drop(refill_looks[i]);
     stretch_n = refill_look_n = 0;
-    forget(&boards[0].tr); forget(&boards[1].tr);
+    forget(&boards[0].tr);
     free_barrier();
     for (int i = 0; i < ent_n; i++) lose(&ents[i]);
     for (int i = 0; i < cell_n; i++) cell_gone(&cells[i]);

@@ -37,6 +37,7 @@ static const float rings[10][3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 0 }, { .5f
 static int ring_of(int v) { return (v & 7) + (v >> 8 & 7); }      // the colour in the number everyone gets: 0 to 7, and 256 more for each one after that
 static const char *const called[] = { "", "brown", "golden", "blue", "pink", "orange" }, *const comer[] = { "", "Beast Titan", "Attack Titan", "Jaw Titan", "Colossal Titan", "one of the three giants" };
 static void *t_gun, *k_go, *k_obj, *k_byte, *f_colours, *f_colour, *f_ring, *f_mesh, *m_objects, *m_view, *m_owner, *m_vid, *m_name, *m_setname, *m_active, *m_comp, *m_find, *m_goof, *m_item;
+static void *m_tagged, *m_mine, *m_pvp, *m_red, *t_assign, *f_me, *f_options;
 static void *t_view, *t_body, *t_renderer, *m_still, *m_getmat, *m_setmat, *f_hold[5];
 
 void flares_init(void)
@@ -53,6 +54,9 @@ void flares_init(void)
     static const char *const hold[5] = { "leftBlade", "leftBladeStub", "rightBlade", "rightBladeStub", "rightSword" };
     for (int i = 0; i < 5; i++) f_hold[i] = il2_field(as, hold[i]);
     if (!f_colours || !f_colour) t_gun = 0;
+    void *pm = il2_class("", "PlayerManager");
+    m_tagged = il2_method(k_go, "FindGameObjectsWithTag", 1, 0); m_mine = il2_method(pv, "get_IsMine", 0, 0); m_pvp = il2_method(as, "KilledByPvP", 0, 0); m_red = il2_method(il2_class("", "Options"), "HitByFlare", 0, 0);
+    t_assign = as ? il2_held(il2_hold(il2_type(as))) : 0; f_me = il2_field(pm, "networkPlayer"); f_options = il2_field(pm, "options");
 }
 
 static int name_has(void *o, const char *what) { char s[60]; text_plain(o, s, sizeof s); return strstr(s, what) != 0; }
@@ -171,10 +175,11 @@ static int expected_n;
 #define LIVES 30
 #define OWN_AFTER .25
 #define OWN_WIDE .9f
-#define OWN_LIES 6                                           // the same as in Flares.cs
 #define OWN_FALL 1.5f
+#define TOUCHES .85f                                         // the same as in Flares.cs
+#define MOST 32
 typedef struct { uint32_t o; int from, moved, turned; double born, went; V3 at, way, eye, start; float near; } Shot;      // from 0: my own. way: where it went last, eye: where my head was when I shot, near: how far it was from me then
-static Shot flying[12];
+static Shot flying[MOST];
 static int flying_n;
 /// How far a place is from my head, neck and chest. Not further down: the hand with the gun is there, and who leans forward has no legs under his head.
 static float from_top(V3 p, V3 eye) { float y = clampf(p.y, eye.y - .55f, eye.y + .1f); return hypotf(hypotf(p.x - eye.x, p.z - eye.z), p.y - y); }
@@ -189,7 +194,7 @@ static void new_shot(void *tr, int from)
 }
 static void flies(void *go, int from)
 {
-    if (!flares_kill() || flying_n >= 12) return;
+    if (!flares_kill() || flying_n >= MOST) return;
     void *tr = go_transform(go);
     if (tr) new_shot(tr, from);
 }
@@ -207,13 +212,39 @@ static int own_hits(Shot *f, V3 was, V3 at, V3 head, double age)
         for (int k = 0; k <= 32; k++) { float d = from_top(vlerp(was, at, k / 32.f), f->eye); if (d < .22f && d < f->near - .05f) return 1; }
         return 0;
     }
-    if (far <= .02f && age >= OWN_LIES) return 0;            // one that lies somewhere for long hurts nobody
     float wide = age > 1 && way.y < -.05f ? OWN_FALL : OWN_WIDE;
     for (int k = 0; k <= 8; k++) {
         V3 p = vlerp(was, at, k / 8.f);
         if (hypotf(hypotf(p.x - head.x, p.z - head.z), p.y - clampf(p.y, head.y - 1.7f, head.y + .15f)) <= wide) return 1;
     }
     return 0;
+}
+/// The game's own death by another player: blood for everyone, and the red around your eyes.
+static void like_the_game(void)
+{
+    void *pm = game_player(), *me = in_room && f_me ? il2_ref(pm, f_me) : 0, *o = f_options ? il2_ref(pm, f_options) : 0;
+    void *a[] = { t_assign }, *v[] = { t_view }, *as = il2_alive(me) && t_assign ? il2_call(m_comp, me, a) : 0, *pv = il2_alive(as) && t_view ? il2_call(m_comp, me, v) : 0, *mine = il2_alive(pv) && m_mine ? il2_call(m_mine, pv, 0) : 0;
+    if (mine && UNBOX(mine, unsigned char) && m_pvp) il2_call(m_pvp, as, 0);
+    if (il2_alive(o) && m_red) il2_call(m_red, o, 0);
+}
+/// Every flare in a server has the game's own tag "PvP", so the game is asked for all of them, whoever shot them and with whatever mod. Those that were seen leaving a gun are known already.
+static void look_for(void)
+{
+    static double next;
+    if (!flares_kill() || !m_tagged || now_s() < next) return;
+    next = now_s() + .033;
+    void *a[] = { il2_str("PvP") }, *arr = il2_call(m_tagged, 0, a), *v[] = { t_view };
+    uint32_t keep = il2_count(arr) ? il2_hold(arr) : 0;
+    for (int i = 0; i < il2_count(arr) && flying_n < MOST; i++) {
+        void *go = il2_items(arr)[i], *tr = il2_alive(go) ? go_transform(go) : 0;
+        int known = !tr;
+        for (int k = 0; k < flying_n && !known; k++) known = il2_held(flying[k].o) == tr;
+        if (known || !name_has(il2_call(m_name, go, 0), "Flare")) continue;
+        void *pv = t_view ? il2_call(m_comp, go, v) : 0;
+        int who = num_of(m_owner, pv);
+        new_shot(tr, who == my_actor ? 0 : who);
+    }
+    if (keep) il2_drop(keep);
 }
 static void hits_me(void)
 {
@@ -230,17 +261,18 @@ static void hits_me(void)
             f->at = at;
             if (vdist(was, at) < 25) {
                 if (!f->from) got = own_hits(f, was, at, have ? head : f->eye, age) && have;
-                else if (have && vdist(was, at) > .02f) for (int k = 0; k <= 8 && !got; k++) {      // still on its way, and the way is looked at in short steps
+                else if (have) for (int k = 0; k <= 8 && !got; k++) {      // the way is looked at in short steps, so a fast one is not missed. One that burns on the ground counts too
                     V3 p = vlerp(was, at, k / 8.f);
                     float y = clampf(p.y, head.y - 1.5f, head.y + .15f);
-                    got = hypotf(hypotf(p.x - head.x, p.z - head.z), p.y - y) <= .55f;
+                    got = hypotf(hypotf(p.x - head.x, p.z - head.z), p.y - y) <= TOUCHES;
                 }
             }
             if (got) {
                 char s[80];
                 if (!f->from) snprintf(s, sizeof s, "Your own flare got you");
                 else snprintf(s, sizeof s, "A flare from %s got you", person_name(f->from));
-                frost_got(s); have = 0; over = 1;
+                if (frost_got(s)) like_the_game();
+                have = 0; over = 1;
             }
         }
         if (over) { il2_drop(f->o); flying[i] = flying[--flying_n]; }
@@ -257,7 +289,7 @@ static void alone(void)
     if (flares_kill() && t_flare && m_objects && now_s() > next) {
         next = now_s() + .1;
         void *a[] = { t_flare }, *arr = il2_call(m_objects, 0, a);
-        for (int i = 0; i < il2_count(arr) && flying_n < 12; i++) {
+        for (int i = 0; i < il2_count(arr) && flying_n < MOST; i++) {
             void *d = il2_items(arr)[i], *tr = il2_alive(d) ? game_transform(d) : 0;
             int known = 0;
             for (int k = 0; k < flying_n; k++) known |= il2_held(flying[k].o) == tr;
@@ -388,6 +420,7 @@ void flares_tick(void)
 {
     if (!in_room) { comes_at = 0; expected_n = 0; alone(); return; }
     my_gun();
+    look_for();
     if (flying_n) hits_me();
     for (int i = expected_n - 1; i >= 0; i--) if (now_s() > expected[i].until) expected[i] = expected[--expected_n];
     hands();

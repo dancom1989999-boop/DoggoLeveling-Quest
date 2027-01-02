@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 2.3.1 - test version
+# DoggoLeveling for Quest (standalone) 2.3.2 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.3.1, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.3.2, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,10 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 2.3.2
+* **Die from flares works like the game's own.** Every flare that comes near your body kills you: yours, those of others, and also one that burns on the ground. You get the red screen and the blood of the game. Your flare is still safe while it leaves your gun, unless you aim at yourself.
+* The leaderboard in the single player Titan Forest is back where the game has it.
 
 ## New in 2.3.1
 * **The best of the mod starts on.** The better maps (Titan Forest, Foxwood Camp, Utgard, Deep Caverns, the new Shiganshina), the better bosses, the better titans and *Die from flares* are on when you start, also if you had the mod already. This happens once: what you switch off after that stays off.
