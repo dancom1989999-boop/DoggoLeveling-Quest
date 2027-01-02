@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 2.4.0 - test version
+# DoggoLeveling for Quest (standalone) 2.4.1 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.4.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.4.1, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,11 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 2.4.1
+
+* **The mirror of the customize menu has its own chosen place on every map:** in the forest in the lodge of the better maps, or outside beside the small cabin without them (alone too), and a place of its own in Training, Shiganshina, Utgard Keep and the Crystal Caves. It stands on feet everywhere.
+* Alone in the forest, the area before the mirror where your gear is off is smaller.
 
 ## New in 2.4.0
 

@@ -20,8 +20,11 @@
 enum { UNSEEN = 7 };                                         // a layer that your own eyes do not draw, but the mirror does
 // In the game's own numbers, under "Cutomizer": the middle of the whole, the way it looks, and the middle of the glass.
 static const V3 middle = { -32.549f, 3.484f, -.377f }, front = { .743f, 0, -.669f }, glass = { -32.892f, 3.484f, -.753f };
-// On the wall of the cabin: along it, where it is free for three metres, a bit off it and lower.
-static const V3 on_wall = { .743f * .25f + .673f * .7f, -.45f, -.669f * .25f + .739f * .7f };
+/// Where he put it himself, in Blender (Mirror places): the floor under its middle, and the way it looks in degrees. In the forest one for the lodge of the better
+/// maps and one for the small cabin; these two also for who plays alone.
+static const struct { const char *map; V3 at; float yaw; } spots[] = {
+    { "TitanForest", { -24.896f, 1.268f, 3.407f }, 180 }, { "TitanForest", { -33.363f, .049f, -.108f }, -47.42f }, { "Training", { 75.012f, 0, -68.05f }, -.83f },
+    { "Shiganshina", { -16.03f, 91.15f, 453.31f }, 91.77f }, { "UtgardKeep", { 38.212f, 65.056f, 182.31f }, 180 }, { "CrystalCaves", { 31.894f, 21.027f, 862.42f }, 177.55f } };
 static const struct { const char *field, *where, *type; } links[] = {
     { "_leftHook", "GrappleHook Left/Hook", "GrappleHook" }, { "_rightHook", "GrappleHook Right/Hook", "GrappleHook" }, { "_laserPointer", "UIHelpers/LaserPointer", 0 },
     { "_reticle", "OVRCameraRig/TrackingSpace/CenterEyeAnchor/VRCameraUI/Reticle", 0 }, { "_nonInteractMenu", "OVRCameraRig/TrackingSpace/LeftHandAnchor/NonInteractMenu", 0 }, { "_player", "DeathTrigger", "Collider" } };
@@ -29,7 +32,7 @@ enum { LINKS = sizeof links / sizeof *links };
 
 static uint32_t kept, stand, on, eye, menu_part, open_part, head_copy;
 static V3 begin_at, at, look, was_at;
-static int kind;                                              // 1: on free ground, 2: the wall of the cabin in the forest, 3: of the lodge
+static int kind, home_kind;                                   // 1: on free ground, from 2 on: one of his spots
 static float size_ = 1;
 static int near_, started, woken, has_start, ready;
 static double began, next_look, last_move;
@@ -45,7 +48,7 @@ static void under(void *tr, void *parent) { unsigned char no = 0; void *a[] = { 
 static void drop(uint32_t *h) { il2_drop(*h); *h = 0; }
 static int is_on(uint32_t h) { void *o = il2_held(h); return il2_alive(o) && yes(il2_call(m_active, o, 0)); }
 static int server(void) { return in_room && !strncmp(map_name(), "Multi_", 6); }
-static void clear(void) { drop(&stand); drop(&on); drop(&eye); drop(&menu_part); drop(&open_part); drop(&head_copy); near_ = started = woken = has_start = kind = 0; began = now_s(); }
+static void clear(void) { drop(&stand); drop(&on); drop(&eye); drop(&menu_part); drop(&open_part); drop(&head_copy); near_ = started = woken = has_start = kind = home_kind = 0; began = now_s(); }
 
 void mirror_keep(void *m)
 {
@@ -64,18 +67,17 @@ void mirror_keep(void *m)
     game_destroy(both);
 }
 
-/// Its buttons and the glass grow from the middle, a bit away from the wall, and the glass gets its frame.
+/// Its buttons and the glass grow from the middle, and the glass gets its frame.
 void mirror_grow(void *m, void *frame, void *feet, void *wood)
 {
     void *root = ready ? up(game_transform(m)) : 0;
     if (!root) return;
-    int own = m == il2_held(on) && kind == 1;
-    V3 to = vadd(vmul(middle, 1 - BIG), own ? (V3){ 0, 0, 0 } : on_wall), big = { BIG, BIG, BIG };
+    V3 to = vmul(middle, 1 - BIG), big = { BIG, BIG, BIG };
     static const char *const parts[] = { "CustomizeMenu", "AcitvateCanvas" };
     for (int i = 0; i < 2; i++) { void *t = child(root, parts[i]); if (t) { game_scale(t, big); tr_local(t, to); } }
     void *sign_ = child(root, "AcitvateCanvas/Canvas/TopBar");
     if (sign_) tr_local(sign_, vadd(glass, vmul(front, .02f)));
-    for (int i = 0; i < (own ? 2 : 1); i++) {
+    for (int i = 0; i < 2; i++) {
         void *go = (i ? feet : frame) && wood ? thing(i ? "DoggoLeveling_Feet" : "DoggoLeveling_Frame", root, vadd(to, vmul(glass, BIG)), i ? feet : frame, wood) : 0, *t = go ? go_transform(go) : 0;
         if (t) { tr_turn(t, qturn(0, 132, 0)); game_scale(t, big); }
     }
@@ -83,13 +85,14 @@ void mirror_grow(void *m, void *frame, void *feet, void *wood)
 
 // ---- a place for it ----
 
-static int ray(V3 from, V3 way, float far, float *hit)       // hit: a RaycastHit: place, direction, face, distance...
+static int ray_on(int mask, V3 from, V3 way, float far, float *hit)      // hit: a RaycastHit: place, direction, face, distance...
 {
-    int mask = 1 | 1 << 8, no = 1;
+    int no = 1;
     memset(hit, 0, 64);
     void *a[] = { &from, &way, hit, &far, &mask, &no };
     return yes(il2_call(m_ray, 0, a));
 }
+static int ray(V3 from, V3 way, float far, float *hit) { return ray_on(1 | 1 << 8, from, way, far, hit); }
 static int shut(V3 a, V3 b) { float h[16]; V3 d = vsub(b, a), u = vunit(d); return ray(a, u, vlen(d), h) || ray(b, vmul(u, -1), vlen(d), h); }
 
 /// Flat ground and nothing in the way: for the mirror, which is 3.4 metres wide, and for who stands before it.
@@ -126,28 +129,56 @@ static int find_place(V3 from, V3 *p, V3 *f)
     }
     return best < 1e9f;
 }
+static Q4 turn_(void) { return qturn(0, yaw_of(look) - yaw_of(front), 0); }
+static V3 seat(Q4 q) { return vadd(at, vmul(vsub((V3){ 0, HIGH, 0 }, qrot(q, middle)), size_)); }      // the middle comes over that place, and it looks at where you stand
 static void put(void)
 {
-    // the middle comes over that place, and it looks at where you start
     void *root = up(game_transform(il2_held(on)));
     if (!root) return;
-    if (kind > 1) { void *r = il2_call(m_rot, root, 0); Q4 w = r ? UNBOX(r, Q4) : qturn(0, 90, 0); at = vadd(game_pos(root), qrot(w, vadd(middle, on_wall))); at.y -= 1.6f; look = qrot(w, front); return; }
     game_scale(root, (V3){ size_, size_, size_ });
-    Q4 q = qturn(0, yaw_of(look) - yaw_of(front), 0);
-    V3 p = vadd(at, vmul(vsub((V3){ 0, HIGH, 0 }, qrot(q, middle)), size_));
-    game_place(root, p, q);
+    Q4 q = turn_();
+    game_place(root, seat(q), q);
 }
-/// The cabin of the forest is small, and the game has its mirror on a wall there: that is its place in a server too. The same with our lodge.
-static int wall(void)
+/// His spot for this map: 2 and more, 0 = there is none. The lodge is there when its back wall is.
+static int spot(void)
 {
+    const char *map = map_name();
     float h[16];
-    if (strcmp(map_name(), "Multi_TitanForest")) return 0;
-    if (ray((V3){ -25.5f, 2.9f, -9.4f }, (V3){ 0, 0, 1 }, 3, h) && fabsf(h[2] + 7.55f) < .1f) return 3;
-    return ray((V3){ -29.107f - 1.338f, 2.9f, 1.629f - 1.486f }, (V3){ .669f, 0, .743f }, 3, h) && fabsf(h[7] - 2) < .15f ? 2 : 0;
+    if (!strncmp(map, "Multi_", 6)) map += 6;
+    for (int i = 0; i < (int)(sizeof spots / sizeof *spots); i++) {
+        if (strcmp(spots[i].map, map)) continue;
+        if (!i && !(ray((V3){ -25.5f, 2.9f, -9.4f }, (V3){ 0, 0, 1 }, 3, h) && fabsf(h[2] + 7.55f) < .1f)) return 3;
+        return i + 2;
+    }
+    return 0;
+}
+static void stand_at(int which)
+{
+    float g[16];
+    at = spots[which - 2].at; look = qrot(qturn(0, spots[which - 2].yaw, 0), (V3){ 0, 0, 1 }); size_ = 1;
+    if (ray_on(1 | 1 << 2 | 1 << 8, (V3){ at.x, at.y + 1.2f, at.z }, (V3){ 0, -1, 0 }, 2.2f, g)) at.y = g[1];      // the floor of the game's own map can be a bit higher or lower
+}
+/// Alone in the forest it is the game's own, with the box that opens it: that is as big as the place before it now, so that you can use your gear beside it.
+static void home(void *m)
+{
+    int k = spot();
+    void *tr = game_transform(m), *root = up(tr);
+    if (k < 2 || !root) return;
+    stand_at(k);
+    Q4 q = turn_(), e;
+    V3 p = seat(q), me;
+    if (k == home_kind && vdist(game_pos(root), p) < .01f) return;
+    home_kind = k;
+    game_place(root, p, q);
+    game_scale(tr, (V3){ 3.6f, 5, 3.6f }); tr_local(tr, vadd(middle, vmul(front, 1.9f)));
+    if (my_eyes(&me, &e)) { V3 d = vsub(me, vadd(at, vmul(look, 1.9f))); d.y = 0; if (vlen(d) < 1.8f) return; }
+    if (!il2_alive(il2_ref(m, f_link[0]))) return;
+    void *a[] = { il2_ref(m, f_player) };                    // I am not at it any more
+    il2_call(m_leave, m, a);
 }
 static int place(V3 me)
 {
-    if ((kind = wall())) return 1;
+    if ((kind = spot())) { stand_at(kind); return 1; }
     kind = 1;
     for (size_ = 1; size_ > .5f; size_ -= .3f) if (find_place(begin_at, &at, &look) || find_place(me, &at, &look)) return 1;
     size_ = 1; kind = 0;
@@ -228,13 +259,6 @@ static void make(void *rig)
     void *h = up(game_transform(head));
     under(h, il2_held(eye)); layer_all(h);
     drop(&head_copy); head_copy = il2_hold(go_of(h)); go_show(go_of(h), 0);
-    if (kind == 3) {                                         // like hang_boards of the better forest does it alone
-        void *r = il2_call(m_rot, root, 0);
-        Q4 q = qturn(0, -42, 0), w = r ? UNBOX(r, Q4) : qturn(0, 90, 0);
-        V3 was = game_pos(root), to = vadd((V3){ -26.20f, 0, -7.66f }, qrot(q, vsub(was, (V3){ -29.107f, 0, 1.629f })));
-        to.y = was.y;
-        game_place(root, to, qmul(q, w));
-    }
     go_show(go, 1);
     put();
 }
@@ -243,7 +267,7 @@ void mirror_tick(void *rig, void *there)
 {
     if (!ready) return;
     if (strcmp(level, map_name())) { snprintf(level, sizeof level, "%s", map_name()); clear(); }
-    if (there && there != il2_held(on)) return;              // this level has the game's own
+    if (there && there != il2_held(on)) { home(there); return; }      // this level has the game's own
     void *st = il2_held(stand);
     if (stand && !il2_alive(st)) clear();
     if (!server() || !il2_alive(il2_held(kept)) || !rig) { if (il2_alive(st) && !server()) { away(); clear(); } return; }
@@ -267,7 +291,7 @@ void mirror_tick(void *rig, void *there)
     int side = vdot(d, look) > .2f && fabsf(me.y - at.y) < 3;
     if (!near_) {
         if (far < 3.2f && side && t - last_move > .9 && vdot(fw, look) < -.3f) come(1);      // not while you swing past it
-        else if (t > next_look) { next_look = t + 5; if (far > 5 && (kind > 1 ? wall() != kind : wall() || !free_(at, look))) { away(); next_look = 0; } return; }      // the map has changed since
+        else if (t > next_look) { next_look = t + 5; if (far > 5 && (kind > 1 ? spot() != kind : !free_(at, look))) { away(); next_look = 0; } return; }      // the map has changed since
     } else if (far > 3.9f || !side) come(0);
     void *hc = il2_held(head_copy);
     if (il2_alive(hc) && is_on(head_copy) != (near_ && is_on(menu_part))) go_show(hc, !is_on(head_copy));
