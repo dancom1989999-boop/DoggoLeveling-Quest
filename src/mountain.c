@@ -10,6 +10,7 @@
 #include "players.h"
 #include "progress.h"
 #include "sfx.h"
+#include "titanlooks.h"
 #include "titans.h"
 #include "vec.h"
 #include "world.h"
@@ -535,8 +536,7 @@ void mountain_tick(float dt)
     void *skin = il2_ref(titan(), f_mesh);
     V3 me;
     if (!il2_alive(skin) || !my_head(&me, 0) || !dress()) return;
-    void *is = il2_call(m_renabled, skin, 0);
-    int visible = is && UNBOX(is, unsigned char);
+    int visible = titanlooks_shown(skin);
     if (visible && !shown) {
         shown = 1;                                           // its skin has the colour of old bark
         void *mats = il2_call(m_mats, skin, 0);

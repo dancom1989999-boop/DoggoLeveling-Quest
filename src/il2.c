@@ -140,8 +140,9 @@ void *il2_method(void *klass, const char *name, int args, const char *first)
     return m;
 }
 
-/// A function of the engine itself, for what the game's own code has no method any more.
-void *il2_engine(const char *name) { return p_icall ? p_icall(name) : 0; }
+/// A function of the engine itself, for what the game's own code has no method any more. The real game has very few of them: see engine.c.
+void *il2_engine_named(const char *name) { return p_icall ? p_icall(name) : 0; }
+void *il2_engine(const char *name) { void *f = il2_engine_named(name); return f ? f : engine_own(name); }
 
 static struct { void *fn; int kind; } engine_[32];
 static int engine_n;

@@ -28,16 +28,15 @@ DATA(titantex_bin, "titantex.bin");
 #define KEY "dgTitanLooks"
 enum { BONES = 63, CORNERS = 3894, LODS = 2, PICS = 12, MANY = 64 };
 typedef struct { float v[3], n[3], uv[2], t[4]; unsigned char b[4], w[4]; } Vert;
-typedef struct { uint32_t t, old, go, now, hair; int lod, face, seen, fat; float w[3], col[3]; double next; } Body;
+typedef struct { uint32_t t, old, go, now, hair; int lod, face, seen, fat, shown; float w[3], col[3]; double next; } Body;
 static Body bodies[MANY];
 static uint32_t lod_mesh[LODS], tex[PICS], mat[8];           // mat: body, hair, five faces, the body of a fat one
 static int ready, bad, was_on;
 static double next, next_say;
 static void *k_mesh, *k_v3, *k_v2, *k_v4, *k_bw, *k_m4, *k_int, *k_mat, *k_tr, *t_smr, *m_new, *m_sv, *m_sn, *m_su, *m_stg, *m_sbw, *m_sbp, *m_sub, *m_tri, *m_shape, *m_count, *m_name, *m_get, *m_set, *m_bones, *m_sbones, *m_sroot, *m_gmats, *m_smats,
     *m_on, *m_put, *m_sw, *m_go, *m_active, *m_tex, *m_layer, *m_slayer, *f_mesh[4], *kind[4];
-static float (*get_weight)(void *, int);                      // the game's own code has no method for it any more
-static void (*force_off)(void *, unsigned char), (*get_box)(void *, float *), (*set_box)(void *, const float *);
-static void *native(void *o) { return o; }
+static void *m_bounds;
+static float (*get_weight)(void *, int);                      // the game's own code has no method for it any more: see engine.c
 
 void titanlooks_init(void)
 {
@@ -50,12 +49,10 @@ void titanlooks_init(void)
     m_gmats = il2_method(re, "get_sharedMaterials", 0, 0); m_smats = il2_method(re, "set_sharedMaterials", 1, 0); m_on = il2_method(re, "get_enabled", 0, 0); m_put = il2_method(re, "set_enabled", 1, 0);
     m_go = il2_method(il2_class("UnityEngine", "Component"), "get_gameObject", 0, 0); m_active = il2_method(go, "get_activeInHierarchy", 0, 0); m_layer = il2_method(go, "get_layer", 0, 0); m_slayer = il2_method(go, "set_layer", 1, 0); m_tex = il2_method(k_mat, "get_mainTexture", 0, 0);
     t_smr = smr ? il2_held(il2_hold(il2_type(smr))) : 0;
-    force_off = (void (*)(void *, unsigned char))il2_engine("UnityEngine.Renderer::set_forceRenderingOff");
-    get_weight = (float (*)(void *, int))il2_engine("UnityEngine.SkinnedMeshRenderer::GetBlendShapeWeight");
-    get_box = (void (*)(void *, float *))il2_engine("UnityEngine.SkinnedMeshRenderer::GetLocalAABB_Injected"); set_box = (void (*)(void *, const float *))il2_engine("UnityEngine.SkinnedMeshRenderer::SetLocalAABB_Injected");
+    m_bounds = il2_method(me, "set_bounds", 1, 0);
     for (int i = 0; i < 4; i++) { kind[i] = il2_class("", names[i]); f_mesh[i] = kind[i] ? il2_field(kind[i], "titanMesh") : 0; }
     const int *h = (const int *)titan_pak;
-    ready = m_sv && m_sn && m_su && m_stg && m_sbw && m_sbp && m_tri && m_shape && m_get && m_set && m_bones && m_sbones && m_sroot && get_weight && m_sw && m_gmats && m_smats && m_on && m_put && m_go && m_active && t_smr && force_off && get_box && set_box && f_mesh[0] && !memcmp(titan_pak, "DGT1", 4) && h[1] == BONES && h[2] == LODS;
+    ready = m_sv && m_sn && m_su && m_stg && m_sbw && m_sbp && m_tri && m_shape && m_get && m_set && m_bones && m_sbones && m_sroot && m_sw && m_gmats && m_smats && m_on && m_put && m_go && m_active && t_smr && m_bounds && f_mesh[0] && !memcmp(titan_pak, "DGT1", 4) && h[1] == BONES && h[2] == LODS;
     say("better titans: %s", ready ? "ready" : "not in this version of the game");
     ahead_file(titan_pak, titan_pak_end - titan_pak);
     ahead_file(titantex_bin, titantex_bin_end - titantex_bin);
@@ -152,6 +149,9 @@ static int make(int want)
             il2_call(m_shape, m, c);
             il2_drop(hd); il2_drop(hn);
         }
+        float box[6] = { 0, 1.5f, 0, 8, 8, 8 };              // around all of him, wherever his arms are, counted from his feet and from his hips
+        void *bx[] = { box };
+        il2_call(m_bounds, m, bx);
         free(f); free(bw);
         if (!il2_alive(il2_held(h))) { il2_drop(h); return 0; }
         il2_drop(lod_mesh[l]); lod_mesh[l] = h;
@@ -204,15 +204,33 @@ static int plain(void *r)
     void *m = r ? il2_call(m_get, r, 0) : 0, *c = il2_alive(m) ? il2_call(m_count, m, 0) : 0, *n;
     return c && UNBOX(c, int32_t) == CORNERS && (n = il2_call(m_name, m, 0)) && il2_text_is(n, "Titan");
 }
-static float weight(void *r, int i) { return get_weight(native(r), i); }
+/// How much of a shape the game gave him. Where that can't be asked, all are a bit of everything.
+static float weight(void *r, int i)
+{
+    if (!get_weight) get_weight = (float (*)(void *, int))il2_engine("UnityEngine.SkinnedMeshRenderer::GetBlendShapeWeight");
+    return get_weight ? get_weight(r, i) : 30;
+}
+/// The game's own body is switched off, and nothing can be hit differently because of that: the game makes what you can hit out of the body itself, seen or not.
+static void old_hide(Body *b)
+{
+    void *o = il2_held(b->old);
+    if (!yes(il2_call(m_on, o, 0))) return;
+    unsigned char no = 0;
+    void *a[] = { &no };
+    b->shown = 1;                                            // the game, or the end of a boss fight, wants him to be seen
+    il2_call(m_put, o, a);
+}
+/// For who wants to know whether the game shows this body: with us in front of it, its own switch says no.
+int titanlooks_shown(void *skin)
+{
+    for (int i = 0; i < MANY; i++) if (bodies[i].t && il2_held(bodies[i].old) == skin) return bodies[i].shown || yes(il2_call(m_on, skin, 0));
+    return m_on && skin && yes(il2_call(m_on, skin, 0));
+}
 static void weigh(void *r, int i, float w) { void *a[] = { &i, &w }; il2_call(m_sw, r, a); }
 static void mesh_put(Body *b, int lod)
 {
     void *r = il2_held(b->now), *a[] = { il2_held(lod_mesh[lod]) };
-    float box[6];
-    get_box(native(il2_held(b->old)), box);
     il2_call(m_set, r, a);
-    set_box(native(r), box);
     for (int i = 0; i < 3; i++) weigh(r, i, b->w[i]);
     b->lod = lod;
 }
@@ -221,7 +239,7 @@ static void away(Body *b)
     void *g = il2_held(b->go), *o = il2_held(b->old), *h = il2_held(b->hair);
     if (il2_alive(g)) game_destroy(g);
     if (il2_alive(h)) game_destroy(h);
-    if (il2_alive(o)) force_off(native(o), 0);
+    if (il2_alive(o) && b->shown && m_put) { unsigned char yes_ = 1; void *a[] = { &yes_ }; il2_call(m_put, o, a); }
     il2_drop(b->t); il2_drop(b->old); il2_drop(b->go); il2_drop(b->now); il2_drop(b->hair);
     memset(b, 0, sizeof *b);
 }
@@ -272,6 +290,9 @@ static void add(void *t)
     dress(b);
 }
 
+/// This one gets another body: ours goes at once, and the game's own renderer is back before it has the new one.
+void titanlooks_leave(void *skin) { for (int i = 0; i < MANY; i++) if (bodies[i].t && il2_held(bodies[i].old) == skin) away(&bodies[i]); }
+
 void titanlooks_again(void)
 {
     for (int i = 0; i < MANY; i++) if (bodies[i].t) away(&bodies[i]);
@@ -294,11 +315,11 @@ void titanlooks_tick(void)
         if (!b->t) continue;
         void *o = il2_held(b->old), *r = il2_held(b->now), *go;
         if (!il2_alive(il2_held(b->t)) || !il2_alive(o) || !il2_alive(r)) { away(b); continue; }
-        int see = yes(il2_call(m_on, o, 0)) && (go = il2_call(m_go, o, 0)) && yes(il2_call(m_active, go, 0)) && !titans_hidden();
+        old_hide(b);
+        int see = b->shown && (go = il2_call(m_go, o, 0)) && yes(il2_call(m_active, go, 0)) && !titans_hidden();
         if (see != b->seen) { unsigned char v = see; void *a[] = { &v }; il2_call(m_put, r, a); b->seen = see; }
         if (now < b->next) continue;
         if (!plain(o)) { away(b); continue; }                // he became another one
-        force_off(native(o), 1);
         dress(b);
         if (!see || !have) continue;
         float far = vdist(eye, game_pos(game_transform(o)));

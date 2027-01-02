@@ -285,6 +285,7 @@ static void follow(Doll *d)
     void *head = il2_held(d->head), *r = il2_held(d->face_r), *hair = il2_held(d->hair_r), *x = il2_held(d->extra);
     if (!il2_alive(head)) return;
     if (il2_alive(r)) {
+        if (!get_weight) get_weight = (float (*)(void *, int))il2_engine("UnityEngine.SkinnedMeshRenderer::GetBlendShapeWeight");      // at the start it is not there yet
         float w = get_weight ? get_weight(head, 0) : 0;
         int none = 0;
         if (w != d->w) { void *a[] = { &none, &w }; d->w = w; il2_call(m_sw, r, a); }

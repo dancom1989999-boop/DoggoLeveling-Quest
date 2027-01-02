@@ -745,6 +745,17 @@ void pr_tick(void)
     tell_sure("New season: all boss times and trophies start again. Everything else is still yours");
 }
 
+/// Version 2.3.1: the better maps, bosses and titans and dying from flares start on, also for who has the mod already. Once: who switches one off after that keeps it off,
+/// and who has chosen another map in its place keeps that.
+static void starts_on(void)
+{
+    if (pr_get("did_on") == 1) return;
+    static const char *const on[] = { "set_forest", "set_forest_look", "set_camp_look", "set_utgard_look", "set_town_look", "set_cave_look", "set_flaredie" }, *const one[] = { "set_camp", "set_utgard", "set_deep_cave", "set_town_map" };
+    for (unsigned i = 0; i < sizeof on / sizeof *on; i++) set(on[i], 1);
+    for (unsigned i = 0; i < sizeof one / sizeof *one; i++) if (!pr_get(one[i])) set(one[i], 1);      // 2: the small camp, Greywatch, the Ember Caverns, the town of the old game
+    set("set_plain_bosses", 0); set("set_plain_titans", 0);
+    set("did_on", 1);
+}
 void pr_load(const char *folder)
 {
     srand((unsigned)time(0) ^ (unsigned)getpid());
@@ -784,6 +795,7 @@ void pr_load(const char *folder)
         set("eco", 2);
     }
     if (pr_get("best_force") > TOPFORCE) set("best_force", TOPFORCE);
+    starts_on();
     check_awards(0);
     boss_reset();
     say("save loaded: %d lines, level %d, %d coins", lines, pr_level(), pr_get("coins"));

@@ -172,47 +172,78 @@ static int expected_n;
 #define OWN_AFTER .25
 #define OWN_WIDE .9f
 #define OWN_LIES 6                                           // the same as in Flares.cs
-static struct { uint32_t o; int from, away; double born; V3 at; } flying[12];                // from 0: my own
+#define OWN_FALL 1.5f
+typedef struct { uint32_t o; int from, moved, turned; double born, went; V3 at, way, eye, start; float near; } Shot;      // from 0: my own. way: where it went last, eye: where my head was when I shot, near: how far it was from me then
+static Shot flying[12];
 static int flying_n;
+/// How far a place is from my head, neck and chest. Not further down: the hand with the gun is there, and who leans forward has no legs under his head.
+static float from_top(V3 p, V3 eye) { float y = clampf(p.y, eye.y - .55f, eye.y + .1f); return hypotf(hypotf(p.x - eye.x, p.z - eye.z), p.y - y); }
+static void new_shot(void *tr, int from)
+{
+    V3 eye;
+    if (!my_head(&eye, 0)) eye = (V3){ 0, -999, 0 };
+    Shot *f = &flying[flying_n++];
+    *f = (Shot){ .o = il2_hold(tr), .from = from, .born = now_s(), .at = game_pos(tr), .eye = eye };
+    f->start = f->at; f->went = f->born;
+    f->near = from_top(f->at, eye);
+}
 static void flies(void *go, int from)
 {
     if (!flares_kill() || flying_n >= 12) return;
     void *tr = go_transform(go);
-    if (!tr) return;
-    flying[flying_n].o = il2_hold(tr); flying[flying_n].from = from; flying[flying_n].away = 0; flying[flying_n].born = now_s(); flying[flying_n++].at = game_pos(tr);
+    if (tr) new_shot(tr, from);
+}
+/// My own flare starts in my hand, so being near it says nothing. It gets me when I shoot at myself, and when it comes back: off the ground or a wall, or down from the sky.
+/// It is so fast that it is through me within one picture, so the whole way is looked at. 1 = it got me.
+static int own_hits(Shot *f, V3 was, V3 at, V3 head, double age)
+{
+    V3 way = vsub(at, was);
+    float far = sqrtf(vdot(way, way));
+    if (!f->turned && f->moved && vdist(was, f->start) > .45f)            // it has touched something, and not just my hand. Not every picture has a step of it, so standing still takes a moment
+        f->turned = far > .02f ? vdot(way, f->way) < .9f * far * sqrtf(vdot(f->way, f->way)) : f->born + age - f->went > .08;
+    if (far > .02f) { f->way = way; f->moved = 1; f->went = f->born + age; }
+    if (!f->turned && age < OWN_AFTER) {                     // it leaves the gun: did I hold it at my head or my chest
+        if (f->near < .1f && fabsf(was.y - f->eye.y) < .2f && f->moved) return 1;
+        for (int k = 0; k <= 32; k++) { float d = from_top(vlerp(was, at, k / 32.f), f->eye); if (d < .22f && d < f->near - .05f) return 1; }
+        return 0;
+    }
+    if (far <= .02f && age >= OWN_LIES) return 0;            // one that lies somewhere for long hurts nobody
+    float wide = age > 1 && way.y < -.05f ? OWN_FALL : OWN_WIDE;
+    for (int k = 0; k <= 8; k++) {
+        V3 p = vlerp(was, at, k / 8.f);
+        if (hypotf(hypotf(p.x - head.x, p.z - head.z), p.y - clampf(p.y, head.y - 1.7f, head.y + .15f)) <= wide) return 1;
+    }
+    return 0;
 }
 static void hits_me(void)
 {
     V3 head;
     int have = flying_n && flares_kill() && my_head(&head, 0) && !inside() && !dead_or_grabbed();
     for (int i = flying_n - 1; i >= 0; i--) {
-        void *tr = il2_held(flying[i].o);
-        int over = !il2_alive(tr) || now_s() - flying[i].born > LIVES;
+        Shot *f = &flying[i];
+        void *tr = il2_held(f->o);
+        double age = now_s() - f->born;
+        int over = !il2_alive(tr) || age > LIVES;
         if (!over) {
-            V3 was = flying[i].at, at = game_pos(tr);
-            flying[i].at = at;
-            float wide = .55f;
-            int counts = 1, still = 0;
-            if (!flying[i].from) {                               // mine starts in my hand: while it leaves the barrel, only one that I shoot at my own head counts
-                double age = now_s() - flying[i].born;
-                if (age < OWN_AFTER) {
-                    V3 a = vsub(at, was), b = vsub(head, was);
-                    float l = sqrtf(vdot(a, a) * vdot(b, b));
-                    counts = l > 1e-6f && vdot(a, b) / l > .906f;
-                    wide = .25f;
-                } else { wide = OWN_WIDE; still = age < OWN_LIES; }      // after that it gets me wherever it is at my body: at my feet, back off a wall, coming down again
+            V3 was = f->at, at = game_pos(tr);
+            int got = 0;
+            f->at = at;
+            if (vdist(was, at) < 25) {
+                if (!f->from) got = own_hits(f, was, at, have ? head : f->eye, age) && have;
+                else if (have && vdist(was, at) > .02f) for (int k = 0; k <= 8 && !got; k++) {      // still on its way, and the way is looked at in short steps
+                    V3 p = vlerp(was, at, k / 8.f);
+                    float y = clampf(p.y, head.y - 1.5f, head.y + .15f);
+                    got = hypotf(hypotf(p.x - head.x, p.z - head.z), p.y - y) <= .55f;
+                }
             }
-            if (have && counts && (still || vdist(was, at) > .02f) && vdist(was, at) < 25) for (int k = 0; k <= 8 && !over; k++) {      // still on its way, and the way is looked at in short steps
-                V3 p = vlerp(was, at, k / 8.f);
-                float y = clampf(p.y, head.y - 1.5f, head.y + .15f);
-                if (hypotf(hypotf(p.x - head.x, p.z - head.z), p.y - y) > wide) continue;
+            if (got) {
                 char s[80];
-                if (!flying[i].from) snprintf(s, sizeof s, "Your own flare got you");
-                else snprintf(s, sizeof s, "A flare from %s got you", person_name(flying[i].from));
+                if (!f->from) snprintf(s, sizeof s, "Your own flare got you");
+                else snprintf(s, sizeof s, "A flare from %s got you", person_name(f->from));
                 frost_got(s); have = 0; over = 1;
             }
         }
-        if (over) { il2_drop(flying[i].o); flying[i] = flying[--flying_n]; }
+        if (over) { il2_drop(f->o); flying[i] = flying[--flying_n]; }
     }
 }
 
@@ -230,7 +261,7 @@ static void alone(void)
             void *d = il2_items(arr)[i], *tr = il2_alive(d) ? game_transform(d) : 0;
             int known = 0;
             for (int k = 0; k < flying_n; k++) known |= il2_held(flying[k].o) == tr;
-            if (tr && !known) { flying[flying_n].o = il2_hold(tr); flying[flying_n].from = 0; flying[flying_n].away = 0; flying[flying_n].born = now_s(); flying[flying_n++].at = game_pos(tr); }
+            if (tr && !known) new_shot(tr, 0);
         }
     }
     if (flying_n) hits_me();

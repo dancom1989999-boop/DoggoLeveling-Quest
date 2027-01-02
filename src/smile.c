@@ -14,6 +14,7 @@
 #include "progress.h"
 #include "quality.h"
 #include "sfx.h"
+#include "titanlooks.h"
 #include "titans.h"
 #include "vec.h"
 #include <string.h>
@@ -270,6 +271,7 @@ static void dress(void)
     if (!l) return;
     for (int k = 0; k < PARTS; k++) il2_items(l)[k] = il2_held(look_mat[k]);
     void *a[] = { l }, *b[] = { il2_held(mesh_) };
+    titanlooks_leave(r);
     il2_call(m_smesh, r, b); il2_call(m_smats, r, a);
     her.dressed = 1;
     // abnormals run wildly: she walks also when the game made her one
@@ -351,9 +353,7 @@ static void call(void)
         void *skin = part(t, kinds[0].skin);
         V3 p = game_pos(game_transform(t));
         if (had || hypotf(p.x - at.x, p.z - at.z) > 45 || !skin) continue;
-        static void *m_seen;
-        if (!m_seen) m_seen = il2_method(il2_class("UnityEngine", "Renderer"), "get_enabled", 0, 0);
-        if (!m_seen || !yes(il2_call(m_seen, skin, 0))) continue;      // not before it has come
+        if (!titanlooks_shown(skin)) continue;      // not before it has come
         void *a[] = { il2_call(m_name, g, 0), il2_call(m_name, q, 0) };
         if (!a[0] || !a[1]) return;
         drawn[drawn_n++] = id;
@@ -366,13 +366,11 @@ static void call(void)
 static V3 face(void) { void *tr = game_transform(her.o), *s = il2_call(m_scale, tr, 0); return vup(game_pos(tr), 7.1f * (s ? UNBOX(s, V3).y : 2)); }
 static int in_sight(V3 head)
 {
-    static void *m_seen;
     V3 eye, to = vsub(face(), head);
     Q4 turn;
     float far = vlen(to);
     void *skin = part(her.o, her.k->skin);
-    if (!m_seen) m_seen = il2_method(il2_class("UnityEngine", "Renderer"), "get_enabled", 0, 0);
-    if (far > 90 || !skin || !m_seen || !yes(il2_call(m_seen, skin, 0)) || !my_eyes(&eye, &turn) || vdot(qrot(turn, (V3){ 0, 0, 1 }), vunit(to)) < .8f) return 0;
+    if (far > 90 || !skin || !titanlooks_shown(skin) || !my_eyes(&eye, &turn) || vdot(qrot(turn, (V3){ 0, 0, 1 }), vunit(to)) < .8f) return 0;
     return !titans_wall(head, vadd(head, vmul(vunit(to), fmaxf(far - 4, .1f))));
 }
 

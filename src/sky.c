@@ -41,8 +41,8 @@ static char fog_map[64];                                     // where it is ours
 static int fog_ready(void)
 {
     static int asked;
-    if (!asked) { asked = 1; fog_get = (void (*)(float *))il2_engine("UnityEngine.RenderSettings::get_fogColor_Injected"); fog_set = (void (*)(const float *))il2_engine("UnityEngine.RenderSettings::set_fogColor_Injected"); }
-    return fog_get && fog_set;
+    if (!asked) { fog_get = (void (*)(float *))il2_engine("UnityEngine.RenderSettings::get_fogColor_Injected"); fog_set = (void (*)(const float *))il2_engine("UnityEngine.RenderSettings::set_fogColor_Injected"); asked = fog_get && fog_set; }
+    return asked;
 }
 static void fog_back(void) { if (fog_map[0] && !strcmp(fog_map, map_name())) fog_set(fog_was); fog_map[0] = 0; }
 /// much: how far it goes from the map's own mist to that of the night. Where is the fire, it is red.

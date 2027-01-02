@@ -769,7 +769,7 @@ static void settings(void)
     tiles(2, 74);
     for (int i = 0; i < 5; i++) { thing_n(flare_flip, i, "%s", flares_[i]); face(P_I_FIRE); turned(flare_ticked(i)); tip("Calls the %s.\n\nOff: B leaves it out when you go through the colours of your flare gun.", flare_calls(i)); }
     tiles(1, 0);
-    thing_to(flares_kill_flip, "Die from flares"); face(P_I_SKULL2); turned(flares_kill()); tip("Hit by a flare: you are dead. Your own flare counts too, so watch out when it comes down.\n\nOnly for you. If all of you switch it on, you can fight with flares.");
+    thing_to(flares_kill_flip, "Die from flares"); face(P_I_SKULL2); turned(flares_kill()); tip("Hit by a flare: you are dead. Your own flare counts too: when you shoot at yourself, when it comes off the ground or a wall beside you, and when it falls on you.\n\nOnly for you. If all of you switch it on, you can fight with flares.");
     head("The boomerang fires with");
     static const char *const what[] = { "Boomerang", "Hold" };
     static const short p[] = { P_I_BOOMERANG, P_I_FIST };
