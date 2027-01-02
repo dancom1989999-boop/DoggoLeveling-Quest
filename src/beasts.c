@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "beasthits.inc"
+void extra_boss_nape(V3 nape, float feet);                   // extra.c
 
 enum { A_ARRIVE, A_HURT, A_ROAR, A_1, A_2, A_3, A_4, A_5, A_6, A_7, A_8, A_9, A_10, A_11, A_12, A_13, A_14, A_15, A_16, A_17, A_18, A_19, A_20, ACTS };
 #define CORE 4
@@ -509,6 +510,7 @@ static void damage(int spot, int amount, int by)
     frost_announce(s);
     net_msg(1, 0, "beastdead", "");
     die();
+    extra_boss_nape(spot_at_(CORE), shown.y);
     pr_won_boss(K->stat, K->name);                           // the reward is for every player in the server, also those who never got a cut in
     net_msg(1, 0, "beastwin", "i", kind);
 }
@@ -1157,7 +1159,7 @@ int beasts_message(int from, int host, void **d, int n)
     if (il2_text_is(d[0], "beastdead")) { if (host && on) die(); return 1; }
     if (il2_text_is(d[0], "beastgone")) { if (host) remove_it(); return 1; }
     if (il2_text_is(d[0], "beastwin")) {
-        if (host && n > 1 && il2_is(d[1], "Int32") && UNBOX(d[1], uint32_t) < BEASTS) { int k = UNBOX(d[1], int32_t); if (net_allowed(from, NET_BOSSWON + 2 + k, 4)) pr_won_boss(kinds[k].stat, kinds[k].name); }
+        if (host && n > 1 && il2_is(d[1], "Int32") && UNBOX(d[1], uint32_t) < BEASTS) { int k = UNBOX(d[1], int32_t); if (net_allowed(from, NET_BOSSWON + 2 + k, 4)) { if (k == kind) extra_boss_nape(spot_at_(CORE), shown.y); pr_won_boss(kinds[k].stat, kinds[k].name); } }
         return 1;
     }
     return 0;

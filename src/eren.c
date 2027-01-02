@@ -35,6 +35,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+void extra_boss_nape(V3 nape, float feet);                   // extra.c
 
 // out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
 static const unsigned char *eren_pak, *eren_pak_end, *erentex_bin, *erentex_bin_end, *erencrystal_pak, *erencrystal_pak_end;
@@ -659,7 +660,7 @@ static void won(void)
 {
     phase_at = now_s();
     sound(S_DEAD, "death", 1, .8f);
-    pr_won_boss("eren", "Attack Titan");
+    extra_boss_nape(nape(), shown.y); pr_won_boss("eren", "Attack Titan");
 }
 
 static void sample(int m, float time, Q4 *to, V3 *hip)

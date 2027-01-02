@@ -6,7 +6,7 @@ import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 BASE=sys.argv[4]; sys.argv=sys.argv[:4]
 import caves; from caves import *
 from scipy import ndimage as nd
-ADD=144; LO2=LO-V(0,ADD*STEP,0); N2=N+np.array([0,ADD,0])      # the same squares as the old ones, and more of them below
+ADD=196; LO2=LO-V(0,ADD*STEP,0); N2=N+np.array([0,ADD,0])      # the same squares as the old ones, and more of them below
 rd=np.random.default_rng(20)
 # ---- halls: name, x, z, floor, how wide in x and z, how high, colour, what it is ----
 DEEPH=[('Long Gallery',-150,120,-95.,150,31,46,'ice','long'),('The Drum',262,70,-102.,50,50,78,'green','round'),('Column Forest',110,610,-90.,96,78,38,'violet','columns'),
@@ -14,6 +14,7 @@ DEEPH=[('Long Gallery',-150,120,-95.,150,31,46,'ice','long'),('The Drum',262,70,
 ('Cathedral',-425,110,-272.,66,58,92,'violet','round'),('The Hive',140,180,-264.,86,86,58,'amber','columns'),('The Ring',70,700,-262.,96,96,46,'green','ring'),
 ('Great Void',-120,360,-364.,135,100,104,'blue','round'),('The Steps',405,-50,-352.,64,82,70,'rose','steps'),('Little Dome',445,655,-348.,42,42,42,'ice','round'),
 ('The Bottom',150,500,-450.,150,112,82,'teal','lake'),('Blind Hall',-345,150,-446.,82,66,52,'blue','columns'),('Lost Hall',-40,-150,-442.,58,48,60,'violet','round')]
+LOWEST=-452.                                              # no way lies lower than this. The sixth level, at the end, goes further down
 LEVEL=[-90.,-178.,-264.,-352.,-440.]; lev=lambda f: int(np.argmin([abs(f-l) for l in LEVEL]))
 SHAFT2=(-478.,-196.,28.,-96.,-446.)                       # x, z, how wide, from the top to the floor
 DPONDS=[(-85,-200,52,34,-176.2),(185,520,62,44,-448.2),(-100,345,34,26,-362.4)]
@@ -30,7 +31,7 @@ def near_ends(q,ends,far=66.):
     return k
 def clear(q,r,ends,own,fl,gap=15.):
     k=~near_ends(q,ends,r+34.)
-    if (abs(q[:,0])>570-r).any() or (q[:,2]<-338+r).any() or (q[:,2]>882-r).any() or (q[:,1]<-452).any(): return False
+    if (abs(q[:,0])>570-r).any() or (q[:,2]<-338+r).any() or (q[:,2]>882-r).any() or (q[:,1]<LOWEST).any(): return False
     far=~near_ends(q,ends,40.)
     for h in DEEPH:
         d=far_hall(q,h); 
@@ -208,7 +209,7 @@ pickle.dump(dict(way=[{k:v for k,v in w.items() if k!='tree'} for w in WAY],dead
 # ---- stations: a niche in the side of a way, or in the wall of a hall, with a flat floor ----
 STATION=[]                                                # where (floor of the niche), which way it looks (a flat direction, into the room), old: it is in the old caves
 def clear_niche(c,own):
-    if c[1]<-454 or abs(c[0])>562 or not -328<c[2]<872: return False
+    if c[1]<LOWEST-2 or abs(c[0])>562 or not -328<c[2]<872: return False
     for w in WAY:
         if w is not own and w['tree'].query(c+V(0,5,0))[0]<w['r']+18: return False
     return True
@@ -319,7 +320,7 @@ def deepfield(P):                                          # how far to the next
         for hh,a,half in LED2: da=abs((w-a+math.pi)%(2*math.pi)-math.pi); g=np.maximum(np.maximum(R-12-rr,abs(p[:,1]-hh)-2.3),(da-half)*rr); solid[ks]=np.minimum(solid[ks],g+n2[ks]*.8)
     o=np.maximum(o,-solid)
     for t,k in st: o[k]=np.minimum(o[k],carve(t,P[k],n2[k])); o[k]=np.maximum(o[k],shelf(t,P[k]))
-    return o
+    return secrets(P,o)
 def carve(t,p,n):                                          # the niche: a dome 9 metres deep with a flat floor
     d=p-t['at']; l=t['look']; f=d@l; s=d@V(-l[2],0,l[0]); y=d[:,1]; g=(np.sqrt((s/9.5)**2+((f-1.)/9.5)**2+(np.maximum(y,0)/9.5)**2)-1)*8+n*.8; return np.maximum(g,-y)
 def shelf(t,p):                                            # and under it solid ground, also where the floor of the room is uneven
@@ -339,7 +340,85 @@ for h in DEEPH:                                            # something that stan
         else: o_=V(cx+rd.uniform(-.2,.2)*rx,y,cz+rd.uniform(-.2,.2)*rz); e=V(math.cos(g)*rx,0,math.sin(g)*rz)*1.02
         BR2.append((tuple(o_-e+V(0,rd.uniform(-6,6),0)),tuple(o_+e+V(0,rd.uniform(-6,6),0)),rd.uniform(4,6),rd.uniform(2.3,2.9)))
 for i in range(6): g=rd.uniform(0,3.14); y=SHAFT2[3]-34-i*52.; e=V(math.cos(g),0,math.sin(g))*(SHAFT2[2]+6); m=V(SHAFT2[0],y,SHAFT2[1]); BR2.append((tuple(m-e),tuple(m+e+V(0,5,0)),4.5,2.4))
-log('pillars',len(PIL2),'bridges',len(BR2))
+# ---- the sixth level: the Abyss, 590 metres down, and five rooms that are not meant to be found. Everything above stays as the dice fell. ----
+rd=np.random.default_rng(606); LOWEST=-600.; NH6=len(DEEPH); W6=len(WAY)
+DEEPH+=[('The Abyss',60,420,-590.,140,112,86,'violet','columns'),('Drowned Hall',-345,40,-586.,92,80,64,'teal','lake'),('Silent Gallery',300,20,-572.,32,128,50,'ice','long')]
+DPONDS+=[(-360,20,58,44,-584.2)]
+def hall_(nm): return [Node((h[1],h[3],h[2]),5,h,9) for h in DEEPH if h[0]==nm][0]
+def need(a,b,most=.66,wild=(.3,1.6),tries=400):            # from a to b; a may be a list: the first of them that works
+    for _ in range(3):
+        for x in(a if isinstance(a,list) else [a]):
+            w=join(x,b,tries,wild,most)
+            if w: print('   way from',(x.hall or ['a fork'])[0],'to',b.hall[0],int(w['len']),'m'); return w
+        most+=.05
+    raise SystemExit('no way to '+b.hall[0])
+ab,dr,si=hall_('The Abyss'),hall_('Drowned Hall'),hall_('Silent Gallery')
+low_=[n for n in NODES if n.l==4 and n.hall!='shaft']; by=lambda t: sorted([n for n in low_ if np.linalg.norm((n.p-t.p)[[0,2]])>170],key=lambda n: np.linalg.norm(n.p-t.p))
+need(by(dr),dr,tries=1500); need(by(si),si,tries=1500); need(dr,ab,tries=1500); need(si,ab,tries=1500)
+for _ in range(4000):                                      # a hole in the floor of the Bottom, straight into the Abyss
+    x,z=150+rd.uniform(-.6,.6)*150,500+rd.uniform(-.6,.6)*112; a=V(x,-447,z); b=V(x+rd.uniform(-14,14),-528,z+rd.uniform(-14,14))
+    if math.hypot((b[0]-60)/140,(b[2]-420)/112)>.55 or any(math.hypot(x-p[0],z-p[1])<p[2]+26 for p in DPONDS) or any(math.hypot(x-p[0],z-p[1])<22 for p in PIL2) or any(np.linalg.norm(a-t['at'])<34 for t in STATION): continue
+    t=np.linspace(0,1,42)[:,None]; q=a+(b-a)*t+np.sin(t*math.pi)*V(6,0,-5); far=np.linalg.norm(q-a,axis=1)>30
+    if any((w['tree'].query(q)[0]<w['r']+20).any() for w in WAY): continue
+    add(q,11.,[a,b],0,1.,'well','The Abyss'); print('   the hole at',a.round()); break
+else: raise SystemExit('no place for the hole')
+for h in DEEPH[NH6:]:                                       # a station in each
+    mouths=[w['p'][0] for w in WAY]+[w['p'][-1] for w in WAY]
+    for tr in range(6000):
+        g=rd.uniform(0,2*math.pi); d=V(math.cos(g),0,math.sin(g)); k=1/math.hypot(d[0]/h[4],d[2]/h[5]); c=V(h[1],h[3]+.6,h[2])+d*k*.985; n=V(d[0]/h[4]**2,0,d[2]/h[5]**2); n/=np.linalg.norm(n)
+        if min(np.linalg.norm(c-m) for m in mouths)<27 or any(w['tree'].query(c+n*6+V(0,5,0))[0]<w['r']+17 for w in WAY): continue
+        niche(c,n,True); break
+# secret rooms: kind, at (the middle of the floor), look (from the room to its door), how wide, deep and high. A way of its own leads there, from a place where nobody looks, and a wall that is only painted there hides it.
+SECRET=[]
+def secret(kind,frm,w,d,h,hide):
+    R=math.hypot(w,d)/2+6
+    for _ in range(9000):
+        if isinstance(frm,str):                            # out of the wall of a hall
+            H=[x for x in DEEPH if x[0]==frm][0]; g=rd.uniform(0,2*math.pi); u=V(math.cos(g),0,math.sin(g)); k=1/math.hypot(u[0]/H[4],u[2]/H[5]); a=V(H[1],H[3]+.4,H[2])+u*k*.93; n=V(u[0]/H[4]**2,0,u[2]/H[5]**2); n/=np.linalg.norm(n); own=[frm]
+        else:                                              # out of the side of a way on this level (frm: at least, at most this high)
+            W=WAY[int(rd.integers(len(WAY)))]
+            if W['kind'] not in('way','dead','loop') or len(W['p'])<60: continue
+            i=int(rd.integers(24,len(W['p'])-24)); a=W['p'][i].copy()
+            if not frm[0]<a[1]<frm[1]: continue
+            n=W['p'][i+2]-W['p'][i-2]
+            if abs(n[1])>.3*math.hypot(n[0],n[2]): continue
+            n=V(-n[2],0,n[0])*rd.choice([-1,1]); n/=np.linalg.norm(n); own=[]
+        L=rd.uniform(46,74); q=bend(a,a+n*L+V(rd.uniform(-12,12),rd.uniform(-5,1),rd.uniform(-12,12)),rd.uniform(.2,.6),n,None,1.)
+        e=q[-1]-q[-4]; e[1]=0; e/=np.linalg.norm(e); c=q[-1]+e*(d/2+1)
+        if steep(q)>.4 or c[1]<-600 or abs(c[0])>560-R or not -330+R<c[2]<870-R: continue
+        C=c+V(0,h/2,0); far=np.linalg.norm(q-a,axis=1)>24
+        if any(w_['tree'].query(C)[0]<w_['r']+R+12 for w_ in WAY) or any((far_hall(C[None],x)<R+10)[0] for x in DEEPH) or far_old(C[None])[0]<R+14 or any(np.linalg.norm(C-s['at'])<R+50 for s in SECRET) or any(np.linalg.norm(C-t['at'])<R+26 or np.linalg.norm(a-t['at'])<34 for t in STATION): continue
+        if any((w_['tree'].query(q[far]+V(0,2,0))[0]<w_['r']+17).any() for w_ in WAY) or any((far_hall(q[far],x)<14).any() for x in DEEPH) or min(np.linalg.norm(a-m) for w_ in WAY for m in w_['ends'])<40: continue
+        x,z,R_,top,bot=SHAFT2
+        if np.hypot(c[0]-x,c[2]-z)<R_+R+14: continue
+        add(q,5.2,[a,q[-1]],1,1.,'secret',kind); SECRET.append(dict(kind=kind,at=c,look=-e,w=w,d=d,h=h,hide=hide,mouth=a,way=n,host=own)); print('   secret',kind,'at',c.round(),'from',a.round(),'of',own or 'a way'); return True
+    return False
+secret('cinema','The Abyss',26.,34.,13.,1)
+secret('vault','Drowned Hall',20.,20.,10.,1)
+secret('den',(-460.,-250.),20.,18.,8.,0)
+secret('shrine','Silent Gallery',24.,30.,16.,1)
+assert any(secret('garden',f,22.,22.,11.,1) for f in('Little Dome','Great Void','The Steps','Cathedral','The Ring'))
+assert len(SECRET)==5
+for h in DEEPH[NH6:]:                                       # pillars and bridges in the new halls
+    nm,cx,cz,f,rx,rz,hh,_,kind=h; n={'columns':12,'long':0,'lake':4}[kind]; got=[]; mo=[(w['p'][e],w['p'][min(9,len(w['p'])-1) if e==0 else -10]) for w in WAY for e in(0,-1)]+[(w['p'][-1],)*2 for w in WAY if w['kind']=='well']
+    for _ in range(3000):
+        if len(got)>=n: break
+        g=rd.uniform(0,6.28); d=rd.uniform(.12,.8); x_,z_=cx+math.cos(g)*rx*d,cz+math.sin(g)*rz*d
+        if any(math.hypot(x_-a,z_-b)<36 for a,b in got) or any(np.hypot(*(np.array([x_,z_])-q[[0,2]]))<24 for m in mo for q in m) or any(np.hypot(x_-t['at'][0],z_-t['at'][2])<26 for t in STATION) or any(math.hypot(x_-a,z_-b)<w*.8 for a,b,w,*_ in DPONDS): continue
+        got.append((x_,z_)); PIL2.append((x_,z_,f-2,f+hh+2,rd.uniform(4.,7.5)))
+    for i in range(3):
+        g=rd.uniform(0,3.14); y=f+hh*rd.uniform(.3,.62)
+        if kind=='long': o_=V(cx,y,cz)+V(0,0,1)*rz*rd.uniform(-.7,.7); e=V(math.cos(g*.25),0,math.sin(g*.25))*(rx+6)
+        else: o_=V(cx+rd.uniform(-.2,.2)*rx,y,cz+rd.uniform(-.2,.2)*rz); e=V(math.cos(g)*rx,0,math.sin(g)*rz)*1.02
+        BR2.append((tuple(o_-e+V(0,rd.uniform(-6,6),0)),tuple(o_+e+V(0,rd.uniform(-6,6),0)),rd.uniform(4,6),rd.uniform(2.3,2.9)))
+def room_(t,p):                                            # the air of a secret room: a box, a little bigger than what is built into it
+    d=p-t['at']; l=t['look']; f=d@l; s=d@V(l[2],0,-l[0]); y=d[:,1]; m=1.7; return np.maximum(np.maximum(abs(s)-t['w']/2-m,abs(f)-t['d']/2-m),np.maximum(y-t['h']-m,-y-1.2))
+def secrets(P,o):
+    for t in SECRET:
+        k=np.where((abs(P-t['at']-V(0,t['h']/2,0))<V(1,0,1)*(math.hypot(t['w'],t['d'])/2+9)+V(0,t['h']/2+9,0)).all(1))[0]
+        if len(k): o[k]=np.minimum(o[k],room_(t,P[k]))
+    return o
+log('pillars',len(PIL2),'bridges',len(BR2),'| sixth level: ways',len(WAY)-W6,'in all',int(S_()),'m')
 if __name__=='__main__':
     G=np.full(tuple(N2),40.,np.float32); G[:,ADD:]=OLDG; ys=LO2[1]+np.arange(N2[1])*STEP; zs=LO2[2]+np.arange(N2[2])*STEP
     for i in range(0,N2[0],8):
@@ -352,5 +431,8 @@ if __name__=='__main__':
     for t in STATION:
         if not t['old'] or t['at'][1]>8: continue
         a=np.maximum(((t['at']-20-LO2)/STEP).astype(int),0); b=np.minimum(a+14,N2); P=np.stack(np.meshgrid(*[LO2[k]+np.arange(a[k],b[k])*STEP for k in range(3)],indexing='ij'),-1); s=P.reshape(-1,3); q=tuple(slice(a[k],b[k]) for k in range(3)); G[q]=np.maximum(G[q],shelf(t,s).reshape(P.shape[:3]))
+    for t in SECRET:                                       # what the wall looks like without the way behind it
+        if not t['hide']: continue
+        a=np.maximum(((t['mouth']-26-LO2)/STEP).astype(int),0); b=np.minimum(a+18,N2); P=np.stack(np.meshgrid(*[LO2[k]+np.arange(a[k],b[k])*STEP for k in range(3)],indexing='ij'),-1); s=P.reshape(-1,3); keep=list(WAY); WAY[:]=[w for w in WAY if w['kind']!='secret']; t['lo']=a; t['shut']=deepfield(s).reshape(P.shape[:3]).astype(np.float32); WAY[:]=keep
     log('air',int((G<0).sum()*STEP**3),'m3, before',int((OLDG<0).sum()*STEP**3)); np.save(OUT+'/G.npy',G)
-    pickle.dump(dict(way=[{k:v for k,v in w.items() if k!='tree'} for w in WAY],dead=DEAD,oldlen=OLDLEN,station=STATION,pil=PIL2,bridge=BR2,halls=DEEPH,shaft=SHAFT2,ponds=DPONDS),open(OUT+'/ways.pkl','wb'))
+    pickle.dump(dict(way=[{k:v for k,v in w.items() if k!='tree'} for w in WAY],dead=DEAD,oldlen=OLDLEN,station=STATION,pil=PIL2,bridge=BR2,halls=DEEPH,shaft=SHAFT2,ponds=DPONDS,secret=SECRET),open(OUT+'/ways.pkl','wb'))

@@ -1,3 +1,4 @@
+#include "forest.h"
 #include "wear.h"
 #include "cloak.h"
 #include "game.h"
@@ -7,6 +8,7 @@
 #include "sfx.h"
 #include "vec.h"
 #include <math.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,7 +20,7 @@ const Wear wears[] = {
 const int wear_count = sizeof wears / sizeof *wears;
 
 static void *k_mat, *t_mesh, *t_net, *t_own, *m_all, *m_get, *m_set, *m_view, *m_owner, *m_active;
-static void *f_left, *f_right, *f_mats, *f_nleft, *f_nright, *f_nmats, *f_cloak, *f_cmesh, *f_cloaks, *f_spare[8];
+static void *f_left, *f_right, *f_mats, *f_nleft, *f_nright, *f_nmats, *f_cloak, *f_cmesh, *f_cloaks, *f_ocloak, *f_omesh, *f_ocloaks, *f_spare[8];
 static uint32_t made[sizeof wears / sizeof *wears];
 static struct { uint32_t rend, old, filter, shape; int look; } on[200];     // what I changed, and how it looked before
 static struct { uint32_t cloak; int look; } hidden[24];
@@ -54,6 +56,7 @@ void wear_init(void)
     f_left = il2_field(cos, "leftBlade"); f_right = il2_field(cos, "rightBlade"); f_mats = il2_field(cos, "handleMat");
     f_nleft = il2_field(net, "leftBlade"); f_nright = il2_field(net, "rightBlade"); f_nmats = il2_field(net, "handleMat");
     f_cloak = il2_field(net, "cloak"); f_cmesh = il2_field(net, "cloakMesh"); f_cloaks = il2_field(net, "cloaks");
+    f_ocloak = il2_field(il2_class("", "Cosmetics"), "cloak"); f_omesh = il2_field(il2_class("", "Cosmetics"), "cloakMesh"); f_ocloaks = il2_field(il2_class("", "Cosmetics"), "cloaks");
     for (int i = 0; i < 8; i++) f_spare[i] = il2_field(own, spare[i]);
 }
 
@@ -86,13 +89,72 @@ void wear_use(int i)
 
 // ---- putting it on ----
 
+// The pictures of the capes: capes.bin, 1024 dots wide, made by tools/pack_bigcapes.py. They are unpacked, and painted for a shape of the cloak, beside the game; only the finished picture is handed over here.
+__asm__(".section .rodata\n.balign 4\n.global capes_bin\n.hidden capes_bin\ncapes_bin:\n.incbin \"" SRC "/capes.bin\"\n.balign 4\n.previous\n"); extern const unsigned char capes_bin[];
+#define BIG 1024
+static struct { int look, shape, bytes, levels; volatile int state; unsigned char *px; double done; } big;      // state: 0 free, 1 at work, 2 ready, 3 it did not work
+static void *big_work(void *none)
+{
+    (void)none;
+    const unsigned char *p = capes_bin + 4;
+    int many, h[2], n = BIG * BIG, all = 0;
+    const Wear *w = &wears[big.look];
+    memcpy(&many, capes_bin, 4);
+    for (;; p += 8 + 768 + h[1]) { if (!many--) { big.state = 3; return 0; } memcpy(h, p, 8); if (h[0] == w->pic) break; }
+    const unsigned char *pal = p + 8;
+    unsigned char *k = malloc(n), a[256];
+    for (int s = BIG; s; s /= 2) all += s * s * 4;
+    unsigned char *px = malloc(all);
+    float *to = big.shape >= 0 ? cloak_fit(big.shape, BIG, BIG) : 0;
+    if (!k || !px || (big.shape >= 0 && !to) || !forest_unpack(pal + 768, h[1], k, n)) { free(k); free(px); free(to); big.state = 3; return 0; }
+    for (int i = 0; i < 256; i++) { const unsigned char *c = pal + i * 3; a[i] = (unsigned char)(255 * w->glow * clamp01((fmaxf(c[0], fmaxf(c[1], c[2])) / 255.f - w->from) / fmaxf(.05f, 1 - w->from))); }
+    for (int i = 0; i < n; i++) {
+        unsigned char *o = px + i * 4;
+        if (!to || to[i * 2] < 0) { memcpy(o, pal + k[i] * 3, 3); o[3] = a[k[i]]; continue; }
+        float x = clampf(to[i * 2] * BIG - .5f, 0, BIG - 1.001f), y = clampf(to[i * 2 + 1] * BIG - .5f, 0, BIG - 1.001f);
+        int ix = (int)x, iy = (int)y;
+        const unsigned char *q = k + iy * BIG + ix;
+        float fx = x - ix, fy = y - iy, f[4] = { (1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy };
+        int m[4] = { q[0], q[1], q[BIG], q[BIG + 1] };
+        for (int c = 0; c < 4; c++) { float s = .5f; for (int j = 0; j < 4; j++) s += f[j] * (c < 3 ? pal[m[j] * 3 + c] : a[m[j]]); o[c] = (unsigned char)s; }
+    }
+    free(k); free(to);
+    unsigned char *from = px;                                // and all the smaller ones, for when he is far away
+    big.levels = 1;
+    for (int s = BIG / 2; s; s /= 2, big.levels++) {
+        unsigned char *o = from + s * s * 16;
+        for (int y = 0; y < s; y++) for (int x = 0; x < s; x++) for (int c = 0; c < 4; c++) { const unsigned char *q = from + (y * 2 * s * 2 + x * 2) * 4 + c; o[(y * s + x) * 4 + c] = (unsigned char)((q[0] + q[4] + q[s * 8] + q[s * 8 + 4] + 2) / 4); }
+        from = o;
+    }
+    big.px = px; big.bytes = all;
+    __sync_synchronize();
+    big.state = 2;
+    return 0;
+}
+/// The picture of a cape for a shape, -1: the cloak of the game. 0 = not yet: ask again.
+static void *big_picture(int look, int shape)
+{
+    if (big.state == 3) { static int told; if (!told++) say("a cape could not be painted"); big.state = 0; return 0; }
+    if (big.state == 2) {
+        if (!big.done) big.done = now_s();
+        int mine_ = big.look == look && big.shape == shape;
+        void *t = mine_ ? texture_levels(big.px, big.bytes, BIG, BIG, 4, big.levels) : 0;
+        if (mine_ || now_s() - big.done > 3) { free(big.px); big.px = 0; big.state = 0; }      // nobody wants it any more
+        return t;
+    }
+    if (big.state) return 0;
+    pthread_t p;
+    big.look = look; big.shape = shape; big.done = 0; big.state = 1;
+    if (pthread_create(&p, 0, big_work, 0)) big.state = 0; else pthread_detach(p);
+    return 0;
+}
 static void *look_of(int i, void *from)
 {
     void *m = il2_held(made[i]);
     if (il2_alive(m)) return m;
     il2_drop(made[i]);
     made[i] = 0;
-    void *tex = glow_picture(wears[i].pic, wears[i].glow, wears[i].from);
+    void *tex = wears[i].cape ? big_picture(i, -1) : glow_picture(wears[i].pic, wears[i].glow, wears[i].from);
     m = tex ? material_like(from) : 0;
     if (m) material_picture(m, tex, wears[i].cape ? 0 : tex, 1);
     made[i] = il2_hold(m);
@@ -101,13 +163,10 @@ static void *look_of(int i, void *from)
 
 // a design painted for a shape of the cloak: made when somebody wears it, and gone a minute after nobody does
 static struct { int look, shape; uint32_t mat, tex; double used; } fits[16];
-static int fit_shape;
-static float *fit_by(int w, int h) { return cloak_fit(fit_shape, w, h); }
 static void fit_drop(int k) { void *m = il2_held(fits[k].mat), *t = il2_held(fits[k].tex); if (il2_alive(m)) game_destroy(m); if (il2_alive(t)) game_destroy(t); il2_drop(fits[k].mat); il2_drop(fits[k].tex); memset(&fits[k], 0, sizeof fits[k]); }
 static void *fitted(int look, int shape)
 {
     int k = -1;
-    static double last;
     for (int i = 0; i < 16; i++) {
         if (fits[i].mat && fits[i].look == look && fits[i].shape == shape) { void *m = il2_held(fits[i].mat); if (il2_alive(m)) { fits[i].used = now_s(); return m; } fit_drop(i); }
         if (fits[i].mat && now_s() - fits[i].used > 60) fit_drop(i);
@@ -119,10 +178,8 @@ static void *fitted(int look, int shape)
         if (now_s() - fits[old].used > 2.5) { fit_drop(old); k = old; }
     }
     void *like = il2_held(made[look]);
-    if (k < 0 || !il2_alive(like) || now_s() - last < .5) return 0;        // one at a time: until then it wears the usual one
-    last = now_s();
-    fit_shape = shape;
-    void *tex = glow_picture_by(wears[look].pic, wears[look].glow, wears[look].from, fit_by), *m = tex ? material_like(like) : 0;
+    if (k < 0 || !il2_alive(like)) return 0;        // one at a time: until then it wears the usual one
+    void *tex = big_picture(look, shape), *m = tex ? material_like(like) : 0;
     if (!m) return 0;
     material_picture(m, tex, 0, 1);
     fits[k].look = look; fits[k].shape = shape; fits[k].mat = il2_hold(m); fits[k].tex = il2_hold(tex); fits[k].used = now_s();
@@ -227,9 +284,9 @@ static void blade(void *go, int look, void *mats)
     for (int i = 0; i < il2_count(arr); i++) dress(il2_items(arr)[i], look, il2_items(mats)[1]);
 }
 
-static void cape(void *nc, int look)
+static void cape(void *cloak, void *mesh, void *all, int look)
 {
-    void *cloak = il2_ref(nc, f_cloak), *mesh = il2_ref(nc, f_cmesh), *all = il2_ref(nc, f_cloaks), *from = 0;
+    void *from = 0;
     if (!il2_alive(mesh)) return;
     int k = -1, free_ = -1;
     for (int i = 0; i < 24; i++) { void *c = il2_held(hidden[i].cloak); if (c && !il2_alive(c)) { il2_drop(hidden[i].cloak); hidden[i].cloak = 0; } if (!hidden[i].cloak) free_ = i; else if (c == cloak) k = i; }
@@ -259,6 +316,10 @@ void wear_tick(void)
         void *arr = b >= 0 ? all_of(t_own, 2) : 0, *own = il2_count(arr) ? il2_items(arr)[0] : 0;
         for (int i = 0; i < 8 && own; i++) blade(il2_ref(own, f_spare[i]), b, mats);                     // the spare ones at your hips
     }
+    if (rig && f_omesh) {                                    // on me too, as my own mirror shows me: also alone, where nobody else has a cape to look at
+        cape(il2_ref(rig, f_ocloak), il2_ref(rig, f_omesh), il2_ref(rig, f_ocloaks), c);
+        cloak_dress(il2_ref(rig, f_ocloak), il2_ref(rig, f_omesh), cloak_worn(), cloak_worn() && c >= 0 ? fitted(c, cloak_worn() - 1) : 0);
+    }
     if (!in_room) return;
     publish_int("dgBlade", b >= 0 ? number(b) : 0);
     publish_int("dgCape", c >= 0 ? number(c) : 0);
@@ -272,7 +333,7 @@ void wear_tick(void)
         void *m = il2_ref(nc, f_nmats);
         blade(il2_ref(nc, f_nleft), tb, m);
         blade(il2_ref(nc, f_nright), tb, m);
-        cape(nc, tc);
+        cape(il2_ref(nc, f_cloak), il2_ref(nc, f_cmesh), il2_ref(nc, f_cloaks), tc);
         int shape_ = people[k].mine ? cloak_worn() : people[k].cloak;
         if (shape_ < 0 || shape_ > cloak_count) shape_ = 0;
         cloak_dress(il2_ref(nc, f_cloak), il2_ref(nc, f_cmesh), shape_, shape_ && tc >= 0 ? fitted(tc, shape_ - 1) : 0);

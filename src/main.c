@@ -1,6 +1,8 @@
 // DoggoLeveling for the standalone Quest version of Attack on Quest 0.5.0, for Treyo's AoQ-Modloader (v1.4.0 or newer).
 // Levels, XP, coins, perks, challenges and awards for your titan kills, with its own menu: hold X on the left controller.
 // A shop with the boomerang and the thunder spears. Kills with help are kept off the leaderboards (fair.c).
+#include "titanlooks.h"
+#include "creeps.h"
 #include "bosspak.h"
 #include "admin.h"
 #include "arena.h"
@@ -42,6 +44,7 @@
 #include "skins.h"
 #include "spears.h"
 #include "weapons.h"
+#include "avatar.h"
 #include "wear.h"
 #include "ways.h"
 #include "world.h"
@@ -270,9 +273,9 @@ static void killed(const Kind *k, void *t)
     static int first;
     if (!first++) say("first kill counted (force %d)", i.force);
     pr_kill(&i);
-    V3 where = game_pos(game_transform(t));
-    where.y += 6;
-    extra_kill(where);
+    float tall;
+    V3 nape = titan_nape(t, &tall);
+    extra_kill(nape, tall);
 }
 
 // ---- hooks ----
@@ -330,10 +333,13 @@ static void on_frame(void *self, void *m)
         records_tick();
         female_tick();
         looks_tick();
+        titanlooks_tick();
         tidy_tick();
         extra_tick(dt);
+        creeps_tick(dt);
         pets_tick(dt);
         skins_tick();
+        avatar_tick();
         wear_tick();
         titans_tick(dt);
         smile_tick();
@@ -418,6 +424,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     bosspak_open();
     sfx_init();
     wear_init();
+    avatar_init();
     arena_init();
     games_init();
     frost_init();
@@ -434,6 +441,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     ymir_init();
     founder_init();
     looks_init();
+    titanlooks_init();
     female_init();
     ways_init();
     titans_init();
@@ -452,7 +460,7 @@ __attribute__((constructor, visibility("default"))) void lib_main(void)
     n += hook(scene, "ResetPlayer", 0, on_reset, &old_reset);
     n += hook(scene, "LoadCurrent", 0, on_load, &old_load);
     n += hook(il2_class("", "OVRManager"), "Update", 0, on_frame, &old_frame);
-    n += pals_start() + spears_start() + help_start() + net_start() + mountain_start() + titans_start() + games_hook() + walk_start();
+    n += pals_start() + spears_start() + help_start() + net_start() + mountain_start() + titans_start() + games_hook() + avatar_start() + walk_start();
     say("%d of 25 hooks are in", n);
     say("menu: %s, or Mods, Configure Mods, DoggoLeveling, OpenMenu in the loader's menu", config_buttons() == 2 ? "hold Y" : config_buttons() == 3 ? "press both sticks" : "hold X or press both sticks");
 }

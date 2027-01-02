@@ -1,3 +1,4 @@
+#include "creeps.h"
 #include "bosspak.h"
 #include "frost.h"
 #include "rip.h"
@@ -33,6 +34,7 @@ extern int test_ripper_anywhere;
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
+void extra_boss_nape(V3 nape, float feet);                   // extra.c
 
 enum { STOMP, SNOWBALL, BREATH, LEAP, RAIN, BEAM, SWIPE, BURST, KINDS };
 static const float length[KINDS] = { 1.9f, 2, 4.4f, 2.3f, 3.4f, 4, 1.7f, 2.1f };
@@ -802,6 +804,7 @@ static void damage(int spot, int amount, int by)
     snprintf(won, sizeof won, "The %s is beaten!", S->name);
     frost_announce(won);
     send_word("frostdead", 0);
+    extra_boss_nape(on_joint('K', 0, 0, 0), at.y);
     pr_won_boss(S->stat, S->name);                           // the reward is for every player in the server, also those who never got a cut in
     send_word("frostwin", 0);
     die();
@@ -959,6 +962,7 @@ int frost_bone_at(int boss, int bone, V3 *at, Q4 *turn)
 
 void frost_thrown(V3 p, float reach, int amount)
 {
+    creeps_thrown(p, reach, amount);
     if (beasts_here()) { beasts_thrown(p, reach, amount); if (!here_()) return; }
     if (rebels_here()) { rebels_thrown(p, reach, amount); return; }
     if (kit_many()) { if (ape_here()) ape_thrown(p, reach, amount); if (eren_here()) eren_thrown(p, reach, amount); if (jaw_here()) jaw_thrown(p, reach, amount); if (colossal_here()) colossal_thrown(p, reach, amount); if (rod_here()) rod_thrown(p, reach, amount); if (ymir_here()) ymir_thrown(p, reach, amount); if (founder_here()) founder_thrown(p, reach, amount); return; }
@@ -1244,10 +1248,10 @@ int frost_message(int from, int host, void **d, int n)
     if (il2_text_is(d[0], "frostdead")) { if (host && on) die(); return 1; }
     if (il2_text_is(d[0], "frostgone")) { if (host) remove_it(); return 1; }
     if (il2_text_is(d[0], "bossclock")) { if (host && n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Int32")) records_heard_time(UNBOX(d[1], int32_t), UNBOX(d[2], int32_t), n > 3 && il2_is(d[3], "Int32") ? UNBOX(d[3], int32_t) : -1, n > 4 && il2_is(d[4], "Int32") ? UNBOX(d[4], int32_t) : -1); return 1; }
-    if (il2_text_is(d[0], "wrec")) { if (n > 1 && il2_is(d[1], "String")) records_world_heard(from, d[1]); return 1; }
+    if (il2_text_is(d[0], "wrec2")) { if (n > 1 && il2_is(d[1], "String")) records_world_heard(from, d[1]); return 1; }
     if (il2_text_is(d[0], "bossover")) { if (host && n > 1 && il2_is(d[1], "Int32")) records_heard_over(UNBOX(d[1], int32_t)); return 1; }
     if (il2_text_is(d[0], "bossdeath")) { if (am_host && net_allowed(from, NET_BOSSDEATH, 4)) { const char *who = person_name(from); records_heard_death(who && *who ? who : "Somebody", n > 1 && il2_is(d[1], "Int32") ? UNBOX(d[1], int32_t) : -1); } return 1; }
     if (il2_text_is(d[0], "bosstime")) { if (host && n > 1 && il2_is(d[1], "Int32")) records_heard(UNBOX(d[1], int32_t), n > 2 && il2_is(d[2], "Int32") ? UNBOX(d[2], int32_t) : -1); return 1; }
-    if (il2_text_is(d[0], "frostwin")) { if (host && net_allowed(from, NET_BOSSWON, 4)) pr_won_boss("frost", "Frost Titan"); return 1; }
+    if (il2_text_is(d[0], "frostwin")) { if (host && net_allowed(from, NET_BOSSWON, 4)) { if (il2_alive(il2_held(root))) extra_boss_nape(on_joint('K', 0, 0, 0), at.y); pr_won_boss("frost", "Frost Titan"); } return 1; }
     return 0;
 }

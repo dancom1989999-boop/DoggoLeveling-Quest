@@ -25,7 +25,7 @@ float blade_force(int right);
 int   blade_at(int right, V3 *at);
 // My blades on a boss, by the rules of the game itself: see Cuts.cs of the PC mod
 void *game_part(void *go, void *type);                         // a component of this object, or 0
-enum { CUT_FROST, CUT_BEAST, CUT_MOUNTAIN, CUT_RUSK, CUT_APE, CUT_EREN, CUT_JAW, CUT_COLOSSAL, CUT_ROD, CUT_YMIR, CUT_FOUNDER, CUT_PAST /* a place of one of them where nothing counts */, CUT_BOSSES, WEAR_ARMOUR = 2, WEAR_WEAK = 6 };
+enum { CUT_FROST, CUT_BEAST, CUT_MOUNTAIN, CUT_RUSK, CUT_APE, CUT_EREN, CUT_JAW, CUT_COLOSSAL, CUT_ROD, CUT_YMIR, CUT_FOUNDER, CUT_PAST /* a place of one of them where nothing counts */, CUT_CREEP, CUT_BOSSES, WEAR_ARMOUR = 2, WEAR_WEAK = 6 };
 int   blade_edge(int right, V3 at[5]);                       // five points from the handle to the tip; 0 = there is no blade that can cut
 int   blade_power(int right);                                // how fast it is: that is the damage, there is no least speed
 int   blade_in(int boss, int right);                         // it is in it now. 1 only when it has just gone in

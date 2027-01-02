@@ -10,6 +10,7 @@
 #include "players.h"
 #include "progress.h"
 #include "sfx.h"
+#include "titans.h"
 #include "vec.h"
 #include "world.h"
 #include "games.h"
@@ -158,7 +159,7 @@ static int rolls(int n) { return rand() % n; }
 // The same as RedBolts.cs of the PC version, with fewer lights: the headset draws them all.
 #define RED_LASTS 5.f
 #define RED_REACH 20.f
-static struct { V3 from; double began; float ground; } red[3];
+static struct { V3 from; double began; float ground, reach; } red[3];
 static void red_dot(V3 at, float live, float from, float to, unsigned colour) { air_add(&(Air){ AIR_GLOW, 1, at, { 0, 0, 0 }, live, from, to, 0, 0, 0, colour }); }
 static void red_piece(V3 a, V3 b, float wide, float live, float strong)
 {
@@ -180,12 +181,13 @@ static void red_bolt(V3 a, V3 b, float size, float strong)
     }
     if (!rolls(4)) air_add(&(Air){ AIR_STAR, 1, b, vmul(rball(), 5), .5f, .7f, .05f, rnd(-9, 9), .5f, 6, 0xFF6050FF });
 }
-static void red_start(V3 at)
+/// at: his nape, there it all begins. high: how far that is over his feet. Out of a giant it goes further, or it would stay inside him.
+static void red_start(V3 at, float high)
 {
     int i = 0;
     for (int k = 1; k < 3; k++) if (red[k].began < red[i].began) i = k;      // the oldest one makes room
-    red[i].from = at; red[i].began = now_s(); red[i].ground = at.y - 5.6f;
-    sfx("redbolt", at, 1, 28, 1);
+    red[i].from = at; red[i].began = now_s(); red[i].ground = at.y - high; red[i].reach = fmaxf(RED_REACH, high * .9f);
+    sfx("redbolt", at, 1, 9, 1);
     red_dot(at, .5f, 6, 26, 0xFF3020A0);
     red_dot(at, .25f, 4, 10, 0xFFD8D0FF);
 }
@@ -198,7 +200,7 @@ static void red_tick(void)
     if (!n || t < next) return;
     next = t + (q < 2 ? .17 : .13);
     for (int i = 0; i < 3; i++) {
-        float age = (float)(t - red[i].began), u = 1 - age / RED_LASTS, wide = RED_REACH * (1 - u * u), strong = clamp01((RED_LASTS - age) / 1.2f);      // fast first, and at 20 metres when the time is over
+        float age = (float)(t - red[i].began), u = 1 - age / RED_LASTS, big = red[i].reach / RED_REACH, wide = red[i].reach * (1 - u * u), strong = clamp01((RED_LASTS - age) / 1.2f);      // fast first, and at 20 metres when the time is over
         if (!red[i].began || u <= 0) continue;
         // the wave: a ring of lightning that runs out over the ground
         static const int ring[] = { 10, 12, 16, 20, 22, 24 }, out[] = { 2, 3, 4, 5, 6, 6 };
@@ -207,37 +209,75 @@ static void red_tick(void)
         for (int k = 0; k <= parts; k++) {
             float w = k * 2 * PI / parts, r = wide * rnd(.91f, 1.09f);
             V3 b = k == parts ? first : (V3){ red[i].from.x + cosf(w) * r, red[i].ground + rnd(.2f, 2.6f), red[i].from.z + sinf(w) * r };
-            if (k) red_piece(a, b, 1.5f, .2f, strong); else first = b;
+            if (k) red_piece(a, b, 1.5f * big, .2f, strong); else first = b;
+            if (k == 1 + rolls(parts)) red_bolt(red[i].from, b, 1.2f * big, strong);      // from his nape down to the wave
             a = b;
         }
-        // and bolts out of him, on all sides and a bit up or down, as far as the wave is
+        // and bolts out of his nape, on all sides and a bit up or down, as far as the wave is
         float turn = rnd(0, 2 * PI);
         for (int k = 0; k < bolts; k++) {
             float w = turn + (k + rnd(-.35f, .35f)) * 2 * PI / bolts;
-            V3 way = vunit((V3){ cosf(w), rnd(-.3f, .8f), sinf(w) }), start = vup(red[i].from, rnd(-3, 3)), end = vadd(start, vmul(way, fmaxf(4, wide * rnd(.7f, 1))));
+            V3 way = vunit((V3){ cosf(w), rnd(-.3f, .8f), sinf(w) }), start = red[i].from, end = vadd(start, vmul(way, fmaxf(4, wide * rnd(.7f, 1))));
             end.y = fmaxf(end.y, red[i].ground + .2f);
-            red_bolt(start, end, 1.2f, strong);
+            red_bolt(start, end, 1.2f * big, strong);
         }
         red_dot(red[i].from, .3f, 9, 7, 0xFF181000u | (unsigned)(0x58 * strong));
     }
 }
 
-static void effect(int e, V3 at)
+/// at: the nape. high: how far that is over the feet. A boss is bigger than a titan, and so is what comes out of him.
+static void effect(int e, V3 at, float high)
 {
     if (e <= 0 || e >= N(effects)) return;
-    if (effects[e].model == RED_BOLTS) { red_start(at); return; }
+    if (effects[e].model == RED_BOLTS) { red_start(at, high); return; }
     int m = effects[e].model;
-    for (int k = 0; k < 9; k++) beast_bit(m, vadd(at, rball()), vup(vmul(rball(), 7), 5), 1.3f, m == M_FEATHER ? 1.2f : m == M_ICESHARD ? 1.5f : m == M_BURST ? 1.4f : .5f, m == M_BURST ? 1.5f : .02f, m != M_BURST);
-    for (int k = 0; k < 4; k++) beast_bit(M_BSPARK, at, vup(vmul(rball(), 6), 3), .7f, .4f, .02f, 1);
+    float big = clampf(high / 14, 1, 4);
+    for (int k = 0; k < (big > 1 ? 16 : 9); k++) beast_bit(m, vadd(at, vmul(rball(), big)), vmul(vup(vmul(rball(), 7), 5), big), 1.3f, big * (m == M_FEATHER ? 1.2f : m == M_ICESHARD ? 1.5f : m == M_BURST ? 1.4f : .5f), m == M_BURST ? 1.5f * big : .02f, m != M_BURST);
+    for (int k = 0; k < 4; k++) beast_bit(M_BSPARK, at, vmul(vup(vmul(rball(), 6), 3), big), .7f, .4f * big, .02f, 1);
 }
-void extra_kill(V3 at)
+static void my_effect(V3 nape, float high)
 {
-    if (*clan_tag()) pr_put("clan_mine", pr_get("clan_mine") + 1);
     int e = look_worn(L_EFFECT);
     if (!e) return;
-    effect(e, at);
-    if (in_room) net_msg(0, 0, "killfx", "iv", e, at);
+    high = clampf(high, 1, 100);
+    effect(e, nape, high);
+    if (in_room) net_msg(0, 0, "killfx", "ivf", e, nape, high);
 }
+void extra_kill(V3 nape, float high)
+{
+    if (*clan_tag()) pr_put("clan_mine", pr_get("clan_mine") + 1);
+    my_effect(nape, high);
+}
+// A boss: everyone who gets the reward for him sees his own effect there, and that of the others.
+static V3 boss_nape_;
+static float boss_high;
+static double boss_when = -10;
+void extra_boss_nape(V3 nape, float feet) { boss_nape_ = nape; boss_high = nape.y - feet; boss_when = now_s(); }
+void extra_boss_kill(void) { if (now_s() - boss_when < .5) { boss_when = -10; my_effect(boss_nape_, boss_high); } }
+// The bosses of the game: she or he may be gone when the win comes, so the last place is kept.
+static V3 game_boss;
+static float game_high;
+static double game_when = -100;
+static void watch_bosses(void)
+{
+    static const char *const names[] = { "NetworkArmouredTitanController", "FemaleControllerMulti", "WarhammerController" };
+    static void *types[3], *nape;
+    if (!look_worn(L_EFFECT)) return;
+    for (int i = 0; i < 3; i++) {
+        if (!types[i]) { void *k = il2_class("", names[i]); if (!k) continue; types[i] = il2_held(il2_hold(il2_type(k))); if (!i) nape = il2_field(k, "nape"); }
+        void *arr = all_of(types[i], 1);
+        for (int j = 0; j < il2_count(arr); j++) {
+            void *b = il2_items(arr)[j];
+            if (!il2_alive(b)) continue;
+            V3 feet = game_pos(game_transform(b)), at = vup(feet, 12);
+            void *n = i == 0 && nape ? il2_ref(b, nape) : 0;
+            if (il2_alive(n)) at = game_pos(go_transform(n)); else if (i == 1 && titan_nape_of(b)) at = game_pos(titan_nape_of(b));
+            game_boss = at; game_high = at.y - feet.y; game_when = now_s();
+            return;
+        }
+    }
+}
+void extra_game_boss_kill(void) { watch_bosses(); if (now_s() - game_when < 12) { game_when = -100; my_effect(game_boss, game_high); } }
 
 // ---- what the others see ----
 
@@ -365,6 +405,7 @@ void extra_tick(float dt)
     (void)dt;
     if (now > next) {
         next = now + 2;
+        watch_bosses();
         clan_fresh();
         quests_check();
         if (*clan_tag()) {
@@ -391,7 +432,7 @@ void extra_tick(float dt)
 
 int extra_message(int from, void **d, int n)
 {
-    if (il2_text_is(d[0], "killfx")) { if (n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Vector3") && vfine(UNBOX(d[2], V3)) && net_allowed(from, NET_LOOK, .4)) effect(UNBOX(d[1], int32_t), UNBOX(d[2], V3)); return 1; }
+    if (il2_text_is(d[0], "killfx")) { if (n > 2 && il2_is(d[1], "Int32") && il2_is(d[2], "Vector3") && vfine(UNBOX(d[2], V3)) && net_allowed(from, NET_LOOK, .4)) effect(UNBOX(d[1], int32_t), UNBOX(d[2], V3), n > 3 && il2_is(d[3], "Single") ? clampf(UNBOX(d[3], float), 1, 100) : 5.6f); return 1; }
     if (il2_text_is(d[0], "giftcoins")) {
         int c = n > 1 && il2_is(d[1], "Int32") ? UNBOX(d[1], int32_t) : 0;
         if (c < 1 || c > 5000 || !net_allowed(from, NET_GIFT, 4)) return 1;

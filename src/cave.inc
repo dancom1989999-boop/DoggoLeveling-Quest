@@ -9,8 +9,8 @@ typedef struct { unsigned char which, mat, hard, sides; float mid[3], fine, size
 typedef struct { char what[4]; int32_t n, rooms, words, fills, steps, body, shut; float low[3], room; int32_t x, y, z, none2; float at[3], step; int32_t nx, ny, nz, layout; } CvHead;
 enum { CV_ROCK, CV_FLOOR, CV_GEM, CV_WATER, CV_BRICK, CV_PLANKS, CV_AIR, CV_MATS };
 static const char *const cv_pics[CV_MATS] = { "cave_rock", "cave_floor", "cave_gem", "cave_water", "cave_brick", "cave_planks", "cave_air" };
-#define CV_LAYOUT 2                                              // which Deep Caverns these are, the same as Cave.Layout: players with others don't share them. "dgCave" = 1 was how it was said before, "dgDeep" has the number now
-#define CV_PIECES 1700
+#define CV_LAYOUT 3                                              // which Deep Caverns these are, the same as Cave.Layout: players with others don't share them. "dgCave" = 1 was how it was said before, "dgDeep" has the number now
+#define CV_PIECES 1900
 #define CV_FILLS 96
 #define CV_BOXES 6                                               // boxes that fill up: always at the stations nearest to me
 #define CV_JOBS 6
@@ -252,18 +252,18 @@ static void cv_air(int ours)
 }
 
 // ---- it gets darker on the way down: the mist, and the light on everything that moves. The rock has it painted on. The same curve as in Cave.cs and deepmesh.py ----
-#define CV_DARK .20f                                             // what is left of the light at the very bottom
+#define CV_DARK .05f                                             // what is left of the light at the very bottom
 #define CV_MIST .0026f
 #define CV_MIST_DEEP .0062f
 #define CV_DROPS 30
 static float cv_drops_c[CV_DROPS * 48], cv_drops_dim = 1;
-static float cv_dim_at(float y) { float d = clamp01((-4 - y) / 446); return CV_DARK + (1 - CV_DARK) * powf(1 - d, 1.5f); }
+static float cv_dim_at(float y) { float d = clamp01((-4 - y) / 586); return CV_DARK + (1 - CV_DARK) * powf(1 - d, 2.2f); }
 static void cv_shine(float v)
 {
-    static void *set;
-    void *o = il2_held(cv_sun), *a[] = { &v };
-    if (!set) set = il2_method(il2_class("UnityEngine", "Light"), "set_intensity", 1, 0);
-    if (set && il2_alive(o)) il2_call(set, o, a);
+    static void (*set)(void *, float);                       // the game's own code has no method for it any more
+    void *o = il2_held(cv_sun);
+    if (!set) set = (void (*)(void *, float))il2_engine("UnityEngine.Light::set_intensity");
+    if (set && il2_alive(o)) set(o, v);
 }
 static void cv_deeper(float y)
 {
@@ -290,7 +290,7 @@ static void cv_deeper(float y)
 }
 
 // ---- deeper than the game allows: it takes back to the start whoever leaves a box that ends at the ground ----
-#define CV_LOWEST -520.f
+#define CV_LOWEST -690.f
 static void cv_wider(int on)
 {
     void *o = il2_held(cv_level), *tr;
@@ -316,7 +316,7 @@ static void cv_stations(void)
     Q4 turn = q ? UNBOX(q, Q4) : qturn(0, 0, 0);
     uint32_t h = from ? il2_hold(from) : 0;
     for (int i = 0; q && i < CV_BOXES && i < cv_h->fills; i++) {
-        void *o = cloned(h, (V3){ 0, -600, 0 }, 0, turn), *ot = o ? go_transform(o) : 0;
+        void *o = cloned(h, (V3){ 0, -660, 0 }, 0, turn), *ot = o ? go_transform(o) : 0;
         cv_fill_at[i] = -1;
         if (!ot) continue;
         cv_fills[i] = il2_hold(o);
@@ -430,6 +430,39 @@ static void cv_show(void)
     cv_room = -1; cv_look = 0;
 }
 static int cv_in_halls(V3 p) { return p.y > -1 && p.y < 112 && (hypotf(p.x + 1, p.z + 27) < 252 || hypotf(p.x, p.z - 596) < 252 || (fabsf(p.x) < 19 && p.z > 200 && p.z < 340)); }
+// ---- the secret cinema: a film of 112 pictures, 7 a second, all on one sheet. The same as in Cave.cs; everyone sees the same moment, by the clock of the server ----
+static uint32_t cv_film, cv_film_mesh, cv_film_mat, cv_film_tex;
+static int cv_film_i = -1, cv_film_bad;
+static const V3 cv_screen = { -53.094f, -585.009f, 589.940f }, cv_looks = { 0.925f, -0.000f, -0.380f };
+static int cv_film_up(void)
+{
+    int k = town_tn;
+    void *t = town_pic("cave_film"), *m = t ? picture_material(t, 2000) : 0;
+    if (town_tn > k) { town_tn = k; il2_drop(town_tex[k]); town_tex[k] = 0; }
+    if (!m) return 0;
+    V3 side = vmul((V3){ cv_looks.z, 0, -cv_looks.x }, 8.80f), up = { 0, 4.95f, 0 }, v[4] = { vsub(side, up), vadd(side, up), vsub(up, side), vsub(vmul(side, -1), up) };
+    const float w = 254 / 2048.f, h = 142 / 2048.f, uv[8] = { 0, 0, 0, h, w, h, w, 0 };      // one picture, without its very edge
+    const int tr[6] = { 0, 1, 2, 0, 2, 3 };
+    void *mesh = mesh_raw(v, 0, uv, 4, tr, 6), *o = mesh ? thing("DoggoLeveling_Film", 0, vadd(cv_screen, vmul(cv_looks, .05f)), mesh, m) : 0;
+    if (!o) return 0;
+    cv_film_tex = il2_hold(t); cv_film_mat = il2_hold(m); cv_film_mesh = il2_hold(mesh); cv_film = il2_hold(o);
+    return 1;
+}
+static double room_time(void) { static void *m; if (!m) m = il2_method(il2_class("Photon.Pun", "PhotonNetwork"), "get_Time", 0, 0); void *v = m ? il2_call(m, 0, 0) : 0; return v ? UNBOX(v, double) : now_s(); }
+static void cv_film_off(void) { gone(&cv_film); gone(&cv_film_mesh); gone(&cv_film_mat); gone(&cv_film_tex); cv_film_i = -1; }
+static void cv_play(V3 me, void *shift)
+{
+    if (cv_up != 2 || vdist(me, cv_screen) > 60) { if (cv_film) cv_film_off(); return; }      // four megabytes: only while I am near
+    if (!cv_film) { if (cv_film_bad || !cv_film_up()) { cv_film_bad = 1; return; } }
+    double now = in_room ? room_time() : now_s();
+    int i = (int)fmod(now * 7, 112);
+    if (i == cv_film_i || i < 0) return;
+    if (!i) sfx("cavefilm", cv_screen, .9f, 14, 1);
+    cv_film_i = i;
+    float h[2] = { (i % 8 * 256 + 1) / 2048.f, 1 - ((i / 8 + 1) * 144 - 1) / 2048.f };
+    void *a[] = { h }, *m = il2_held(cv_film_mat);
+    if (shift && il2_alive(m)) il2_call(shift, m, a);
+}
 static void cv_down(void)
 {
     if (!cv_up) return;
@@ -453,7 +486,7 @@ static void cv_down(void)
     if (cv_sun) { cv_shine(cv_sun_was); forget(&cv_sun); }
     cv_dim = 1;
     for (int i = 0; i < CV_BOXES; i++) gone(&cv_fills[i]);
-    gone(&cv_drops); gone(&cv_drops_mesh);
+    gone(&cv_drops); gone(&cv_drops_mesh); cv_film_off(); cv_film_bad = 0;
     for (int i = 0; i < CV_PIECES; i++) if (cv_p[i].go || cv_p[i].mesh) cv_drop(i);
     for (int i = 0; i < CV_MATS; i++) { gone(&cv_mat[i]); gone(&cv_tex[i]); }
     cv_up = cv_shown = cv_mat_n = 0; cv_room = -1; cv_lost = 0;
@@ -593,6 +626,7 @@ static void cv_stay(V3 me)
     if (!m_shift) m_shift = il2_method(il2_class("UnityEngine", "Material"), "set_mainTextureOffset", 1, 0);
     if (m_shift && il2_alive(w)) il2_call(m_shift, w, a);
     if (il2_alive(o)) game_place(go_transform(o), (V3){ roundf(me.x / 12) * 12, roundf(me.y / 40) * 40 + 20 - fmodf(s * 15, 40), roundf(me.z / 12) * 12 }, qturn(0, 0, 0));
+    cv_play(me, m_shift);
     if (cv_box && cv_fetch(.004f) < 0) { cv_bad = 1; cv_down(); say("the caverns: a piece could not be built"); return; }
     if (now < cv_look) return;
     cv_look = now + .06;

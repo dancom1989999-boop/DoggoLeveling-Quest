@@ -29,7 +29,10 @@ int  look_given(const Look *l);                               // can't be bought
 const char *effect_reward(const char *key);                  // the name of such a kill effect by its name in the save, or 0
 int  look_worn(int kind);                                    // 0 = nothing
 void look_use(int kind, int i);
-void extra_kill(V3 at);                                      // a titan died here by my hand
+void extra_kill(V3 nape, float high);                         // a titan died by my hand. high: his nape over his feet
+void extra_boss_nape(V3 nape, float feet);                   // a boss says where his nape is, right before pr_won_boss
+void extra_boss_kill(void);
+void extra_game_boss_kill(void);
 // coins for others, and clans
 void gift(int actor, int coins);
 const char *clan_tag(void);

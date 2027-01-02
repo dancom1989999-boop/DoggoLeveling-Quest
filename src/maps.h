@@ -3,7 +3,7 @@
 #ifndef MAPS_PLACE
 #define MAPS_PLACE "/sdcard/DCIM/AoQMods/mods/doggomaps.pak"
 #endif
-#define MAPS_NEEDS "1.87.0"                                  // the oldest one that this version can work with
+#define MAPS_NEEDS "2.3.0"                                  // the oldest one that this version can work with
 int  maps_in(void);                                          // is it here
 const char *maps_version(void);
 int  maps_open(void);                                        // looks for it. When the game starts, and when update.c has just fetched it

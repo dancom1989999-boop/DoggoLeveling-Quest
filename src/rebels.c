@@ -18,6 +18,7 @@
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
+void extra_boss_nape(V3 nape, float feet);                   // extra.c
 
 enum { STAND, RUN, UP, STRIKE, CIRCLE, SPEAK, POINT, STAGGER, AIM, SHOOT, LUNGE, FALL, ACTS, WALK = ACTS, LEAP, LAND };      // the last three only while they gather: everyone works that out from the clock, they are never sent
 enum { OFF, SPEECH, SOLDIERS, RUSK, OVER };
@@ -619,7 +620,7 @@ static void damage(int id, int part, float amount, V3 way)
     }
     if (man[0].act != STAGGER || !(amount > 0)) return;
     health = amount >= health ? 0 : health - (int)amount;
-    if (health <= 0) { over(1); pr_won_boss("rusk", "Captain Rusk"); return; }      // the reward is for every player in the server, like with the other bosses
+    if (health <= 0) { over(1); extra_boss_nape((V3){ man[0].x, floor_of(man[0].x, man[0].z) + 1.5f, man[0].z }, floor_of(man[0].x, man[0].z)); pr_won_boss("rusk", "Captain Rusk"); return; }      // the reward is for every player in the server, like with the other bosses
     if (health < most * (calls ? .33f : .66f) && calls < 2) { calls++; call_at = now_s(); }
     send(1);
 }
@@ -984,7 +985,7 @@ int rebels_message(int from, int host, void **d, int n)
         if (!INT(2)) { nothing(); guns_back(); quiet = now + 2; return 1; }
         seen_phase = OVER; seen_at = now;
         everyone_falls();
-        if (net_allowed(from, NET_WIN, 4)) pr_won_boss("rusk", "Captain Rusk");
+        if (net_allowed(from, NET_WIN, 4)) { extra_boss_nape((V3){ man[0].x, floor_of(man[0].x, man[0].z) + 1.5f, man[0].z }, floor_of(man[0].x, man[0].z)); pr_won_boss("rusk", "Captain Rusk"); }
     }
     return 1;
 }

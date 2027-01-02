@@ -353,6 +353,7 @@ static void blast(V3 at)
         float tall;
         V3 nape = titan_nape(all[i], &tall);
         float d = vdist(nape, at);
+        if (il2_is(all[i], "CrawlerAIMulti") || il2_is(all[i], "CrawlerAI")) tall = fmaxf(fabsf(tall), 9);      // he lies on his belly, but he is just as big
         if (d < .85f + .1f * fabsf(tall) && d < best) { best = d; one = i; }
     }
     if (one >= 0 && game_cut(all[one], "spear")) { pr_most_hits("best_spear", 1); blade_number(DAMAGE); }

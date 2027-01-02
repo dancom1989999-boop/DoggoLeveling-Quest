@@ -400,9 +400,11 @@ static void trophy_page(void)
 static void looks_page(void)
 {
     int mine = i_decide();
-    thing_to(looks_switch_all, "For everyone in my server"); face(P_I_PEOPLE); turned(looks_all()); tip("Everyone with the mod sees them.%s", mine ? "" : "\n\nThe host decides about this one.");
-    thing_to(looks_switch_mine, "Only for me"); face(P_I_EYE); turned(looks_mine()); tip("Only you see them, on every server.");
-    words("%s", looks_status());
+    const char *host = mine ? "" : "\n\nThe host decides about this one.";
+    thing_to(looks_switch_all, "Better bosses, for everyone"); face(P_I_PEOPLE); turned(looks_all()); tip("The bosses of the game. Everyone with the mod in your server sees them. %s%s", looks_status(), host);
+    thing_to(looks_switch_mine, "Better bosses, only for me"); face(P_I_EYE); turned(looks_mine()); tip("Only you see them, on every server.");
+    thing_to(titanlooks_switch_all, "Better titans, for everyone"); face(P_I_PEOPLE); turned(titanlooks_all()); tip("The normal titans, the abnormal ones and the crawlers: new skin, muscles, faces and hair. %s\n\nWhat you can hit stays exactly the same, so nobody has an advantage.%s", titanlooks_status(), host);
+    thing_to(titanlooks_switch_mine, "Better titans, only for me"); face(P_I_EYE); turned(titanlooks_mine()); tip("Only you see them, on every server.");
     about(P_BOSS_BEAST, "Better bosses", "The bosses of the game with rounder and richer bodies and new pictures. The Warhammer Titan has a new hammer, spear, sword and whip.\n\nOnly how they look changes: they are just as strong and as fast.\n\n<color=#8C94A6>Made from the models of Attack on Quest, with the permission of its makers.</color>");
 }
 
@@ -410,6 +412,11 @@ static void looks_page(void)
 
 static void birds_switch(void) { pr_put("off_birds", pr_get("off_birds") != 1); }
 static void hoppers_switch(void) { pr_put("off_hoppers", pr_get("off_hoppers") != 1); }
+/// On the page of all maps and on that of the caves: you find it without going through the caves first.
+static void monsters(void)
+{
+    thing_to(creeps_switch, "Cave monsters, for me"); face(P_I_GHOST); turned(creeps_on()); tip("Deep Caverns, from 70 metres below the old halls on: you are not alone down there.\n\nOff: none come for you, you don't see or hear those of others, and they can't hurt you. Every player chooses for himself.\n\nOn: something follows you on the way you came, and stands still while you look at it. Stations and the secret rooms are safe. 150 coins if you kill one.");
+}
 static void level_page(void)
 {
     static const struct { int page; const char *name; short pic; const char *text; } m[] = {
@@ -425,6 +432,7 @@ static void level_page(void)
         thing_n(to_page, m[i].page, "%s", m[i].name); face(m[i].pic); value("%s", nice(s)); tip("%s", m[i].text); does("Press to open its page");
     }
     tiles(1, 0);
+    monsters();
     about(P_I_MAPS, "Maps", "Maps of the game, made better.\n\nOnly the host of a server can switch a whole map, and everyone with the mod sees it. The better look you can always use for yourself.");
 }
 static void nature(void)
@@ -467,7 +475,8 @@ static void town_page(void)
 static void cavern_page(void)
 {
     int mine = forest_mine();
-    thing_to(cave_deep_switch, "Deep Caverns"); face(P_MAP_CAVE); value("%s", nice(cave_deep_status())); tip("The same map with many more caves: twenty halls, two deep shafts and 25 km of tunnels, 450 m down. It gets darker the deeper you go, and it is easy to get lost. Look for lanterns: there you get gas and blades.\n\nPlayers without the mod don't have these caves: they see you inside the rock, and they can't follow you.\n\nTitans stay in the upper caves, and come into them only when a PC is the host.\n\n%s", who_decides(mine)); does("Press for the next choice");
+    thing_to(cave_deep_switch, "Deep Caverns"); face(P_MAP_CAVE); value("%s", nice(cave_deep_status())); tip("The same map with many more caves: 23 halls, two deep shafts and 28 km of tunnels, 590 m down. The deeper you go, the darker it gets. Look for lanterns: there you get gas and blades. Not every lantern is one.\n\nFive secret rooms are hidden down there. Look for a paw on the floor, and trust no wall.\n\nPlayers without the mod don't have these caves: they see you inside the rock, and they can't follow you.\n\nTitans stay in the upper caves, and come into them only when a PC is the host.\n\n%s", who_decides(mine)); does("Press for the next choice");
+    monsters();
     thing_to(cave_ember_switch, "Ember Caverns"); face(P_I_FIRE); value("%s", nice(cave_ember_status())); tip("Another cave, as big as the two halls you know. Thick columns of rock instead of the crystal forest, a ring of stone hanging in the middle of each hall, bridges high up, ledges along the walls, and amber and rose crystals.\n\nPlayers without the mod still see and hit the old map, so play it with people who have the mod.\n\n%s", who_decides(mine)); does("Press for the next choice");
     thing_to(cave_blue_switch, "Blue crystals, for me"); face(P_I_GEM); value("%s", nice(cave_blue_status())); tip("The map exactly as the game has it, every pillar, wall and floor, with new rock and clear blue crystal that has cracks and light inside. You hook and hit what you see, because the shapes are the game's own.\n\n" ONLY_LOOK); does("Press for the next choice");
     thing_to(cave_next_look, "Many colours, for me"); face(P_I_GEM); value("%s", nice(cave_status())); tip("The two halls you know, with new rock, moss, water, and 236 glowing crystals in many colours.\n\n" ONLY_LOOK); does("Press for the next choice");
@@ -503,7 +512,7 @@ static void shop(void)
         int have = pr_get(w[i].key) == 1;
         head("%s", w[i].name);
         thing_n(buy_weapon, i, have ? "You have it" : "Buy it"); face(w[i].pic); called("%s", w[i].name); if (have) state(S_MINE); else price(i ? W_SPEARS : W_BOOMERANG);
-        tip("%s\n\n<color=#F0A650>Kills with it don't count for the leaderboard.</color>", w[i].text); if (have) does(i ? "It is yours" : "It is yours. Fire it with the buttons below");
+        tip("%s\n\n<color=#F0A650>Kills with it count for your own total, but not for the world leaderboard.</color>", w[i].text); if (have) does(i ? "It is yours" : "It is yours. Fire it with the buttons below");
         if (i) {
             int level = spears_range_level();
             if (!have) continue;
@@ -520,7 +529,7 @@ static void shop(void)
         tiles(1, 0);
     }
     if (!fair_ready()) words("<color=" RED ">They are off: %s</color>", fair_why());
-    about(P_I_ROCKET, "Weapons", "For the fight against titans. Buy them once, and they are yours for good.\n\n<color=#F0A650>Kills with these don't count for the leaderboard.</color>");
+    about(P_I_ROCKET, "Weapons", "For the fight against titans. Buy them once, and they are yours for good.\n\n<color=#F0A650>Kills with these count for your own total, but not for the world leaderboard.</color>");
 }
 
 static const short perk_pics[PERKS] = { P_I_RUN, P_I_JUMP, P_I_BOLT, P_I_HOOK, P_I_RULER, P_I_WIND, P_I_GAS, P_I_HEART, P_I_BLADE, P_I_SPARK, P_I_HAND, P_I_ARROW, P_I_SWAP, P_I_GRAD, P_I_SACK, P_I_CLOVER, P_I_BOSS, P_I_TASKS, P_I_TAGS, P_I_WATCH };
@@ -751,7 +760,7 @@ static void settings(void)
     thing_to(messages_switch, "Levels, awards and results"); face(P_I_BELL); turned(pr_messages()); tip("A new level, an award, a boss that is beaten, who won.");
     thing_to(fight_switch, "Use my fight perks"); face(P_I_FIST); turned(pr_fight_wanted());
     if (!fair_ready()) sub("Not possible: %s", fair_why()); else if (pr_fight_wanted() && mods_locked()) sub("On, but locked now");
-    tip("Off: you play as if you had none, and your kills count for the leaderboard.");
+    tip("Off: you play as if you had none, and your kills count for the world leaderboard too.");
     thing_to(quality_next, "Graphics"); face(P_I_SCREEN); value("%s", quality_names[quality()]); tip("%s", quality_texts[quality()]); does("Press for the next choice");
     thing_to(sharp_switch, "Sharper while the menu is open"); face(P_I_EYE); turned(pr_get("set_sharpmenu") == 1); tip("The picture in the headset has a quarter more dots while you read. The screen can go black for a moment each time the menu opens and closes, and the game can crash from it: leave it off if that happens.");
     head("Flares in your flare gun");
@@ -808,7 +817,7 @@ static void tutorial_page(void)
         { P_I_ROCKET, "Thunder spears", "Buy them in the shop.\n\nThey hang at your hips, 3 on each side. Press the grip with a hand at them: that hand takes one, and it hangs under its handle. Your blades stay. Press the grip of that hand twice to fire. Pull that hand back and it explodes, also while it flies. For the next one, reach to your hip again. A refill station fills them with your gas and blades, and when you die you have all six again.\n\n<b>Take one:</b> they hang beside the boxes of your blades. A hand that has one hangs it back with the same press at a hip.\n\n<b>Fire:</b> press the grip of that hand twice, quickly. The spear flies to the reticle of that hand and sticks where it hits. At the end of its cord, 110 metres, it explodes by itself: the shop has longer cords.\n\n<b>Explode:</b> pull that hand back, also while it still flies.\n\n<b>Only near the nape it hurts a titan.</b> The crystal legs of the Attack Titan break with two spears." },
         { P_I_BOOMERANG, "The boomerang", "Buy it in the shop. The buttons for it are in the settings. It flies, cuts and comes back." },
         { P_I_RANK, "Levels and coins", "Every titan gives XP and coins, and so do bosses, games and challenges. Each new level gives coins too." },
-        { P_I_FIST, "Perks", "You buy them in the shop with coins. While they are on, your kills don't count for the leaderboard. You can switch them off in the settings." },
+        { P_I_FIST, "Perks", "You buy them in the shop with coins. While they are on, your kills count for your own total, but not for the world leaderboard. You can switch them off in the settings." },
         { P_I_PEOPLE, "Playing with others", "Boomerang, spears and perks work while everyone in the server has DoggoLeveling. Bosses, games and chat need the mod too." },
         { P_I_CLOCK, "The clock on your handle", "In a boss fight it shows the time that is left. If you die it costs time." } };
     thing_to(tips_switch, "Tips while you play"); face(P_I_BELL); turned(pr_get("set_tips") == 1); tip("On: cards in front of you say what to do in a fight, with the flares and with the weapons.\n\nOff: nothing pops up, and you read it here.");

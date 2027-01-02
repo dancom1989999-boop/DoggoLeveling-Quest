@@ -15,6 +15,7 @@
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
+void extra_boss_nape(V3 nape, float feet);                   // extra.c
 
 #define NAPE 4
 enum { ROCKS, ROOTS, THORNS, CALL, KNEES, KINDS };
@@ -37,6 +38,7 @@ static void *titan(void) { void *t = il2_held(h_titan); return il2_alive(t) ? t 
 static void *tr_of(uint32_t h) { void *t = il2_held(h); return il2_alive(t) ? t : 0; }
 int mountain_here(void) { return id && !over && titan(); }
 V3 mountain_at(void) { void *t = titan(); return t ? game_pos(game_transform(t)) : place; }
+static V3 spot_at(int i);
 static int most(int i) { return (int)((i == NAPE ? 10000 : 2000) * strength + .5f); }
 static int roots_left(void) { int n = 0; for (int i = 0; i < NAPE; i++) n += health[i] > 0; return n; }
 static float pace(void) { return woke ? .72f : .55f; }
@@ -264,6 +266,7 @@ static void damage(int spot, int amount, int by)
     net_msg(1, 0, "mountdead", "");
     die();
     photon_rpc(titan(), "TitanKilled_RPC", 0, 0, 0);         // falls, and is gone ten seconds later: all the game's own
+    extra_boss_nape(spot_at(NAPE), mountain_at().y);
     pr_won_boss("mountain", "Mountain Titan");               // the reward is for every player in the server, also those who never got a cut in
     net_msg(1, 0, "mountwin", "");
 }
@@ -288,7 +291,7 @@ int mountain_message(int from, int host, void **d, int n)
     if (il2_text_is(d[0], "mountatk")) { if (host && mountain_here() && IS(1, "Int32") && UNBOX(d[1], uint32_t) < KINDS) begin(UNBOX(d[1], int32_t)); return 1; }
     if (il2_text_is(d[0], "mountdead")) { if (host && id && !over) die(); return 1; }
     if (il2_text_is(d[0], "mountgone")) { if (host && id) remove_it(); return 1; }
-    if (il2_text_is(d[0], "mountwin")) { if (host && net_allowed(from, NET_BOSSWON + 1, 4)) pr_won_boss("mountain", "Mountain Titan"); return 1; }
+    if (il2_text_is(d[0], "mountwin")) { if (host && net_allowed(from, NET_BOSSWON + 1, 4)) { extra_boss_nape(spot_at(NAPE), mountain_at().y); pr_won_boss("mountain", "Mountain Titan"); } return 1; }
     return 0;
 }
 

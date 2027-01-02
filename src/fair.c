@@ -3,8 +3,8 @@
 // A kill does not count there while your fighting perks are on, or when the boomerang or a thunder spear made it (or was
 // just fired). All other kills count as normal. The leaderboard gets kills in two ways, and both are handled:
 //   - Treyo's LeaderboardRedirector counts every call of Scoring.UpdateKills. For an unfair kill it is not called at all.
-//   - The game sends your lifetime total. Unfair kills never get into it: not into the saved number, the rank, the streaks or
-//     the achievements. Up to 1.61 they did and were only taken off before it was sent: those are still remembered (lb_held).
+//   - The game sends your lifetime total. Every kill goes into your own total, your rank and the achievements, but those that are
+//     not for the leaderboard are remembered (lb_held) and taken off before it is sent.
 // Kill streaks and clear times can't be split, so once you have used such help they are never sent.
 //
 // If something here can't do its work, the weapons and the fighting perks stay off. Each of them asks for itself: take this out, switch
@@ -52,7 +52,7 @@ void fair_shot(const char *what)
     char s[64];
     snprintf(s, sizeof s, "%s was used", what);
     mark(s, 10);
-    if (!told[i]++) tell("Careful: kills with %s don't count for the leaderboard", what);
+    if (!told[i]++) tell("Careful: kills with %s don't count for the world leaderboard, only for your own total", what);
 }
 
 void fair_helped(void) { mark("another player refilled you", 10); }
@@ -65,10 +65,10 @@ static void broken(const char *why)
     say("fair play: %s", why);
     tell("The leaderboard protection was changed. Perks and weapons are off until you start the game again");
 }
-/// The game's own total must not go up while perks are on.
+/// What the leaderboard would get must not go up while perks are on.
 static void watch(void)
 {
-    static void *f_total, *f_board, *board;
+    static void *f_total, *board;
     static int looked;
     static double next, from;
     static float total = -1;
@@ -79,12 +79,13 @@ static void watch(void)
     if (t < next) return;
     next = t + 1;
     if (fair() || fair_counts()) { broken("unfair kills would count"); return; }
-    if (!looked++) { f_total = il2_field(k_scoring, "totalKills"); f_board = il2_field(k_scoring, "kills"); }
-    if (!f_total || !f_board) return;
+    if (!looked++) { f_total = il2_field(k_scoring, "totalKills"); }
+    if (!f_total) return;
     void *now = seen_board;
     float n = 0;
     if (!il2_alive(now)) { total = -1; return; }
     il2_get(now, f_total, &n);
+    n -= pr_get("lb_held");                                 // what the leaderboard would get
     if (now == board && total > 0 && n > total && n < total + 50 && t - from > 3) {
         pr_put("lb_held", pr_get("lb_held") + (int)(n - total + .5f));      // those never get there either
         broken("the game counted kills that don't count");
@@ -122,27 +123,7 @@ static void on_kills(void *self, void *m)
 {
     seen_board = self;
     if (fair()) { old_kills(self, m); return; }
-    static void *f_kills, *f_text, *f_now, *m_more, *m_text;
-    static int looked;
-    if (!looked++) {
-        f_kills = il2_field(k_scoring, "kills"); f_text = il2_field(k_scoring, "killsText"); f_now = il2_field(k_scoring, "currentTitans");
-        m_more = il2_method(k_scoring, "SpawnNewTitan", 0, 0); m_text = il2_method(il2_class("TMPro", "TMP_Text"), "set_text", 1, "String");
-    }
-    if (f_kills && f_now && m_more) {                        // what is left of it: the number on the screen of this level, and the next titan
-        float n = 0;
-        int there = il2_int(self, f_now) - 1;
-        char s[40];
-        il2_get(self, f_kills, &n);
-        n++;
-        il2_set(self, f_kills, &n);
-        il2_set(self, f_now, &there);
-        snprintf(s, sizeof s, "Kills: %.0f", n);
-        void *text = f_text ? il2_ref(self, f_text) : 0, *a[] = { il2_str(s) };
-        if (il2_alive(text) && m_text) il2_call(m_text, text, a);
-        il2_call(m_more, self, 0);
-        return;
-    }
-    // another version of the game: the old way
+    // it counts for you, and is remembered as one the leaderboard must never get
     pr_put("lb_held", pr_get("lb_held") + 1);
     skipping = 1;
     (past_leaderboard && *past_leaderboard ? *past_leaderboard : old_kills)(self, m);

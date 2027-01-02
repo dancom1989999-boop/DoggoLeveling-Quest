@@ -1,5 +1,6 @@
 #include "ahead.h"
 #include "forest.h"
+#include "sfx.h"
 #include "air.h"
 #include "beasts.h"
 #include "game.h"
@@ -188,6 +189,7 @@ typedef struct { uint32_t tr; V3 was; } Stretch;
 static Stretch stretch[8];
 static int stretch_n;
 static uint32_t cabin, refill_looks[12];
+static struct { uint32_t tr; V3 at; Q4 turn; } boards[2];
 static int refill_look_n;
 #define GUIDES 30
 static struct { uint32_t tr; V3 at, home; int goal; } guide[GUIDES];      // each walks around in its own part of the map
@@ -680,6 +682,22 @@ static void titans_far(void *pm)                             // the host's titan
 
 static void built(Ent *e);
 static int all_there;
+/// Alone, the kills of the regiments and the mirror where you change how you look hung on walls of the cabin. In the lodge: on the two bare walls of the room behind the hall, beside its door.
+/// Each is moved as a whole, with its buttons, its mirror and the place where it opens. The same as Hang in Forest.cs.
+static void hang_boards(void)
+{
+    static const struct { const char *name; V3 middle; float turn; V3 to; } b[2] = { { "Regiments", { -32.419f, 0, -.204f }, 48, { -32.70f, 0, -7.66f } }, { "Cutomizer", { -29.107f, 0, 1.629f }, -42, { -25.30f, 0, -7.66f } } };
+    for (int i = 0; i < 2; i++) {
+        void *o = find(b[i].name), *t = o ? go_transform(o) : 0, *r = t ? il2_call(m_turn, t, 0) : 0;
+        if (!r) continue;
+        Q4 q = qturn(0, b[i].turn, 0);
+        boards[i].tr = il2_hold(t); boards[i].at = game_pos(t); boards[i].turn = UNBOX(r, Q4);
+        V3 at = vadd(b[i].to, qrot(q, vsub(boards[i].at, b[i].middle)));
+        at.y = boards[i].at.y;
+        game_place(t, at, qmul(q, boards[i].turn));
+    }
+}
+
 static int build(int whole)
 {
     static const char *const types[TYPES] = { "ThickTree1", "ThickTree2", "ThickTree3", "ThickTree4", "SkinnyTree1", "SkinnyTree2", "SkinnyTree3", "SkinnyTree4" };
@@ -737,7 +755,7 @@ static int build(int whole)
     // the lodge at once, or you would fall through where the cabin was
     if (ents[0].kind == E_HOUSE) {
         while (ents[0].state < 2) { int before = ents[0].boxes, st = ents[0].state; built(&ents[0]); if (ents[0].boxes == before && ents[0].state == st) break; }
-        if (ents[0].state == 2 && w) { cabin = il2_hold(w); go_show(w, 0); }
+        if (ents[0].state == 2 && w) { cabin = il2_hold(w); go_show(w, 0); hang_boards(); }
     }
     if (r) {                                                 // the old station still works; the new one shows where it is
         void *tr = go_transform(r), *n = il2_call(m_children, tr, 0);
@@ -797,6 +815,7 @@ static void clear(int same_level)
     if (same_level && up == 2) {
         for (int i = 0; i < stretch_n; i++) { void *t = il2_held(stretch[i].tr); if (il2_alive(t)) game_scale(t, stretch[i].was); }      // whoever stands outside is sent back by the game itself
         go_show(il2_held(cabin), 1);
+        for (int i = 0; i < 2; i++) { void *t = il2_held(boards[i].tr); if (il2_alive(t)) game_place(t, boards[i].at, boards[i].turn); }
         count_back();
         for (int i = 0; i < refill_look_n; i++) go_show(il2_held(refill_looks[i]), 1);
         shown(il2_held(refill_go), 1);
@@ -806,6 +825,7 @@ static void clear(int same_level)
     for (int i = 0; i < stretch_n; i++) il2_drop(stretch[i].tr);
     for (int i = 0; i < refill_look_n; i++) il2_drop(refill_looks[i]);
     stretch_n = refill_look_n = 0;
+    forget(&boards[0].tr); forget(&boards[1].tr);
     free_barrier();
     for (int i = 0; i < ent_n; i++) lose(&ents[i]);
     for (int i = 0; i < cell_n; i++) cell_gone(&cells[i]);
@@ -1540,3 +1560,5 @@ void forest_tick(float dt)
         if (now_s() >= next_push) { next_push = now_s() + .08; lead_titans(); }
     }
 }
+
+int forest_unpack(const unsigned char *from, int most, unsigned char *to, int bytes) { return unpack(from, most, to, bytes); }      // raw deflate, for others too

@@ -30,11 +30,23 @@ static int w_read(char *text, unsigned char *better)
     }
     return n;
 }
-static void w_file(char *s, int size) { snprintf(s, size, "%s/worldtimes.txt", pr_folder()); }
+static void w_file(char *s, int size) { snprintf(s, size, "%s/worldtimes2.txt", pr_folder()); }
+/// Version 2.2.1: everybody starts again. All boss times go, once: mine here, and the world's because the list has a new file and a new word between players ("wrec2").
+static void w_wipe(void)
+{
+    static const char *const what[] = { "bt", "bn", "bl" };
+    if (pr_get("times_wiped") == 1) return;
+    for (int b = 0; b < BOSSES; b++) for (int k = 0; k < 4; k++) for (int i = 0; i < 3; i++) if (pr_get(key(what[i], b, k >> 1, k & 1))) pr_put(key(what[i], b, k >> 1, k & 1), 0);
+    pr_put("times_wiped", 1);
+    char p[300];
+    snprintf(p, sizeof p, "%s/worldtimes.txt", pr_folder());
+    remove(p);
+}
 static void w_load(void)
 {
     if (w_ready) return;
     w_ready = 1;
+    w_wipe();
     char p[300];
     w_file(p, sizeof p);
     FILE *f = fopen(p, "r");
@@ -74,7 +86,7 @@ static void w_send(int to, const unsigned char *which)
     int n = 0, many = 0;
     for (int i = 0; i < WORLD; i++) {
         if (w_time[i] && (!which || which[i])) { n += snprintf(s + n, sizeof s - n, "%d,%d,%s;", i, w_time[i], w_name[i]); many++; }
-        if (many == WORLD_CHUNK || (i == WORLD - 1 && many)) { net_msg(1, to, "wrec", "s", s); n = many = 0; }
+        if (many == WORLD_CHUNK || (i == WORLD - 1 && many)) { net_msg(1, to, "wrec2", "s", s); n = many = 0; }
     }
 }
 static void w_me(char *to, int group_, int people_) { char s[40]; w_tidy(s, person_name(my_actor)); if (group_ && people_ > 1) snprintf(to, 28, "%.20s +%d", s, people_ - 1); else snprintf(to, 28, "%s", s); }

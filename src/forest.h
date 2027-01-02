@@ -85,3 +85,4 @@ int   walk_on(void);                                         // our own ground i
 int   walk_has(void *titan);                                 // this one is led by me: its own walking is switched off, but it is not busy
 int   walk_corner(V3 from, V3 to, V3 *corner);               // where a boss walks to next. 0: straight on
 int   walk_ground(V3 p);                                     // titans can walk here. -1: ask the game
+int  forest_unpack(const unsigned char *from, int most, unsigned char *to, int bytes);

@@ -1,6 +1,6 @@
 // Keeps unfair kills off the leaderboards.
 #pragma once
-#define PERK_WARNING "Careful: with fighting perks on, your kills don't count for the leaderboard"
+#define PERK_WARNING "With fighting perks on, your kills count for your own total, but not for the world leaderboard"
 void fair_init(void);
 void fair_start(void);                   // once every mod is loaded
 void fair_tick(void);

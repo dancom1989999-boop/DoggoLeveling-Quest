@@ -31,8 +31,33 @@ void sky_burn(float much) { burn_want = much; }
 // ---- where: each map has its own light, so each needs a night of its own ----
 // 1 the forest: dark under its trees, with a roof of leaves. 2 Training: bright, open sky, light mist. 3 the keep: its own look is a night, so there the day is what is added.
 static int place;
-static const struct { float most, menu, r, g, b, red, green, blue; } nights[4] = { { 0 }, { .58f, .35f, .02f, .035f, .10f, .16f, .045f, -.06f }, { .70f, .45f, .008f, .018f, .08f, .19f, .05f, -.05f }, { 0 } };
+static const struct { float most, menu, r, g, b, red, green, blue, mist; } nights[4] = { { .62f, .38f, .012f, .020f, .065f, 0, 0, 0, 1 }, { .58f, .35f, .02f, .035f, .10f, .16f, .045f, -.06f, .6f }, { .66f, .35f, .02f, .035f, .10f, .16f, .045f, -.06f, .7f }, { 0 } };
 int sky_where(void) { return place; }
+
+// ---- the mist: the game's own code has no method for it any more, but the engine still has. As in Sky.cs ----
+static void (*fog_get)(float *), (*fog_set)(const float *);
+static float fog_was[4], fog_now[4];
+static char fog_map[64];                                     // where it is ours
+static int fog_ready(void)
+{
+    static int asked;
+    if (!asked) { asked = 1; fog_get = (void (*)(float *))il2_engine("UnityEngine.RenderSettings::get_fogColor_Injected"); fog_set = (void (*)(const float *))il2_engine("UnityEngine.RenderSettings::set_fogColor_Injected"); }
+    return fog_get && fog_set;
+}
+static void fog_back(void) { if (fog_map[0] && !strcmp(fog_map, map_name())) fog_set(fog_was); fog_map[0] = 0; }
+/// much: how far it goes from the map's own mist to that of the night. Where is the fire, it is red.
+static void fog_tick(float much, float fire)
+{
+    static const float night[3] = { .05f, .07f, .13f }, red[3] = { .42f, .13f, .04f };
+    if (!fog_ready()) return;
+    if (!fog_map[0] && much < .01f && fire < .01f) return;
+    if (!fog_map[0] || strcmp(fog_map, map_name())) { fog_get(fog_was); memcpy(fog_now, fog_was, 16); snprintf(fog_map, sizeof fog_map, "%s", map_name()); }      // a new level brings its own
+    float is[4];
+    fog_get(is);
+    if (fabsf(is[0] - fog_now[0]) + fabsf(is[1] - fog_now[1]) + fabsf(is[2] - fog_now[2]) > .004f) return;      // somebody else has changed it
+    for (int k = 0; k < 3; k++) fog_now[k] = lerpf(lerpf(fog_was[k], night[k], much), red[k], fire * .6f);
+    fog_set(fog_now);
+}
 
 static float dark_at(float w) { return w < .48f ? 0 : w < .62f ? smooth((w - .48f) / .14f) : w < .88f ? 1 : 1 - smooth((w - .88f) / .12f); }
 float sky_dark(void) { return dark_now; }
@@ -81,13 +106,14 @@ static void time_tick(float dt)
     dark_now += clampf(want - dark_now, -dt * .12f, dt * .12f);
 }
 
-/// The game lets a mod change neither the light nor the fog on the Quest. So the night is a thin dark blue veil around your eyes, and lamps are drawn after it.
+/// The light of the maps is painted on and can't be turned down. So the night is a thin dark blue veil around your eyes, and lamps are drawn after it.
+static float town_dark;                                      // night over Shiganshina: see rip.c
 static void veil_tick(void)
 {
     static void *f_eye;
     void *go = il2_held(veil), *m = il2_held(veil_mat);
-    if (!place) return;
-    if ((place == 3 || dark_now < .01f) && burn < .01f) { if (il2_alive(go)) go_show(go, 0); return; }
+    if (!place && town_dark < .01f) { if (il2_alive(go)) go_show(go, 0); return; }
+    if (place && (place == 3 || dark_now < .01f) && burn < .01f) { if (il2_alive(go)) go_show(go, 0); return; }
     if (!il2_alive(go)) {
         if (veil_tried > 5) return;
         if (!f_eye) f_eye = il2_field(il2_class("", "PlayerManager"), "centerEyeAnchor");
@@ -111,7 +137,7 @@ static void veil_tick(void)
         il2_drop(veil_mesh); veil_mesh = il2_hold(mesh);
     }
     go_show(go, 1);
-    float d = place == 3 ? 0 : dark_now, red = low_sun(), a = (menu_open() ? nights[place].menu : nights[place].most) * d;
+    float d = !place ? town_dark : place == 3 ? 0 : dark_now, red = place ? low_sun() : 0, a = (menu_open() ? nights[place].menu : nights[place].most) * d;
     material_tint(m, nights[place].r + nights[place].red * red, nights[place].g + nights[place].green * red, nights[place].b + nights[place].blue * red, a);
     if (burn >= .01f) {                                      // everything glows, and it flickers
         float f = burn * (.85f + .15f * sinf((float)fmod(now_s(), 100) * 9) * sinf((float)fmod(now_s(), 100) * 3.7f));
@@ -276,12 +302,15 @@ static void dome_colours(float red, float light)
 {
     static float c[ROWS * (ROUND + 1) * 4];
     static const float low[2][3] = { { .26f, .31f, .36f }, { .238f, .261f, .300f } }, top[2][3] = { { .07f, .10f, .215f }, { .145f, .222f, .362f } }, glow[3] = { 1, .47f, .2f }, gain[3] = { 2.35f, 2.30f, 2.10f };
-    int day = place == 3;
+    int day = place == 3, mist = !day && fog_map[0];
+    float in_mist[3] = { fog_now[0] * 1.1f, fog_now[1] * 1.15f, fog_now[2] * 1.35f };
+    static const float deep[3] = { .03f, .05f, .14f };
+    const float *lo = mist ? in_mist : low[day], *hi = mist ? deep : top[day];
     float sink = when > .88f || when < .2f ? 90 : 270;       // where the sky is red
     for (int r = 0; r < ROWS; r++) for (int i = 0; i <= ROUND; i++) {
         float *o = c + (r * (ROUND + 1) + i) * 4, up = row_at[r], a = day ? light : clamp01(dark_now * 1.15f) * .97f, side = .5f + .5f * cosf((i * 360.f / ROUND - sink) * PI / 180);
         float g = red * expf(-up * up / 260) * (.3f + .7f * side * side);
-        for (int q = 0; q < 3; q++) o[q] = lerpf(lerpf(low[day][q], top[day][q], smooth(up / 55)), glow[q] / (day ? 1 + (gain[q] - 1) * light : 1), g * .85f);
+        for (int q = 0; q < 3; q++) o[q] = lerpf(lerpf(lo[q], hi[q], smooth(up / 55)), glow[q] / (day ? 1 + (gain[q] - 1) * light : 1), g * .85f);
         o[3] = a + (1 - a) * g * .8f;
     }
     mesh_colours(il2_held(skies[S_DOME].mesh), c, ROWS * (ROUND + 1));
@@ -289,7 +318,8 @@ static void dome_colours(float red, float light)
 static void open_tick(V3 me)
 {
     float red = low_sun(), night = place == 3 ? 0 : dark_now, light = place == 3 ? 1 - dark_now : 0;
-    for (int i = 0; i < far_n; i++) material_tint(il2_held(fars[i].mat), lerpf(1, .62f, night), lerpf(1, .65f, night), lerpf(1, .76f, night), 1);
+    if (fog_map[0] && place != 3) for (int i = 0; i < far_n; i++) material_tint(il2_held(fars[i].mat), fog_now[0] / fmaxf(.02f, fog_was[0]), fog_now[1] / fmaxf(.02f, fog_was[1]), fog_now[2] / fmaxf(.02f, fog_was[2]), 1);      // they stand in the mist
+    else for (int i = 0; i < far_n; i++) material_tint(il2_held(fars[i].mat), lerpf(1, .62f, night), lerpf(1, .65f, night), lerpf(1, .76f, night), 1);
     if (place == 3) {                                        // the light of day is drawn over them as well: without this they were white
         float k = lerpf(.36f, 1.15f, light), l = light * (menu_open() ? .45f : 1), r = 1 + .533f * l, g = 1 + .517f * l, b = 1 + .449f * l;
         for (int i = 0; i < far_n; i++) material_tint(il2_held(fars[i].mat), k / (r * r), k / (g * g), k * 1.04f / (b * b), 1);
@@ -531,6 +561,7 @@ void sky_clear(void)
     for (int i = 0; i < CRICKETS; i++) gone(&cricket[i].go);
     for (int i = 0; i < 3; i++) gone(&bird_mat[i]);
     gone(&cricket_mat); gone(&veil);
+    fog_back();
     for (int i = 0; i < SKIES; i++) { gone(&skies[i].go); gone(&skies[i].mesh); gone(&skies[i].mat); }
     for (int i = 0; i < far_n; i++) { material_tint(il2_held(fars[i].mat), 1, 1, 1, 1); il2_drop(fars[i].mat); gone(&fars[i].hide); }
     far_n = lamp_n = lit_n = 0; next_lit = next_dome = 0;
@@ -545,19 +576,23 @@ void sky_place(int p)
     place = p > 0 && p < 4 ? p : 0;
     dark_now = place == 3;                                   // each map begins with its own look and goes to its time of day from there
 }
+/// Night over a map that has no day and night of its own: 0 to 1. Call it in every frame while it is there.
+void sky_town(float dark) { town_dark = clamp01(dark); }
+float sky_town_veil(void) { return il2_alive(il2_held(veil)) && !place ? (menu_open() ? nights[0].menu : nights[0].most) * town_dark : 0; }
 /// Other graphics: more or fewer stars.
 void sky_again(void) { gone(&skies[S_STARS].go); open_tried = 0; }
 
 void sky_tick(float dt)
 {
     V3 me;
-    if (!place) return;
+    if (!place) { if (town_dark > 0 || fog_map[0]) { veil_tick(); if (town_dark < .01f) fog_back(); else fog_tick(town_dark * nights[0].mist, 0); } return; }
     if (dt > .1f) dt = .1f;
     time_tick(dt);
     int seen = my_head(&me, 0);
     float time = dark_now, fire = burn;
     if (seen && me.y > 350) { dark_now = place == 3; burn = 0; }      // the rooms high above the map have their own light
     veil_tick();
+    if (place != 3) fog_tick(dark_now * nights[place].mist, burn);
     if (seen) { open_tick(me); lamps_tick(me); }
     dark_now = time; burn = fire;
     burn += clampf(burn_want - burn, -dt * .5f, dt * .5f);

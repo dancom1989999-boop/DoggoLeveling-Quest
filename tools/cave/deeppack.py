@@ -6,10 +6,10 @@ BASE,OLDPAK=sys.argv[4:6]; TO=sys.argv[6:]; sys.argv=sys.argv[:4]
 import caves; from caves import *
 import struct,zlib
 from scipy import ndimage as nd
-MAP=2                                                      # the number of this layout: players with different ones do not share the caves. Raise it with every change of the rock (Cave.Layout, CV_LAYOUT)
+MAP=3                                                      # the number of this layout: players with different ones do not share the caves. Raise it with every change of the rock (Cave.Layout, CV_LAYOUT)
 FREE=np.load(OUT+'/FREE.npy').astype(np.float32); D=pickle.load(open(OUT+'/caves.pkl','rb')); WY=pickle.load(open(OUT+'/ways.pkl','rb')); P=D['pieces']; rg=np.random.default_rng(3); OLDG=np.load(BASE+'/G.npy')
 ADD=FREE.shape[1]-N[1]; LO=LO-V(0,ADD*STEP,0); N=np.array(FREE.shape)
-MATS=['rock','floor','gem','water','brick','planks','air']; SIZE=dict(rock=14.,floor=11.,brick=5.,planks=5.); C=32.; OX=V(-640,-512,-384); DIM=(40,24,42)
+MATS=['rock','floor','gem','water','brick','planks','air']; SIZE=dict(rock=14.,floor=11.,brick=5.,planks=5.); C=32.; OX=V(-640,-640,-384); DIM=(40,28,42)
 src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'cavepack.py')).read()
 exec(compile(ast.Module([n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name in('crystals','look')],[]),'cavepack.py','exec'))
 for p in P: p.setdefault('tag','')

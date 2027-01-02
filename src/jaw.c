@@ -27,6 +27,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+void extra_boss_nape(V3 nape, float feet);                   // extra.c
 
 // out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
 static const unsigned char *porco_pak, *porco_pak_end, *falco_pak, *falco_pak_end, *jawtex_bin, *jawtex_bin_end;
@@ -592,7 +593,7 @@ int jaw_message(int from, int host, void **d, int n)
 static void speaks(int what) { kit_say(SAYS, what, playing >= 0 ? key_at(HEAD) : vup(shown, 8), what == V_ROAR ? 70 : 35); }
 static void dust(V3 p, float wide, int n) { n = quality_much(n); for (int i = 0; i < n; i++) beast_bit(M_BDUST, vup(vadd(p, vmul(ahead(i * 360.f / n), wide * .3f)), .5f), vup(vmul(ahead(i * 360.f / n), wide), 1), 1.1f, 1.2f, wide * .3f, 0); }
 static int cue(int n, double when) { double t = now_s() - act_at; if (t < when || cues >> n & 1) return 0; cues |= 1 << n; return t < when + 1; }
-static void won(void) { phase_at = now_s(); sfx("death", shown, 1, 60, 1.2f); pr_won_boss("jaw", "Jaw Titan"); }
+static void won(void) { phase_at = now_s(); sfx("death", shown, 1, 60, 1.2f); extra_boss_nape(nape(), shown.y); pr_won_boss("jaw", "Jaw Titan"); }
 
 static void sample(int m, float time, Q4 *to, V3 *hip)
 {

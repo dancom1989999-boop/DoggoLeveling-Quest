@@ -7,9 +7,11 @@
 #include "players.h"
 #include "progress.h"
 #include "sfx.h"
+#include "sky.h"
 #include "vec.h"
 #include "wallfile.h"
 #include "world.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -382,11 +384,12 @@ static void wall(float dt)
 }
 
 // ---- night: the sky of Utgard Keep, as a very big box around the town. The game on the headset has no way left to change its own sky,
-// so this one stands in front of it. Its six pictures are read from the game's own file, like the wall. The town's light stays as it is. ----
+// so this one stands in front of it. Its six pictures are read from the game's own file, like the wall. The town gets dark with it: sky.c. ----
 
 #define SKY_R 1000.f
 static uint32_t sky_tex[6], sky_mesh[6], sky_mat[6], sky_go, sky_white;
 static int sky_tried, sky_shown;
+static float town_night, town_tint = 1;
 
 static void sky_make(void)
 {
@@ -435,7 +438,7 @@ static void sky_make(void)
     say("night over Shiganshina: the sky of Utgard Keep stands around the town");
 }
 
-static void sky_tick(void)
+static void town_sky(float dt)
 {
     int want = driven > 0 && thrown > 0 && now_s() >= thrown && rip_map();
     void *go = il2_held(sky_go);
@@ -446,6 +449,10 @@ static void sky_tick(void)
         go = il2_held(sky_go);
     }
     if (il2_alive(go) && want != sky_shown) { sky_shown = want; go_show(go, want); }
+    town_night += clampf((want && il2_alive(go) ? 1 : 0) - town_night, -dt * .5f, dt * .5f);
+    sky_town(town_night);
+    float k = 1 / (1 - sky_town_veil() * .9f);               // the night lies over the sky, too: so that one is brighter by as much
+    if (fabsf(k - town_tint) > .01f) { town_tint = k; for (int i = 0; i < 6; i++) material_tint(il2_held(sky_mat[i]), k, k, k, 1); }
 }
 
 void rip_drive(float w, double thrown_at)
@@ -534,7 +541,7 @@ void rip_tick(float dt)
     if (driven > 0 && now_s() - driven > .6) { driven = 0; want_wall = 0; thrown = 0; bridges_back(); }       // it is gone
     wall(dt);
     houses(dt);
-    sky_tick();
+    town_sky(dt);
     if (failed && !told && want_wall > 0) {                  // say it, and tell the host, so it can be mended
         told = 1;
         tell("The wall can't be torn open on this device: %s. The fight is the same", why);
@@ -551,6 +558,7 @@ void rip_clear(void)
     bridge_looked = bridge_gone_ = 0;
     for (int i = 0; i < 6; i++) { il2_drop(sky_mesh[i]); sky_mesh[i] = 0; il2_drop(sky_mat[i]); sky_mat[i] = 0; }      // the pictures stay: they are made once
     il2_drop(sky_go); sky_go = 0; sky_tried = sky_shown = 0;
+    town_night = 0; town_tint = 1; sky_town(0);
     hn = looked = made = failed = told = 0;
     wall_u = want_wall = 0;
     thrown = driven = 0;

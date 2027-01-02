@@ -31,6 +31,7 @@
 #include "world.h"
 #include <stdio.h>
 #include <string.h>
+void extra_boss_nape(V3 nape, float feet);                   // extra.c
 
 // out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
 static const unsigned char *ape_pak, *ape_pak_end, *apetex_bin, *apetex_bin_end;
@@ -564,7 +565,7 @@ static void won(void)
     phase_at = now_s();
     his_leave();
     sound(S_DEAD_, "death", 1, .8f);
-    pr_won_boss("ape", "Beast Titan");
+    extra_boss_nape(nape(), shown.y); pr_won_boss("ape", "Beast Titan");
 }
 
 static const int *packed(int i) { const unsigned char *p = apetex_bin; for (int k = 0; k < i; k++) p += 16 + ((const int *)p)[3]; return (const int *)p; }

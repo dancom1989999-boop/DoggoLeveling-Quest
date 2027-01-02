@@ -23,7 +23,7 @@ static int fine(V3 a) { return isfinite(a.x) && isfinite(a.y) && isfinite(a.z) &
 
 // ---- how they look: the game's own blade, because that surely shows right in both eyes ----
 
-static void *k_strigger[2], *f_location[2], *t_strigger[2], *m_children, *t_filter, *t_renderer, *m_child;
+static void *k_strigger[3], *f_location[3], *t_strigger[3], *m_children, *t_filter, *t_renderer, *m_child;
 static void *m_mesh, *m_set_mesh, *m_mat, *m_set_mat, *m_bounds, *m_ray, *m_set_parent, *f_blade, *f_hand, *m_scale;
 static void *t_tmp, *m_text, *m_size, *m_align, *m_colour, *m_cam;
 static void *s_grabbed, *s_killed, *t_boss[2], *f_nape, *m_nape_hit, *m_damage;
@@ -32,9 +32,9 @@ void weapons_init(void)
 {
     void *comp = il2_class("UnityEngine", "Component"), *go = il2_class("UnityEngine", "GameObject"), *filter = il2_class("UnityEngine", "MeshFilter");
     void *rend = il2_class("UnityEngine", "Renderer"), *tmp = il2_class("TMPro", "TextMeshPro"), *pm = il2_class("", "PlayerManager");
-    static const char *const names[] = { "SwordTrigger", "SwordTrigger_Multi" };
-    for (int i = 0; i < 2; i++) {
-        k_strigger[i] = il2_class("", names[i]);
+    static const char *const names[] = { "SwordTrigger", "SwordTrigger_Multi", "CrawlerSwordTrigger" };      // crawlers have their own
+    for (int i = 0; i < 3; i++) {
+        if (!(k_strigger[i] = il2_class("", names[i]))) continue;
         f_location[i] = il2_field(k_strigger[i], "location");
         t_strigger[i] = il2_held(il2_hold(il2_type(k_strigger[i])));
     }
@@ -137,7 +137,7 @@ void *titan_nape_of(void *titan) { return nape_of(titan); }
 static void *nape_of(void *titan)
 {
     unsigned char no = 0;
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         if (!t_strigger[i] || !f_location[i]) continue;
         void *a[] = { t_strigger[i], &no }, *arr = il2_call(m_children, titan, a);
         for (int j = 0; j < il2_count(arr); j++) {

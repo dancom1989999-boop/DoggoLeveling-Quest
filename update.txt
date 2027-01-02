@@ -1,20 +1,20 @@
-2.2.0
+2.3.0
 libdoggoleveling.so
-04e6a5681ae0a96b7c6c8a3cbaf4162a17dc2ac95b083dbed702f34d6bd1eff6
-53424912
+2eda5be21e3f1aded49317ae821341637eb71421d4dc25cdcbebbfcb933c62e5
+69768384
 maps
-1.87.0
+2.3.0
 doggomaps.pak
-ad804b7d4ce527f3700cb2eeb5c7fb8265ad00908f0dca296d2d67363498788f
-69911376
+fa3dd1e42139001d7214fc21d25243b033f96591e0bee1d399b532d04e1bfeab
+72627504
 bosses
 1.98.0
 doggobosses.pak
 011ab6254a4f606fe872e24a6efcc79ba410bdbb054697ee4b02311d3c88be41
 38419344
 news
-Boss times: a new page, a world record for each boss, and times count much more often
-Join the servers of your friends and your clan by yourself. Switch it off on the page Friends
-The pages about the bosses show how much health each stage has
-Attack Titan: 5,000 damage to his legs brings him down. A minute without a hit makes him slow
-Dying to the Jaw Titan costs 1 minute. New rewards: red lightning and the Santa cat
+Better titans: new bodies, skin and faces, with the same hitboxes. You can switch them off
+Customize menu: new hairs, eyes, accessories, faces, skins and outfits
+Deeper, darker caverns with 5 secret rooms, a cinema and monsters (can be switched off)
+Every titan kill counts for your total kills. Thunder spears kill crawlers
+Quest: darker nights. All boss times start again

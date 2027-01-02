@@ -1,3 +1,4 @@
+# For the headset always into BOTH src/sounds.pak and src/sounds_core.pak: the mod itself carries the second one.
 # Puts .wav files (22050 Hz, 16 bit, mono) into sounds.pak, replacing those of the same name.   python3 addwavs.py <sounds.pak> a.wav b.wav ..
 import sys,struct,wave,os
 import numpy as np

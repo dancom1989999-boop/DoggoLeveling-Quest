@@ -1,4 +1,4 @@
-# DoggoLeveling for Quest (standalone) 2.2.0 - test version
+# DoggoLeveling for Quest (standalone) 2.3.0 - test version
 
 For Attack on Quest 0.5.0 on the headset itself:
 - Levels, XP, coins, 20 perks, challenges and 228 awards for your titan kills
@@ -24,7 +24,7 @@ can play together if they are in the same room.
 Not the same as on PC: no flames and sparks around the blades, no titan rain, and the game's own spawner goes on during waves.
 
 ## Download
-**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.2.0, test version)
+**[Download libdoggoleveling.so](../../raw/main/libdoggoleveling.so)** (version 2.3.0, test version)
 
 The mod is three files. Only the `.so` is required:
 * `libdoggoleveling.so`: the mod itself.
@@ -32,6 +32,20 @@ The mod is three files. Only the `.so` is required:
 * `doggobosses.pak`: the seven bosses that come with a flare (Beast, Attack, Jaw and Colossal Titan, Rod Reiss, Ymir and Eren). **[Download doggobosses.pak](../../raw/main/doggobosses.pak)**
 
 The mod asks you when the game starts, and fetches the two `.pak` files itself. Or put them beside the `.so` in `DCIM/AoQMods/mods` by hand.
+
+## New in 2.3.0
+* **Better titans.** The normal and abnormal titans and the crawlers have a new body, skin, hair and faces. What you can hit is exactly the same. Switch them on the page *Better bosses and titans*: for everyone as the host, or only for you.
+* **More to choose in the game's own customize menu:** 8 hairs, 8 eyes, 8 accessories, and two new pages, **HEAD** (8 face designs, 5 skins) and **BODY** (7 outfits). Others with this mod see it on you. Everyone else sees the last of the game's own you had.
+* **Every titan kill counts for your total kills,** your rank and the achievements, whatever is switched on. Kills with perks, the boomerang, thunder spears and in games are only kept off the world leaderboard.
+* **Deep Caverns go deeper and get darker,** with five secret rooms. One is a cinema.
+* **Cave monsters.** Something lives down there. You can switch them off for yourself, on the page of the maps.
+* **Thunder spears and the boomerang kill crawlers,** at the nape as always.
+* **In single player you see your own cape and cloak,** and the kill board and the mirror hang on the walls of the lodge in the Better Titan Forest.
+* **Kill effects on bosses.** Your kill effect now also shows when a boss is beaten, bigger on the big ones. Everyone who gets the reward for him sees his own, and that of the others.
+* Kill effects start at the nape of the titan. The sound of the red lightning is heard less far.
+* **All boss times start again:** yours and the world records.
+* **Quest, light:** the mist and the far mountains get dark at night, like on the PC, and Shiganshina is dark in its night fight. Things get darker too on the way down in the caverns.
+* Quest: capes are as sharp as on the PC, and the red lightning has its whole sound.
 
 ## New in 2.2.0
 **Boss times**
@@ -1073,7 +1087,7 @@ The host of a game can decide that everyone uses the Marker, and which of the tw
   battle royale, gun game, prop hunt, football, volleyball, bowling and a parkour race. Every player needs 1.27 for the new games and bosses.
 
 ## The leaderboard
-Kills with the boomerang, the thunder spears or fighting perks do **not** count for the leaderboard. All other kills do. They are not in the game's own saved total either.
+Kills with the boomerang, the thunder spears or fighting perks do **not** count for the leaderboard. All other kills do. Every titan kill counts for your own lifetime total, your rank and the achievements (since 2.3.0).
 This works with Treyo's LeaderboardRedirector 1.0.0 and with the game's own total. The Settings page shows if your kills count right now.
 With a leaderboard mod it doesn't know, the weapons and fighting perks stay off.
 Once you have used any of them, kill streaks and clear times are not sent anymore, because those can't be split.

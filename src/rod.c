@@ -33,6 +33,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+void extra_boss_nape(V3 nape, float feet);                   // extra.c
 
 // out of doggobosses.pak: see files() and bosspak.inc. 0 as long as Doggo Bosses is not here
 static const unsigned char *rod_pak, *rod_pak_end, *rodtex_bin, *rodtex_bin_end;
@@ -1021,7 +1022,7 @@ static void speaks(int what) { kit_say(SAYS, what, playing >= 0 ? key_at(HEAD) :
 static void dust(V3 p, float wide, int n) { n = quality_much(n); for (int i = 0; i < n; i++) beast_bit(M_BDUST, vup(vadd(p, vmul(ahead(i * 360.f / n), wide * .3f)), .5f), vup(vmul(ahead(i * 360.f / n), wide), 1), 1.4f, 2, wide * .4f, 0); }
 static void debris(V3 p, int n, float how) { for (n = quality_much(n); n > 0; n--) beast_bit(M_BROCK, vup(vadd(p, vmul(rball(), 3)), 1), vup(vmul(rball(), how), how), 2.2f, rnd(.3f, 1.2f), .05f, 1); }
 static int cue(int n, double when) { double t = act_time(); if (t < when || cues >> n & 1) return 0; cues |= 1 << n; return t < when + 1; }
-static void won(void) { phase_at = now_s(); sfx("death", shown, 1, 200, .8f); pr_won_boss("rod", "Rod Reiss Titan"); }
+static void won(void) { phase_at = now_s(); sfx("death", shown, 1, 200, .8f); extra_boss_nape(nape(), shown.y); pr_won_boss("rod", "Rod Reiss Titan"); }
 static V3 body(float up) { return vlerp(key_at(HIPS), key_at(NECK), up); }
 #define WHITE_ 0xEEECE8D8u
 #define WARM_ 0xF2D2B4CAu

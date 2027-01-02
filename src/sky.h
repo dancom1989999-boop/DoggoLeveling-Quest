@@ -12,3 +12,5 @@ void  sky_next(void);                                        // the host: day an
 const char *sky_status(void);
 void  sky_burn(float much);                                  // the forest is on fire: a red light, 0 to 1
 float sky_dark(void);                                        // 0 by day, 1 at night
+void  sky_town(float dark);                                  // night over a map without day and night: 0 to 1
+float sky_town_veil(void);                                   // how much of everything that night takes away

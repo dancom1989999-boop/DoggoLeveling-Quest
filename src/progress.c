@@ -449,6 +449,7 @@ void pr_boss(void)
     add("bosses", 1);
     task("boss", 1);
     TELL("The boss is dead! %s", pr_give(more(W_GAMEBOSS, "bounty"), 0));
+    extra_game_boss_kill();
 }
 
 void pr_check(void) { check_awards(1); }
@@ -460,6 +461,7 @@ void pr_won_boss(const char *stat, const char *name)
     if (!strcmp(last, stat) && now_s() < next) return;       // the same one twice: that is one win
     snprintf(last, sizeof last, "%s", stat);
     next = now_s() + 12;
+    extra_boss_kill();
     records_won(stat);
     int i = 0;
     while (i < BOSSES - 1 && strcmp(boss_stats[i], stat)) i++;
